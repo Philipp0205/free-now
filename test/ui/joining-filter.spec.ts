@@ -43,14 +43,16 @@ async function seed() {
     ["Declined plan", "13:00", "declined"],
     ["Quiet plan", "14:00", ""],
   ];
+  let quietId = "";
   for (const [note, time, reply] of replies) {
     const plan = (await call("POST", "/api/plans", bea.token, { note, date, time })).plan;
+    if (note === "Quiet plan") quietId = plan.id;
     if (reply) await call("POST", `/api/plans/${plan.id}/reply`, hana.token, { reply });
   }
-  return { hana, cy, date };
+  return { hana, cy, date, quietId, circleId: circle.id as string };
 }
 
-async function openAs(token: string, width: number, height: number, scheme: "dark" | "light" = "dark"): Promise<Page> {
+async function openAs(token: string, width: number, height: number, scheme: "dark" | "light" = "dark", legacy = ""): Promise<Page> {
   const context = await hangry.browser.newContext({
     viewport: { width, height },
     colorScheme: scheme,
@@ -60,11 +62,12 @@ async function openAs(token: string, width: number, height: number, scheme: "dar
     userAgent: UA,
   });
   await skipWhatsNew(context);
-  await context.addInitScript((value) => {
+  await context.addInitScript(([value, old]) => {
     if (!localStorage.getItem("fn_token")) localStorage.setItem("fn_token", value);
     localStorage.setItem("fn_installed", "1");
     localStorage.setItem("fn_install_later", String(Date.now()));
-  }, token);
+    if (old) localStorage.setItem("fn_joining_only", old);
+  }, [token, legacy]);
   const page = await context.newPage();
   await page.goto(hangry.baseUrl);
   await page.locator(".tabbar").waitFor();
@@ -92,7 +95,7 @@ async function expectRows(page: Page, shown: string[], gone: string[], tag: stri
   for (const name of gone) assert.equal(await page.locator(".cal-event", { hasText: name }).count(), 0, `${tag}: ${name} hidden`);
 }
 
-test("Now: the chip is off by default, filters on tap, survives a reload and turns off again", { timeout: 300_000 }, async () => {
+test("Now: the chip is off by default, filters on tap, is off again after a reload and turns off again", { timeout: 300_000 }, async () => {
   const { hana } = await seed();
   const errors: string[] = [];
   for (const [width, height] of SIZES) {
@@ -111,19 +114,22 @@ test("Now: the chip is off by default, filters on tap, survives a reload and tur
       await chip(page).click();
       assert.equal(await chip(page).getAttribute("aria-pressed"), "true");
       await expectHome(page, KEPT, HIDDEN, tag);
-      assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), "1");
+      assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null, `${tag}: nothing is saved`);
       await shot(page, `home-on-${tag}`);
 
       await page.reload();
       await chip(page).waitFor();
       await dismissPaymentReminder(page, 500);
-      assert.equal(await chip(page).getAttribute("aria-pressed"), "true", `${tag}: still on after reload`);
-      await expectHome(page, KEPT, HIDDEN, `${tag} reloaded`);
+      assert.equal(await chip(page).getAttribute("aria-pressed"), "false", `${tag}: off again after reload`);
+      await expectHome(page, [...KEPT, ...HIDDEN], [], `${tag} reloaded`);
+      await page.locator(".card", { hasText: "Quiet plan" }).first().waitFor();
 
+      await chip(page).click();
+      assert.equal(await chip(page).getAttribute("aria-pressed"), "true");
       await chip(page).click();
       assert.equal(await chip(page).getAttribute("aria-pressed"), "false");
       await expectHome(page, [...KEPT, ...HIDDEN], [], `${tag} off`);
-      assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), "0");
+      assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null);
     } finally {
       await page.context().close();
     }
@@ -160,8 +166,11 @@ test("Events: Calendar and Map show the chip, the day list follows it, and the c
       await page.reload();
       await dismissPaymentReminder(page, 500);
       await openCalendarDay(page, date);
-      await expectRows(page, KEPT, HIDDEN, `${tag} reloaded`);
+      assert.equal(await chip(page).getAttribute("aria-pressed"), "false", `${tag}: off after reload`);
+      await expectRows(page, [...KEPT, ...HIDDEN], [], `${tag} reloaded`);
 
+      await chip(page).click();
+      await expectRows(page, KEPT, HIDDEN, `${tag} on again`);
       await chip(page).click();
       await expectRows(page, [...KEPT, ...HIDDEN], [], `${tag} off`);
     } finally {
@@ -194,5 +203,51 @@ test("a filter that hides everything keeps the chip and says why, on Now and on 
     } finally {
       await page.context().close();
     }
+  }
+});
+
+test("a legacy saved fn_joining_only=1 is ignored and removed on launch", { timeout: 120_000 }, async () => {
+  const { hana } = await seed();
+  const page = await openAs(hana.token, 390, 844, "dark", "1");
+  try {
+    await page.locator(".card", { hasText: "Quiet plan" }).first().waitFor();
+    assert.equal(await chip(page).getAttribute("aria-pressed"), "false");
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null, "the old key is gone");
+    await expectHome(page, [...KEPT, ...HIDDEN], [], "legacy");
+    await shot(page, "legacy-key-off");
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("opening an event from a push link or from the bell turns the filter off and shows it", { timeout: 120_000 }, async () => {
+  const { hana, quietId, circleId } = await seed();
+  const page = await openAs(hana.token, 390, 844);
+  const quiet = () => page.locator(".card", { hasText: "Quiet plan" }).first();
+  try {
+    // A push tap: client.navigate(url) is a full load of this url.
+    await chip(page).click();
+    assert.equal(await chip(page).getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator(".card", { hasText: "Quiet plan" }).count(), 0);
+    await page.goto(`${hangry.baseUrl}/?plan=${quietId}&circle=${circleId}`);
+    await chip(page).waitFor();
+    await dismissPaymentReminder(page, 500);
+    await quiet().waitFor();
+    assert.equal(await chip(page).getAttribute("aria-pressed"), "false");
+    await shot(page, "push-link-opens-event");
+
+    // The in-app bell: the filter stays on in a live page until the alert is tapped.
+    await chip(page).click();
+    assert.equal(await page.locator(".card", { hasText: "Quiet plan" }).count(), 0);
+    await page.locator('.screen-head button.icon-btn[aria-label^="Alerts"]').click();
+    const alert = page.locator(".alert-card", { hasText: "Quiet plan" }).first();
+    await alert.waitFor();
+    await shot(page, "bell-before-tap");
+    await alert.click();
+    await quiet().waitFor();
+    assert.equal(await chip(page).getAttribute("aria-pressed"), "false");
+    await shot(page, "bell-opens-event");
+  } finally {
+    await page.context().close();
   }
 });

@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-11-28-joining-filter-reset",
+    "date": "2026-11-28",
+    "title": "Joining only starts off every time",
+    "bullets": [
+      "Joining only now starts off every time you open the app, so you never miss new events from friends by accident.",
+      "Tapping a notification for an event turns Joining only off and takes you to that event."
+    ]
+  },
+  {
     "id": "2026-11-27-calendar-copy-update",
     "date": "2026-11-27",
     "title": "Update your calendar copy after a change",

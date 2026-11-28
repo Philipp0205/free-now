@@ -511,6 +511,7 @@ function consumeDeepLink() {
   state.deepLink = null;
   clearDeepLinkQuery();
   if (!item) return false;
+  state.joiningOnly = false;
   if (item.location) {
     showOnMap(kind, item.id);
     return true;

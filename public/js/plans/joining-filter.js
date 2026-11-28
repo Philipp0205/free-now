@@ -1,36 +1,20 @@
 /**
- * Pure rules for the Joining only filter: the saved choice and which events it keeps.
+ * Pure rules for the Joining only filter: which events it keeps, and clearing the old saved choice.
  * No DOM and no app state; the viewer's user id is passed in.
  */
 import { isGoing } from "../map-pin.js";
 
-/** "1" when this device hides events the person is not joining; anything else, or nothing, shows all. */
+/** The OLD key that once saved the choice. It is no longer read or written, only cleared. */
 export const JOINING_ONLY_KEY = "fn_joining_only";
 
-function deviceStorage() {
+/** Removes the old saved choice so nobody keeps a stale "1". Returns false: the filter starts off. */
+export function forgetSavedJoiningOnly(storage = globalThis.localStorage) {
   try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** True when the filter is on. A missing or unreadable store means off. */
-export function readJoiningOnly(storage = deviceStorage()) {
-  try {
-    return storage?.getItem(JOINING_ONLY_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-/** Remembers the choice on this device. A store that cannot be written is skipped. */
-export function writeJoiningOnly(on, storage = deviceStorage()) {
-  try {
-    storage?.setItem(JOINING_ONLY_KEY, on ? "1" : "0");
+    storage?.removeItem(JOINING_ONLY_KEY);
   } catch {
     /* storage off */
   }
+  return false;
 }
 
 /** Keep what the person hosts, said In to, or marked Maybe. No reply and Can't join are hidden. */
