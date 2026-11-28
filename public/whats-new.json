@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-11-28-swipe-reply",
+    "date": "2026-11-28",
+    "title": "Easier swipe to reply in chat",
+    "bullets": [
+      "A shorter swipe right on a message now starts a reply, and a little up or down drift is fine.",
+      "A swipe that is mostly up or down still scrolls the chat, and a long-press still opens reactions."
+    ]
+  },
+  {
     "id": "2026-11-28-joining-filter-reset",
     "date": "2026-11-28",
     "title": "Joining only starts off every time",
