@@ -26,6 +26,13 @@ async function loadWhatsNew() {
   return whatsNewLoad;
 }
 
+/** A pull to refresh: fetch the changelog again and let the next refresh check for anything unseen. */
+export function recheckWhatsNewOnPull() {
+  state.whatsNew = null;
+  whatsNewLoad = null;
+  state.whatsNewChecked = false;
+}
+
 function readSeen() {
   try {
     return localStorage.getItem(SEEN_KEY) || null;

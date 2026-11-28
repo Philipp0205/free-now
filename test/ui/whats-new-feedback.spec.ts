@@ -252,6 +252,56 @@ test("popup, list, and feedback sheets fit 320, 360, and 412 wide phones", { tim
   }
 });
 
+/** A one finger drag straight down from the top of the page, with real touch events, then lift. */
+async function pullDown(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const x = Math.round(page.viewportSize()!.width / 2);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: 140 }] });
+  for (let step = 1; step <= 8; step += 1) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: 140 + step * 20 }] });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
+test("pull to refresh opens What's new when something newer than the last seen entry exists, and not again once seen", { timeout: 90_000 }, async () => {
+  const dana = await person("Dana");
+  const page = await openAs(dana.token, { seen: LATEST, viewport: { width: 390, height: 844 } });
+  const errors = watchErrors(page);
+  const dialog = page.getByRole("dialog", { name: "What's new" });
+  const shotDir = path.resolve("test/ui/screenshots/whats-new-refresh");
+  try {
+    await page.getByRole("button", { name: "Now", exact: true }).waitFor();
+    await waitForSeen(dana.token, LATEST);
+    await page.waitForTimeout(1500);
+    assert.equal(await dialog.count(), 0);
+
+    // Both the phone and the account fall back to an older entry, with no reload.
+    await post("/api/me/whats-new", { id: ENTRIES[1].id }, dana.token);
+    await page.evaluate((id) => localStorage.setItem("fn_whats_new_seen", id), ENTRIES[1].id);
+    await pullDown(page);
+    await dialog.waitFor();
+    await dialog.getByRole("heading", { name: ENTRIES[0].title, exact: true }).waitFor();
+    await dialog.getByText("Since you last opened Spontaco.").waitFor();
+    await settle(page);
+    fs.mkdirSync(shotDir, { recursive: true });
+    await page.screenshot({ path: path.join(shotDir, "pull-opens-whats-new-390x844.png") });
+
+    await waitForSeen(dana.token, LATEST);
+    await dialog.getByRole("button", { name: "Got it", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => localStorage.getItem("fn_whats_new_seen")), LATEST);
+
+    await pullDown(page);
+    await page.waitForTimeout(2500);
+    assert.equal(await dialog.count(), 0);
+    await page.screenshot({ path: path.join(shotDir, "second-pull-stays-closed-390x844.png") });
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.context().close();
+  }
+});
+
 async function person(name: string) {
   const host = await post("/api/auth/start", { email: testEmail(), name });
   const circle = await post("/api/circles", { name: `${name}'s circle` }, host.token);
