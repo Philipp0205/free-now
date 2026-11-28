@@ -46,6 +46,17 @@ async function phone(token: string, circleId: string, scheme: "light" | "dark" =
 }
 
 const openFree = (page: Page) => page.getByRole("button", { name: "Let friends know you're free now" }).click();
+
+/** A clock later today in UTC, the timezone this spec runs with. 21:00 is already past after 21:00 UTC, so a Free now with that end never appears. */
+function laterEnd(): string {
+  const now = new Date();
+  const minutes = now.getUTCHours() * 60 + now.getUTCMinutes() + 90;
+  if (minutes < 24 * 60 - 1) {
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  }
+  return "23:59";
+}
+
 const moreRow = (page: Page) => page.locator("form.sheet").getByRole("button", { name: "More options", exact: true });
 
 /** The folded fields, by the selector each one draws. */
@@ -152,14 +163,15 @@ test("the Free now sheet folds photo, ends and who it is for, and opens on its o
     assert.equal(await folded(page, "repeats"), 0);
     await shot(page, "free-open");
 
-    await sheet.getByLabel("End time", { exact: true }).fill("21:00");
+    const end = laterEnd();
+    await sheet.getByLabel("End time", { exact: true }).fill(end);
     await row.click();
-    assert.equal(await row.locator(".more-options-summary").innerText(), "Until 21:00");
+    assert.equal(await row.locator(".more-options-summary").innerText(), `Until ${end}`);
     await shot(page, "free-summary");
     await row.click();
     await sheet.locator(".invite-field").getByRole("button", { name: "Bea", exact: true }).click();
     await row.click();
-    assert.equal(await row.locator(".more-options-summary").innerText(), "Until 21:00 · Private · with Bea");
+    assert.equal(await row.locator(".more-options-summary").innerText(), `Until ${end} · Private · with Bea`);
 
     await sheet.getByRole("button", { name: "I'm free", exact: true }).click();
     await page.locator("[data-social]").waitFor();
