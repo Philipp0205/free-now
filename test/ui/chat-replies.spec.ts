@@ -182,6 +182,51 @@ test("a reduced-motion flash has no animation and still marks the original", { t
   }
 });
 
+const FORGIVING: [string, Path][] = [
+  ["flat-40", [[10, 1], [20, 1], [30, 1], [40, 1]]],
+  ["diagonal-30", [[10, 4], [20, 8], [30, 13], [40, 17], [50, 21], [60, 26], [70, 30]]],
+  ["arc", [[8, 6], [20, 14], [34, 22], [48, 26], [60, 22], [72, 14]]],
+  ["steep-start", [[4, 12], [20, 14], [45, 14], [70, 14]]],
+];
+
+test("forgiving swipes start a reply, a vertical drag scrolls the log instead", { timeout: 120_000 }, async () => {
+  const alex = await post("/api/auth/start", { email: testEmail(), name: "Alex" });
+  const circle = await post("/api/circles", { name: "Swipers" }, alex.token);
+  const ada = await post("/api/auth/start", { email: testEmail(), name: "Ada", code: circle.circle.inviteCode });
+  for (let i = 1; i <= 30; i += 1) await post("/api/circles/chat", { text: `Filler message ${i}` }, i % 2 ? alex.token : ada.token);
+  const page = await openAs(alex.token, LAYOUTS[0]);
+  try {
+    fs.mkdirSync(shotsDir, { recursive: true });
+    await page.locator(".tabbar").getByRole("button", { name: /^Chat/ }).click();
+    const row = page.locator(".chat-msg", { hasText: "Filler message 20" });
+    await row.waitFor();
+    await row.scrollIntoViewIfNeeded();
+    const preview = page.locator(".chat-compose .reply-preview");
+    for (const [name, points] of FORGIVING) {
+      await swipeRight(page, row.locator("p"), points);
+      await preview.waitFor();
+      assert.equal(await page.locator(".react-bar").count(), 0, `${name}: no reaction bar`);
+      if (name === "arc") await page.screenshot({ path: path.join(shotsDir, "swipe-arc.png") });
+      await page.waitForTimeout(750);
+      await preview.getByRole("button", { name: "Cancel reply" }).tap();
+      await preview.waitFor({ state: "detached" });
+      await page.waitForTimeout(750);
+    }
+    for (const sign of [-1, 1]) {
+      await row.evaluate((node) => node.scrollIntoView({ block: "center" }));
+      const before = await page.locator(".chat-log").evaluate((log) => log.scrollTop);
+      await swipeRight(page, row.locator("p"), [[1, 10], [2, 20], [3, 30], [4, 40], [6, 60], [8, 80]].map(([dx, dy]) => [dx, dy * sign] as [number, number]));
+      await page.waitForTimeout(600);
+      const after = await page.locator(".chat-log").evaluate((log) => log.scrollTop);
+      assert.notEqual(after, before, `a vertical drag (${sign}) scrolls the log`);
+      assert.equal(await preview.count(), 0, "a vertical drag is not a reply");
+    }
+    await page.screenshot({ path: path.join(shotsDir, "swipe-vertical-scroll.png") });
+  } finally {
+    await page.context().close();
+  }
+});
+
 async function inLog(page: Page, row: Locator): Promise<boolean> {
   return row.evaluate((node) => {
     const a = node.getBoundingClientRect();
@@ -201,16 +246,19 @@ async function longPress(page: Page, locator: Locator) {
   await cdp.detach();
 }
 
-/** A quick finger drag to the right, flat, like a real swipe. */
-async function swipeRight(page: Page, locator: Locator) {
+type Path = [number, number][];
+const FLAT_80: Path = [8, 16, 24, 32, 40, 48, 56, 64, 72, 80].map((dx) => [dx, 1]);
+
+/** A quick finger drag along `points` (offsets from the touch start), flat to the right by default. */
+async function swipeRight(page: Page, locator: Locator, points: Path = FLAT_80) {
   const box = await locator.boundingBox();
   assert.ok(box, "message is on screen");
   const x = Math.round(box.x + 20);
   const y = Math.round(box.y + box.height / 2);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-  for (let dx = 8; dx <= 80; dx += 8) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx, y: y + 1 }] });
+  for (const [dx, dy] of points) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + dx, y: y + dy }] });
     await page.waitForTimeout(16);
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
