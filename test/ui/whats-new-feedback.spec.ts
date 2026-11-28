@@ -305,12 +305,81 @@ test("pull to refresh opens What's new when something newer than the last seen e
 async function person(name: string) {
   const host = await post("/api/auth/start", { email: testEmail(), name });
   const circle = await post("/api/circles", { name: `${name}'s circle` }, host.token);
-  return { token: host.token as string, user: host.user as { id: string }, circleId: circle.circle.id as string };
+  return { token: host.token as string, user: host.user as { id: string }, circleId: circle.circle.id as string, inviteCode: circle.circle.inviteCode as string };
 }
+
+/** A plan hosted by a second person in Dana's circle, with one chat message on it. */
+async function seedDeepLinkPlan(dana: { inviteCode: string }) {
+  const host = await post("/api/auth/start", { email: testEmail(), name: "Hosty", code: dana.inviteCode });
+  hangry.confirmEmails();
+  const { plan } = await post("/api/plans", { note: "Pizza night", time: "23:59" }, host.token);
+  await post(`/api/plans/${plan.id}/chat`, { text: "Who is bringing drinks?" }, host.token);
+  return plan.id as string;
+}
+
+const DEEPLINK_SHOTS = path.resolve("test/ui/screenshots/deeplink-whats-new");
+const PHONE = { width: 390, height: 844 };
+
+test("a chat deep link launch opens the chat, skips What's new, and the next normal open shows it", { timeout: 90_000 }, async () => {
+  const dana = await person("Dana");
+  const planId = await seedDeepLinkPlan(dana);
+  const page = await openAs(dana.token, { seen: ENTRIES[1].id, viewport: PHONE, start: `/?chat=${encodeURIComponent(`plan:${planId}`)}` });
+  const errors = watchErrors(page);
+  const dialog = page.getByRole("dialog", { name: "What's new" });
+  fs.mkdirSync(DEEPLINK_SHOTS, { recursive: true });
+  try {
+    await page.locator(".chat-screen").waitFor();
+    await page.waitForTimeout(3500);
+    assert.equal(await dialog.count(), 0);
+    await page.locator(".chat-screen").waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem("fn_whats_new_seen")), ENTRIES[1].id);
+    await page.screenshot({ path: path.join(DEEPLINK_SHOTS, "chat-link-no-popup-390x844.png") });
+
+    await page.goto(hangry.baseUrl);
+    await dialog.waitFor();
+    await page.getByRole("button", { name: "Now", exact: true }).waitFor();
+    const before = await page.evaluate(() => location.pathname + location.search);
+    await settle(page);
+    await page.screenshot({ path: path.join(DEEPLINK_SHOTS, "next-open-shows-popup-390x844.png") });
+    await dialog.getByRole("button", { name: "Got it", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Now", exact: true }).waitFor();
+    assert.equal(await page.locator(".chat-screen").count(), 0);
+    assert.equal(await page.evaluate(() => location.pathname + location.search), before);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("a plan deep link launch skips What's new, and a pull to refresh still opens it", { timeout: 90_000 }, async () => {
+  const dana = await person("Dana");
+  const planId = await seedDeepLinkPlan(dana);
+  const page = await openAs(dana.token, { seen: ENTRIES[1].id, viewport: PHONE, start: `/?plan=${planId}&circle=${dana.circleId}` });
+  const dialog = page.getByRole("dialog", { name: "What's new" });
+  fs.mkdirSync(DEEPLINK_SHOTS, { recursive: true });
+  try {
+    await page.getByRole("button", { name: "Now", exact: true }).waitFor();
+    await page.waitForTimeout(3500);
+    assert.equal(await dialog.count(), 0);
+    assert.equal(await page.evaluate(() => localStorage.getItem("fn_whats_new_seen")), ENTRIES[1].id);
+    await page.screenshot({ path: path.join(DEEPLINK_SHOTS, "plan-link-no-popup-390x844.png") });
+
+    // The plan link scrolled the card into view. A pull needs the top of the page.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await pullDown(page);
+    await dialog.waitFor();
+    await settle(page);
+    assert.equal(await dialog.locator(".whats-new-entry").count(), 1);
+    await page.screenshot({ path: path.join(DEEPLINK_SHOTS, "plan-link-pull-opens-popup-390x844.png") });
+  } finally {
+    await page.context().close();
+  }
+});
 
 async function openAs(
   token: string,
-  options: { viewport?: { width: number; height: number }; seen?: string } = {},
+  options: { viewport?: { width: number; height: number }; seen?: string; start?: string } = {},
 ): Promise<Page> {
   const context = await hangry.browser.newContext({
     viewport: options.viewport ?? { width: 360, height: 640 },
@@ -327,7 +396,7 @@ async function openAs(
     if (seen) localStorage.setItem("fn_whats_new_seen", seen);
   }, { value: token, seen: options.seen ?? "" });
   const page = await context.newPage();
-  await page.goto(hangry.baseUrl);
+  await page.goto(`${hangry.baseUrl}${options.start ?? ""}`);
   return page;
 }
 

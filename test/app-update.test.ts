@@ -35,6 +35,9 @@ test("a reload is allowed only when nobody is typing and nothing is unsent", () 
   assert.equal(canReloadNow({ typing: false, unsent: true }), false);
   assert.equal(canReloadNow({ typing: true, unsent: true }), false);
   assert.equal(canReloadNow(), true);
+  assert.equal(canReloadNow({ chatOpen: true }), false);
+  assert.equal(canReloadNow({ typing: true, unsent: true, chatOpen: true }), false);
+  assert.equal(canReloadNow({ typing: false, unsent: false, chatOpen: false }), true);
 });
 
 function fakeDoc({ active = { tagName: "BODY" }, chatInput = null as string | null, sheetFields = [] as Array<Record<string, unknown>> } = {}) {
@@ -46,17 +49,23 @@ function fakeDoc({ active = { tagName: "BODY" }, chatInput = null as string | nu
 }
 
 test("readGuard sees a focused field, an unsent composer, an unsent sheet field and a queued message", () => {
-  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc()), { typing: false, unsent: false });
-  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc({ active: { tagName: "TEXTAREA" } })), { typing: true, unsent: false });
-  assert.deepEqual(readGuard({ chatDraft: "hi" }, fakeDoc()), { typing: false, unsent: true });
-  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc({ chatInput: "half a thought" })), { typing: false, unsent: true });
+  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc()), { typing: false, chatOpen: false, unsent: false });
+  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc({ active: { tagName: "TEXTAREA" } })), { typing: true, chatOpen: false, unsent: false });
+  assert.deepEqual(readGuard({ chatDraft: "hi" }, fakeDoc()), { typing: false, chatOpen: false, unsent: true });
+  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc({ chatInput: "half a thought" })), { typing: false, chatOpen: false, unsent: true });
   const note = { tagName: "INPUT", type: "text", value: "Rooftop coffee" };
-  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc({ sheetFields: [note] })), { typing: false, unsent: true });
+  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc({ sheetFields: [note] })), { typing: false, chatOpen: false, unsent: true });
   const empty = { tagName: "INPUT", type: "text", value: "" };
-  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc({ sheetFields: [empty] })), { typing: false, unsent: false });
+  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc({ sheetFields: [empty] })), { typing: false, chatOpen: false, unsent: false });
   const readOnly = { tagName: "INPUT", type: "text", value: "https://example.test/feed", readOnly: true };
-  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc({ sheetFields: [readOnly] })), { typing: false, unsent: false });
-  assert.deepEqual(readGuard({ chatDraft: "", chatQueue: { text: "x" } }, fakeDoc()), { typing: false, unsent: true });
+  assert.deepEqual(readGuard({ chatDraft: "" }, fakeDoc({ sheetFields: [readOnly] })), { typing: false, chatOpen: false, unsent: false });
+  assert.deepEqual(readGuard({ chatDraft: "", chatQueue: { text: "x" } }, fakeDoc()), { typing: false, chatOpen: false, unsent: true });
+});
+
+test("readGuard reports an open chat", () => {
+  assert.equal(readGuard({ chatDraft: "", chat: { ref: "plan:1" } }, fakeDoc()).chatOpen, true);
+  assert.equal(readGuard({ chatDraft: "", chat: null }, fakeDoc()).chatOpen, false);
+  assert.equal(readGuard({ chatDraft: "" }, fakeDoc()).chatOpen, false);
 });
 
 test("the visibility check is throttled: a second one inside the window is skipped, a later one is not", () => {
