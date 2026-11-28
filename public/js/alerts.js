@@ -247,6 +247,7 @@ function openNotification(note) {
   const plan = !social && note.refId ? state.plans.find((item) => item.id === note.refId) : null;
   const kind = social ? "social" : plan ? "plan" : "";
   const item = social || plan;
+  if (item) state.joiningOnly = false;
   if (item?.location) {
     showOnMap(kind, item.id);
     return;

@@ -2,13 +2,11 @@ import { state } from "../state.js";
 import { render } from "../render.js";
 import { refreshPins } from "../map-card.js";
 import { el } from "../lib.js";
-import { writeJoiningOnly } from "./joining-filter.js";
 import { JOINING_COPY } from "./joining-filter-copy.js";
 
-/** Flips the one shared flag, saves it, and redraws whichever view is open. */
+/** Flips the one shared flag (memory only) and redraws whichever view is open. */
 function setJoiningOnly(on) {
   state.joiningOnly = on;
-  writeJoiningOnly(on);
   state.cardMenu = null;
   render();
   if (state.tab === "map" && state.eventsView === "map") refreshPins();

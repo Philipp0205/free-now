@@ -14,7 +14,8 @@ const SCRIPT = SOURCE.replace(/^import [^;]+;\n/m, "");
 type Reply = number | Error;
 
 /** Runs sw/sw.js in a sandbox. fetch answers from `replies` in order; setTimeout fires at once and records the delay. */
-function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; cacheKeys?: string[]; sound?: Buffer } = {}) {
+function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; cacheKeys?: string[]; sound?: Buffer; windows?: Array<{ url: string; navigate?: (url: string) => void; focus: () => Promise<unknown> }> } = {}) {
+  const opened: string[] = [];
   const replies = [...(options.replies ?? [])];
   const fetches: Array<{ url: string; body: string }> = [];
   const puts: string[] = [];
@@ -53,7 +54,11 @@ function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; ca
       location: { origin: "https://hangry.test" },
       addEventListener: (type: string, fn: (event: unknown) => void) => { handlers[type] = fn; },
       skipWaiting: () => {},
-      clients: { claim: () => {} },
+      clients: {
+        claim: () => {},
+        matchAll: async () => options.windows ?? [],
+        openWindow: async (url: string) => { opened.push(url); },
+      },
       registration: {
         showNotification: async () => {
           await (options.show ?? (async () => {}))();
@@ -74,7 +79,7 @@ function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; ca
     handlers.push({ data: { json: () => data }, waitUntil: (promise: Promise<unknown>) => { settled = promise; } });
     return { settled };
   }
-  return { retryAck, push, fetches, puts, delays, order, handlers, precached, deleted };
+  return { retryAck, push, fetches, puts, delays, order, handlers, precached, deleted, opened };
 }
 
 /** Sends a GET through the worker's fetch handler. Returns the response it answered with, or null when it let the request pass. */
@@ -186,8 +191,36 @@ test("a push without a row id shows the notification and sends no ack", async ()
   assert.deepEqual(worker.order, ["shown"]);
 });
 
+/** Fires notificationclick with a notification stub. Resolves when the handler's waitUntil promise settles. */
+async function tap(worker: ReturnType<typeof loadWorker>, data: Record<string, string>) {
+  let settled: Promise<unknown> = Promise.resolve();
+  let closed = false;
+  worker.handlers.notificationclick({
+    notification: { data, close: () => { closed = true; } },
+    waitUntil: (promise: Promise<unknown>) => { settled = promise; },
+  });
+  await settled;
+  return closed;
+}
+
+test("tapping a notification navigates and focuses an open window of this origin", async () => {
+  const calls: string[] = [];
+  const other = { url: "https://elsewhere.test/", navigate: () => { calls.push("other"); }, focus: async () => { calls.push("other-focus"); } };
+  const mine = { url: "https://hangry.test/", navigate: (url: string) => { calls.push(`navigate ${url}`); }, focus: async () => { calls.push("focus"); } };
+  const worker = loadWorker({ windows: [other, mine] });
+  assert.equal(await tap(worker, { url: "/?plan=p1&circle=c1" }), true, "the notification is closed");
+  assert.deepEqual(calls, ["navigate https://hangry.test/?plan=p1&circle=c1", "focus"]);
+  assert.deepEqual(worker.opened, []);
+});
+
+test("tapping a notification opens a new window with its url when none is open", async () => {
+  const worker = loadWorker({ windows: [{ url: "https://elsewhere.test/", focus: async () => {} }] });
+  await tap(worker, { url: "/?plan=p2" });
+  assert.deepEqual(worker.opened, ["https://hangry.test/?plan=p2"]);
+});
+
 test("the build label moved to v149 and the worker no longer keeps a cache name of its own", () => {
-  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v166");
+  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v167");
   const version = Number(/export const APP_VERSION = "hangry-v(\d+)"/.exec(APP)?.[1]);
   assert.ok(version >= 106);
   assert.doesNotMatch(SOURCE, /const CACHE = /);

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { JOINING_ONLY_KEY, filterJoining, isJoining, readJoiningOnly, writeJoiningOnly } from "../public/js/plans/joining-filter.js";
+import { JOINING_ONLY_KEY, filterJoining, forgetSavedJoiningOnly, isJoining } from "../public/js/plans/joining-filter.js";
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
   return {
     data,
     getItem: (key: string) => (data.has(key) ? data.get(key)! : null),
-    setItem: (key: string, value: string) => { data.set(key, String(value)); },
+    removeItem: (key: string) => { data.delete(key); },
   };
 }
 
@@ -18,31 +18,24 @@ const item = (creator: string, replies: [string, string][] = []) => ({
   joined: replies.map(([id, reply]) => ({ id, reply })),
 });
 
-test("the key is named for what it does and the default is off", () => {
+test("the old key keeps its name and the filter starts off", () => {
   assert.equal(JOINING_ONLY_KEY, "fn_joining_only");
-  assert.equal(readJoiningOnly(fakeStorage()), false);
-  assert.equal(readJoiningOnly(null), false);
+  assert.equal(forgetSavedJoiningOnly(fakeStorage()), false);
 });
 
-test("the choice is written as 1 or 0 and read back, also by a reload of the same store", () => {
-  const store = fakeStorage();
-  writeJoiningOnly(true, store);
-  assert.equal(store.data.get(JOINING_ONLY_KEY), "1");
-  assert.equal(readJoiningOnly(store), true);
-  assert.equal(readJoiningOnly(fakeStorage(Object.fromEntries(store.data))), true);
-  writeJoiningOnly(false, store);
-  assert.equal(store.data.get(JOINING_ONLY_KEY), "0");
-  assert.equal(readJoiningOnly(store), false);
+test("forgetSavedJoiningOnly removes a saved 1 or 0 and leaves other keys", () => {
+  for (const saved of ["1", "0"]) {
+    const store = fakeStorage({ [JOINING_ONLY_KEY]: saved, other: "x" });
+    assert.equal(forgetSavedJoiningOnly(store), false);
+    assert.equal(store.data.has(JOINING_ONLY_KEY), false, saved);
+    assert.equal(store.data.get("other"), "x");
+  }
 });
 
-test("broken storage never throws", () => {
-  const broken = {
-    getItem: () => { throw new Error("blocked"); },
-    setItem: () => { throw new Error("full"); },
-  };
-  assert.equal(readJoiningOnly(broken), false);
-  assert.doesNotThrow(() => writeJoiningOnly(true, broken));
-  assert.doesNotThrow(() => writeJoiningOnly(true, null));
+test("forgetSavedJoiningOnly tolerates missing and broken storage", () => {
+  const broken = { removeItem: () => { throw new Error("blocked"); } };
+  assert.equal(forgetSavedJoiningOnly(null), false);
+  assert.equal(forgetSavedJoiningOnly(broken), false);
 });
 
 test("host, In and Maybe are kept; Can't join and no reply are hidden", () => {
