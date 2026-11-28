@@ -1,6 +1,7 @@
 import { el } from "../lib.js";
 import { render } from "../render.js";
 import { refresh } from "../session.js";
+import { syncOverlayHistory } from "../nav.js";
 import { PHOTO_COPY } from "./event-photo-copy.js";
 import { beginPick, draftHasPhoto, finishPick, unstagePhoto } from "./event-photo-draft.js";
 import { compressPhoto } from "./event-photo-image.js";
@@ -160,24 +161,47 @@ export function photoThumb(kind, item) {
 
 /** The photo large over everything. Tap, Close or Escape puts it away. Lives outside #app, so a render keeps it. */
 export function openLightbox(src, alt) {
-  document.querySelector(".photo-lightbox")?.remove();
+  // Reopening replaces in place: the one history entry stays.
+  dropLightbox(false);
   const before = document.activeElement;
-  const close = () => {
-    box.remove();
-    document.removeEventListener("keydown", onKey, true);
-    if (before instanceof HTMLElement) before.focus({ preventScroll: true });
-  };
   const onKey = (event) => {
     if (event.key !== "Escape") return;
     event.stopPropagation();
-    close();
+    closeLightbox();
   };
-  const button = el("button", { class: "photo-lightbox-close", type: "button", "aria-label": PHOTO_COPY.close, text: "×", onclick: close });
-  const box = el("div", { class: "photo-lightbox", role: "dialog", "aria-modal": "true", "aria-label": alt, onclick: close }, [
+  const button = el("button", { class: "photo-lightbox-close", type: "button", "aria-label": PHOTO_COPY.close, text: "×", onclick: closeLightbox });
+  const box = el("div", { class: "photo-lightbox", role: "dialog", "aria-modal": "true", "aria-label": alt, onclick: closeLightbox }, [
     el("img", { src, alt }),
     button,
   ]);
   document.addEventListener("keydown", onKey, true);
   document.body.append(box);
+  open = { box, onKey, before };
   button.focus({ preventScroll: true });
+  syncOverlayHistory();
+}
+
+/** The open photo, or null. */
+let open = null;
+
+/** Takes the photo off the page, drops its key listener and puts focus back. */
+function dropLightbox(restoreFocus) {
+  if (!open) return;
+  const { box, onKey, before } = open;
+  open = null;
+  box.remove();
+  document.removeEventListener("keydown", onKey, true);
+  if (restoreFocus && before instanceof HTMLElement) before.focus({ preventScroll: true });
+}
+
+/** True while the photo is up. */
+export function lightboxIsOpen() {
+  return open !== null;
+}
+
+/** Puts the photo away and pops its history entry. Back (popstate) comes through here too. */
+export function closeLightbox() {
+  if (!open) return;
+  dropLightbox(true);
+  syncOverlayHistory();
 }
