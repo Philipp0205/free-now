@@ -334,8 +334,9 @@ function endPress() {
   pressStart = null;
 }
 
-const SWIPE_REPLY_PX = 56;
+const SWIPE_REPLY_PX = 40;
 const SWIPE_MAX_PX = 72;
+const SWIPE_DRIFT_PX = 40;
 let swipe = null;
 /** When a swipe last started a reply. The click its lift may fire is not a tap. */
 let swipeUsedAt = 0;
@@ -350,12 +351,14 @@ function moveSwipe(event) {
   if (!swipe) return;
   const dx = event.clientX - swipe.x;
   const dy = event.clientY - swipe.y;
-  // A long-press already opened the bar, or the finger went up or down: not a swipe.
-  if (pressUsedAt >= swipe.at || Math.abs(dy) > 24 || (!swipe.on && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx))) {
+  // A long-press already opened the bar, or the finger turned into a clearly vertical drag: not a swipe.
+  const up = Math.abs(dy);
+  const vertical = swipe.on ? up > SWIPE_DRIFT_PX || up > Math.abs(dx) : up > 30 && up > Math.abs(dx) * 2;
+  if (pressUsedAt >= swipe.at || vertical) {
     dropSwipe();
     return;
   }
-  if (!swipe.on && dx > 10 && dx > Math.abs(dy) * 1.5) swipe.on = true;
+  if (!swipe.on && dx > 10 && dx > up) swipe.on = true;
   if (!swipe.on) return;
   swipe.dx = Math.max(0, Math.min(dx, SWIPE_MAX_PX));
   // Only this row repaints: `swiping`, `--swipe` and `swipe-ready` come from its signal.
