@@ -4,6 +4,7 @@ import { state } from "./state.js";
 import { sheetIsOpen } from "./sheets.js";
 import { refresh } from "./session.js";
 import { checkForUpdate, holdUpdateReload } from "./app-update.js";
+import { recheckWhatsNewOnPull } from "./whats-new-ui.js";
 
 let titleBinding = null;
 
@@ -52,6 +53,7 @@ export async function refreshHeld() {
   // A pull also looks for a new build. If one takes over meanwhile, its reload waits for the end of the hold.
   const release = holdUpdateReload();
   const found = checkForUpdate({ force: true });
+  recheckWhatsNewOnPull();
   try {
     await refresh();
   } finally {

@@ -245,8 +245,15 @@ test("a focused field or unsent text holds the reload, and it applies once that 
     await page.waitForTimeout(2500);
     assert.equal(log.loads, 1, "no reload while the field has focus");
 
-    // Leaving the field is the next safe moment.
+    // Leaving the field is not enough: the chat is still open, so the reload keeps waiting.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.waitForTimeout(2500);
+    assert.equal(log.loads, 1, "no reload while a chat is open");
+    assert.equal(await runningBuild(page), "A");
+    await page.locator(".chat-screen").waitFor();
+
+    // Closing the chat is the next safe moment.
+    await page.locator(".chat-screen").getByRole("button", { name: "Back", exact: true }).tap();
     await waitForBuild(page, "B");
     assert.equal(log.loads, 2, "one extra load");
     await page.locator("nav.tabbar").waitFor();
