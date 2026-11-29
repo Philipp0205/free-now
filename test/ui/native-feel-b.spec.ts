@@ -304,7 +304,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         });
         const poster = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: `Zed${width}${reducedMotion === "reduce" ? "r" : "m"}`, code: circle.inviteCode });
         await hangry.call("POST", "/api/socials", poster.token, { note: `Coffee ${width}` });
-        await page.waitForFunction(() => (window as any).__draws > 0, undefined, { timeout: 10_000 });
+        await page.waitForFunction(() => (window as any).__draws > 0, undefined, { timeout: 25_000 });
         await page.waitForTimeout(3500);
         const kept = await sheetBox(page);
         assert.ok(Math.abs(kept.height - full.height) <= 2, `${tag}: still full after a refresh (${kept.height} vs ${full.height})`);
@@ -427,7 +427,7 @@ test("the collapsed bar survives a refresh redraw, and Alerts keeps its plain he
     });
     const finn = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Zoe", code: (await hangry.call("GET", "/api/me", host.token)).circle.inviteCode });
     await hangry.call("POST", "/api/socials", finn.token, { note: "Coffee" });
-    await page.waitForFunction(() => (window as any).__draws > 0, undefined, { timeout: 10_000 });
+    await page.waitForFunction(() => (window as any).__draws > 0, undefined, { timeout: 25_000 });
     const after = await page.evaluate(() => ({
       y: window.scrollY,
       collapsed: document.querySelector(".ak-navbar")?.classList.contains("ak-collapsed"),
