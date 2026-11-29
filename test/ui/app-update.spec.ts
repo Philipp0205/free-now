@@ -26,7 +26,7 @@ async function startBuilds() {
   const upstream = new URL(hangry.baseUrl);
   const appJs = readBuilt("js/app.js");
   const swJs = readBuilt("sw.js");
-  assert.ok(appJs.includes("hangry-v168"), "the built bundle carries the version label");
+  assert.ok(appJs.includes("hangry-v169"), "the built bundle carries the version label");
   let current = "A";
   const counts = { sw: 0 };
   const server = http.createServer((req, res) => {
@@ -34,7 +34,7 @@ async function startBuilds() {
     const headers = { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" };
     if (req.method === "GET" && pathname === "/js/app.js") {
       const label = current;
-      const body = `${appJs.replaceAll("hangry-v168", `hangry-v168-${label.toLowerCase()}`)}\nwindow.__HANGRY_BUILD__=${JSON.stringify(label)};\n`;
+      const body = `${appJs.replaceAll("hangry-v169", `hangry-v169-${label.toLowerCase()}`)}\nwindow.__HANGRY_BUILD__=${JSON.stringify(label)};\n`;
       res.writeHead(200, headers);
       res.end(body);
       return;
@@ -245,8 +245,15 @@ test("a focused field or unsent text holds the reload, and it applies once that 
     await page.waitForTimeout(2500);
     assert.equal(log.loads, 1, "no reload while the field has focus");
 
-    // Leaving the field is the next safe moment.
+    // Leaving the field is not enough: the chat is still open, so the reload keeps waiting.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.waitForTimeout(2500);
+    assert.equal(log.loads, 1, "no reload while a chat is open");
+    assert.equal(await runningBuild(page), "A");
+    await page.locator(".chat-screen").waitFor();
+
+    // Closing the chat is the next safe moment.
+    await page.locator(".chat-screen").getByRole("button", { name: "Back", exact: true }).tap();
     await waitForBuild(page, "B");
     assert.equal(log.loads, 2, "one extra load");
     await page.locator("nav.tabbar").waitFor();

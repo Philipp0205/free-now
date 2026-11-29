@@ -39,6 +39,8 @@ if (circleFocus) rememberCircle(circleFocus);
 if (chatFocus) state.deepLink = { kind: "chat", id: chatFocus };
 else if (planFocus) state.deepLink = { kind: "plan", id: planFocus };
 else if (socialFocus) state.deepLink = { kind: "social", id: socialFocus };
+// A launch from a notification goes where it points. What's new waits for the next normal open or a pull.
+if (state.deepLink) state.whatsNewChecked = true;
 if (state.deepLink || circleFocus || calendarLanding) {
   const url = new URL(location.href);
   url.searchParams.delete("calendar");

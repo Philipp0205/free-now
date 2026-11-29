@@ -1,5 +1,16 @@
 [
   {
+    "id": "2026-11-28-whats-new-refresh",
+    "date": "2026-11-28",
+    "title": "Pull to refresh shows What's new",
+    "bullets": [
+      "Pull down to refresh and What's new opens if there is something new you have not seen yet.",
+      "Once you have seen it, pulling to refresh does not open it again.",
+      "Opening Spontaco from a notification no longer shows What's new on top. It waits for your next normal open or a pull.",
+      "An app update no longer pulls you out of a chat you are reading. It applies once you leave the chat."
+    ]
+  },
+  {
     "id": "2026-11-28-swipe-reply",
     "date": "2026-11-28",
     "title": "Easier swipe to reply in chat",
