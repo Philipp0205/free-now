@@ -101,8 +101,9 @@ for (const [width, height] of SIZES) {
       assert.equal(await a.locator(RAIN).count() + (await b.locator(RAIN).count()), 0, "no replay on a poll");
 
       // A word that only contains taco is just a message.
-      await say(a, "tacotruck outside");
-      await b.locator(".chat-msg", { hasText: "tacotruck outside" }).waitFor({ timeout: SEEN_MS });
+      // Confirm the send, then wait for it on the other chat (it can sit off-screen on a short phone).
+      await sayAndWait(a, "tacotruck outside");
+      await b.locator(".chat-msg", { hasText: "tacotruck outside" }).waitFor({ state: "attached", timeout: SEEN_MS * 2 });
       await b.waitForTimeout(500);
       assert.equal(await a.locator(RAIN).count() + (await b.locator(RAIN).count()), 0, "tacotruck does not rain");
 

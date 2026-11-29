@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-11-28-photo-back",
+    "date": "2026-11-28",
+    "title": "Back closes a photo you opened",
+    "bullets": [
+      "Back (or the swipe back gesture) now closes an open photo and keeps you on the same screen.",
+      "Closing a photo with Close or a tap no longer leaves an extra Back step behind."
+    ]
+  },
+  {
     "id": "2026-11-28-whats-new-refresh",
     "date": "2026-11-28",
     "title": "Pull to refresh shows What's new",

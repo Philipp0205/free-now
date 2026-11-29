@@ -11,6 +11,7 @@ import { loadCalendar, refreshMapAll } from "./events.js";
 import { closeSheet } from "./sheets.js";
 import { sheetLeaving } from "./sheet-out.js";
 import { closeInstallSteps, dismissJoinInstall } from "./push-install.js";
+import { closeLightbox, lightboxIsOpen } from "./plans/event-photo-ui.js";
 
 /** How many history entries the app pushed for open overlays (sheets, panels, non-home tabs). */
 let overlayHistoryDepth = 0;
@@ -25,6 +26,7 @@ const TAB_LAYERS = ["map", "circle", "you"];
 /** Open layers Back can close, one history entry each (see dismissTopOverlay for order). */
 function currentOverlayDepth() {
   let depth = 0;
+  if (lightboxIsOpen()) depth += 1;
   if (state.confirm) depth += 1;
   if (state.cardMenu) depth += 1;
   if (state.installOpen) depth += 1;
@@ -64,6 +66,10 @@ function shellShown() {
 
 /** Closes exactly the topmost layer. Same order as currentOverlayDepth. */
 function dismissTopOverlay() {
+  if (lightboxIsOpen()) {
+    closeLightbox();
+    return;
+  }
   if (state.confirm) {
     state.confirm = null;
     render();
