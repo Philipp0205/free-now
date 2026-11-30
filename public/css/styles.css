@@ -1927,6 +1927,19 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
   padding: 12px 14px;
 }
 .past-screen { min-height: 100dvh; background: var(--bg); }
+/* Home reminder to turn notifications on. Sits in the column, unlike the fixed alert toast (.banner). */
+.push-reminder {
+  margin: 8px 16px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--lift);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--menu-ring);
+}
+.push-reminder .copy strong { display: block; font-size: 15px; font-weight: 650; color: var(--text); }
+.push-reminder .copy span { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); }
+.push-reminder .actions { display: flex; gap: 8px; margin-top: 10px; }
+.push-reminder .actions .btn { flex: 1; min-height: 44px; }
 .past-entry { padding: 8px 20px 28px; }
 .past-entry .text-btn { min-height: 44px; }
 .past-empty { padding: 8px 20px; }

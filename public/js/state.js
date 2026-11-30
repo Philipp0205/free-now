@@ -74,7 +74,6 @@ export const state = {
   installEvent: null,
   installOpen: false,
   pushBusy: false,
-  pushReminder: null,
   pushSnooze: false,
   installSheet: false,
   installSteps: false,
