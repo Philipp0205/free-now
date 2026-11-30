@@ -19,6 +19,7 @@ import { avatar } from "./avatars.js";
 import { closeSheet } from "./sheets.js";
 import { euro, paidList, paySection, paymentBody, paymentEditState, paymentFields } from "./event-pay.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
+import { circleCountsLine } from "./plans/circle-counts.js";
 import { endFromItem, endError, endPayload, eventRange } from "./plans/event-end.js";
 import { endField } from "./plans/event-end-ui.js";
 import { REPEAT_COPY, repeatToken } from "./plans/repeat-copy.js";
@@ -137,6 +138,7 @@ export function eventDetailSheet() {
         over ? null : liveToggle(kind, item),
         detailActions(kind, item, { calendar, compact: detail.from === "compact", over, mine, bills: detail.from === "bills" }),
         el("h3", { class: "members-title", text: "Who's in" }),
+        kind === "plan" ? circleCountsLine(item) : null,
         el("div", { class: "list" }, crowd.people.map((person) => personRow(
           person.id === item.creator.id ? `${person.name} · host` : line(person), person,
         ))),

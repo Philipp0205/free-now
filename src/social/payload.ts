@@ -8,6 +8,8 @@ import {
   getPlanReply,
   getSocialReply,
   isEventMuted,
+  listCirclesForUser,
+  listPlanCircleIds,
   listPlanCircles,
   listPlanJoins,
   listSocialJoins,
@@ -16,6 +18,7 @@ import { visiblePaymentUrls, visibleWeroEmails } from "../lib/payment-url.js";
 import { dayLabel } from "../lib/time.js";
 import { type PushSummary, pushSummaryForPlan, pushSummaryForViewer } from "../push/push-status.js";
 import { buzzAnimationField } from "./buzz-animation.js";
+import { groupJoinedByCircle } from "./circle-counts.js";
 import { photoField } from "./event-photo-access.js";
 import { liveField } from "./live.js";
 import { isOpenPlan } from "./plan-share.js";
@@ -92,6 +95,20 @@ export function socialPayload(db: DatabaseSync, social: SocialRow, viewerId: str
   };
 }
 
+/** Who is In, grouped by the viewer's own circles. Counts only, never ids of people or hidden circles. */
+function joinedByCircle(db: DatabaseSync, plan: PlanRow, joins: ReturnType<typeof listPlanJoins>, viewerId: string | null) {
+  const names = new Map(listPlanCircles(db, plan.id).map((circle) => [circle.id, circle.name]));
+  const linked = listPlanCircleIds(db, plan.id).map((id) => ({ id, name: names.get(id) ?? "" }));
+  if (linked.length < 2) return [];
+  const viewerCircleIds = viewerId ? listCirclesForUser(db, viewerId).map((circle) => circle.id) : [];
+  const memberOf = new Map<string, string[]>();
+  const rows = db
+    .prepare(`SELECT user_id, circle_id FROM memberships WHERE circle_id IN (${linked.map(() => "?").join(",")})`)
+    .all(...linked.map((circle) => circle.id)) as Array<{ user_id: string; circle_id: string }>;
+  for (const row of rows) memberOf.set(row.user_id, [...(memberOf.get(row.user_id) ?? []), row.circle_id]);
+  return groupJoinedByCircle({ linked, viewerCircleIds, hostId: plan.creator_id, joins, memberOf });
+}
+
 export function planPayload(db: DatabaseSync, plan: PlanRow, today: string, viewerId: string | null = null, now: number = Date.now()) {
   const statuses = visibleStatuses(db, viewerId, now);
   const payments = visiblePaymentUrls(db, viewerId);
@@ -124,6 +141,8 @@ export function planPayload(db: DatabaseSync, plan: PlanRow, today: string, view
     creator: { id: plan.creator_id, name: plan.creator_name, color: colorHex(plan.creator_id, plan.creator_color), avatarRev: plan.creator_avatar_rev || null, status: statuses.get(plan.creator_id) ?? null, paymentUrl: payments.get(plan.creator_id) ?? null, weroEmail: weroEmails.get(plan.creator_id) ?? null },
     // Names only. Same event, so other circles' names show, but never their members or codes.
     circles: listPlanCircles(db, plan.id),
+    // Who is In per circle you belong to, plus "others". Empty unless the plan has 2+ circles.
+    joinedByCircle: joinedByCircle(db, plan, joins, viewerId),
     removedBy: removedByName(viewerId ? getPlanReply(db, plan.id, viewerId) : undefined),
     muted: mutedField(db, "plan", plan.id, viewerId),
     ...privateField(db, "plan", plan, viewerId),
