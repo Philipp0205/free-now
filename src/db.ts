@@ -402,6 +402,20 @@ CREATE TABLE IF NOT EXISTS calendar_feeds (
   created_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS calendar_feed_events (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan_id TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  for_date TEXT NOT NULL,
+  at_time TEXT,
+  ends_at INTEGER,
+  ends_on TEXT,
+  sequence INTEGER NOT NULL,
+  last_modified INTEGER NOT NULL,
+  cancelled_at INTEGER,
+  PRIMARY KEY (user_id, plan_id)
+);
+
 CREATE TABLE IF NOT EXISTS agent_tokens (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -540,6 +554,7 @@ export function openDb(dbPath: string): DatabaseSync {
   ensureColumn(db, "plans", "card_color", "card_color INTEGER");
   ensureColumn(db, "plans", "ends_at", "ends_at INTEGER");
   ensureColumn(db, "plans", "ends_on", "ends_on TEXT");
+  ensureColumn(db, "calendar_feed_events", "ends_on", "ends_on TEXT");
   ensureColumn(db, "socials", "photo_rev", "photo_rev INTEGER");
   ensureColumn(db, "plans", "photo_rev", "photo_rev INTEGER");
   ensureColumn(db, "plans", "series_id", "series_id TEXT");

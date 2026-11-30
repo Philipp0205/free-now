@@ -251,15 +251,16 @@ test("the feed lists hosted, in, and maybe plans the person can still see, nothi
     for (const secret of ["Kim", a.inviteCode, b.inviteCode, "/p/"]) assert.equal(text.includes(secret), false, secret);
     assert.ok(text.includes("Hosted by Bea"), "host names are fine");
 
-    // Leaving Climbing drops its plan on the next fetch.
+    // Leaving Climbing cancels its plan on the next fetch (same UID, higher SEQUENCE).
     await api(port, "POST", `/api/circles/leave?circle=${b.id}`, { token: alex.token, body: {}, status: 200 });
     const after = events((await raw(port, feedPath(url))).text);
-    assert.equal(after.has(`${climbing.id}@hangry`), false);
-    assert.equal(after.size, 3);
+    assert.equal(field(after.get(`${climbing.id}@hangry`), "STATUS"), "CANCELLED");
+    assert.equal(field(after.get(`${climbing.id}@hangry`), "SEQUENCE"), "1");
+    assert.equal(after.size, 4);
 
-    // Saying can't after in also drops it.
+    // Saying can't after in cancels it too.
     await reply(port, alex, going.id, a.id, "cant");
-    assert.equal(events((await raw(port, feedPath(url))).text).has(`${going.id}@hangry`), false);
+    assert.equal(field(events((await raw(port, feedPath(url))).text).get(`${going.id}@hangry`), "STATUS"), "CANCELLED");
   });
 });
 
@@ -327,7 +328,8 @@ test("the feed caps at 200 events: upcoming first, then the most recent past", a
 
     db.prepare("DELETE FROM plans WHERE id IN (SELECT id FROM plans ORDER BY for_date DESC LIMIT 30)").run();
     const trimmed = events((await raw(port, feedPath(url))).text);
-    assert.equal(trimmed.size, 190);
+    const liveCount = [...trimmed.values()].filter((e) => field(e, "STATUS") !== "CANCELLED").length;
+    assert.equal(liveCount, 190);
     assert.equal(trimmed.has(`${ids[19]}@hangry`), true, "yesterday fills the room first");
   });
 });
@@ -419,5 +421,124 @@ test("a feed fetch that throws logs a redacted line, never the token", async () 
     check(printed.every((line) => !line.includes(token)), "no log line holds the token");
     check(printed.some((line) => line.includes("/cal/[token]")), "the path is redacted, not dropped");
     assert.equal((await raw(port, path)).status, 200, "back to normal once the fault is gone");
+  });
+});
+
+/** Alex hosts; Bea is coming and Dan maybe. Both have a feed, fetched once so the plan is remembered. */
+async function subscribed(port: number) {
+  const s = await seed(port);
+  const plan = await makePlan(port, s.alex, s.a.id);
+  await reply(port, s.bea, plan.id, s.a.id, "in");
+  await reply(port, s.dan, plan.id, s.a.id, "maybe");
+  const feeds = {
+    alex: feedPath((await turnOnFeed(port, s.alex)).url),
+    bea: feedPath((await turnOnFeed(port, s.bea)).url),
+    dan: feedPath((await turnOnFeed(port, s.dan)).url),
+  };
+  const uid = `${plan.id}@hangry`;
+  const read = async (who: keyof typeof feeds) => events((await raw(port, feeds[who])).text).get(uid);
+  for (const who of ["alex", "bea", "dan"] as const) assert.ok(await read(who), `${who} sees it first`);
+  return { ...s, plan, uid, read };
+}
+
+test("deleting a plan row keeps a cancelled event with the same UID for the host and guests", async () => {
+  const { deletePlan } = await import("../../src/db.js");
+  await withApp(async ({ port, db }) => {
+    const { alex, plan, read } = await subscribed(port);
+    assert.equal(deletePlan(db, plan.id, alex.user.id), 1);
+    for (const who of ["alex", "bea", "dan"] as const) {
+      const event = await read(who);
+      assert.equal(field(event, "STATUS"), "CANCELLED", who);
+      assert.equal(field(event, "SEQUENCE"), "1", who);
+      assert.equal(field(event, "SUMMARY"), "Sushi night");
+      assert.equal(field(event, "DTSTART"), "20260602T190000Z");
+    }
+  });
+});
+
+test("can't, host removal and leaving the only linked circle cancel for that viewer only", async () => {
+  await withApp(async ({ port }) => {
+    const { alex, bea, dan, plan, a, read } = await subscribed(port);
+    await reply(port, dan, plan.id, a.id, "cant");
+    assert.equal(field(await read("dan"), "STATUS"), "CANCELLED");
+    assert.equal(field(await read("bea"), "STATUS"), "CONFIRMED");
+    assert.equal(field(await read("alex"), "STATUS"), "CONFIRMED");
+
+    await api(port, "DELETE", `/api/plans/${plan.id}/people/${bea.user.id}?circle=${a.id}`, { token: alex.token, status: 204 });
+    assert.equal(field(await read("bea"), "STATUS"), "CANCELLED");
+    assert.equal(field(await read("alex"), "STATUS"), "CONFIRMED");
+  });
+});
+
+test("leaving the only linked circle cancels the event for the leaver, not for others", async () => {
+  await withApp(async ({ port }) => {
+    const { bea, a, read } = await subscribed(port);
+    await api(port, "POST", `/api/circles/leave?circle=${a.id}`, { token: bea.token, body: {}, status: 200 });
+    assert.equal(field(await read("bea"), "STATUS"), "CANCELLED");
+    assert.equal(field(await read("dan"), "STATUS"), "TENTATIVE");
+    assert.equal(field(await read("alex"), "STATUS"), "CONFIRMED");
+  });
+});
+
+test("ending a plan keeps the UID as CANCELLED with a higher SEQUENCE", async () => {
+  await withApp(async ({ port, at }) => {
+    const { alex, plan, a, read } = await subscribed(port);
+    at(START + 60_000);
+    await api(port, "DELETE", `/api/plans/${plan.id}?circle=${a.id}`, { token: alex.token, status: 204 });
+    const event = await read("bea");
+    assert.equal(field(event, "STATUS"), "CANCELLED");
+    assert.equal(field(event, "SEQUENCE"), "60");
+  });
+});
+
+test("ending a multi-day plan keeps the UID as CANCELLED with the same date range", async () => {
+  await withApp(async ({ port, at }) => {
+    const { alex, a } = await seed(port);
+    const plan = (
+      await api(port, "POST", `/api/plans?circle=${a.id}`, {
+        token: alex.token,
+        body: { note: "Weekend away", date: "2026-06-05", endsOn: "2026-06-07" },
+        status: 201,
+      })
+    ).plan as { id: string };
+    const { url } = await turnOnFeed(port, alex);
+    const uid = `${plan.id}@hangry`;
+    const read = async () => events((await raw(port, feedPath(url))).text).get(uid);
+
+    const live = await read();
+    assert.equal(field(live, "STATUS"), "CONFIRMED");
+    assert.equal(field(live, "DTSTART"), "20260605");
+    assert.equal(field(live, "DTEND"), "20260608", "all-day DTEND is the exclusive day after Sunday");
+
+    at(START + 60_000);
+    await api(port, "DELETE", `/api/plans/${plan.id}?circle=${a.id}`, { token: alex.token, status: 204 });
+    const ended = await read();
+    assert.equal(field(ended, "STATUS"), "CANCELLED");
+    assert.equal(field(ended, "DTSTART"), "20260605");
+    assert.equal(field(ended, "DTEND"), "20260608");
+    assert.equal(field(ended, "SEQUENCE"), "60");
+  });
+});
+
+test("writing the same tombstone twice is a no-op, and expired tombstones are not emitted", async () => {
+  const { writeTombstone, TOMBSTONE_DAYS } = await import("../../src/calendar/tombstones.js");
+  await withApp(async ({ port, db, at }) => {
+    const { bea, plan, read } = await subscribed(port);
+    assert.equal(writeTombstone(db, bea.user.id, plan.id, START), true);
+    const row = () => db.prepare("SELECT * FROM calendar_feed_events WHERE user_id = ? AND plan_id = ?").get(bea.user.id, plan.id);
+    const first = { ...(row() as object) };
+    assert.equal(writeTombstone(db, bea.user.id, plan.id, START + 5000), false);
+    assert.deepEqual({ ...(row() as object) }, first);
+
+    // Bea is still part of the plan, so the next fetch lists it again with a higher SEQUENCE.
+    assert.equal(field(await read("bea"), "STATUS"), "CONFIRMED");
+    assert.equal(field(await read("bea"), "SEQUENCE"), "2");
+
+    db.prepare("DELETE FROM plans WHERE id = ?").run(plan.id);
+    assert.equal(field(await read("alex"), "STATUS"), "CANCELLED");
+    at(START + (TOMBSTONE_DAYS - 1) * DAY);
+    assert.ok(await read("alex"), "still there inside the keep window");
+    at(START + (TOMBSTONE_DAYS + 5) * DAY);
+    assert.equal(await read("alex"), undefined);
   });
 });

@@ -57,7 +57,7 @@ A plan is included when **both** are true at fetch time:
 - the person is currently a member of at least one circle the plan is shared with, and
 - they host it, **or** their reply is in (coming) or maybe, and the host has not removed them.
 
-Declined, never answered, and removed are left out. If you leave a circle, the host unlinks it, or you change to "can't", the plan drops out on the next fetch.
+Declined, never answered, and removed are left out of the live events. If you leave a circle, the host unlinks it, or you change to "can't", the plan is sent as `CANCELLED` on the next fetch (see Limitations).
 
 Window: plans from 30 days ago and everything ahead. At most 200 events: upcoming plans first (soonest first), then recent past plans (newest first) in the room that is left.
 
@@ -71,7 +71,7 @@ Window: plans from 30 days ago and everything ahead. At most 200 events: upcomin
 | `LOCATION` | The place text only. No coordinates. |
 | `URL` | `<origin>/?plan=<id>`, which opens the plan in the app. |
 | `DTSTART` / `DTEND` | With a time: UTC instants, start plus 2 hours. With no time (TBD): all day, `VALUE=DATE`, ending the next day. |
-| `STATUS` | Host or in: `CONFIRMED`. Maybe: `TENTATIVE`. Ended: `CANCELLED`, same UID, so a subscribed calendar marks it instead of keeping a stale copy. |
+| `STATUS` | Host or in: `CONFIRMED`. Maybe: `TENTATIVE`. Ended: `CANCELLED`, same UID, so a subscribed calendar marks it instead of keeping a stale copy. A plan that was deleted or left your view is `CANCELLED` too, see Limitations. |
 | `SEQUENCE` | `0` until the first change. After that, seconds between creation and the last change (at least 1). It only grows. |
 | `LAST-MODIFIED` | Last change, or creation time. |
 | `DTSTAMP` | Time of the request, UTC. |
@@ -99,7 +99,9 @@ Daylight saving edge cases follow RFC 5545 (section 3.3.5), and the app's own cl
 - **The one-time file is a snapshot.** Edits do not reach a file already in your calendar. After the host changes the day, time, end, place or title, the card menu item reads "Update calendar copy" (same action). The new file has the same UID and a higher `SEQUENCE`, so Apple Calendar and Google Calendar import replace the old event when it is opened. The client remembers what you saved in `localStorage` (`fn_calendar_saved`, plan id to the `SEQUENCE` of the saved file, at most 100 plans), using `calendarRev` from the plan payload (same number as `SEQUENCE`).
 - **Fixed length only without an end time.** A timed plan with no end shows 2 hours and says so in its description. A plan with an end time (`ends_at`) uses it.
 - **Revoking does not wipe copies.** After Reset link or Turn off, calendars keep showing what they last fetched until the subscription is removed there. The old link just returns 404.
-- **Removed plans just disappear.** A plan you lose access to is dropped, not sent as `CANCELLED`. Some clients only notice on their next full refresh.
+- **Removed plans are sent as `CANCELLED`.** The feed remembers each plan it showed a person (`calendar_feed_events`: plan id, title, day, time, `SEQUENCE`). When a plan stops being listed for that person (the host deleted it, they said "can't", the host removed them, they left the circle, or the circle was unlinked), the next fetch sends the same UID as `STATUS:CANCELLED` with `SEQUENCE` one higher. Other people who still have the plan are not affected. If the person comes back to the plan, it is sent as live again with a higher `SEQUENCE`. A cancelled event is kept for 90 days (`TOMBSTONE_DAYS`), then dropped. Writing the cancel is idempotent, and if it fails the error is logged and the feed still works. A plan the feed never showed (created and deleted between two fetches) has nothing to cancel. Plans that only age out of the 30-day window are dropped quietly. This is the feed only: the one-time file cannot cancel a deleted plan (it returns 404).
+- **Google Calendar may still show a cancelled plan for a day.** Google polls the feed about every 12 to 24 hours and ignores `REFRESH-INTERVAL`, so a cancel can take that long to appear. Apple Calendar picks it up sooner.
+- **Leftovers have to be removed by hand.** Plans that were already deleted before this change are gone from the database, so there is no UID left to cancel. Events added through the one-time "Add to calendar" file are not tied to the feed. Delete both kinds in Google Calendar yourself. Spontaco has no Google Calendar write access (OAuth is free/busy only) and cannot push a delete.
 - **Anyone with the link can read the feed.** Treat it like a password. Reset it if it leaks.
 - **The token is in the URL path.** Calendar servers cannot send a header, so the secret is part of `/cal/<token>.ics`. That means the hosting platform's HTTP access logs (for example Railway's request logs) and the calendar provider that fetches the feed both see it. Spontaco itself never logs the feed URL: an error while serving `/cal/` is logged as "feed error" with the token replaced by `[token]`. If the link may have leaked, use Reset link (or Turn off). The old token stops working at once.
 - **Plans older than the 90-day history are deleted from Spontaco,** and they are already outside the 30-day window anyway.

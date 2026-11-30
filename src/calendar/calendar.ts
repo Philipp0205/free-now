@@ -15,6 +15,7 @@ import {
 import { buildCalendar, type IcsEvent, type IcsStatus, type IcsWhen } from "./ics.js";
 import { addDays, clockLabel, isoDate, zonedDateTime } from "../lib/time.js";
 import { HttpError, parseId } from "../app.js";
+import { recordListed, syncTombstones, type FeedEventRow } from "./tombstones.js";
 import { isOpenPlan } from "../social/plan-share.js";
 import { canSeeEvent, visibleEvents } from "../social/visibility.js";
 
@@ -160,7 +161,38 @@ export function feedCalendar(ctx: CalendarContext, viewer: UserRow): string {
   const today = isoDate(ctx.now, ctx.tz);
   const plans = visibleEvents(ctx.db, "plan", listFeedPlans(ctx.db, viewer.id, addDays(today, -FEED_PAST_DAYS), today, FEED_MAX_EVENTS), viewer.id);
   const events = plans.map((plan) => planEvent(ctx, plan, viewer.id, liveReply(ctx.db, plan.id, viewer.id)));
-  return buildCalendar({ name: FEED_NAME, tz: ctx.tz, refreshHours: FEED_REFRESH_HOURS, events });
+  return buildCalendar({ name: FEED_NAME, tz: ctx.tz, refreshHours: FEED_REFRESH_HOURS, events: withTombstones(ctx, viewer.id, plans, events, today) });
+}
+
+/** Adds cancelled events for plans the feed showed before and no longer lists. A failure is logged, never thrown. */
+function withTombstones(ctx: CalendarContext, userId: string, plans: PlanRow[], events: IcsEvent[], today: string): IcsEvent[] {
+  try {
+    const seqs = recordListed(ctx.db, userId, plans);
+    const live = events.map((event, i) => ({ ...event, sequence: seqs.get(plans[i].id) ?? event.sequence }));
+    const listed = new Set(plans.map((plan) => plan.id));
+    const opts = { now: ctx.now, fromDate: addDays(today, -FEED_PAST_DAYS), capped: plans.length >= FEED_MAX_EVENTS };
+    const gone = syncTombstones(ctx.db, userId, listed, opts).filter((row) => !listed.has(row.plan_id));
+    return [...live, ...gone.map((row) => tombstoneEvent(ctx, row))];
+  } catch (err) {
+    console.error("calendar tombstones failed", err instanceof Error ? err.message : "error");
+    return events;
+  }
+}
+
+/** A cancelled VEVENT with the plan's UID, for a plan that is gone from this person's view. */
+function tombstoneEvent(ctx: CalendarContext, row: FeedEventRow): IcsEvent {
+  return {
+    uid: planUid(row.plan_id, ctx.uidHost),
+    dtstamp: ctx.now,
+    sequence: row.sequence,
+    lastModified: row.cancelled_at ?? row.last_modified,
+    summary: row.summary,
+    description: "",
+    location: "",
+    url: "",
+    status: "CANCELLED",
+    when: planWhen({ for_date: row.for_date, at_time: row.at_time, ends_at: row.ends_at, ends_on: row.ends_on }, ctx.tz),
+  };
 }
 
 /** A file name from the plan title: letters, digits, and dashes. */
