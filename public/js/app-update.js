@@ -3,7 +3,8 @@
  * takes over by itself, but the page keeps running the old JS until it reloads. This module asks the browser to look
  * for a new worker (a pull to refresh, or coming back to the app at most once a minute) and reloads into it once
  * that is safe: not while a field has focus, not while the composer or a sheet holds text that was not sent, and
- * not while a chat is open (the reload would drop the person back on the main page).
+ * not while a chat is open (the reload would drop the person back on the main page), and not while the What's New
+ * sheet is open (it is marked seen when it opens, so a reload would wipe it for good).
  * Nothing here touches the DOM or the app state at import, so the unit tests can load it in node.
  */
 
@@ -30,7 +31,7 @@ export function hasUnsentInput({ drafts = [], queued = false } = {}) {
   return Boolean(queued) || drafts.some((value) => String(value ?? "").trim() !== "");
 }
 
-/** A reload is safe when nobody is typing, nothing unsent would be lost and no chat is open (a reload would close it). */
+/** A reload is safe when nobody is typing, nothing unsent would be lost and no chat or What's New sheet is open (a reload would close it). */
 export function canReloadNow({ typing = false, unsent = false, chatOpen = false } = {}) {
   return !typing && !unsent && !chatOpen;
 }
@@ -56,12 +57,12 @@ export function createReloadOnce() {
   };
 }
 
-/** What the page holds right now: is a field focused, is a chat open, and is there text that would be lost on a reload. */
+/** What the page holds right now: is a field focused, is a chat or the What's New sheet open (chatOpen), and is there text that would be lost on a reload. */
 export function readGuard(state, doc = document) {
   const sheetFields = [...doc.querySelectorAll(".sheet input, .sheet textarea")].filter((field) => isTypingTarget(field) && !field.readOnly);
   return {
     typing: isTypingTarget(doc.activeElement),
-    chatOpen: Boolean(state.chat),
+    chatOpen: Boolean(state.chat) || state.sheet === "whats-new",
     unsent: hasUnsentInput({
       drafts: [state.chatDraft, doc.getElementById("chat-input")?.value, ...sheetFields.map((field) => field.value)],
       queued: Boolean(state.chatQueue),

@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-11-30-whats-new-stays",
+    "date": "2026-11-30",
+    "title": "What's new now stays open after an update",
+    "bullets": [
+      "After an update, What's new no longer disappears a moment after it opens.",
+      "The app finishes updating after you tap Got it.",
+      "It shows each new entry once."
+    ]
+  },
+  {
     "id": "2026-11-30-gcal-delete",
     "date": "2026-11-30",
     "title": "Deleted plans get cancelled in your calendar feed",

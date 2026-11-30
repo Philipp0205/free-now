@@ -68,6 +68,12 @@ test("readGuard reports an open chat", () => {
   assert.equal(readGuard({ chatDraft: "" }, fakeDoc()).chatOpen, false);
 });
 
+test("readGuard holds the reload while the What's New sheet is open, not for other sheets", () => {
+  assert.equal(readGuard({ chatDraft: "", sheet: "whats-new" }, fakeDoc()).chatOpen, true);
+  assert.equal(readGuard({ chatDraft: "", sheet: "settings" }, fakeDoc()).chatOpen, false);
+  assert.equal(readGuard({ chatDraft: "", sheet: null }, fakeDoc()).chatOpen, false);
+});
+
 test("the visibility check is throttled: a second one inside the window is skipped, a later one is not", () => {
   assert.equal(UPDATE_CHECK_MS, 60_000);
   assert.equal(shouldCheckNow(null, 1_000), true);
