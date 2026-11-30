@@ -13,7 +13,7 @@ import {
   listSocialJoins,
 } from "../db.js";
 import { visiblePaymentUrls, visibleWeroEmails } from "../lib/payment-url.js";
-import { dayLabel } from "../lib/time.js";
+import { dayLabel, shortRange } from "../lib/time.js";
 import { type PushSummary, pushSummaryForPlan, pushSummaryForViewer } from "../push/push-status.js";
 import { buzzAnimationField } from "./buzz-animation.js";
 import { photoField } from "./event-photo-access.js";
@@ -105,9 +105,11 @@ export function planPayload(db: DatabaseSync, plan: PlanRow, today: string, view
     cardColor: plan.card_color ?? null,
     place: plan.place ?? "",
     forDate: plan.for_date,
-    whenLabel: dayLabel(plan.for_date, today),
+    whenLabel: plan.ends_on ? shortRange(plan.for_date, plan.ends_on, today) : dayLabel(plan.for_date, today),
     time: plan.at_time,
     endsAt: plan.ends_at ?? null,
+    // Inclusive last day of a multi-day plan, so the client never guesses from ends_at around midnight. Null for one day.
+    endsOn: plan.ends_on ?? null,
     // Only the rule, never the series id. The payload already goes only to people who can see the plan.
     recurrence: plan.recurrence ?? null,
     createdAt: plan.created_at,

@@ -351,9 +351,10 @@ function startPayload() {
   return { later: true };
 }
 
-/** The optional end time input of the create sheets. */
-export function endBlock() {
-  return endField(state.endDraft);
+/** The optional end time and end date inputs of the create sheets. A social starts today, a plan on its picked day. */
+export function endBlock(planning = false) {
+  const startDay = planning ? chosenPlanDay() : planDayRange(Date.now(), appTz()).today;
+  return endField(state.endDraft, "free-end", startDay);
 }
 
 /** The "Repeats" select for the plan composer. */

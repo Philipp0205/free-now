@@ -138,7 +138,7 @@ function foldedOptions(planning) {
   return moreOptions([
     planning ? descriptionField(state.planDraft, "sheet-description") : null,
     photoField(state.photoDraft, mine, planning ? "plan" : "social"),
-    endBlock(),
+    endBlock(planning),
     planning ? repeatBlock() : null,
     inviteField(state.inviteDraft, values.people),
   ], foldedSummary(values));

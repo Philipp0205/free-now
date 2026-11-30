@@ -18,7 +18,7 @@ import {
 } from "../db.js";
 import { audiencePlace, eventTitle, notifyUsers, planRemindTitle, planReplyBody, replyPushBody, type Notice } from "../push/notify.js";
 import { addDays, clockLabel, isCalendarDate, isoDate, noticeDay, zonedDateTime } from "../lib/time.js";
-import { resolvePlanEnd, type EndSpec } from "../lib/end-time.js";
+import { resolvePlanSpan, type EndSpec } from "../lib/end-time.js";
 import { anchorDayOf, type Recurrence } from "../lib/recurrence.js";
 import { recordEventLine, replyLogText } from "../chat/chat.js";
 import { HttpError, parseId, planPayload, requireCircle, type AppDeps } from "../app.js";
@@ -62,6 +62,7 @@ export async function publishPlan(
   end: EndSpec | undefined = undefined,
   invitees: unknown = undefined,
   recurrence: Recurrence | null = null,
+  endsOn: string | null = null,
 ) {
   const circle = requireCircle(deps, user.id, requested);
   // Read first, so a bad list is a 400 before anything is saved.
@@ -71,7 +72,7 @@ export async function publishPlan(
   // No date is the original request shape, which always meant tomorrow.
   const forDate = date == null ? addDays(today, 1) : readPlanDate(date, today);
   assertPlanClock(forDate, time, now, deps.config.tz);
-  const endsAt = end ? resolvePlanEnd(end, forDate, time, now, deps.config.tz) : null;
+  const span = resolvePlanSpan(end, endsOn, forDate, time, now, deps.config.tz);
   if (countVisibleUpcoming(deps, circle.id, user.id, today, now) >= 30) {
     throw new HttpError(409, "too many plans");
   }
@@ -89,7 +90,8 @@ export async function publishPlan(
     atTime: time,
     description,
     cardColor,
-    endsAt,
+    endsAt: span.endsAt,
+    endsOn: span.endsOn,
     seriesId: recurrence ? crypto.randomUUID() : null,
     recurrence,
     seriesDay: recurrence ? anchorDayOf(forDate) : null,
@@ -186,7 +188,7 @@ export async function replyPlan(deps: AppDeps, user: UserRow, rawId: string, bod
   if (reply === "coming") {
     const previous = getPlanReply(deps.db, plan.id, user.id);
     let arriveAt: number | null = previous?.reply === "coming" ? (previous.arrive_at ?? null) : null;
-    if (body.arriveAt) arriveAt = readPlanArrive(body.arriveAt, plan.for_date, now, deps.config.tz);
+    if (body.arriveAt) arriveAt = readPlanArrive(body.arriveAt, plan, now, deps.config.tz);
     const became = previous?.reply !== "coming";
     const arriveChanged = (previous?.arrive_at ?? null) !== arriveAt && arriveAt != null;
     setPlanReply(deps.db, plan.id, user.id, now, "coming", arriveAt);
@@ -368,8 +370,8 @@ function assertPlanOpen(plan: PlanRow, today: string, now: number): void {
   if (!isOpenPlan(plan, today, now)) throw new HttpError(410, "That plan has ended.");
 }
 
-function readPlanArrive(value: unknown, day: string, now: number, tz: string): number {
-  const start = zonedDateTime(day, "06:00", tz);
-  const end = zonedDateTime(day, "23:59", tz);
+function readPlanArrive(value: unknown, plan: PlanRow, now: number, tz: string): number {
+  const start = zonedDateTime(plan.for_date, "06:00", tz);
+  const end = zonedDateTime(plan.ends_on ?? plan.for_date, "23:59", tz);
   return readArriveAt(value, now, tz, start, end);
 }

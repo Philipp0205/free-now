@@ -643,9 +643,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v172 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v173 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v172");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v173");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
@@ -665,8 +665,22 @@ test("the build label is hangry-v172 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the notifications reminder entry is the newest, in plain words, and the recent fixes entry follows it", () => {
+test("the multi-day entry is the newest, in plain words, and the notifications reminder entry follows it", () => {
   const top = RAW[0];
+  assert.equal(top.id, "2026-11-30-multi-day");
+  assert.equal(top.date, "2026-11-30");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /end date/);
+  assert.match(top.bullets.join(" "), /date range/);
+  assert.match(top.bullets.join(" "), /one-day event/);
+  assert.equal(RAW[1].id, "2026-11-30-notif-reminder", "the notifications reminder entry follows it");
+});
+
+test("the notifications reminder entry is kept, in plain words, and the recent fixes entry follows it", () => {
+  const top = RAW[1];
   assert.equal(top.id, "2026-11-30-notif-reminder");
   assert.equal(top.date, "2026-11-30");
   assert.ok(top.title.length <= 60);
@@ -676,11 +690,11 @@ test("the notifications reminder entry is the newest, in plain words, and the re
   assert.match(top.bullets.join(" "), /banner on Now/);
   assert.match(top.bullets.join(" "), /about once a week/);
   assert.match(top.bullets.join(" "), /blocked notifications/);
-  assert.equal(RAW[1].id, "2026-11-30-recent-fixes", "the recent fixes entry follows it");
+  assert.equal(RAW[2].id, "2026-11-30-recent-fixes", "the recent fixes entry follows it");
 });
 
 test("the recent fixes entry is kept, in plain words, and the photo back entry follows it", () => {
-  const top = RAW[1];
+  const top = RAW[2];
   assert.equal(top.id, "2026-11-30-recent-fixes");
   assert.equal(top.date, "2026-11-30");
   assert.ok(top.title.length <= 60);
@@ -688,11 +702,11 @@ test("the recent fixes entry is kept, in plain words, and the photo back entry f
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /Tapping a notification/);
-  assert.equal(RAW[2].id, "2026-11-28-photo-back", "the photo back entry follows it");
+  assert.equal(RAW[3].id, "2026-11-28-photo-back", "the photo back entry follows it");
 });
 
 test("the photo back entry is kept, in plain words, and the pull to refresh entry follows it", () => {
-  const top = RAW[2];
+  const top = RAW[3];
   assert.equal(top.id, "2026-11-28-photo-back");
   assert.equal(top.date, "2026-11-28");
   assert.ok(top.title.length <= 60);
@@ -700,11 +714,11 @@ test("the photo back entry is kept, in plain words, and the pull to refresh entr
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /now closes an open photo/);
-  assert.equal(RAW[3].id, "2026-11-28-whats-new-refresh", "the pull to refresh entry follows it");
+  assert.equal(RAW[4].id, "2026-11-28-whats-new-refresh", "the pull to refresh entry follows it");
 });
 
 test("the pull to refresh entry is kept, in plain words, and the swipe reply entry follows it", () => {
-  const top = RAW[3];
+  const top = RAW[4];
   assert.equal(top.id, "2026-11-28-whats-new-refresh");
   assert.equal(top.date, "2026-11-28");
   assert.ok(top.title.length <= 60);
@@ -712,11 +726,11 @@ test("the pull to refresh entry is kept, in plain words, and the swipe reply ent
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /Pull down to refresh/);
-  assert.equal(RAW[4].id, "2026-11-28-swipe-reply", "the swipe reply entry follows it");
+  assert.equal(RAW[5].id, "2026-11-28-swipe-reply", "the swipe reply entry follows it");
 });
 
 test("the swipe reply entry is kept, in plain words, and the joining filter reset entry follows it", () => {
-  const top = RAW[4];
+  const top = RAW[5];
   assert.equal(top.id, "2026-11-28-swipe-reply");
   assert.equal(top.date, "2026-11-28");
   assert.ok(top.title.length <= 60);
@@ -724,11 +738,11 @@ test("the swipe reply entry is kept, in plain words, and the joining filter rese
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /shorter swipe right/);
-  assert.equal(RAW[5].id, "2026-11-28-joining-filter-reset", "the joining filter reset entry follows it");
+  assert.equal(RAW[6].id, "2026-11-28-joining-filter-reset", "the joining filter reset entry follows it");
 });
 
 test("the joining filter reset entry is kept, in plain words, and the calendar copy entry follows it", () => {
-  const top = RAW[5];
+  const top = RAW[6];
   assert.equal(top.id, "2026-11-28-joining-filter-reset");
   assert.equal(top.date, "2026-11-28");
   assert.ok(top.title.length <= 60);
@@ -736,52 +750,52 @@ test("the joining filter reset entry is kept, in plain words, and the calendar c
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /starts off every time/);
-  assert.equal(RAW[6].id, "2026-11-27-calendar-copy-update", "the calendar copy entry follows it");
+  assert.equal(RAW[7].id, "2026-11-27-calendar-copy-update", "the calendar copy entry follows it");
 });
 
 test("the calendar copy entry is kept, in plain words, and the map card menu entry follows it", () => {
-  const top = RAW[6];
+  const top = RAW[7];
   assert.equal(top.id, "2026-11-27-calendar-copy-update");
   assert.equal(top.date, "2026-11-27");
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   assert.match(top.bullets.join(" "), /Update calendar copy/);
-  assert.equal(RAW[7].id, "2026-11-27-map-card-menu", "the map card menu entry follows it");
+  assert.equal(RAW[8].id, "2026-11-27-map-card-menu", "the map card menu entry follows it");
 });
 
 test("the map card menu entry is kept, in plain words", () => {
-  const top = RAW[7];
+  const top = RAW[8];
   assert.equal(top.id, "2026-11-27-map-card-menu");
   assert.equal(top.date, "2026-11-27");
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
-  assert.equal(RAW[8].id, "2026-11-26-cant-make-it-button", "the Can't make it entry follows it");
+  assert.equal(RAW[9].id, "2026-11-26-cant-make-it-button", "the Can't make it entry follows it");
 });
 
 test("the Can't make it button entry is kept, in plain words, and the joining only entry follows it", () => {
-  const top = RAW[8];
+  const top = RAW[9];
   assert.equal(top.id, "2026-11-26-cant-make-it-button");
   assert.equal(top.date, "2026-11-26");
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
-  assert.equal(RAW[9].id, "2026-11-26-joining-only", "the joining only entry follows it");
+  assert.equal(RAW[10].id, "2026-11-26-joining-only", "the joining only entry follows it");
 });
 
 test("the joining only entry is kept, in plain words without an em dash, and the time picker entry follows it", () => {
-  const top = RAW[9];
+  const top = RAW[10];
   assert.equal(top.id, "2026-11-26-joining-only");
   assert.equal(top.date, "2026-11-26");
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   assert.match(top.bullets.join(" "), /Joining only/);
   assert.match(top.bullets.join(" "), /remembers that filter/);
-  assert.equal(RAW[10].id, "2026-11-26-time-picker", "the time picker entry follows it");
+  assert.equal(RAW[11].id, "2026-11-26-time-picker", "the time picker entry follows it");
 });
 
 test("the time picker entry is kept, in plain words without an em dash, and the photo details entry follows it", () => {
-  const top = RAW[10];
+  const top = RAW[11];
   assert.equal(top.id, "2026-11-26-time-picker");
   assert.equal(top.date, "2026-11-26");
   assert.ok(top.title.length <= 60);
@@ -790,7 +804,7 @@ test("the time picker entry is kept, in plain words without an em dash, and the 
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /time picker/);
   assert.match(top.bullets.join(" "), /length buttons are gone/);
-  assert.equal(RAW[11].id, "2026-11-25-event-photo-fix", "the photo details entry follows it");
+  assert.equal(RAW[12].id, "2026-11-25-event-photo-fix", "the photo details entry follows it");
 });
 
 
@@ -1548,26 +1562,26 @@ test("/api/me carries whatsNewSeen and POST /api/me/whats-new stores it", async 
 
     const saved = await api(port, "POST", "/api/me/whats-new", {
       token: alex.token,
-      body: { id: RAW[0].id },
+      body: { id: RAW[1].id },
       status: 200,
     });
-    assert.deepEqual(saved, { whatsNewSeen: RAW[0].id });
+    assert.deepEqual(saved, { whatsNewSeen: RAW[1].id });
     const after = await api(port, "GET", "/api/me", { token: alex.token });
-    assert.equal(after.user.whatsNewSeen, RAW[0].id);
+    assert.equal(after.user.whatsNewSeen, RAW[1].id);
     const row = db.prepare("SELECT whats_new_seen AS seen FROM users WHERE id = ?").get(alex.user.id) as { seen: string };
-    assert.equal(row.seen, RAW[0].id);
+    assert.equal(row.seen, RAW[1].id);
 
     // A second device of the same person signs in and already has it.
     const recovered = await api(port, "POST", "/api/auth/recover", { body: { token: alex.recoveryCode }, status: 200 });
     const other = await api(port, "GET", "/api/me", { token: recovered.token });
-    assert.equal(other.user.whatsNewSeen, RAW[0].id);
+    assert.equal(other.user.whatsNewSeen, RAW[1].id);
 
     for (const id of ["", "Has Caps", "a".repeat(65), "semi;colon", 42, null]) {
       const bad = await api(port, "POST", "/api/me/whats-new", { token: alex.token, body: { id }, status: 400 });
       assert.equal(bad.error, "id is required");
     }
     await api(port, "POST", "/api/me/whats-new", { body: { id: "x" }, status: 401 });
-    assert.equal((await api(port, "GET", "/api/me", { token: alex.token })).user.whatsNewSeen, RAW[0].id);
+    assert.equal((await api(port, "GET", "/api/me", { token: alex.token })).user.whatsNewSeen, RAW[1].id);
   });
 });
 
