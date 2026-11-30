@@ -21,6 +21,7 @@ import { repeatMarker } from "./plans/repeat-ui.js";
 import { eventPhoto, photoThumb } from "./plans/event-photo-ui.js";
 import { PRIVATE_COPY } from "./plans/private-event-copy.js";
 import { muteRow } from "./plans/mute-event.js";
+import { circleCountsLine } from "./plans/circle-counts.js";
 
 /** Card menu opened by the latest ⋯ tap; the render that draws it pops it in once. */
 let menuJustOpened = null;
@@ -148,6 +149,7 @@ export function planCard(plan) {
         el("h3", { text: plan.note }),
         el("p", { text: `${plan.whenLabel}${planTime(plan) ? ` · ${planTime(plan)}` : ""} · ${plan.creator.name}` }),
         planCirclesLine(plan),
+        circleCountsLine(plan),
         repeatMarker(plan),
         privateMarker(plan),
         planDescription(plan),
