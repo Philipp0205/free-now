@@ -57,6 +57,7 @@ const circleBody = { circleId: { type: "string", format: "uuid", description: "A
 const endBody = {
   endsAt: { type: ["string", "integer", "null"], description: "End as HH:MM (24 hour, in the app time zone) or epoch ms. Null clears it." },
   durationMin: { type: "integer", minimum: 1, maximum: 1440, description: "End this many minutes after the start. Not with endsAt." },
+  endsOn: { type: ["string", "null"], format: "date", description: "Last day (YYYY-MM-DD) of an event that runs several days, at most 30 days after the start. A clock endsAt lands on this day. Null or the start day means one day." },
 };
 
 const statusBody = {
@@ -383,7 +384,8 @@ export const openapi = {
           ...eventFields,
           forDate: { type: "string", format: "date" },
           time: nullable({ type: "string" }),
-          endsAt: nullable({ type: "integer", description: "The host's end, epoch ms, on the plan's day. Null when none was set." }),
+          endsAt: nullable({ type: "integer", description: "The host's end, epoch ms. Null when none was set." }),
+          endsOn: nullable({ type: "string", format: "date", description: "Last day of a multi-day plan. Null for a one-day plan." }),
           whenLabel: { type: "string" },
           cardColor: nullable({ type: "integer", minimum: 0, maximum: 13 }),
           recurrence: nullable({ type: "string", enum: ["weekly", "biweekly", "monthly"] }),

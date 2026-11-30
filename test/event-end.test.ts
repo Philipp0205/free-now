@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { compactWhen } from "../public/js/compact-home.js";
-import { eventIsNow, socialPinState } from "../public/js/map-pin.js";
-import { emptyEnd, endError, endFromItem, endPayload, eventRange } from "../public/js/plans/event-end.js";
+import { eventIsNow, pinLabel, socialPinState } from "../public/js/map-pin.js";
+import { emptyEnd, endError, endFromItem, endMaxDay, endPayload, eventDays, eventRange, fitEndDay } from "../public/js/plans/event-end.js";
 import { END_COPY } from "../public/js/plans/event-end-copy.js";
 import { zonedInstant } from "../public/js/when.js";
 
@@ -40,7 +40,7 @@ test("a touched draft sends the end clock, or null when it is empty", () => {
 test("an event's end opens the edit sheet as a clock in the app zone", () => {
   assert.deepEqual(
     endFromItem({ endsAt: at("2026-11-14T21:00:00Z") }, BERLIN),
-    { until: "22:00", touched: false, error: "" },
+    { until: "22:00", day: "", touched: false, dayTouched: false, error: "" },
   );
   assert.deepEqual(endFromItem({ endsAt: null }, BERLIN), emptyEnd());
   assert.deepEqual(endFromItem(null, BERLIN), emptyEnd());
@@ -59,7 +59,7 @@ test("endError: a plan needs a start, the end must be a clock after the start", 
 });
 
 test("the copy has no em dash", () => {
-  for (const text of [END_COPY.needsStart, END_COPY.pickEnd, END_COPY.afterStart, END_COPY.endLabel]) {
+  for (const text of [END_COPY.needsStart, END_COPY.needsEndTime, END_COPY.pickEnd, END_COPY.afterStart, END_COPY.endLabel, END_COPY.dateLabel]) {
     assert.ok(!text.includes("\u2014"), text);
   }
 });
@@ -112,4 +112,69 @@ test("compact rows show the range in place of the clock, and keep the old text w
   const later = { startsAt: at("2026-11-20T17:00:00Z"), expiresAt: at("2026-11-20T20:00:00Z"), endsAt: at("2026-11-20T20:00:00Z"), createdAt: day };
   assert.equal(compactWhen("social", later, day, BERLIN), "Today 18:00 - 21:00");
   assert.equal(compactWhen("social", { ...later, endsAt: null }, day, BERLIN), "Today 18:00");
+});
+
+// Fri 4 Dec to Sun 6 Dec 2026. The clock below is Saturday 5 Dec, 12:00 in Berlin.
+const SAT = Date.parse("2026-12-05T11:00:00Z");
+const weekend = { forDate: "2026-12-04", endsOn: "2026-12-06", whenLabel: "Fri 4 - Sun 6 Dec", time: "", endsAt: null };
+
+test("a multi-day plan is on every day of its range and nowhere else", () => {
+  assert.deepEqual(eventDays("2026-12-04", "2026-12-06"), ["2026-12-04", "2026-12-05", "2026-12-06"]);
+  assert.deepEqual(eventDays("2026-12-04", ""), ["2026-12-04"]);
+  assert.deepEqual(eventDays("2026-12-04", "2026-12-04"), ["2026-12-04"]);
+  assert.equal(eventDays("2026-12-01", "2027-03-01").length, 31, "capped at the 30 day limit");
+});
+
+test("an all-day multi-day plan is now on each of its days, a one-day plan with no end never", () => {
+  assert.equal(eventIsNow("plan", weekend, Date.parse("2026-12-04T08:00:00Z"), BERLIN), true, "first day");
+  assert.equal(eventIsNow("plan", weekend, SAT, BERLIN), true, "the middle day");
+  assert.equal(eventIsNow("plan", weekend, Date.parse("2026-12-06T22:00:00Z"), BERLIN), true, "last day, before midnight");
+  assert.equal(eventIsNow("plan", weekend, Date.parse("2026-12-06T23:00:00Z"), BERLIN), false, "Monday in Berlin");
+  assert.equal(eventIsNow("plan", weekend, Date.parse("2026-12-03T12:00:00Z"), BERLIN), false, "before it starts");
+  assert.equal(eventIsNow("plan", { forDate: "2026-12-05", time: "", endsAt: null, endsOn: null }, SAT, BERLIN), false);
+  const timed = { forDate: "2026-12-04", endsOn: "2026-12-06", time: "19:00", endsAt: at("2026-12-06T15:00:00Z") };
+  assert.equal(eventIsNow("plan", timed, SAT, BERLIN), true, "a timed Fri 19:00 to Sun 16:00 is on in the middle");
+  assert.equal(eventIsNow("plan", timed, at("2026-12-06T15:00:00Z"), BERLIN), false, "over at the end instant");
+});
+
+test("a pin for a multi-day plan that already started says Today, not nothing", () => {
+  assert.equal(pinLabel("plan", weekend, SAT, BERLIN), "Today");
+  assert.equal(pinLabel("plan", { ...weekend, endsOn: "" }, SAT, BERLIN), "", "a one-day plan from yesterday has no label");
+  assert.equal(pinLabel("plan", weekend, Date.parse("2026-12-07T12:00:00Z"), BERLIN), "", "once over, no label");
+});
+
+test("compact rows lead with the range for a multi-day plan, and keep the old text for one day", () => {
+  assert.equal(compactWhen("plan", weekend, SAT, BERLIN), "Fri 4 - Sun 6 Dec");
+  const timed = { ...weekend, time: "19:00", endsAt: at("2026-12-06T15:00:00Z") };
+  assert.equal(compactWhen("plan", timed, SAT, BERLIN), "Fri 4 - Sun 6 Dec 19:00 - 16:00");
+});
+
+test("a social that ends on a later day names that day in its range", () => {
+  const social = { startsAt: at("2026-12-04T17:00:00Z"), endsAt: at("2026-12-06T15:00:00Z"), expiresAt: at("2026-12-06T15:00:00Z"), createdAt: NOW };
+  assert.equal(eventRange("social", social, at("2026-12-04T10:00:00Z"), BERLIN), "18:00 - Sun 6 Dec 16:00");
+  assert.equal(endFromItem(social, BERLIN).day, "2026-12-06");
+  const plan = { forDate: "2026-12-06", time: "19:00", endsAt: at("2026-12-06T21:00:00Z"), endsOn: null, createdAt: at("2026-12-01T10:00:00Z") };
+  assert.equal(endFromItem(plan, BERLIN).day, "", "a plan made days earlier is not a multi-day plan");
+  assert.equal(endFromItem({ ...plan, endsOn: "2026-12-07" }, BERLIN).day, "2026-12-07");
+});
+
+test("end date draft: sent only when touched, cleared with null, moved when the start passes it", () => {
+  assert.deepEqual(endPayload({ ...emptyEnd(), until: "16:00", day: "2026-12-06", touched: true, dayTouched: true }), { endsAt: "16:00", endsOn: "2026-12-06" });
+  assert.deepEqual(endPayload({ ...emptyEnd(), day: "2026-12-06", dayTouched: true }), { endsAt: null, endsOn: "2026-12-06" }, "all day, date only");
+  assert.deepEqual(endPayload({ ...emptyEnd(), dayTouched: true }), { endsAt: null, endsOn: null }, "clearing the date");
+  assert.deepEqual(endPayload(endFromItem(weekend, BERLIN)), {}, "an untouched edit sends nothing");
+  const draft = { ...emptyEnd(), day: "2026-12-06", dayTouched: true };
+  assert.equal(fitEndDay(draft, "2026-12-05"), false, "still after the start");
+  assert.equal(fitEndDay(draft, "2026-12-07"), true, "the start moved past it");
+  assert.equal(draft.day, "");
+  assert.equal(endMaxDay("2026-12-04"), "2027-01-03");
+});
+
+test("endError: an end date on a later day needs an end time for a timed event, not for an all-day plan", () => {
+  const draft = { ...emptyEnd(), day: "2026-12-06", dayTouched: true };
+  assert.equal(endError(draft, "19:00", true), END_COPY.needsEndTime);
+  assert.equal(endError(draft, "", true), "", "all day: the date alone is fine");
+  assert.equal(endError(draft, "", false), END_COPY.needsEndTime, "a social always needs the clock");
+  assert.equal(endError({ ...draft, until: "16:00" }, "19:00", true), "", "16:00 is before 19:00 but on a later day");
+  assert.equal(endError({ ...draft, until: "16:00", day: "" }, "19:00", true), END_COPY.afterStart, "same day still checks");
 });

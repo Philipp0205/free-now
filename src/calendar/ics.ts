@@ -2,10 +2,10 @@
 
 export type IcsStatus = "TENTATIVE" | "CONFIRMED" | "CANCELLED";
 
-/** A timed event is a pair of UTC instants. An all-day event is a local day (YYYY-MM-DD). */
+/** A timed event is a pair of UTC instants. An all-day event is a local day (YYYY-MM-DD), through `lastDay` (inclusive) when it spans days. */
 export type IcsWhen =
   | { kind: "timed"; startMs: number; endMs: number }
-  | { kind: "day"; day: string };
+  | { kind: "day"; day: string; lastDay?: string };
 
 export type IcsEvent = {
   uid: string;
@@ -87,7 +87,7 @@ export function nextDay(day: string): string {
 
 function whenLines(when: IcsWhen): string[] {
   if (when.kind === "day") {
-    return [`DTSTART;VALUE=DATE:${dateValue(when.day)}`, `DTEND;VALUE=DATE:${dateValue(nextDay(when.day))}`];
+    return [`DTSTART;VALUE=DATE:${dateValue(when.day)}`, `DTEND;VALUE=DATE:${dateValue(nextDay(when.lastDay ?? when.day))}`];
   }
   return [`DTSTART:${utcStamp(when.startMs)}`, `DTEND:${utcStamp(when.endMs)}`];
 }

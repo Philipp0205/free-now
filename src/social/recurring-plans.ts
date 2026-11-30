@@ -19,7 +19,7 @@ import { HttpError } from "../lib/http.js";
 import { copyEventMutes } from "../chat/chat.js";
 import { readEventPhoto, removeEventPhoto, writeEventPhoto } from "../lib/event-photo.js";
 import { anchorDayOf, isRecurrence, nextEndsAt, nextOccurrenceDate, readRecurrence, type Recurrence } from "../lib/recurrence.js";
-import { isoDate } from "../lib/time.js";
+import { addDays, daysBetween, isoDate } from "../lib/time.js";
 import { notifyUsers } from "../push/notify.js";
 import type { AppDeps } from "../app.js";
 import { ensureShareId } from "./plan-share.js";
@@ -32,20 +32,22 @@ type Deps = Pick<AppDeps, "db" | "push" | "config" | "now">;
 export function isPlanDone(plan: PlanRow, today: string, now: number): boolean {
   if (plan.ended_at != null) return true;
   if (plan.ends_at != null) return plan.ends_at <= now;
-  return plan.for_date < today;
+  return (plan.ends_on ?? plan.for_date) < today;
 }
 
-type Slot = { date: string; endsAt: number | null };
+type Slot = { date: string; endsAt: number | null; endsOn: string | null };
 
 /** The first later day that is not past yet, with its end. Null if none turns up within a sane number of steps. */
 function nextSlot(plan: PlanRow, rule: Recurrence, tz: string, now: number, today: string): Slot | null {
   const anchor = plan.series_day ?? anchorDayOf(plan.for_date);
+  const span = plan.ends_on ? daysBetween(plan.for_date, plan.ends_on) : 0;
   let date = plan.for_date;
   for (let step = 0; step < 400; step += 1) {
     date = nextOccurrenceDate(date, rule, anchor);
-    if (date < today) continue;
+    const endsOn = span ? addDays(date, span) : null;
+    if ((endsOn ?? date) < today) continue;
     const endsAt = nextEndsAt(plan.ends_at, plan.for_date, date, plan.at_time, tz);
-    if (endsAt == null || endsAt > now) return { date, endsAt };
+    if (endsAt == null || endsAt > now) return { date, endsAt, endsOn };
   }
   return null;
 }
@@ -77,6 +79,7 @@ function insertNext(deps: Deps, from: PlanRow, rule: Recurrence, slot: Slot, now
       description: from.description,
       cardColor: from.card_color,
       endsAt: slot.endsAt,
+      endsOn: slot.endsOn,
       seriesId: from.series_id,
       recurrence: rule,
       seriesDay: from.series_day ?? anchorDayOf(from.for_date),

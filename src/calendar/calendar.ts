@@ -72,8 +72,12 @@ export function planStatus(plan: Pick<PlanRow, "ended_at" | "creator_id">, viewe
  * Uses the app's own zonedDateTime: a fall-back time is the first occurrence, a
  * spring-forward time that does not exist moves ahead by the gap (02:30 to 03:30).
  */
-export function planWhen(plan: Pick<PlanRow, "for_date" | "at_time"> & { ends_at?: number | null }, tz: string): IcsWhen {
-  if (!plan.at_time) return { kind: "day", day: plan.for_date };
+export function planWhen(plan: Pick<PlanRow, "for_date" | "at_time"> & { ends_at?: number | null; ends_on?: string | null }, tz: string): IcsWhen {
+  if (!plan.at_time) {
+    return plan.ends_on && plan.ends_on > plan.for_date
+      ? { kind: "day", day: plan.for_date, lastDay: plan.ends_on }
+      : { kind: "day", day: plan.for_date };
+  }
   const startMs = zonedDateTime(plan.for_date, plan.at_time, tz);
   return { kind: "timed", startMs, endMs: plan.ends_at ?? startMs + DEFAULT_DURATION_MS };
 }
@@ -100,7 +104,7 @@ export function gapNote(plan: Pick<PlanRow, "at_time">, when: IcsWhen, tz: strin
  * No other names, chat, or share links.
  */
 export function planDescription(
-  plan: Pick<PlanRow, "creator_name" | "description" | "for_date" | "at_time"> & { ends_at?: number | null },
+  plan: Pick<PlanRow, "creator_name" | "description" | "for_date" | "at_time"> & { ends_at?: number | null; ends_on?: string | null },
   link: string,
   tz: string,
 ): string {
