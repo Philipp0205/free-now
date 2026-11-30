@@ -30,7 +30,7 @@ import {
   type UserRow,
   listCirclesForUser,
   listPlansOnDays,
-  listSocialsStartedBetween,
+  listSocialsOverlapping,
 } from "../db.js";
 import type { AuthedRouteContext, Limits, RouteContext } from "../lib/context.js";
 import { HttpError, requestOrigin, safeDecode, sendEmpty, sendJson } from "../lib/http.js";
@@ -124,7 +124,7 @@ function readCalendarRange(url: URL): { from: string; to: string } {
 }
 
 /**
- * Every plan (by for_date) and social (by the app-timezone day it started) in [from, to],
+ * Every plan (on any day of its range) and social (from the app-timezone day it started through its end day) in [from, to],
  * across `circles`, ended ones included. Each event once, with its home circle.
  */
 function calendarMonth(deps: AppDeps, circles: CircleRow[], range: { from: string; to: string }, viewerId: string) {
@@ -137,9 +137,10 @@ function calendarMonth(deps: AppDeps, circles: CircleRow[], range: { from: strin
   const toMs = zonedDateTime(addDays(range.to, 2), "00:00", tz);
   for (const circle of circles) {
     for (const row of visibleEvents(deps.db, "plan", listPlansOnDays(deps.db, circle.id, range.from, range.to), viewerId)) if (!plans.has(row.id)) plans.set(row.id, row);
-    for (const row of visibleEvents(deps.db, "social", listSocialsStartedBetween(deps.db, circle.id, fromMs, toMs), viewerId)) {
+    for (const row of visibleEvents(deps.db, "social", listSocialsOverlapping(deps.db, circle.id, fromMs, toMs), viewerId)) {
       const day = isoDate(row.starts_at ?? row.created_at, tz);
-      if (day >= range.from && day <= range.to && !socials.has(row.id)) socials.set(row.id, row);
+      const last = row.ends_at == null ? day : isoDate(row.ends_at, tz);
+      if (last >= range.from && day <= range.to && !socials.has(row.id)) socials.set(row.id, row);
     }
   }
   const planList = [...plans.values()]

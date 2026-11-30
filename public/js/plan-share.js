@@ -24,10 +24,11 @@ export async function shareInvite() {
   await copyText(circle.inviteUrl, "Invite link copied");
 }
 
-/** Not on a past day, and not past its end time. Ended plans leave the list, so a stale copy is the case to catch. */
+/** Not past its last day, and not past its end time. Ended plans leave the list, so a stale copy is the case to catch. */
 export function planOpen(plan) {
   if (plan.endsAt && plan.endsAt <= Date.now()) return false;
-  return Boolean(plan.forDate) && plan.forDate >= zonedParts(Date.now(), appTz()).day;
+  const last = plan.endsOn || plan.forDate;
+  return Boolean(last) && last >= zonedParts(Date.now(), appTz()).day;
 }
 
 /** True while the plan's one-reminder-an-hour window is still running. */
@@ -155,7 +156,7 @@ function planShareUrl(plan) {
 
 /** Title, day and time only. Never the place, people, chat or circle. Absolute day: it is read later. */
 function planSharePayload(plan, url) {
-  const day = shortDate(plan.forDate, zonedParts(Date.now(), appTz()).day);
+  const day = plan.endsOn ? plan.whenLabel : shortDate(plan.forDate, zonedParts(Date.now(), appTz()).day);
   const when = [day, plan.time].filter(Boolean).join(" ");
   return { title: plan.note, text: when ? `${plan.note}, ${when} on Spontaco` : `${plan.note} on Spontaco`, url };
 }

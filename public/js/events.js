@@ -3,7 +3,7 @@ import { zonedParts, shortDate, planDayRange } from "./when.js";
 import { audiencePlace } from "./place.js";
 import { activeStatus } from "./status.js";
 import { socialPinState, pinLabel, goingCrowd, eventIsNow } from "./map-pin.js";
-import { eventRange } from "./plans/event-end.js";
+import { eventDays, eventRange } from "./plans/event-end.js";
 import { freshLive, seenShort } from "./map-places/live-logic.js";
 import { EVENTS_VIEW_KEY, MAP_ALL_KEY, state } from "./state.js";
 import { destroyLiveMap, refreshPins } from "./map-card.js";
@@ -210,7 +210,7 @@ export function calPlanOver(plan) {
   return Boolean(plan.endedAt) || !planOpen(plan);
 }
 
-/** Every loaded event, by day, in time order (a plan with no time comes last). */
+/** Every loaded event, by day, in time order (a plan with no time comes last). A multi-day event is on each day it covers. */
 function calendarByDay(joinFilter = state.joiningOnly) {
   const days = new Map();
   const add = (day, entry) => {
@@ -218,10 +218,13 @@ function calendarByDay(joinFilter = state.joiningOnly) {
     days.get(day).push(entry);
   };
   for (const plan of filterJoining(state.calendarPlans, joinFilter, state.me.user.id)) {
-    add(plan.forDate, { kind: "plan", item: plan, at: plan.time || "~", over: calPlanOver(plan) });
+    const entry = { kind: "plan", item: plan, at: plan.time || "~", over: calPlanOver(plan) };
+    for (const day of eventDays(plan.forDate, plan.endsOn)) add(day, entry);
   }
   for (const social of filterJoining(state.calendarSocials, joinFilter, state.me.user.id)) {
-    add(calSocialDay(social), { kind: "social", item: social, at: clock(social.startsAt ?? social.createdAt), over: calSocialOver(social) });
+    const entry = { kind: "social", item: social, at: clock(social.startsAt ?? social.createdAt), over: calSocialOver(social) };
+    const last = social.endsAt ? zonedParts(social.endsAt, appTz()).day : "";
+    for (const day of eventDays(calSocialDay(social), last)) add(day, entry);
   }
   for (const list of days.values()) list.sort((a, b) => a.at.localeCompare(b.at) || a.item.id.localeCompare(b.item.id));
   return days;
@@ -387,9 +390,10 @@ function planPinWhen(plan) {
   return time ? `${plan.whenLabel} · ${time}` : plan.whenLabel;
 }
 
-/** The when text of a calendar row. An event with an end shows its range. */
+/** The when text of a calendar row. An event with an end shows its range; a plan over several days leads with its dates. */
 function calendarWhen(kind, item, over) {
   const range = eventRange(kind, item, Date.now(), appTz());
+  if (kind === "plan" && item.endsOn) return [item.whenLabel, range || item.time].filter(Boolean).join(" · ");
   if (range) return range;
   if (kind === "plan") return item.time || "";
   if (!over && (!item.startsAt || item.startsAt <= Date.now())) return "Free now";

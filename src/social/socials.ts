@@ -15,7 +15,7 @@ import {
 import { eventTitle, freePushBody, notifyUsers, replyPushBody, type Notice } from "../push/notify.js";
 import { cancelReplyPush, scheduleReplyPush } from "../chat/reply-push.js";
 import { addDays, clockLabel, isoDate, zonedDateTime } from "../lib/time.js";
-import { resolveEnd, type EndSpec } from "../lib/end-time.js";
+import { resolveSocialEnd, type EndSpec } from "../lib/end-time.js";
 import { activeStatus } from "./status.js";
 import { canSeeEvent, readInvitees, setInvitees, visibleMembers } from "./visibility.js";
 import { recordEventLine, replyLogText } from "../chat/chat.js";
@@ -25,9 +25,17 @@ import { HttpError, parseId, requireCircle, socialPayload, type AppDeps } from "
 const FLOOR_MS = 15_000;
 
 /** The host's end for this buzz. Undefined keeps a saved end that is still after the start; null clears it. */
-function socialEnd(end: EndSpec | undefined, kept: number | null, anchor: number, now: number, tz: string): number | null {
+function socialEnd(
+  end: EndSpec | undefined,
+  kept: number | null,
+  anchor: number,
+  now: number,
+  tz: string,
+  endsOn?: string | null,
+): number | null {
   if (end === null) return null;
-  if (end) return resolveEnd(end, anchor, now, tz);
+  const resolved = resolveSocialEnd(end, endsOn, anchor, now, tz);
+  if (resolved !== undefined) return resolved;
   return kept != null && kept > anchor ? kept : null;
 }
 
@@ -42,6 +50,7 @@ export async function publishSocial(
   end: EndSpec | undefined = undefined,
   invitees: unknown = undefined,
   flic = false,
+  endsOn?: string | null,
 ): Promise<{ created: boolean; social: ReturnType<typeof socialPayload> }> {
   const circle = requireCircle(deps, user.id, requested);
   // Read first, so a bad list is a 400 before anything is saved. Undefined keeps a live social's list.
@@ -65,7 +74,7 @@ export async function publishSocial(
     : point;
   const nextStart = start === undefined ? (existing?.starts_at ?? null) : start;
   const anchor = nextStart != null && nextStart > now ? nextStart : now;
-  const endsAt = socialEnd(end, existing?.ends_at ?? null, anchor, now, deps.config.tz);
+  const endsAt = socialEnd(end, existing?.ends_at ?? null, anchor, now, deps.config.tz, endsOn);
   const expiresAt = endsAt ?? anchor + deps.config.socialTtlMs;
   const fromTime = nextStart != null && nextStart > now ? clockLabel(nextStart, deps.config.tz) : "";
   const schedule = {

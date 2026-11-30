@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-11-30-multi-day",
+    "date": "2026-11-30",
+    "title": "Events can run for more than one day",
+    "bullets": [
+      "Give an event an end date so it can run over several days, like a weekend away.",
+      "The list, details and calendar show the date range, and the event is on each day it covers.",
+      "An event with no end date stays a one-day event, just as before."
+    ]
+  },
+  {
     "id": "2026-11-30-notif-reminder",
     "date": "2026-11-30",
     "title": "A reminder to turn on notifications",

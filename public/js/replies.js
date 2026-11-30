@@ -320,7 +320,7 @@ function arrivalBounds(kind, item) {
   const start = kind === "plan"
     ? clockInstant(item.forDate, "06:00")
     : (item.startsAt && item.startsAt > now ? item.startsAt : now);
-  const end = kind === "plan" ? (item.endsAt || clockInstant(item.forDate, "23:59")) : item.expiresAt;
+  const end = kind === "plan" ? (item.endsAt || clockInstant(item.endsOn || item.forDate, "23:59")) : item.expiresAt;
   if (!Number.isFinite(start) || !Number.isFinite(end)) return { min: "", max: "", sameDay: false };
   const earliest = Math.max(Math.floor(start / 60000) * 60000, Math.floor(now / 60000) * 60000);
   if (earliest > end) return { min: "", max: "", sameDay: false };

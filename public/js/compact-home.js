@@ -71,7 +71,8 @@ export function compactWhen(kind, item, now = Date.now(), tz = "Europe/Berlin") 
   const today = zonedParts(now, tz).day;
   const range = eventRange(kind, item, now, tz);
   if (kind === "plan") {
-    return [dayLabel(item?.forDate, today) || item?.whenLabel || "", range || item?.time || ""].filter(Boolean).join(" ");
+    const day = item?.endsOn ? item.whenLabel : dayLabel(item?.forDate, today) || item?.whenLabel || "";
+    return [day, range || item?.time || ""].filter(Boolean).join(" ");
   }
   if (!(item?.startsAt && item.startsAt > now)) return range || "Now";
   const start = zonedParts(item.startsAt, tz);

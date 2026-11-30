@@ -113,6 +113,19 @@ export function shortDate(iso: string, today: string): string {
   return iso.slice(0, 4) === today.slice(0, 4) ? base : `${base} ${year}`;
 }
 
+/** "Fri 5 - Sun 7 Dec", "Fri 28 Nov - Sun 7 Dec", with years when the range is not in this year or crosses one. */
+export function shortRange(from: string, to: string, today: string): string {
+  if (to <= from) return shortDate(from, today);
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  const crossYear = from.slice(0, 4) !== to.slice(0, 4);
+  const part = (iso: string, month: boolean, year: boolean) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return `${weekday(iso).slice(0, 3)} ${d}${month ? ` ${MONTHS[m - 1]}` : ""}${year ? ` ${y}` : ""}`;
+  };
+  const tailYear = crossYear || to.slice(0, 4) !== today.slice(0, 4);
+  return `${part(from, !sameMonth, crossYear)} - ${part(to, true, tailYear)}`;
+}
+
 /** Today, Tomorrow, a weekday for the next 6 days, then a short date. */
 export function dayLabel(iso: string, today: string): string {
   const gap = daysBetween(today, iso);
