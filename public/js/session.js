@@ -416,7 +416,6 @@ export async function api(path, options = {}) {
       state.onboarding = false;
       state.installSheet = false;
       state.installSteps = false;
-      state.pushReminder = null;
       if (!state.booting) render();
     }
     const error = new Error(friendlyMessage(data?.error, response.status));

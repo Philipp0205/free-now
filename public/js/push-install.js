@@ -7,6 +7,7 @@ import { render } from "./render.js";
 import { avatar } from "./avatars.js";
 import { base64UrlToUint8, copyText, el, run, scheduleErrorClear } from "./lib.js";
 import { closeSheet } from "./sheets.js";
+import { PUSH_REMINDER_KEY } from "./notifications/push-reminder-logic.js";
 
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
@@ -150,7 +151,7 @@ export function pushSheet() {
   ]);
 }
 
-function currentSignals() {
+export function currentSignals() {
   const standalone = window.matchMedia("(display-mode: standalone)").matches
     || window.matchMedia("(display-mode: fullscreen)").matches
     || window.navigator.standalone === true;
@@ -246,7 +247,18 @@ function canEnableNotifications(signals, guide) {
   return false;
 }
 
-async function onEnablePush() {
+/** Starts the banner's 7-day wait, without drawing anything. */
+function startPushReminderSnooze() {
+  localStorage.setItem(PUSH_REMINDER_KEY, String(Date.now()));
+}
+
+/** Not now on the home banner: hide it for a week. */
+export function snoozePushReminder() {
+  startPushReminderSnooze();
+  render();
+}
+
+export async function onEnablePush() {
   if (!state.meta?.vapidPublicKey) {
     state.error = "Push needs VAPID keys";
     render();
@@ -271,7 +283,6 @@ async function onEnablePush() {
     localStorage.removeItem(PUSH_OFF_KEY);
     state.pushOn = true;
     state.error = "Notifications are on";
-    state.pushReminder = null;
   } catch (error) {
     state.error = error.message || "Could not enable notifications";
   } finally {
@@ -297,7 +308,8 @@ async function onDisablePush() {
     }
     localStorage.setItem(PUSH_OFF_KEY, "1");
     state.pushOn = false;
-    state.pushReminder = null;
+    // Turning off counts as an answer: the banner waits a week instead of popping up now.
+    startPushReminderSnooze();
     state.onboarding = false;
     state.error = "Notifications are off";
   } catch (error) {
@@ -358,7 +370,6 @@ export async function considerReminders() {
     state.onboarding = false;
     state.pushOn = false;
     state.installSheet = false;
-    state.pushReminder = null;
     render();
     return;
   }
@@ -377,7 +388,6 @@ export async function considerReminders() {
   const wantDenied = due && denied;
   state.onboarding = wantPush || wantDenied;
   state.installSheet = false;
-  state.pushReminder = null;
   render();
 }
 
@@ -406,6 +416,7 @@ function reenableSteps() {
 function dismissOnboarding() {
   state.pushSnooze = true;
   localStorage.setItem(INSTALL_LATER_KEY, String(Date.now()));
+  startPushReminderSnooze();
   state.onboarding = false;
   render();
 }
@@ -603,6 +614,7 @@ export function dismissJoinInstall() {
   // Same as Not now on the usual sheet: nothing else pops up now, and that reminder comes back softly after three days.
   state.pushSnooze = true;
   localStorage.setItem(INSTALL_LATER_KEY, String(Date.now()));
+  startPushReminderSnooze();
   render();
   void considerReminders();
 }

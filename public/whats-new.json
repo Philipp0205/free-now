@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-11-30-notif-reminder",
+    "date": "2026-11-30",
+    "title": "A reminder to turn on notifications",
+    "bullets": [
+      "If notifications are off, a small banner on Now offers a one-tap Turn on.",
+      "Tap Not now to hide it. It comes back about once a week until notifications are on.",
+      "It never asks if your browser has blocked notifications, or if this phone cannot get them."
+    ]
+  },
+  {
     "id": "2026-11-28-photo-back",
     "date": "2026-11-28",
     "title": "Back closes a photo you opened",
