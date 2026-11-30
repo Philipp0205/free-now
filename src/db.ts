@@ -400,6 +400,19 @@ CREATE TABLE IF NOT EXISTS calendar_feeds (
   created_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS calendar_feed_events (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan_id TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  for_date TEXT NOT NULL,
+  at_time TEXT,
+  ends_at INTEGER,
+  sequence INTEGER NOT NULL,
+  last_modified INTEGER NOT NULL,
+  cancelled_at INTEGER,
+  PRIMARY KEY (user_id, plan_id)
+);
+
 CREATE TABLE IF NOT EXISTS agent_tokens (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
