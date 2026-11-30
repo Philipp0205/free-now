@@ -12,6 +12,7 @@ export type FeedEventRow = {
   for_date: string;
   at_time: string | null;
   ends_at: number | null;
+  ends_on: string | null;
   sequence: number;
   last_modified: number;
   cancelled_at: number | null;
@@ -25,10 +26,10 @@ export type FeedEventRow = {
 export function recordListed(db: DatabaseSync, userId: string, plans: PlanRow[]): Map<string, number> {
   const get = db.prepare("SELECT sequence, cancelled_at FROM calendar_feed_events WHERE user_id = ? AND plan_id = ?");
   const put = db.prepare(
-    `INSERT INTO calendar_feed_events (user_id, plan_id, summary, for_date, at_time, ends_at, sequence, last_modified, cancelled_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
+    `INSERT INTO calendar_feed_events (user_id, plan_id, summary, for_date, at_time, ends_at, ends_on, sequence, last_modified, cancelled_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
      ON CONFLICT(user_id, plan_id) DO UPDATE SET summary = excluded.summary, for_date = excluded.for_date,
-       at_time = excluded.at_time, ends_at = excluded.ends_at, sequence = excluded.sequence,
+       at_time = excluded.at_time, ends_at = excluded.ends_at, ends_on = excluded.ends_on, sequence = excluded.sequence,
        last_modified = excluded.last_modified, cancelled_at = NULL`,
   );
   const out = new Map<string, number>();
@@ -37,7 +38,7 @@ export function recordListed(db: DatabaseSync, userId: string, plans: PlanRow[])
     const own = plan.updated_at == null ? 0 : Math.max(1, Math.ceil((plan.updated_at - plan.created_at) / 1000));
     // A plan that comes back after a tombstone must beat the cancelled SEQUENCE.
     const seq = Math.max(own, old ? old.sequence + (old.cancelled_at == null ? 0 : 1) : 0);
-    put.run(userId, plan.id, plan.note, plan.for_date, plan.at_time ?? null, plan.ends_at ?? null, seq, plan.updated_at ?? plan.created_at);
+    put.run(userId, plan.id, plan.note, plan.for_date, plan.at_time ?? null, plan.ends_at ?? null, plan.ends_on ?? null, seq, plan.updated_at ?? plan.created_at);
     out.set(plan.id, seq);
   }
   return out;

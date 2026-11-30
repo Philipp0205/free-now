@@ -191,7 +191,7 @@ function tombstoneEvent(ctx: CalendarContext, row: FeedEventRow): IcsEvent {
     location: "",
     url: "",
     status: "CANCELLED",
-    when: planWhen({ for_date: row.for_date, at_time: row.at_time, ends_at: row.ends_at }, ctx.tz),
+    when: planWhen({ for_date: row.for_date, at_time: row.at_time, ends_at: row.ends_at, ends_on: row.ends_on }, ctx.tz),
   };
 }
 

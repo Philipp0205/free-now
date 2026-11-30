@@ -491,6 +491,35 @@ test("ending a plan keeps the UID as CANCELLED with a higher SEQUENCE", async ()
   });
 });
 
+test("ending a multi-day plan keeps the UID as CANCELLED with the same date range", async () => {
+  await withApp(async ({ port, at }) => {
+    const { alex, a } = await seed(port);
+    const plan = (
+      await api(port, "POST", `/api/plans?circle=${a.id}`, {
+        token: alex.token,
+        body: { note: "Weekend away", date: "2026-06-05", endsOn: "2026-06-07" },
+        status: 201,
+      })
+    ).plan as { id: string };
+    const { url } = await turnOnFeed(port, alex);
+    const uid = `${plan.id}@hangry`;
+    const read = async () => events((await raw(port, feedPath(url))).text).get(uid);
+
+    const live = await read();
+    assert.equal(field(live, "STATUS"), "CONFIRMED");
+    assert.equal(field(live, "DTSTART"), "20260605");
+    assert.equal(field(live, "DTEND"), "20260608", "all-day DTEND is the exclusive day after Sunday");
+
+    at(START + 60_000);
+    await api(port, "DELETE", `/api/plans/${plan.id}?circle=${a.id}`, { token: alex.token, status: 204 });
+    const ended = await read();
+    assert.equal(field(ended, "STATUS"), "CANCELLED");
+    assert.equal(field(ended, "DTSTART"), "20260605");
+    assert.equal(field(ended, "DTEND"), "20260608");
+    assert.equal(field(ended, "SEQUENCE"), "60");
+  });
+});
+
 test("writing the same tombstone twice is a no-op, and expired tombstones are not emitted", async () => {
   const { writeTombstone, TOMBSTONE_DAYS } = await import("../../src/calendar/tombstones.js");
   await withApp(async ({ port, db, at }) => {
