@@ -869,6 +869,10 @@ a.btn.pay-paypal { display: flex; align-items: center; justify-content: center; 
 /* "Friends + Climbing" on a plan shared with more than one circle. */
 .plan-circles { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .card-copy .plan-circles { color: color-mix(in srgb, var(--text) 70%, transparent); font-size: 12px; }
+/* "3 Wine lovers · 5 Friends joining": same look as the circle names line. */
+.circle-counts { margin: 2px 0 4px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.card-copy .circle-counts { color: color-mix(in srgb, var(--text) 70%, transparent); }
+.sheet .circle-counts { margin: 0 0 8px 12px; font-size: 13px; }
 /* "Private · with Bea, Cam" on an event only some friends can see. */
 .private-line, .detail-private, .repeat-line { margin: 2px 0 0; font-size: 12px; font-weight: 650; color: var(--muted); overflow-wrap: anywhere; }
 .card-copy .private-line, .card-copy .repeat-line { color: color-mix(in srgb, var(--text) 78%, transparent); }

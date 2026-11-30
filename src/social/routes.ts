@@ -18,7 +18,7 @@ import type { AuthedRouteContext } from "../lib/context.js";
 import { HttpError, matchPath, requestOrigin, safeDecode, sendEmpty, sendJson } from "../lib/http.js";
 import { PUBLIC_DIR, staticHeaders } from "../lib/static.js";
 import { addDays, isoDate } from "../lib/time.js";
-import { readEnd } from "../lib/end-time.js";
+import { readEnd, readEndsOn } from "../lib/end-time.js";
 import {
   cleanDescription,
   cleanNote,
@@ -87,7 +87,7 @@ export async function handleSocialRoutes(ctx: AuthedRouteContext): Promise<boole
   if (method === "POST" && pathname === "/api/socials") {
     const note = cleanNote(body.note, false);
     rejectSocialRecurrence(body.recurrence);
-    const result = await publishSocial(deps, me, note, readPoint(body), readPlace(body), readStart(body, deps.now(), deps.config.tz), requested, readEnd(body), body.invitees);
+    const result = await publishSocial(deps, me, note, readPoint(body), readPlace(body), readStart(body, deps.now(), deps.config.tz), requested, readEnd(body), body.invitees, false, readEndsOn(body));
     sendJson(res, result.created ? 201 : 200, { social: result.social });
     return true;
   }
@@ -184,7 +184,7 @@ export async function handlePlanRoutes(ctx: AuthedRouteContext): Promise<boolean
     const description = cleanDescription(body.description);
     const cardColor = readCardColor(body.cardColor);
     const recurrence = readRecurrence(body.recurrence) ?? null;
-    sendJson(res, 201, { plan: await publishPlan(deps, me, note, place, readPoint(body), time, requested, body.date, description, cardColor, readEnd(body), body.invitees, recurrence) });
+    sendJson(res, 201, { plan: await publishPlan(deps, me, note, place, readPoint(body), time, requested, body.date, description, cardColor, readEnd(body), body.invitees, recurrence, readEndsOn(body) ?? null) });
     return true;
   }
 

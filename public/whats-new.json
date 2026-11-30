@@ -10,6 +10,26 @@
     ]
   },
   {
+    "id": "2026-11-30-circle-counts",
+    "date": "2026-11-30",
+    "title": "See who is in from each circle",
+    "bullets": [
+      "A plan shared with more than one circle now shows how many people from each of your circles are in.",
+      "Someone who is in more than one of those circles is counted once.",
+      "People from circles you are not in are grouped as others."
+    ]
+  },
+  {
+    "id": "2026-11-30-multi-day",
+    "date": "2026-11-30",
+    "title": "Events can run for more than one day",
+    "bullets": [
+      "Give an event an end date so it can run over several days, like a weekend away.",
+      "The list, details and calendar show the date range, and the event is on each day it covers.",
+      "An event with no end date stays a one-day event, just as before."
+    ]
+  },
+  {
     "id": "2026-11-30-notif-reminder",
     "date": "2026-11-30",
     "title": "A reminder to turn on notifications",

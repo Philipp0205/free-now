@@ -48,7 +48,7 @@ export function calendarSavedState(plan, map) {
 
 /** Just the parts of a plan that a calendar event shows as when and where. */
 export function planWhenWhere(plan) {
-  return [plan?.forDate, plan?.time, plan?.endsAt, plan?.place].map((part) => part ?? "").join("|");
+  return [plan?.forDate, plan?.time, plan?.endsAt, plan?.endsOn, plan?.place].map((part) => part ?? "").join("|");
 }
 
 /** The SEQUENCE of the first event in .ics text, or null. */

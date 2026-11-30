@@ -19,11 +19,16 @@ export function socialPinState(social, now = Date.now()) {
 }
 
 /**
- * The map's now rule for any event. A live social is now. A plan is now only between its start
- * and its end, so a plan without an end is never now. Cards and compact rows use this.
+ * The map's now rule for any event. A live social is now. A plan with a time is now only between its start
+ * and its end, so a plan without an end is never now. An all-day plan over several days is now on each of its days.
+ * Cards and compact rows use this.
  */
 export function eventIsNow(kind, item, now = Date.now(), tz = "Europe/Berlin") {
   if (kind === "social") return socialPinState(item, now) === "now";
+  if (item?.endsOn && !item.time) {
+    const today = zonedParts(now, tz).day;
+    return item.forDate <= today && today <= item.endsOn;
+  }
   if (!item?.endsAt || !item.time) return false;
   const start = zonedInstant(item.forDate, item.time, tz);
   return start <= now && now < item.endsAt;
@@ -32,12 +37,13 @@ export function eventIsNow(kind, item, now = Date.now(), tz = "Europe/Berlin") {
 /**
  * The label under a pin, in words the app already uses: "Later today 19:00" while the
  * time is still ahead, "Today" once it has passed, "Tomorrow", then "Sat 14 Nov".
- * "" for a day already past. Days follow the app timezone, not the phone's.
+ * "" for a day already past, unless `endsOn` says the event is still on: that is "Today".
+ * Days follow the app timezone, not the phone's.
  */
-export function pinWhenLabel(day, time, now = Date.now(), tz = "Europe/Berlin") {
+export function pinWhenLabel(day, time, now = Date.now(), tz = "Europe/Berlin", endsOn = "") {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day || "")) return "";
   const today = zonedParts(now, tz);
-  if (day < today.day) return "";
+  if (day < today.day) return endsOn && endsOn >= today.day ? "Today" : "";
   if (day === today.day) {
     const clock = /^\d{2}:\d{2}$/.test(time || "") ? time : "";
     return clock && clock > clockText(today.hour, today.minute) ? `Later today ${clock}` : "Today";
@@ -48,7 +54,7 @@ export function pinWhenLabel(day, time, now = Date.now(), tz = "Europe/Berlin") 
 
 /** Plans keep their day label. A social that has not started shows when it starts; a live one shows none. */
 export function pinLabel(kind, item, now = Date.now(), tz = "Europe/Berlin") {
-  if (kind === "plan") return pinWhenLabel(item?.forDate, item?.time, now, tz);
+  if (kind === "plan") return pinWhenLabel(item?.forDate, item?.time, now, tz, item?.endsOn || "");
   if (socialPinState(item, now) !== "later") return "";
   const start = zonedParts(item.startsAt, tz);
   return pinWhenLabel(start.day, clockText(start.hour, start.minute), now, tz);

@@ -110,6 +110,8 @@ export type PlanRow = {
   card_color: number | null;
   /** Optional end instant on the plan's day. Null means open ended. ended_at stays the manual end. */
   ends_at: number | null;
+  /** Inclusive last day (YYYY-MM-DD) of a multi-day plan. Null means it ends on for_date. */
+  ends_on: string | null;
   /** Revision of the host's cover photo. Null means no photo. */
   photo_rev: number | null;
   /** Shared by every occurrence of a repeating plan. Null for a one-off. Kept when the repeat is stopped. */
@@ -550,6 +552,7 @@ export function openDb(dbPath: string): DatabaseSync {
   ensureColumn(db, "plans", "collector_id", "collector_id TEXT");
   ensureColumn(db, "plans", "card_color", "card_color INTEGER");
   ensureColumn(db, "plans", "ends_at", "ends_at INTEGER");
+  ensureColumn(db, "plans", "ends_on", "ends_on TEXT");
   ensureColumn(db, "socials", "photo_rev", "photo_rev INTEGER");
   ensureColumn(db, "plans", "photo_rev", "photo_rev INTEGER");
   ensureColumn(db, "plans", "series_id", "series_id TEXT");
@@ -1675,6 +1678,7 @@ export function insertPlan(
     description?: string | null;
     cardColor?: number | null;
     endsAt?: number | null;
+    endsOn?: string | null;
     seriesId?: string | null;
     recurrence?: string | null;
     seriesDay?: number | null;
@@ -1686,8 +1690,8 @@ export function insertPlan(
 ): boolean {
   const res = db.prepare(
     `INSERT INTO plans (id, circle_id, creator_id, note, for_date, created_at, lat, lng, place, at_time, description, card_color, ends_at,
-                        series_id, recurrence, series_day, price_cents, collector_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        series_id, recurrence, series_day, price_cents, collector_id, ends_on)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ${plan.orIgnore ? "ON CONFLICT (series_id, for_date) WHERE series_id IS NOT NULL DO NOTHING" : ""}`,
   ).run(
     plan.id,
@@ -1708,18 +1712,19 @@ export function insertPlan(
     plan.seriesDay ?? null,
     plan.priceCents ?? null,
     plan.collectorId ?? null,
+    plan.endsOn ?? null,
   );
   if (Number(res.changes) === 0) return false;
   linkPlanCircle(db, plan.id, plan.circleId, plan.createdAt);
   return true;
 }
 
-/** Plans still on the calendar: not ended by hand, not past their day, and (with `now`) not past their end time. */
+/** Plans still on the calendar: not ended by hand, not past their last day, and (with `now`) not past their end time. */
 export function listVisiblePlans(db: DatabaseSync, circleId: string, today: string, through: string, now?: number): PlanRow[] {
   clearExpiredPlanPoints(db, today);
   return all<PlanRow>(
     db,
-    `${PLAN_SELECT} WHERE ${IN_CIRCLE} AND p.ended_at IS NULL AND p.for_date >= ? AND p.for_date <= ?
+    `${PLAN_SELECT} WHERE ${IN_CIRCLE} AND p.ended_at IS NULL AND ${LAST_DAY} >= ? AND p.for_date <= ?
      AND (p.ends_at IS NULL OR p.ends_at > ?)
      ORDER BY p.for_date ASC, p.at_time IS NULL, p.at_time ASC, p.created_at ASC`,
     circleId,
@@ -1944,23 +1949,24 @@ export function listPastSocials(db: DatabaseSync, circleId: string, now: number)
   );
 }
 
-/** Socials in a circle that started (starts_at, else created_at) in [fromMs, toMs). Live and ended alike. */
-export function listSocialsStartedBetween(db: DatabaseSync, circleId: string, fromMs: number, toMs: number): SocialRow[] {
+/** Socials in a circle on at least part of [fromMs, toMs): from start (starts_at, else created_at) through ends_at. Live and ended alike. */
+export function listSocialsOverlapping(db: DatabaseSync, circleId: string, fromMs: number, toMs: number): SocialRow[] {
   return all<SocialRow>(
     db,
-    `${SOCIAL_SELECT} WHERE s.circle_id = ? AND COALESCE(s.starts_at, s.created_at) >= ? AND COALESCE(s.starts_at, s.created_at) < ?
+    `${SOCIAL_SELECT} WHERE s.circle_id = ? AND COALESCE(s.starts_at, s.created_at) < ?
+     AND MAX(COALESCE(s.ends_at, 0), COALESCE(s.starts_at, s.created_at)) >= ?
      ORDER BY COALESCE(s.starts_at, s.created_at) ASC`,
     circleId,
-    fromMs,
     toMs,
+    fromMs,
   );
 }
 
-/** Plans linked to a circle with for_date in [from, to], ended ones too. */
+/** Plans linked to a circle that are on at least one day of [from, to], ended ones too. */
 export function listPlansOnDays(db: DatabaseSync, circleId: string, from: string, to: string): PlanRow[] {
   return all<PlanRow>(
     db,
-    `${PLAN_SELECT} WHERE ${IN_CIRCLE} AND p.for_date >= ? AND p.for_date <= ?
+    `${PLAN_SELECT} WHERE ${IN_CIRCLE} AND ${LAST_DAY} >= ? AND p.for_date <= ?
      ORDER BY p.for_date ASC, p.at_time IS NULL, p.at_time ASC, p.created_at ASC`,
     circleId,
     from,
@@ -1971,7 +1977,7 @@ export function listPlansOnDays(db: DatabaseSync, circleId: string, from: string
 export function listPastPlans(db: DatabaseSync, circleId: string, today: string, now?: number): PlanRow[] {
   return all<PlanRow>(
     db,
-    `${PLAN_SELECT} WHERE ${IN_CIRCLE} AND (p.for_date < ? OR p.ended_at IS NOT NULL OR (p.ends_at IS NOT NULL AND p.ends_at <= ?))
+    `${PLAN_SELECT} WHERE ${IN_CIRCLE} AND (${LAST_DAY} < ? OR p.ended_at IS NOT NULL OR (p.ends_at IS NOT NULL AND p.ends_at <= ?))
      ORDER BY p.for_date DESC, p.created_at DESC`,
     circleId,
     today,
@@ -1992,11 +1998,12 @@ export function patchPlanDetails(
   /** Set when the calendar copy changed. Null keeps the last value. */
   updatedAt: number | null = null,
   endsAt: number | null = null,
+  endsOn: string | null = null,
 ): void {
   db.prepare(
     `UPDATE plans SET note = ?, place = ?, lat = ?, lng = ?, at_time = ?, for_date = ?, description = ?,
-     updated_at = COALESCE(?, updated_at), ends_at = ? WHERE id = ?`,
-  ).run(note, place, lat, lng, atTime, forDate, description, updatedAt, endsAt, id);
+     updated_at = COALESCE(?, updated_at), ends_at = ?, ends_on = ? WHERE id = ?`,
+  ).run(note, place, lat, lng, atTime, forDate, description, updatedAt, endsAt, endsOn, id);
 }
 
 /** Sets or clears the repeat rule. A series id is made on first use and kept when the rule is cleared. */
@@ -2096,7 +2103,7 @@ export function getUserByFeedHash(db: DatabaseSync, tokenHash: string): UserRow 
  */
 export function listFeedPlans(db: DatabaseSync, userId: string, fromDate: string, today: string, limit: number): PlanRow[] {
   // Visibility is in SQL so a feed full of private plans does not eat the limit before the filter.
-  const where = `p.for_date >= ? AND EXISTS (
+  const where = (from: string) => `${from} >= ? AND EXISTS (
       SELECT 1 FROM plan_circles pc JOIN memberships m ON m.circle_id = pc.circle_id
       WHERE pc.plan_id = p.id AND m.user_id = ?)
     AND (p.creator_id = ? OR EXISTS (
@@ -2108,14 +2115,14 @@ export function listFeedPlans(db: DatabaseSync, userId: string, fromDate: string
     )`;
   const upcoming = all<PlanRow>(
     db,
-    `${PLAN_SELECT} WHERE ${where} ORDER BY p.for_date ASC, COALESCE(p.at_time, '') ASC, p.created_at ASC LIMIT ?`,
+    `${PLAN_SELECT} WHERE ${where(LAST_DAY)} ORDER BY p.for_date ASC, COALESCE(p.at_time, '') ASC, p.created_at ASC LIMIT ?`,
     today, userId, userId, userId, userId, userId, limit,
   );
   const room = limit - upcoming.length;
   if (room <= 0) return upcoming;
   const past = all<PlanRow>(
     db,
-    `${PLAN_SELECT} WHERE ${where} AND p.for_date < ? ORDER BY p.for_date DESC, p.created_at DESC LIMIT ?`,
+    `${PLAN_SELECT} WHERE ${where("p.for_date")} AND ${LAST_DAY} < ? ORDER BY p.for_date DESC, p.created_at DESC LIMIT ?`,
     fromDate, userId, userId, userId, userId, userId, today, room,
   );
   return [...upcoming, ...past];
@@ -2407,7 +2414,7 @@ function clearExpiredSocialPoints(db: DatabaseSync, now: number): void {
 function clearExpiredPlanPoints(db: DatabaseSync, today: string): void {
   // A typed place is not derived from the pin, so it stays after the coordinates go.
   db.prepare(
-    "UPDATE plans SET lat = NULL, lng = NULL WHERE for_date < ? AND recurrence IS NULL AND (lat IS NOT NULL OR lng IS NOT NULL)",
+    "UPDATE plans SET lat = NULL, lng = NULL WHERE COALESCE(ends_on, for_date) < ? AND recurrence IS NULL AND (lat IS NOT NULL OR lng IS NOT NULL)",
   ).run(today);
 }
 
@@ -2441,7 +2448,7 @@ function clearExpiredLive(db: DatabaseSync, now: number, today: string): void {
   db.prepare("DELETE FROM event_live WHERE kind = 'social' AND event_id IN (SELECT id FROM socials WHERE expires_at <= ?)").run(now);
   db.prepare(
     `DELETE FROM event_live WHERE kind = 'plan' AND event_id IN
-     (SELECT id FROM plans WHERE for_date < ? OR ended_at IS NOT NULL OR (ends_at IS NOT NULL AND ends_at <= ?))`,
+     (SELECT id FROM plans WHERE COALESCE(ends_on, for_date) < ? OR ended_at IS NOT NULL OR (ends_at IS NOT NULL AND ends_at <= ?))`,
   ).run(today, now);
 }
 
@@ -2521,11 +2528,14 @@ const SOCIAL_SELECT = `
 const PLAN_SELECT = `
   SELECT p.id, p.circle_id, p.creator_id, u.name AS creator_name, u.color AS creator_color, u.avatar_rev AS creator_avatar_rev, p.note, p.for_date, p.created_at,
          p.lat, p.lng, p.place, p.at_time, p.ended_at, p.share_id, p.description, p.reminded_at, p.updated_at,
-         p.price_cents, p.collector_id, p.card_color, p.ends_at, p.photo_rev,
+         p.price_cents, p.collector_id, p.card_color, p.ends_at, p.ends_on, p.photo_rev,
          p.series_id, p.recurrence, p.series_day
   FROM plans p
   JOIN users u ON u.id = p.creator_id
 `;
+
+/** A plan's inclusive last day in SQL: ends_on, or its own day when it is one day. */
+const LAST_DAY = "COALESCE(p.ends_on, p.for_date)";
 
 function one<T>(db: DatabaseSync, sql: string, ...params: Array<string | number>): T | undefined {
   const row = db.prepare(sql).get(...params);

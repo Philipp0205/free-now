@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { getPlan, getPlanByShareId, planCircleForUser, setPlanShareId, type PlanRow } from "../db.js";
-import { shortDate } from "../lib/time.js";
+import { shortRange } from "../lib/time.js";
 import { canSeeEvent } from "./visibility.js";
 
 /** Same copy for an ended, a deleted, a revoked and an unknown link, so a guess learns nothing. */
@@ -28,9 +28,9 @@ export function newShareId(): string {
   return crypto.randomBytes(18).toString("base64url");
 }
 
-/** Open means not ended by hand, not on a past day and, when `now` is given, not past its end time. */
+/** Open means not ended by hand, not past its last day and, when `now` is given, not past its end time. */
 export function isOpenPlan(plan: PlanRow, today: string, now?: number): boolean {
-  if (plan.ended_at != null || plan.for_date < today) return false;
+  if (plan.ended_at != null || (plan.ends_on ?? plan.for_date) < today) return false;
   return now === undefined || plan.ends_at == null || plan.ends_at > now;
 }
 
@@ -67,7 +67,7 @@ export function sharePreview(db: DatabaseSync, shareId: string, viewerId: string
   const base = {
     ended: false as const,
     note: plan.note,
-    whenLabel: shortDate(plan.for_date, today),
+    whenLabel: shortRange(plan.for_date, plan.ends_on ?? plan.for_date, today),
     time: plan.at_time,
   };
   // The viewer's own linked circle: home if they are in it, else the first linked one they are in.
@@ -79,7 +79,7 @@ export function sharePreview(db: DatabaseSync, shareId: string, viewerId: string
 /** Link-preview text: the note, then an absolute day ("Fri 7 Nov") and time. Read later, so never Today/Tomorrow. */
 export function shareMeta(plan: PlanRow | undefined, today: string): { title: string; description: string } {
   if (!plan) return { title: ENDED_COPY, description: "Spontaco" };
-  const day = shortDate(plan.for_date, today);
+  const day = shortRange(plan.for_date, plan.ends_on ?? plan.for_date, today);
   return { title: plan.note, description: plan.at_time ? `${day} · ${plan.at_time}` : day };
 }
 

@@ -1,3 +1,4 @@
+import { shortDate } from "../when.js";
 import { END_COPY } from "./event-end-copy.js";
 import { PHOTO_COPY } from "./event-photo-copy.js";
 import { PRIVATE_COPY } from "./private-event-copy.js";
@@ -6,9 +7,10 @@ import { MORE_OPTIONS_COPY } from "./more-options-copy.js";
 
 /** Pure rules for the folded fields of the create sheets. Nothing here touches the DOM. */
 
-/** "Until 21:00" or "" for the end draft. */
+/** "Until 21:00", "Until Sun 7 Dec 16:00" or "" for the end draft. */
 function endPart(end) {
-  return end?.until ? `${END_COPY.until} ${end.until}` : "";
+  const text = [end?.day ? shortDate(end.day, end.day) : "", end?.until || ""].filter(Boolean).join(" ");
+  return text ? `${END_COPY.until} ${text}` : "";
 }
 
 /** "Weekly", "Monthly" or "" for the repeat token. */

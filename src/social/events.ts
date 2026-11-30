@@ -40,9 +40,9 @@ import {
 } from "../db.js";
 import { HttpError } from "../lib/http.js";
 import { readPriceCents } from "../lib/payment-url.js";
-import { clockLabel, isoDate, shortDate } from "../lib/time.js";
+import { addDays, clockLabel, daysBetween, isoDate, shortDate } from "../lib/time.js";
 import { cleanDescription, cleanNote, cleanPlace, parseId, readCardColor, readClock, readPoint, readStart } from "../lib/validate.js";
-import { readEnd, resolveEnd, resolvePlanEnd, shiftPlanEnd } from "../lib/end-time.js";
+import { readEnd, readEndsOn, resolvePlanSpan, resolveSocialEnd, shiftPlanEnd, type PlanSpan } from "../lib/end-time.js";
 import { rejectSocialRecurrence } from "../lib/recurrence.js";
 import { audiencePlace, eventTitle, notifyUsers } from "../push/notify.js";
 import { requireCircle } from "./circles.js";
@@ -269,7 +269,8 @@ function socialSchedule(deps: AppDeps, social: SocialRow, body: Record<string, u
   const kept = { startsAt: social.starts_at, remindedAt: social.reminded_at, expiresAt: social.expires_at, endsAt: social.ends_at };
   const startGiven = has(body, "startsAt") || has(body, "time");
   const end = readEnd(body);
-  if (!startGiven && end === undefined) return kept;
+  const endsOn = readEndsOn(body);
+  if (!startGiven && end === undefined && endsOn === undefined) return kept;
   const now = deps.now();
   let { startsAt, remindedAt } = kept;
   if (startGiven) {
@@ -280,8 +281,11 @@ function socialSchedule(deps: AppDeps, social: SocialRow, body: Record<string, u
   const anchor = startsAt != null && startsAt > now ? startsAt : now;
   let endsAt: number | null = social.ends_at;
   if (end === null) endsAt = null;
-  else if (end) endsAt = resolveEnd(end, anchor, now, deps.config.tz);
-  else if (endsAt != null && endsAt <= anchor) throw new HttpError(400, "The end must be after the start.");
+  else {
+    const resolved = resolveSocialEnd(end, endsOn, anchor, now, deps.config.tz);
+    if (resolved !== undefined) endsAt = resolved;
+    else if (endsAt != null && endsAt <= anchor) throw new HttpError(400, "The end must be after the start.");
+  }
   return { startsAt, remindedAt, expiresAt: endsAt ?? anchor + deps.config.socialTtlMs, endsAt };
 }
 
@@ -368,8 +372,8 @@ export async function endPlan(deps: AppDeps, user: UserRow, rawId: string, reque
 }
 
 /**
- * The end a plan edit leaves behind. An end in the body is checked against the new start. Otherwise a saved end
- * keeps its length when the day or time moves, and the edit is refused if it would lose its time or cross midnight.
+ * The end a plan edit leaves behind. An end or end date in the body is checked against the new start.
+ * Otherwise a saved end keeps its length when the day or time moves, and the edit is refused if it would lose its time.
  */
 function planEnd(
   plan: PlanRow,
@@ -377,15 +381,23 @@ function planEnd(
   next: { forDate: string; atTime: string | null },
   now: number,
   tz: string,
-): number | null {
+): PlanSpan {
   const end = readEnd(body);
-  if (end === null) return null;
-  if (end) return resolvePlanEnd(end, next.forDate, next.atTime, now, tz);
-  if (plan.ends_at == null || !plan.at_time) return null;
-  if (next.forDate === plan.for_date && next.atTime === plan.at_time) return plan.ends_at;
+  const endsOn = readEndsOn(body);
+  if (end !== undefined || endsOn !== undefined) {
+    return resolvePlanSpan(end ?? undefined, endsOn, next.forDate, next.atTime, now, tz);
+  }
+  const shift = daysBetween(plan.for_date, next.forDate);
+  const keptOn = plan.ends_on ? addDays(plan.ends_on, shift) : null;
+  if (plan.ends_at == null) {
+    if (keptOn && next.atTime) throw new HttpError(400, "Add an end time to end on another day.");
+    return { endsAt: null, endsOn: keptOn };
+  }
+  if (!plan.at_time) return { endsAt: null, endsOn: keptOn };
+  if (next.forDate === plan.for_date && next.atTime === plan.at_time) return { endsAt: plan.ends_at, endsOn: plan.ends_on };
   const moved = shiftPlanEnd(plan.ends_at, { forDate: plan.for_date, atTime: plan.at_time }, next, tz);
-  if (moved == null) throw new HttpError(400, "Clear the end first, or keep a start time that ends the same day.");
-  return moved;
+  if (moved == null) throw new HttpError(400, "Clear the end first, or keep a start time.");
+  return { endsAt: moved, endsOn: keptOn };
 }
 
 export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body: Record<string, unknown>, requested: string | null = null) {
@@ -408,7 +420,7 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
   }
   let atTime = plan.at_time;
   if (Object.prototype.hasOwnProperty.call(body, "time")) atTime = readClock(body.time);
-  const forDate = body.date == null ? plan.for_date : readPlanDate(body.date, today);
+  const forDate = body.date == null || body.date === plan.for_date ? plan.for_date : readPlanDate(body.date, today);
   const dateChanged = forDate !== plan.for_date;
   const timeChanged = atTime !== plan.at_time;
   if (dateChanged || timeChanged) assertPlanClock(forDate, atTime, now, deps.config.tz);
@@ -418,12 +430,13 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
     : (plan.description ?? "");
   const wantedCircles = body.circleIds === undefined ? null : readPlanCircles(deps, user, plan, body.circleIds);
   const savePayment = withColorEdit(readPaymentEdit(deps, user, "plan", plan, listPlanJoins(deps.db, plan.id), body), deps, plan.id, body);
-  const endsAt = planEnd(plan, body, { forDate, atTime }, now, deps.config.tz);
+  const span = planEnd(plan, body, { forDate, atTime }, now, deps.config.tz);
   const saveInvitees = readInviteeEdit(deps, user, "plan", plan, wantedCircles ?? listPlanCircleIds(deps.db, plan.id), body);
   const saveRecurrence = readRecurrenceEdit(deps, user, plan, body, forDate);
-  const contentChanged = dateChanged || timeChanged || endsAt !== plan.ends_at || note !== plan.note || place !== (plan.place ?? "")
+  const contentChanged = dateChanged || timeChanged || span.endsAt !== plan.ends_at || span.endsOn !== plan.ends_on
+    || note !== plan.note || place !== (plan.place ?? "")
     || (description || null) !== (plan.description || null);
-  patchPlanDetails(deps.db, plan.id, note, place, lat, lng, atTime, forDate, description || null, contentChanged ? now : null, endsAt);
+  patchPlanDetails(deps.db, plan.id, note, place, lat, lng, atTime, forDate, description || null, contentChanged ? now : null, span.endsAt, span.endsOn);
   savePayment?.();
   saveInvitees?.();
   saveRecurrence?.();
