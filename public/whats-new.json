@@ -1,5 +1,16 @@
 [
   {
+    "id": "2026-12-01-ended-cleanup",
+    "date": "2026-12-01",
+    "title": "Ended and cancelled events are out of the way",
+    "bullets": [
+      "Ended and cancelled events no longer show in the calendar or in alerts.",
+      "An event the host cancels before it starts is gone from Past events too.",
+      "Events that happened stay in Past events for 90 days.",
+      "Events still running, also over several days, still show."
+    ]
+  },
+  {
     "id": "2026-11-30-whats-new-stays",
     "date": "2026-11-30",
     "title": "What's new now stays open after an update",

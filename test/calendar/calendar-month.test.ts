@@ -6,7 +6,7 @@ import { api, START, withApp, testEmail } from "../http.js";
 const DAY = 86_400_000;
 const JUNE = "from=2026-06-01&to=2026-06-30";
 
-type Row = { id: string; note: string; circleId: string; circleName: string; forDate?: string; day?: string; endedAt?: number | null };
+type Row = { id: string; note: string; circleId: string; circleName: string; forDate?: string; day?: string };
 type Month = { plans: Row[]; socials: Row[] };
 
 const ctxOpts = { tz: "Europe/Berlin" } as const;
@@ -34,31 +34,39 @@ async function setup(port: number) {
   return { alex, bea, uni, home, work, early, late };
 }
 
-test("all=1 lists every circle's plans and socials in the range, past and future, with the home circle", async () => {
+test("all=1 leaves out plans and socials that are over, with the home circle on the rest", async () => {
   await withApp(async ({ port, advance }) => {
     const { alex, uni, home } = await setup(port);
     // Ten days on: Uni early (2 Jun) is past and the soup has long expired, Home late is still ahead.
     advance(10 * DAY);
     const all = await month(port, alex.token, `${JUNE}&all=1`);
-    assert.deepEqual(all.plans.map((row) => row.note), ["Uni early", "Home late"]);
-    assert.deepEqual(all.socials.map((row) => row.note), ["Uni soup"]);
-    const early = all.plans[0];
-    assert.equal(early.circleId, uni.id);
-    assert.equal(early.circleName, "Uni friends");
-    assert.equal(early.forDate, "2026-06-02");
-    const late = all.plans[1];
+    // Uni early (2 Jun) is over and the soup has expired, so only the plan still ahead is listed.
+    assert.deepEqual(all.plans.map((row) => row.note), ["Home late"]);
+    assert.deepEqual(all.socials, []);
+    const late = all.plans[0];
     assert.equal(late.circleId, home.id);
     assert.equal(late.circleName, "Home");
-    assert.equal(all.socials[0].circleId, uni.id);
-    assert.equal(all.socials[0].circleName, "Uni friends");
-    assert.equal(all.socials[0].day, "2026-06-01");
 
     const single = await month(port, alex.token, JUNE, home.id);
     assert.deepEqual(single.plans.map((row) => row.note), ["Home late"]);
     assert.deepEqual(single.socials, []);
     const viaQuery = await month(port, alex.token, `${JUNE}&circle=${uni.id}`);
-    assert.deepEqual(viaQuery.plans.map((row) => row.note), ["Uni early"]);
-    assert.deepEqual(viaQuery.socials.map((row) => row.note), ["Uni soup"]);
+    assert.deepEqual(viaQuery.plans, []);
+    assert.deepEqual(viaQuery.socials, []);
+  }, ctxOpts);
+});
+
+test("all=1 lists a live plan and social with their home circle", async () => {
+  await withApp(async ({ port }) => {
+    const { alex, uni } = await setup(port);
+    const all = await month(port, alex.token, `${JUNE}&all=1`);
+    assert.deepEqual(all.plans.map((row) => row.note), ["Uni early", "Home late"]);
+    assert.equal(all.plans[0].circleId, uni.id);
+    assert.equal(all.plans[0].circleName, "Uni friends");
+    assert.equal(all.plans[0].forDate, "2026-06-02");
+    assert.deepEqual(all.socials.map((row) => row.note), ["Uni soup"]);
+    assert.equal(all.socials[0].circleId, uni.id);
+    assert.equal(all.socials[0].day, "2026-06-01");
   }, ctxOpts);
 });
 
@@ -127,14 +135,13 @@ test("socials land on the Berlin day they started, not the UTC day", async () =>
     // 22:30 UTC on 9 Jun is 00:30 on 10 Jun in Berlin.
     at(Date.parse("2026-06-09T22:30:00.000Z"));
     await api(port, "POST", "/api/socials", { token: alex.token, body: { note: "After midnight" }, status: 201 });
-    // 21:30 UTC on 14 Jun is 23:30 on 14 Jun in Berlin: still the same day there.
-    at(Date.parse("2026-06-14T21:30:00.000Z"));
-    await api(port, "POST", "/api/socials", { token: alex.token, body: { note: "Before midnight" }, status: 201 });
-    at(Date.parse("2026-06-20T10:00:00.000Z"));
     const tenth = await month(port, alex.token, "from=2026-06-10&to=2026-06-10", circle.id);
     assert.deepEqual(tenth.socials.map((row) => [row.note, row.day]), [["After midnight", "2026-06-10"]]);
     const ninth = await month(port, alex.token, "from=2026-06-09&to=2026-06-09", circle.id);
     assert.deepEqual(ninth.socials, []);
+    // 21:30 UTC on 14 Jun is 23:30 on 14 Jun in Berlin: still the same day there.
+    at(Date.parse("2026-06-14T21:30:00.000Z"));
+    await api(port, "POST", "/api/socials", { token: alex.token, body: { note: "Before midnight" }, status: 201 });
     const fourteenth = await month(port, alex.token, "from=2026-06-14&to=2026-06-14", circle.id);
     assert.deepEqual(fourteenth.socials.map((row) => [row.note, row.day]), [["Before midnight", "2026-06-14"]]);
     const fifteenth = await month(port, alex.token, "from=2026-06-15&to=2026-06-15", circle.id);
@@ -153,17 +160,14 @@ test("a later-today social lands on the day it starts", async () => {
   }, ctxOpts);
 });
 
-test("an ended plan in range stays on its day", async () => {
+test("an ended plan in range leaves the calendar", async () => {
   await withApp(async ({ port }) => {
     const { alex, home, late } = await setup(port);
     await api(port, "DELETE", `/api/plans/${late.id}?circle=${home.id}`, { token: alex.token, status: 204 });
     const plans = (await api(port, "GET", "/api/plans?all=1", { token: alex.token, status: 200 })).plans as Row[];
     assert.equal(plans.some((row) => row.id === late.id), false, "the Home feed drops it");
     const all = await month(port, alex.token, `${JUNE}&all=1`);
-    const ended = all.plans.find((row) => row.id === late.id);
-    assert.ok(ended, "still on the calendar");
-    assert.equal(ended.forDate, "2026-06-20");
-    assert.equal(typeof ended.endedAt, "number");
+    assert.equal(all.plans.some((row) => row.id === late.id), false, "and so does the calendar");
   }, ctxOpts);
 });
 

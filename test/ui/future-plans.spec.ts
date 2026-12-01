@@ -89,7 +89,9 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
     await page.getByRole("heading", { name: "Sushi night" }).waitFor({ state: "detached" });
     assert.equal(await page.getByRole("heading", { name: "Upcoming" }).count(), 0);
     await page.getByRole("button", { name: "Past events" }).click();
-    await page.locator(".past-card", { hasText: "Sushi night" }).waitFor();
+    // Ended days before it starts: cancelled, so it is not in Past events either.
+    await page.locator(".past-empty").waitFor();
+    assert.equal(await page.locator(".past-card", { hasText: "Sushi night" }).count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     await page.context().close();

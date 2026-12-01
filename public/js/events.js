@@ -207,10 +207,10 @@ export function calSocialOver(social) {
 }
 
 export function calPlanOver(plan) {
-  return Boolean(plan.endedAt) || !planOpen(plan);
+  return !planOpen(plan);
 }
 
-/** Every loaded event, by day, in time order (a plan with no time comes last). A multi-day event is on each day it covers. */
+/** Every loaded event that is not over, by day, in time order (a plan with no time comes last). A multi-day event is on each day it covers. */
 function calendarByDay(joinFilter = state.joiningOnly) {
   const days = new Map();
   const add = (day, entry) => {
@@ -218,11 +218,13 @@ function calendarByDay(joinFilter = state.joiningOnly) {
     days.get(day).push(entry);
   };
   for (const plan of filterJoining(state.calendarPlans, joinFilter, state.me.user.id)) {
-    const entry = { kind: "plan", item: plan, at: plan.time || "~", over: calPlanOver(plan) };
+    if (calPlanOver(plan)) continue;
+    const entry = { kind: "plan", item: plan, at: plan.time || "~" };
     for (const day of eventDays(plan.forDate, plan.endsOn)) add(day, entry);
   }
   for (const social of filterJoining(state.calendarSocials, joinFilter, state.me.user.id)) {
-    const entry = { kind: "social", item: social, at: clock(social.startsAt ?? social.createdAt), over: calSocialOver(social) };
+    if (calSocialOver(social)) continue;
+    const entry = { kind: "social", item: social, at: clock(social.startsAt ?? social.createdAt) };
     const last = social.endsAt ? zonedParts(social.endsAt, appTz()).day : "";
     for (const day of eventDays(calSocialDay(social), last)) add(day, entry);
   }
@@ -366,7 +368,7 @@ function crowdStack(entry, cap, size, cls) {
   const names = faces.map((face) => face.person.name).filter(Boolean);
   const label = more ? `${names.join(", ")} and ${more} more` : names.join(", ");
   return el("span", {
-    class: ["avatars", "cal-crowd", cls, entry.over ? "over" : ""].filter(Boolean).join(" "),
+    class: ["avatars", "cal-crowd", cls].join(" "),
     style: `--cal-ring: ${calColor(entry.item.circleId)}`,
     "data-in": String(total),
     "aria-label": cls === "cal-stack" ? null : `${label} ${total === 1 ? "is" : "are"} in`,
@@ -391,24 +393,23 @@ function planPinWhen(plan) {
 }
 
 /** The when text of a calendar row. An event with an end shows its range; a plan over several days leads with its dates. */
-function calendarWhen(kind, item, over) {
+function calendarWhen(kind, item) {
   const range = eventRange(kind, item, Date.now(), appTz());
   if (kind === "plan" && item.endsOn) return [item.whenLabel, range || item.time].filter(Boolean).join(" · ");
   if (range) return range;
   if (kind === "plan") return item.time || "";
-  if (!over && (!item.startsAt || item.startsAt <= Date.now())) return "Free now";
-  return over ? clock(item.startsAt ?? item.createdAt) : `from ${clock(item.startsAt)}`;
+  if (!item.startsAt || item.startsAt <= Date.now()) return "Free now";
+  return `from ${clock(item.startsAt)}`;
 }
 
 /** One event under the grid: title, when, host, the circle when All circles is on, and who is in. */
 function calendarRow(entry) {
-  const { kind, item, over } = entry;
+  const { kind, item } = entry;
   const title = item.note || (kind === "plan" ? "Plan" : "Free now");
-  const bits = [calendarWhen(kind, item, over), item.creator?.name];
+  const bits = [calendarWhen(kind, item), item.creator?.name];
   if (state.mapAllCircles && (state.me?.circles || []).length >= 2 && item.circleName) bits.push(item.circleName);
-  if (over) bits.push("Ended");
   return el("button", {
-    class: over ? "cal-event over" : "cal-event",
+    class: "cal-event",
     type: "button",
     "data-kind": kind,
     "data-id": item.id,

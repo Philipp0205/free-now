@@ -332,21 +332,12 @@ test("calendar: the Events tab opens on a month of events, This circle and All c
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "detached", timeout: 5000 });
 
-      // A past plan is muted and its sheet has no In.
+      // A plan whose day is over is left out of the month, not muted.
       await cell(page, PAST).click();
-      const old = page.locator(".cal-event", { hasText: "Old hike" });
-      await old.waitFor();
-      assert.match((await old.getAttribute("class")) || "", /over/);
-      assert.match((await old.textContent()) || "", /Ended/);
-      await old.click();
-      await sheet.waitFor();
-      assert.match((await sheet.locator(".help").first().textContent()) || "", /Ended/);
-      assert.equal(await sheet.locator(".in-toggle").count(), 0, `${tag} no In on a past plan`);
-      await sheet.locator(".chat-row").waitFor();
+      await page.locator(".cal-quiet").waitFor();
+      assert.equal(await page.locator(".cal-event", { hasText: "Old hike" }).count(), 0, `${tag} no past plan`);
+      assert.equal(await cell(page, PAST).locator(".cal-stacks").count(), 0, `${tag} no stack on the past day`);
       await shot(page, `calendar-past-${tag}.png`);
-      await page.keyboard.press("Escape");
-      await sheet.waitFor({ state: "detached", timeout: 5000 });
-
       // The party in the day list: four faces, then +2, each row still fits.
       await cell(page, PARTY_DAY).click();
       const partyRow = page.locator(".cal-event", { hasText: PARTY });

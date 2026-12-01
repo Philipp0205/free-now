@@ -77,9 +77,11 @@ test("ended hangouts stay in Past for 90 days, without a new push", async () => 
       body: { note: "Dinner", place: "Kitchen", time: "19:00" },
       status: 201,
     });
+    const lunch = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Lunch", date: "2026-06-01" }, status: 201 });
     const before = sent.length;
     await api(port, "DELETE", `/api/socials/${social.social.id}`, { token: alex.token, status: 204 });
     await api(port, "DELETE", `/api/plans/${plan.plan.id}`, { token: alex.token, status: 204 });
+    await api(port, "DELETE", `/api/plans/${lunch.plan.id}`, { token: alex.token, status: 204 });
     assert.equal(sent.length, before);
     const activeSocials = await api(port, "GET", "/api/socials", { token: alex.token });
     const activePlans = await api(port, "GET", "/api/plans", { token: alex.token });
@@ -88,7 +90,8 @@ test("ended hangouts stay in Past for 90 days, without a new push", async () => 
     const past = await api(port, "GET", "/api/past", { token: alex.token });
     assert.equal(past.days[0].label, "Today");
     const notes = past.days.flatMap((day: { events: Array<{ note: string }> }) => day.events.map((event) => event.note)).sort();
-    assert.deepEqual(notes, ["Coffee", "Dinner"]);
+    // Dinner was ended at 15:00, before its 19:00 start: cancelled, so not in Past. Lunch has no time and was ended on its own day: it happened.
+    assert.deepEqual(notes, ["Coffee", "Lunch"]);
     const coffee = past.days.flatMap((day: { events: Array<{ note: string }> }) => day.events).find((event: { note: string }) => event.note === "Coffee");
     assert.equal(coffee.host.name, "Alex");
     assert.equal(coffee.place, "Cafe");

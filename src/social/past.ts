@@ -4,6 +4,7 @@ import { getPlanReply, getSocialReply, listPastPlans, listPastSocials, listPlanJ
 import { visiblePaymentUrls, visibleWeroEmails } from "../lib/payment-url.js";
 import { addDays, clockLabel, isoDate } from "../lib/time.js";
 import { isInReply } from "./events.js";
+import { isPlanCancelled, isSocialCancelled } from "./over.js";
 import { type PersonStatus, visibleStatuses } from "./status.js";
 import { visibleEvents } from "./visibility.js";
 
@@ -27,7 +28,7 @@ export function pastDays(deps: AppDeps, circleId: string, viewerId: string) {
   const weroEmails = visibleWeroEmails(deps.db, viewerId);
   const events: PastEvent[] = [];
   for (const social of visibleEvents(deps.db, "social", listPastSocials(deps.db, circleId, now), viewerId)) {
-    if (getSocialReply(deps.db, social.id, viewerId)?.blocked) continue;
+    if (getSocialReply(deps.db, social.id, viewerId)?.blocked || isSocialCancelled(social, now)) continue;
     const at = social.starts_at ?? social.created_at;
     events.push({
       kind: "social",
@@ -44,7 +45,7 @@ export function pastDays(deps: AppDeps, circleId: string, viewerId: string) {
     });
   }
   for (const plan of visibleEvents(deps.db, "plan", listPastPlans(deps.db, circleId, today, now), viewerId)) {
-    if (getPlanReply(deps.db, plan.id, viewerId)?.blocked) continue;
+    if (getPlanReply(deps.db, plan.id, viewerId)?.blocked || isPlanCancelled(plan, deps.config.tz)) continue;
     const at = plan.ended_at ?? plan.created_at;
     // A plan that ran past its end time (no manual end) belongs on its own day.
     const day = plan.for_date < today || plan.ended_at == null ? plan.for_date : isoDate(at, deps.config.tz);

@@ -488,6 +488,9 @@ test("ending a plan keeps the UID as CANCELLED with a higher SEQUENCE", async ()
     const event = await read("bea");
     assert.equal(field(event, "STATUS"), "CANCELLED");
     assert.equal(field(event, "SEQUENCE"), "60");
+    // The in-app calendar drops it, while the feed keeps the tombstone.
+    const month = await api(port, "GET", `/api/calendar-month?from=2026-06-01&to=2026-06-30&circle=${a.id}`, { token: alex.token, status: 200 });
+    assert.equal(month.plans.some((row: { id: string }) => row.id === plan.id), false);
   });
 });
 

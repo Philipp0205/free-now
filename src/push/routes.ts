@@ -18,6 +18,7 @@ import { HttpError, sendEmpty, sendJson } from "../lib/http.js";
 import { UUID_RE, cleanSubscription } from "../lib/validate.js";
 import { notifyUsers } from "./notify.js";
 import { requireCircle } from "../social/circles.js";
+import { alertKeeper } from "../social/over.js";
 
 export async function handlePushAckRoute(ctx: RouteContext): Promise<boolean> {
   const { req, res, deps, limits, method, pathname, body } = ctx;
@@ -95,7 +96,8 @@ export async function handlePushRoutes(ctx: AuthedRouteContext): Promise<boolean
   if (method === "GET" && pathname === "/api/notifications") {
     // Someone in no circle still reaches their own personal alerts. A named circle must still be theirs.
     const circle = !requested && listCirclesForUser(deps.db, me.id).length === 0 ? null : requireCircle(deps, me.id, requested);
-    const rows = circle ? listNotifications(deps.db, me.id, circle.id) : listPersonalNotifications(deps.db, me.id);
+    const keep = alertKeeper(deps.db, deps.now(), deps.config.tz);
+    const rows = circle ? listNotifications(deps.db, me.id, circle.id, 200).filter(keep).slice(0, 50) : listPersonalNotifications(deps.db, me.id);
     const notifications = rows.map((row) => ({
       id: row.id,
       title: row.title,
@@ -106,7 +108,7 @@ export async function handlePushRoutes(ctx: AuthedRouteContext): Promise<boolean
       createdAt: row.created_at,
       readAt: row.read_at,
     }));
-    sendJson(res, 200, { notifications, unreadByCircle: unreadNotificationsByCircle(deps.db, me.id) });
+    sendJson(res, 200, { notifications, unreadByCircle: unreadNotificationsByCircle(deps.db, me.id, keep) });
     return true;
   }
 
