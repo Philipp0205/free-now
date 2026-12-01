@@ -23,6 +23,7 @@ import { notifyUsers } from "../push/notify.js";
 import type { PushSender } from "../push/push.js";
 import { isoDate } from "../lib/time.js";
 import { canSeeEventId, inviteeIds } from "../social/visibility.js";
+import { isRemoved } from "../social/over.js";
 
 export class ChatError extends Error {
   constructor(
@@ -185,7 +186,7 @@ export function chatSummary(deps: ChatDeps, userId: string, circleId: string) {
     `SELECT id, kind, ref_id FROM chats WHERE ${EVENT_CHATS_IN_CIRCLE}`,
     circleId,
     circleId,
-  ).filter((row) => canSeeEventId(deps.db, row.kind === "plan" ? "plan" : "social", row.ref_id, userId));
+  ).filter((row) => canSeeEventId(deps.db, row.kind === "plan" ? "plan" : "social", row.ref_id, userId) && !removedChat(deps, row));
   return {
     circle: { unread: circle ? unreadCount(deps.db, circle.id, userId) : 0, muted: circle ? isMuted(deps.db, circle.id, userId) : false },
     events: rows.map((row) => {
@@ -215,6 +216,11 @@ export function chatSummary(deps: ChatDeps, userId: string, circleId: string) {
 const EVENT_CHATS_IN_CIRCLE =
   "((circle_id = ? AND kind NOT IN ('circle', 'plan')) OR (kind = 'plan' AND ref_id IN (SELECT plan_id FROM plan_circles WHERE circle_id = ?)))";
 
+/** True for an event chat whose event was cancelled or deleted, so no badge counts it. */
+function removedChat(deps: ChatDeps, chat: { kind: string; ref_id: string }): boolean {
+  return isRemoved(deps.db, chat.kind === "plan" ? "plan" : "social", chat.ref_id, deps.now(), deps.config.tz);
+}
+
 /** Circle chat plus every event chat, for each circle this person belongs to. */
 function unreadTotals(deps: ChatDeps, userId: string): Record<string, number> {
   const circles = all<{ circle_id: string }>(deps.db, "SELECT circle_id FROM memberships WHERE user_id = ?", userId);
@@ -226,7 +232,7 @@ function unreadTotals(deps: ChatDeps, userId: string): Record<string, number> {
       circle.circle_id,
       circle.circle_id,
       circle.circle_id,
-    ).filter((chat) => chat.kind === "circle" || canSeeEventId(deps.db, chat.kind === "plan" ? "plan" : "social", chat.ref_id, userId));
+    ).filter((chat) => chat.kind === "circle" || (canSeeEventId(deps.db, chat.kind === "plan" ? "plan" : "social", chat.ref_id, userId) && !removedChat(deps, chat)));
     let total = 0;
     for (const chat of chats) total += unreadCount(deps.db, chat.id, userId);
     totals[circle.circle_id] = total;

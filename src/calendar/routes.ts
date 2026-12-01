@@ -38,6 +38,7 @@ import { addDays, daysBetween, isCalendarDate, isoDate, zonedDateTime } from "..
 import { isAllCircles } from "../lib/validate.js";
 import { requireCircle } from "../social/circles.js";
 import { planPayload, socialPayload } from "../social/payload.js";
+import { isPlanOver, isSocialOver } from "../social/over.js";
 import { visibleEvents } from "../social/visibility.js";
 
 export async function handleGoogleCallbackRoute(ctx: RouteContext): Promise<boolean> {
@@ -125,19 +126,21 @@ function readCalendarRange(url: URL): { from: string; to: string } {
 
 /**
  * Every plan (on any day of its range) and social (from the app-timezone day it started through its end day) in [from, to],
- * across `circles`, ended ones included. Each event once, with its home circle.
+ * across `circles`, left out once over (ended, past its last day or end time). Each event once, with its home circle.
  */
 function calendarMonth(deps: AppDeps, circles: CircleRow[], range: { from: string; to: string }, viewerId: string) {
   const tz = deps.config.tz;
-  const today = isoDate(deps.now(), tz);
+  const now = deps.now();
+  const today = isoDate(now, tz);
   const plans = new Map<string, PlanRow>();
   const socials = new Map<string, SocialRow>();
   // A day of slack each side, then the exact day in the app timezone decides.
   const fromMs = zonedDateTime(addDays(range.from, -1), "00:00", tz);
   const toMs = zonedDateTime(addDays(range.to, 2), "00:00", tz);
   for (const circle of circles) {
-    for (const row of visibleEvents(deps.db, "plan", listPlansOnDays(deps.db, circle.id, range.from, range.to), viewerId)) if (!plans.has(row.id)) plans.set(row.id, row);
+    for (const row of visibleEvents(deps.db, "plan", listPlansOnDays(deps.db, circle.id, range.from, range.to), viewerId)) if (!plans.has(row.id) && !isPlanOver(row, now, tz)) plans.set(row.id, row);
     for (const row of visibleEvents(deps.db, "social", listSocialsOverlapping(deps.db, circle.id, fromMs, toMs), viewerId)) {
+      if (isSocialOver(row, now)) continue;
       const day = isoDate(row.starts_at ?? row.created_at, tz);
       const last = row.ends_at == null ? day : isoDate(row.ends_at, tz);
       if (last >= range.from && day <= range.to && !socials.has(row.id)) socials.set(row.id, row);
@@ -151,7 +154,7 @@ function calendarMonth(deps: AppDeps, circles: CircleRow[], range: { from: strin
       a.created_at - b.created_at,
     )
     .slice(0, CALENDAR_MAX_EVENTS)
-    .map((row) => ({ ...planPayload(deps.db, row, today, viewerId), endedAt: row.ended_at ?? null }));
+    .map((row) => planPayload(deps.db, row, today, viewerId));
   const socialList = [...socials.values()]
     .sort((a, b) => (a.starts_at ?? a.created_at) - (b.starts_at ?? b.created_at))
     .slice(0, CALENDAR_MAX_EVENTS)

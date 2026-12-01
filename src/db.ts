@@ -2348,17 +2348,20 @@ export function countUnreadNotifications(db: DatabaseSync, userId: string, circl
 }
 
 /** Unread alerts per circle, only for circles this person is still in. */
-export function unreadNotificationsByCircle(db: DatabaseSync, userId: string): Record<string, number> {
-  const rows = all<{ circle_id: string; n: number | bigint }>(
+export function unreadNotificationsByCircle(
+  db: DatabaseSync,
+  userId: string,
+  keep: (row: { kind: string; ref_id: string | null }) => boolean = () => true,
+): Record<string, number> {
+  const rows = all<{ circle_id: string; kind: string; ref_id: string | null }>(
     db,
-    `SELECT n.circle_id, COUNT(*) AS n FROM notifications n
+    `SELECT n.circle_id, n.kind, n.ref_id FROM notifications n
      JOIN memberships m ON m.circle_id = n.circle_id AND m.user_id = n.user_id
-     WHERE n.user_id = ? AND n.read_at IS NULL AND n.circle_id IS NOT NULL
-     GROUP BY n.circle_id`,
+     WHERE n.user_id = ? AND n.read_at IS NULL AND n.circle_id IS NOT NULL`,
     userId,
   );
   const totals: Record<string, number> = {};
-  for (const row of rows) totals[row.circle_id] = Number(row.n);
+  for (const row of rows) if (keep(row)) totals[row.circle_id] = (totals[row.circle_id] ?? 0) + 1;
   return totals;
 }
 

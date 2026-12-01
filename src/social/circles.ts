@@ -24,6 +24,7 @@ import { cleanCode } from "../lib/validate.js";
 import { notifyUsers } from "../push/notify.js";
 import { reachForCircle } from "../push/push-status.js";
 import { ownStatus, visibleStatuses } from "./status.js";
+import { alertKeeper } from "./over.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -113,7 +114,7 @@ export function circlePayload(deps: AppDeps, req: http.IncomingMessage, circle: 
 
 export function mePayload(deps: AppDeps, req: http.IncomingMessage, user: UserRow, requested: string | null = null, agent = false) {
   const circles = listCirclesForUser(deps.db, user.id);
-  const alertUnread = unreadNotificationsByCircle(deps.db, user.id);
+  const alertUnread = unreadNotificationsByCircle(deps.db, user.id, alertKeeper(deps.db, deps.now(), deps.config.tz));
   let active: CircleRow | undefined;
   if (requested) {
     active = circles.find((circle) => circle.id === requested);

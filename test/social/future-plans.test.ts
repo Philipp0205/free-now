@@ -269,15 +269,14 @@ test("a future plan stays upcoming through its day and moves to Past only after"
   }, { tz: "Europe/Berlin" });
 });
 
-test("ending a far-future plan puts it in Past at once", async () => {
+test("ending a far-future plan before it starts cancels it: gone from Home and from Past", async () => {
   await withApp(async ({ port }) => {
     const { alex } = await host(port);
     const plan = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Trip", date: "2027-01-15" }, status: 201 });
     await api(port, "DELETE", `/api/plans/${plan.plan.id}`, { token: alex.token, status: 204 });
     assert.deepEqual((await api(port, "GET", "/api/plans", { token: alex.token })).plans, []);
     const past = await api(port, "GET", "/api/past", { token: alex.token });
-    assert.equal(past.days[0].label, "Today");
-    assert.equal(past.days[0].events[0].note, "Trip");
+    assert.deepEqual(past.days, []);
   }, { tz: "Europe/Berlin" });
 });
 
