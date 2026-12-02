@@ -30,7 +30,8 @@ test("the popup shows unseen entries once, and Got it marks them seen on the pho
   try {
     const dialog = page.getByRole("dialog", { name: "What's new" });
     await dialog.waitFor();
-    for (const entry of ENTRIES) await dialog.getByRole("heading", { name: entry.title, exact: true }).waitFor({ state: "attached" });
+    // The popup is capped at the newest 5 unseen entries.
+    for (const entry of ENTRIES.slice(0, 5)) await dialog.getByRole("heading", { name: entry.title, exact: true }).waitFor({ state: "attached" });
     await dialog.getByText("Since you last opened Spontaco.").waitFor();
     await waitForSeen(alex.token, LATEST);
     assert.equal(await page.evaluate(() => localStorage.getItem("fn_whats_new_seen")), LATEST);
