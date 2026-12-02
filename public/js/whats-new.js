@@ -40,15 +40,35 @@ export function latestId(entries) {
 export function unseenEntries(entries, seenId) {
   if (!Array.isArray(entries) || !entries.length) return [];
   if (!seenId) return entries.slice();
-  const index = entries.findIndex((entry) => entry.id === seenId);
+  const index = seenIndex(entries, seenId);
   if (index < 0) return [];
   return entries.slice(0, index);
 }
 
+/**
+ * Where a seen id sits in the list. -1 means a newer release this client does not know yet.
+ * An id that is not in the list but is dated before the newest entry was removed from the file later:
+ * everything dated on or after its day counts as unseen.
+ */
+function seenIndex(entries, id) {
+  const index = entries.findIndex((entry) => entry.id === id);
+  if (index >= 0) return index;
+  const day = DATE_RE.test(String(id).slice(0, 10)) ? String(id).slice(0, 10) : "";
+  if (!day || !(day < String(entries[0]?.date || ""))) return -1;
+  const older = entries.findIndex((entry) => String(entry.date) < day);
+  return older < 0 ? entries.length : older;
+}
+
 function rank(entries, id) {
   if (!id) return Number.POSITIVE_INFINITY;
-  const index = entries.findIndex((entry) => entry.id === id);
-  return index < 0 ? -1 : index;
+  return seenIndex(entries, id);
+}
+
+export const POPUP_MAX = 5;
+
+/** The auto-opened popup shows only the newest few unseen entries. */
+export function popupEntries(fresh) {
+  return fresh.slice(0, POPUP_MAX);
 }
 
 /** The newer of two seen ids. Unknown ids count as newer than any known entry. */

@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-02-whats-new-retired",
+    "date": "2026-12-02",
+    "title": "What's new opens again for everyone",
+    "bullets": [
+      "What's new now opens on its own again for everyone who had stopped seeing it.",
+      "The pop-up shows the 5 newest changes. The full list stays in Settings."
+    ]
+  },
+  {
     "id": "2026-12-01-ended-cleanup",
     "date": "2026-12-01",
     "title": "Ended and cancelled events are out of the way",

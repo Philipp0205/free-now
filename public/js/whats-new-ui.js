@@ -1,4 +1,4 @@
-import { normalizeEntries, SEEN_KEY, latestId, newerSeen, unseenEntries, formatEntryDate } from "./whats-new.js";
+import { normalizeEntries, SEEN_KEY, latestId, newerSeen, unseenEntries, popupEntries, formatEntryDate } from "./whats-new.js";
 import { APP_VERSION } from "./app.js";
 import { FEEDBACK_MAX, state } from "./state.js";
 import { api, isNetworkFailure } from "./session.js";
@@ -103,7 +103,7 @@ export async function considerWhatsNew() {
     state.whatsNewChecked = false;
     return;
   }
-  state.whatsNewView = { mode: "popup", entries: fresh };
+  state.whatsNewView = { mode: "popup", entries: popupEntries(fresh) };
   state.sheet = "whats-new";
   render();
   void markSeen(latestId(entries));
