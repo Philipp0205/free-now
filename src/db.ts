@@ -2374,17 +2374,16 @@ export function markNotificationsRead(db: DatabaseSync, userId: string, circleId
 }
 
 /**
- * Reading one chat reads that chat's alerts only. Circle chats all share ref_id "circle", so they are scoped
- * by circle. A plan or free-post chat is one conversation across every circle it is linked to.
+ * Reading one chat deletes that chat's alerts (read or not) and nothing else. Circle chats all share ref_id
+ * "circle", so they are scoped by circle. A plan or free-post chat is one conversation across every circle.
  */
-export function markChatNotificationsRead(db: DatabaseSync, userId: string, ref: string, circleId: string | null, readAt: number): void {
+export function clearChatNotifications(db: DatabaseSync, userId: string, ref: string, circleId: string | null): void {
   if (circleId == null) {
-    db.prepare("UPDATE notifications SET read_at = ? WHERE user_id = ? AND kind = 'chat' AND ref_id = ? AND read_at IS NULL")
-      .run(readAt, userId, ref);
+    db.prepare("DELETE FROM notifications WHERE user_id = ? AND kind = 'chat' AND ref_id = ?").run(userId, ref);
     return;
   }
-  db.prepare("UPDATE notifications SET read_at = ? WHERE user_id = ? AND kind = 'chat' AND ref_id = ? AND circle_id = ? AND read_at IS NULL")
-    .run(readAt, userId, ref, circleId);
+  db.prepare("DELETE FROM notifications WHERE user_id = ? AND kind = 'chat' AND ref_id = ? AND circle_id = ?")
+    .run(userId, ref, circleId);
 }
 
 /** True when the person muted this event's chat, from its card or from the chat header. They are one row. */

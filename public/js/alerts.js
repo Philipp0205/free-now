@@ -66,11 +66,11 @@ export function anyCircleUnread() {
 export function noteNewestAlert() {
   const newest = state.notifications[0];
   if (!state.bootstrappedNotifs) {
-    state.latestNotifId = newest?.id ?? null;
+    state.latestNotifAt = newest?.createdAt ?? 0;
     state.bootstrappedNotifs = true;
-  } else if (newest && newest.id !== state.latestNotifId) {
+  } else if (newest && newest.createdAt > state.latestNotifAt) {
     state.banner = newest;
-    state.latestNotifId = newest.id;
+    state.latestNotifAt = newest.createdAt;
     clearTimeout(state.bannerTimer);
     state.bannerTimer = setTimeout(() => {
       state.banner = null;
@@ -120,17 +120,18 @@ function chatAlertRef(target) {
 export function markChatAlertsRead(target) {
   const circleId = state.me?.circle?.id;
   const ref = chatAlertRef(target);
-  const readAt = Date.now();
   let cleared = 0;
-  state.notifications = state.notifications.map((note) => {
-    if (note.readAt || note.kind !== "chat" || note.refId !== ref) return note;
-    if (target.kind === "circle" && note.circleId !== circleId) return note;
-    cleared += 1;
-    return { ...note, readAt };
+  let removed = 0;
+  state.notifications = state.notifications.filter((note) => {
+    if (note.kind !== "chat" || note.refId !== ref) return true;
+    if (target.kind === "circle" && note.circleId !== circleId) return true;
+    removed += 1;
+    if (!note.readAt) cleared += 1;
+    return false;
   });
   const current = state.me?.circles?.find((circle) => circle.id === circleId);
   if (current && cleared) current.alertUnread = Math.max(0, (current.alertUnread || 0) - cleared);
-  if (cleared) {
+  if (removed) {
     state.signature = "";
     persistCachedState();
   }

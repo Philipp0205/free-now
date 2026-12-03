@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-03-chat-alerts-clear",
+    "date": "2026-12-03",
+    "title": "Chat alerts clear once you read the chat",
+    "bullets": [
+      "Alerts for a chat disappear from Alerts once you have read that chat.",
+      "A message you already read in the open chat no longer sends an alert later."
+    ]
+  },
+  {
     "id": "2026-12-02-whats-new-retired",
     "date": "2026-12-02",
     "title": "What's new opens again for everyone",
