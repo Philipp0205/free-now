@@ -68,7 +68,7 @@ export const state = {
   banner: null,
   bannerTimer: 0,
   confirm: null,
-  latestNotifId: null,
+  latestNotifAt: 0,
   bootstrappedNotifs: false,
   focusSheet: false,
   installEvent: null,

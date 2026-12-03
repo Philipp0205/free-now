@@ -127,13 +127,17 @@ test("a linked circle sees the plan, joins the same list, and loses it on unlink
 });
 
 test("one shared chat: a message from either circle shows in both", async () => {
-  await withApp(async ({ port, db, sent }) => {
+  await withApp(async ({ port, db, sent, advance }) => {
     const { alex, bea, cam, dan, ed, a, b } = await seed(port);
     const plan = await makePlan(port, alex, a.id);
     await api(port, "PATCH", `/api/plans/${plan.id}?circle=${a.id}`, { token: alex.token, body: { circleIds: [a.id, b.id] }, status: 200 });
 
     await api(port, "POST", `/api/plans/${plan.id}/chat?circle=${b.id}`, { token: cam.token, body: { text: "from B" }, status: 201 });
+    advance(1000);
     await api(port, "POST", `/api/plans/${plan.id}/chat?circle=${a.id}`, { token: bea.token, body: { text: "from A" }, status: 201 });
+    // Chat pushes: host and writers from both circles, once each. Readers who never wrote get none.
+    // They go out before anyone opens the chat, since a message already read sends nothing.
+    await flushChatNotices(true);
     const inA = await api(port, "GET", `/api/plans/${plan.id}/chat?circle=${a.id}`, { token: alex.token, status: 200 });
     const inB = await api(port, "GET", `/api/plans/${plan.id}/chat?circle=${b.id}`, { token: cam.token, status: 200 });
     const texts = (chat: any) => chat.chat.messages.filter((m: { system: boolean }) => !m.system).map((m: { text: string }) => m.text);
@@ -146,13 +150,13 @@ test("one shared chat: a message from either circle shows in both", async () => 
     const summary = await api(port, "GET", `/api/chats?circle=${b.id}`, { token: cam.token, status: 200 });
     assert.ok(summary.events.some((event: { kind: string; id: string }) => event.kind === "plan" && event.id === plan.id));
 
-    // Chat pushes: host and writers from both circles, once each. Readers who never wrote get none.
-    await flushChatNotices(true);
+    // Chat pushes were sent above. Check them now.
     const chatPushes = sent.filter((item) => item.payload.tag === `chat:${inA.chat.id}`);
     assert.ok(chatPushes.some((item) => item.endpoint === to(alex)));
     assert.ok(chatPushes.some((item) => item.endpoint === to(cam)), "B writer hears A's message");
     assert.equal(chatPushes.some((item) => item.endpoint === to(dan) || item.endpoint === to(ed)), false);
     sent.length = 0;
+    advance(1000);
     await api(port, "POST", `/api/plans/${plan.id}/chat?circle=${b.id}`, { token: cam.token, body: { text: "again" }, status: 201 });
     await flushChatNotices(true);
     const second = sent.filter((item) => item.payload.tag === `chat:${inA.chat.id}`);

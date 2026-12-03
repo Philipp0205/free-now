@@ -8,7 +8,7 @@ import {
   isCircleAdmin,
   listMembers,
   listPlanAudience,
-  markChatNotificationsRead,
+  clearChatNotifications,
   planInCircle,
   type MemberRow,
   type PlanRow,
@@ -244,7 +244,7 @@ export function readThread(deps: ChatDeps, userId: string, kind: "circle" | "soc
   const access = accessThread(deps, userId, kind, refId, false, requestedCircle);
   const now = deps.now();
   markRead(deps.db, access.chat.id, userId, now);
-  markChatAlertsRead(deps.db, access.chat, userId, now);
+  clearChatAlerts(deps.db, access.chat, userId);
   return threadPayload(deps, access, userId);
 }
 
@@ -270,7 +270,7 @@ export async function postThread(
     "INSERT INTO messages (id, chat_id, user_id, body, kind, created_at, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).run(id, access.chat.id, userId, gif ? gifBody(gif) : text, gif ? "gif" : "text", now, parent?.id ?? null);
   markRead(deps.db, access.chat.id, userId, now);
-  markChatAlertsRead(deps.db, access.chat, userId, now);
+  clearChatAlerts(deps.db, access.chat, userId);
   if (gif) {
     // A GIF names nobody and talks to nobody but the thread: no mentions, no Goblin. A reply still pings its author.
     await noticeMedia(deps, access.chat, id, userId, userName, `sent a ${GIF_LABEL}`, parent?.user_id ?? null);
@@ -329,7 +329,7 @@ export async function postPhoto(
     throw error;
   }
   markRead(deps.db, access.chat.id, userId, now);
-  markChatAlertsRead(deps.db, access.chat, userId, now);
+  clearChatAlerts(deps.db, access.chat, userId);
   await noticeMedia(deps, access.chat, id, userId, userName, "sent a photo", parent?.user_id ?? null);
   return threadPayload(deps, access, userId);
 }
@@ -360,7 +360,7 @@ function postPoll(deps: ChatDeps, userId: string, userName: string, kind: "socia
     "INSERT INTO messages (id, chat_id, user_id, body, kind, created_at) VALUES (?, ?, ?, ?, 'poll', ?)",
   ).run(crypto.randomUUID(), access.chat.id, userId, pollBody(cleaned.poll), now);
   markRead(deps.db, access.chat.id, userId, now);
-  markChatAlertsRead(deps.db, access.chat, userId, now);
+  clearChatAlerts(deps.db, access.chat, userId);
   scheduleChatNotice(deps, access.chat.id, userId, userName, `started a poll: ${cleaned.poll.question}`);
   return threadPayload(deps, access, userId);
 }
@@ -747,7 +747,8 @@ async function fireSlot(chatId: string, userId: string, force: boolean): Promise
   slot.busy = true;
   try {
     const chat = one<ChatRow>(job.deps.db, "SELECT * FROM chats WHERE id = ?", chatId);
-    if (!chat || !recipientStillEligible(job.deps.db, chat, userId)) {
+    // Nobody to tell: gone, muted, or they already read every message in the open chat.
+    if (!chat || !recipientStillEligible(job.deps.db, chat, userId) || unreadCount(job.deps.db, chatId, userId) === 0) {
       slot.busy = false;
       dropSlot(chatId, userId);
       return;
@@ -1103,9 +1104,9 @@ function markRead(db: DatabaseSync, chatId: string, userId: string, now: number)
   ).run(userId, chatId, now);
 }
 
-/** Reading a chat also reads its Alerts. Only circle chat is scoped to its circle, since its ref is the same everywhere. */
-function markChatAlertsRead(db: DatabaseSync, chat: ChatRow, userId: string, now: number): void {
-  markChatNotificationsRead(db, userId, chatRef(chat), chat.kind === "circle" ? chat.circle_id : null, now);
+/** Reading a chat clears its Alerts. Only circle chat is scoped to its circle, since its ref is the same everywhere. */
+function clearChatAlerts(db: DatabaseSync, chat: ChatRow, userId: string): void {
+  clearChatNotifications(db, userId, chatRef(chat), chat.kind === "circle" ? chat.circle_id : null);
 }
 
 function unreadCount(db: DatabaseSync, chatId: string, userId: string): number {

@@ -125,6 +125,11 @@ for (const [width, height] of SIZES) {
       assert.equal(await menuDot(page, `Home ${width}`).count(), 0);
       await menuDot(page, `Uni ${width}`).waitFor();
       await shot(page, "3-circle-after-reload");
+      await bell(page).click();
+      await page.getByText("dinner at Home?").waitFor({ state: "detached" });
+      assert.equal(await page.locator(".alert-card", { hasText: /dinner at Home/ }).count(), 0);
+      assert.equal(await page.locator(".banner").count(), 0);
+      await shot(page, "3b-circle-alerts-overview");
     } finally {
       await page.context().close();
     }
@@ -165,6 +170,11 @@ for (const [width, height] of SIZES) {
       await bell(page).locator(".badge").waitFor({ state: "detached", timeout: 10_000 });
       assert.equal(await bell(page).getAttribute("aria-label"), "Alerts");
       await switchDot(page).waitFor({ state: "detached", timeout: 10_000 });
+      // The newest alert (a chat one) is gone, so the older plan alert must not pop up as a banner.
+      // The banner of the chat alert itself may still be fading out; wait for it, then for a quiet moment.
+      await page.locator(".banner").waitFor({ state: "detached", timeout: 10_000 });
+      await page.waitForTimeout(2500);
+      assert.equal(await page.locator(".banner").count(), 0);
       await shot(page, "6-plan-after");
 
       const me = await call("GET", `/api/me?circle=${home.id}`, uma.token);
@@ -174,13 +184,23 @@ for (const [width, height] of SIZES) {
       assert.equal(await switchDot(page).count(), 0);
       await shot(page, "7-plan-after-reload");
 
-      // The alert rows themselves show as read (this is the first time Alerts opens).
+      // The server no longer lists the chat alerts. Only the (read) plan alert is left.
       const listed = await call("GET", `/api/notifications?circle=${home.id}`, uma.token);
-      const chats = listed.notifications.filter((n: { kind: string }) => n.kind === "chat");
-      assert.equal(chats.length, 2);
-      assert.ok(chats.every((n: { readAt: number | null }) => n.readAt != null));
+      assert.equal(listed.notifications.filter((n: { kind: string }) => n.kind === "chat").length, 0);
+      assert.ok(listed.notifications.some((n: { kind: string }) => n.kind === "plan"));
+      await expectOverviewWithoutChat(page, listed.notifications.length);
+      await shot(page, "8-plan-alerts-overview");
     } finally {
       await page.context().close();
     }
   });
+}
+
+/** Opens the bell: the overview lists exactly the non-chat rows, none of them about the chat, and no banner shows. */
+async function expectOverviewWithoutChat(page: Page, rows: number) {
+  await bell(page).click();
+  await page.locator(".alert-card").first().waitFor();
+  assert.equal(await page.locator(".alert-card").count(), rows);
+  assert.equal(await page.locator(".alert-card", { hasText: /I do|dinner at Home|Who brings/ }).count(), 0);
+  assert.equal(await page.locator(".banner").count(), 0);
 }

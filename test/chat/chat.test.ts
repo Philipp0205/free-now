@@ -48,7 +48,7 @@ async function api(port: number, method: string, pathname: string, options: { to
 }
 
 test("each recipient hears messages they did not write, and a removed writer is left out", async () => {
-  await withApp(async ({ port, sent }) => {
+  await withApp(async ({ port, sent, at }) => {
     const alex = await api(port, "POST", "/api/auth/start", { body: { email: testEmail(), name: "Alex" }, status: 201 });
     const created = await api(port, "POST", "/api/circles", { token: alex.token, body: { name: "friends" }, status: 201 });
     const ada = await api(port, "POST", "/api/auth/start", { body: { email: testEmail(), name: "Ada", code: created.circle.inviteCode }, status: 201 });
@@ -67,8 +67,14 @@ test("each recipient hears messages they did not write, and a removed writer is 
     await flushChatNotices(true);
     sent.length = 0;
     await api(port, "DELETE", `/api/socials/${social.social.id}/people/${nia.user.id}`, { token: alex.token, status: 204 });
+    // Each message is delivered before its recipient writes, since posting reads the chat.
+    at(START + 1000);
     await api(port, "POST", `/api/socials/${social.social.id}/chat`, { token: alex.token, body: { text: "dinner?" }, status: 201 });
+    await flushChatNotices(true);
+    at(START + 2000);
     await api(port, "POST", `/api/socials/${social.social.id}/chat`, { token: ada.token, body: { text: "yes!" }, status: 201 });
+    await flushChatNotices(true);
+    at(START + 3000);
     await api(port, "POST", `/api/socials/${social.social.id}/chat`, { token: alex.token, body: { text: "ok" }, status: 201 });
     await flushChatNotices(true);
     const bodies = (id: string) => sent
@@ -76,7 +82,7 @@ test("each recipient hears messages they did not write, and a removed writer is 
       .map((item) => item.payload.body);
     assert.deepEqual(bodies(nia.user.id), []);
     assert.deepEqual(bodies(alex.user.id), ["Ada: yes!"]);
-    assert.deepEqual(bodies(ada.user.id), ["2 new messages"]);
+    assert.deepEqual(bodies(ada.user.id), ["Alex: dinner?", "Alex: ok"]);
 
     await api(port, "POST", "/api/circles/chat", { token: nia.token, body: { text: "before I go" }, status: 201 });
     await flushChatNotices(true);
@@ -131,6 +137,12 @@ test("circle members can chat on an event, and a removed person cannot post", as
     assert.equal(posted.chat.messages.at(-1).name, "Sam");
     const seen = await api(port, "GET", `/api/socials/${social.social.id}/chat`, { token: nia.token });
     assert.equal(seen.chat.messages.some((message: { text: string }) => message.text === "On my way"), true);
+    // The pushes go out before Alex opens the chat, since a message he has read sends nothing.
+    await flushChatNotices(true);
+    // Free-post chat lands in Alerts for the people who got the push, until they read the chat.
+    const eventAlerts = db.prepare("SELECT user_id, circle_id FROM notifications WHERE kind = 'chat' AND ref_id = ?").all(`social:${social.social.id}`) as Array<{ user_id: string; circle_id: string }>;
+    assert.ok(eventAlerts.some((row) => row.user_id === alex.user.id));
+    assert.ok(eventAlerts.every((row) => row.circle_id === created.circle.id));
     const unread = await api(port, "GET", "/api/chats", { token: alex.token });
     assert.equal(unread.events.find((row: { id: string }) => row.id === social.social.id).unread, 1);
     await api(port, "GET", `/api/socials/${social.social.id}/chat`, { token: alex.token });
@@ -154,12 +166,9 @@ test("circle members can chat on an event, and a removed person cannot post", as
     assert.equal(circlePushes.some((item) => item.endpoint.includes(nia.user.id)), false);
     const hostBurst = circlePushes.filter((item) => item.endpoint.includes(alex.user.id));
     assert.deepEqual(hostBurst.map((item) => item.payload.body), ["2 new messages"]);
-    // Circle chat stays out of Alerts. Free-post chat lands there for the people who got the push.
+    // Circle chat stays out of Alerts.
     const circleAlerts = db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE kind = 'chat' AND ref_id = 'circle'").get() as { n: number | bigint };
     assert.equal(Number(circleAlerts.n), 0);
-    const eventAlerts = db.prepare("SELECT user_id, circle_id FROM notifications WHERE kind = 'chat' AND ref_id = ?").all(`social:${social.social.id}`) as Array<{ user_id: string; circle_id: string }>;
-    assert.ok(eventAlerts.some((row) => row.user_id === alex.user.id));
-    assert.ok(eventAlerts.every((row) => row.circle_id === created.circle.id));
     const circleMsg = hello.chat.messages.find((message: { text: string }) => message.text === "Hello");
     await api(port, "DELETE", `/api/messages/${circleMsg.id}`, { token: nia.token, status: 403 });
     await api(port, "POST", `/api/circles/members/${nia.user.id}`, { token: alex.token, body: { admin: true }, status: 200 });
