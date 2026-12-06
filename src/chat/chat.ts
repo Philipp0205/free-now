@@ -154,6 +154,11 @@ export async function routeChat(
     if (result.added) await notifyReaction(deps, result.added.chat, messageId, user.id, user.name, result.added.emoji, result.added.authorId, result.added.text);
     return { status: 200, body: { messageId, reactions: result.reactions } };
   }
+  const pin = /^\/api\/messages\/([^/]+)\/pin$/.exec(pathname);
+  if (pin && (method === "PUT" || method === "DELETE")) {
+    const messageId = decodeURIComponent(pin[1]);
+    return { status: 200, body: { messageId, pinned: setPinned(deps, user, messageId, method === "PUT") } };
+  }
   const message = /^\/api\/messages\/([^/]+)$/.exec(pathname);
   if (message && method === "DELETE") {
     await deleteMessage(deps, user.id, decodeURIComponent(message[1]));
@@ -556,6 +561,45 @@ export function toggleReaction(deps: ChatDeps, userId: string, messageId: string
   };
 }
 
+/** Pins or unpins a message for the whole chat. Idempotent; a new pin adds a "pinned a message" system line. */
+export function setPinned(deps: ChatDeps, user: { id: string; name: string }, messageId: string, on: boolean): boolean {
+  const row = one<{ id: string; chat_id: string; kind: string; deleted_at: number | null }>(
+    deps.db,
+    "SELECT id, chat_id, kind, deleted_at FROM messages WHERE id = ?",
+    messageId,
+  );
+  if (!row || row.deleted_at != null) throw new ChatError(404, "message not found");
+  const chat = one<ChatRow>(deps.db, "SELECT * FROM chats WHERE id = ?", row.chat_id);
+  if (!chat || !canSeeChat(deps, user.id, chat)) throw new ChatError(404, "message not found");
+  if (!isPersonKind(row.kind)) throw new ChatError(400, "You can't pin that.");
+  if (!chatAudience(deps.db, chat).some((member) => member.id === user.id)) throw new ChatError(403, "You can't pin in this chat.");
+  if (!on) {
+    deps.db.prepare("DELETE FROM message_pins WHERE message_id = ?").run(row.id);
+    return false;
+  }
+  const now = deps.now();
+  const added = Number(deps.db.prepare(
+    "INSERT INTO message_pins (message_id, chat_id, pinned_by, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
+  ).run(row.id, chat.id, user.id, now).changes) > 0;
+  if (added && chat.closed_at == null) {
+    deps.db.prepare(
+      "INSERT INTO messages (id, chat_id, user_id, body, kind, created_at) VALUES (?, ?, ?, ?, 'system', ?)",
+    ).run(crypto.randomUUID(), chat.id, user.id, `${user.name} pinned a message`, now);
+  }
+  return true;
+}
+
+/** Ids of the chat's pinned, undeleted messages, newest pin first. */
+function pinsFor(db: DatabaseSync, chatId: string): string[] {
+  return all<{ message_id: string }>(
+    db,
+    `SELECT p.message_id FROM message_pins p JOIN messages m ON m.id = p.message_id
+     WHERE p.chat_id = ? AND m.deleted_at IS NULL
+     ORDER BY p.created_at DESC, p.rowid DESC`,
+    chatId,
+  ).map((row) => row.message_id);
+}
+
 type ReactionSummary = { emoji: string; count: number; mine: boolean; names: string[] };
 
 /** Reactions per message: the quick six first in allowlist order, then any other emoji by first use. Names oldest first and capped. */
@@ -604,6 +648,7 @@ export async function deleteMessage(deps: ChatDeps, userId: string, messageId: s
   const ownText = row.user_id === userId;
   if (!ownText && !host && !admin) throw new ChatError(403, "You can't delete that.");
   deps.db.prepare("UPDATE messages SET deleted_at = ? WHERE id = ?").run(deps.now(), row.id);
+  deps.db.prepare("DELETE FROM message_pins WHERE message_id = ?").run(row.id);
   const dir = deps.config.eventPhotosDir;
   if (row.kind === "photo" && dir) await removeEventPhoto(dir, "chat", row.id).catch(() => undefined);
 }
@@ -896,6 +941,7 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
     closed: access.closed,
     removed: access.blocked,
     muted: isMuted(deps.db, access.chat.id, userId),
+    pins: pinsFor(deps.db, access.chat.id),
     messages: messages.map((message) => ({
       id: message.id,
       name: message.kind === "goblin" ? GOBLIN_NAME : message.name,

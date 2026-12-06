@@ -11,6 +11,14 @@ export const EDIT_FAILED = "Couldn't save that. Try again.";
 /** The label of the quiet smile that opens the reaction bar on a system line such as "Ada is in". */
 export const REACT_LABEL = "React";
 
+/** Pinned messages: the action bar buttons and the bar under the chat header. */
+export const PIN_LABEL = "Pin";
+export const UNPIN_LABEL = "Unpin";
+export const PIN_BAR_LABEL = "Pinned message";
+export const PIN_LABEL_GIF = "GIF";
+export const PIN_LABEL_PHOTO = "Photo";
+export const PIN_LABEL_POLL = "Poll";
+
 /** Sending a photo in a chat. The photo itself shares PHOTO_COPY (errors, alt text) with the event cover photo. */
 export const PHOTO_PICK_LABEL = "Add a photo";
 export const PHOTO_REMOVE_LABEL = "Remove photo";

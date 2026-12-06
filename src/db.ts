@@ -379,6 +379,15 @@ CREATE TABLE IF NOT EXISTS message_reactions (
   PRIMARY KEY (message_id, user_id, emoji)
 );
 
+CREATE TABLE IF NOT EXISTS message_pins (
+  message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+  chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+  pinned_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_message_pins_chat ON message_pins(chat_id, created_at);
+
 -- One row per reactor per message, kept after an unreact, so the author is pinged once.
 CREATE TABLE IF NOT EXISTS reaction_notices (
   message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,

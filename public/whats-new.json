@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-06-chat-pins",
+    "date": "2026-12-06",
+    "title": "Pin messages in any chat",
+    "bullets": [
+      "Pin messages in any chat from the message menu. Anyone in the chat can pin or unpin.",
+      "A pinned bar at the top jumps to the pin, tap again for older pins."
+    ]
+  },
+  {
     "id": "2026-12-03-chat-alerts-clear",
     "date": "2026-12-03",
     "title": "Chat alerts clear once you read the chat",

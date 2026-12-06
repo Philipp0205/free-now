@@ -1576,7 +1576,7 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
 }
 /* Reply and Copy: a row of text actions under the emoji, split by hairlines. */
 .react-actions { display: flex; margin-top: 2px; border-top: 0.5px solid var(--hairline); }
-.react-reply, .react-copy {
+.react-reply, .react-copy, .react-pin {
   flex: 1;
   height: 40px;
   padding: 0 12px;
@@ -1586,11 +1586,31 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
   color: var(--text);
   font-size: 15px;
 }
-.react-reply + .react-copy { border-left: 0.5px solid var(--hairline); }
-.react-reply:first-child { border-bottom-left-radius: 18px; }
-.react-copy:last-child { border-bottom-right-radius: 18px; }
-.react-copy:first-child { border-bottom-left-radius: 18px; }
-@media (hover: hover) { .react-reply:hover, .react-copy:hover { background: var(--hover); } }
+.react-actions button + button { border-left: 0.5px solid var(--hairline); }
+.react-actions button:first-child { border-bottom-left-radius: 18px; }
+.react-actions button:last-child { border-bottom-right-radius: 18px; }
+@media (hover: hover) { .react-reply:hover, .react-copy:hover, .react-pin:hover { background: var(--hover); } }
+/* The pinned bar under the chat header: one slim row, the same gutter as the log. */
+.pin-bar { display: flex; align-items: center; margin: 0 16px; border-radius: 10px; background: var(--hover); border-left: 3px solid var(--person, var(--faint)); }
+.pin-bar-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 4px 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+}
+.pin-bar-main strong { flex: none; color: var(--person, var(--muted)); font-weight: 600; }
+.pin-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.pin-count { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pin-bar-unpin { flex: none; width: 40px; height: 40px; padding: 0; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; }
+.pin-bar-unpin .icon { width: 16px; height: 16px; }
 @media (max-width: 340px) {
   .react-pick { width: 34px; }
 }

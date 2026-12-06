@@ -14,6 +14,7 @@ import { batch } from "@preact/signals";
 import { EDIT_FAILED, EDIT_GONE, EDIT_OFFLINE } from "./chat/chat-copy.js";
 import { addOption, closePoll, editOption, editQuestion, openPoll, removeOption, submitPoll, voteFor } from "./chat/poll-actions.js";
 import { cancelPhoto, discardPhoto, dropPhotos, onPhotoPicked, pickPhoto, sendStagedPhoto } from "./chat/photo-actions.js";
+import { togglePin } from "./chat/pin-actions.js";
 import {
   bumpThread,
   chatFlash,
@@ -818,6 +819,7 @@ const ACTIONS = {
   togglePicker,
   buildPicker,
   copyMessage,
+  togglePin,
   openGif,
   closeGif,
   searchGifs,
