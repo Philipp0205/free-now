@@ -5,12 +5,13 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { test } from "@playwright/test";
-import { chromium, type Browser, type Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { openDb } from "../../src/db.js";
 import type { PushPayload, PushSender, PushSubscription } from "../../src/push/push.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
+import { launchChrome } from "./harness.js";
 import { testEmail } from "../http.js";
 const UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36";
 /** Set to a folder to keep screenshots, for example BF_SHOT_DIR=/tmp/shots. */
@@ -40,8 +41,7 @@ test.beforeAll(async () => {
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
   };
-  try { browser = await chromium.launch({ channel: "chrome", headless: true }); }
-  catch { browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true }); }
+  browser = await launchChrome();
 });
 
 test.afterAll(async () => {

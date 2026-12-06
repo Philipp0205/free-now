@@ -77,15 +77,37 @@ export type Server = { baseUrl: string; db: DatabaseSync; mail: MailMessage[]; c
 
 /** Headless Chrome: the installed channel, else the system binary. */
 export async function launchChrome(): Promise<Browser> {
-  try { return await chromium.launch({ channel: "chrome", headless: true }); }
-  catch { return await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true }); }
+  try { return quietInstallModal(await chromium.launch({ channel: "chrome", headless: true })); }
+  catch { return quietInstallModal(await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true })); }
 }
 
 /** The browser for a Playwright project: desktop-firefox uses Firefox, desktop-webkit and iphone-webkit use WebKit, anything else Chrome. */
 export async function launchBrowser(project: string): Promise<Browser> {
-  if (project === "desktop-firefox") return firefox.launch({ headless: true });
-  if (project === "desktop-webkit" || project === "iphone-webkit") return webkit.launch({ headless: true });
+  if (project === "desktop-firefox") return quietInstallModal(await firefox.launch({ headless: true }));
+  if (project === "desktop-webkit" || project === "iphone-webkit") return quietInstallModal(await webkit.launch({ headless: true }));
   return launchChrome();
+}
+
+/**
+ * Every new context starts with fn_no_install_modal = "1", or the install dialog would block clicks in specs that are not about it.
+ * Specs about install UI remove the flag in their own init script, which runs after this one.
+ * A string, so tsx adds no __name helper to the page.
+ */
+function quietInstallModal(browser: Browser): Browser {
+  const flag = `localStorage.setItem("fn_no_install_modal", "1");`;
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (options) => {
+    const context = await newContext(options);
+    await context.addInitScript(flag);
+    return context;
+  };
+  const newPage = browser.newPage.bind(browser);
+  browser.newPage = async (options) => {
+    const page = await newPage(options);
+    await page.context().addInitScript(flag);
+    return page;
+  };
+  return browser;
 }
 
 /** The app on 127.0.0.1 with a random port and an in-memory db. */

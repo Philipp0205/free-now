@@ -11,7 +11,7 @@ import { forgetShownAgentToken, youScreen } from "./you.js";
 import { forgetShownFeedLink } from "./calendar-sync.js";
 import { whatsNewSheet } from "./whats-new-ui.js";
 import { confirmSheet, liftSheetToast, sheet, sheetIsOpen } from "./sheets.js";
-import { installGuideView, installStepsSheet, joinInstallSheet, onboardingSheet, syncInstallPrompt } from "./push-install.js";
+import { installGuideView, installStepsSheet, joinInstallSheet, onboardingSheet, syncInstallDialog } from "./push-install.js";
 import { mapScreen } from "./events.js";
 import { whereBag } from "./where.js";
 import { TIME_LATER_ERROR } from "./composer.js";
@@ -120,7 +120,7 @@ export function render() {
   if (!state.cardMenu) ghostClosedMenu(openMenu);
   // A sheet closed by the user slides on down from where it was, after everything above has found the live page.
   slideOutSheet(leavingSheet);
-  syncInstallPrompt();
+  syncInstallDialog();
   if (state.focusPlanScroll) {
     state.focusPlanScroll = false;
     const id = state.focusPlan;

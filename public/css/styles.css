@@ -2454,9 +2454,10 @@ html.kb-open .sheet .help { margin-top: 0; }
   .orb.live, .banner { animation: none; }
 }
 
-/* The kit's install prompt (ak-ip) sits in the page flow. Its Install button is 40px; keep it a 44px tap target. */
-.ak-ip .ak-ip-install { min-height: 44px; }
 .install-steps .stack { margin-top: 16px; }
+.install-steps a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.install-steps .install-x { position: absolute; z-index: 4; top: 6px; right: 8px; font-size: 26px; line-height: 1; }
+.install-steps .guide-note { margin: 12px 0 0; }
 
 .share-toggle {
   display: flex;

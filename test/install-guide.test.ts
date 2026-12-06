@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { installGuide, installHowTo, installPrompt, joinInstallStep, installReminderDue, needsInstallForPush, pushReminder, pushTestMessage, readInstallSignals } from "../public/js/install-guide.js";
+import { installGuide, installHowTo, installPrompt, joinInstallStep, installReminderDue, needsInstallForPush, openInChromeUrl, pushReminder, pushTestMessage, readInstallSignals } from "../public/js/install-guide.js";
 
 const IOS_SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
 const IOS_INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 320.0.0.0";
@@ -11,6 +11,7 @@ const ANDROID_FIREFOX = "Mozilla/5.0 (Android 14; Mobile; rv:128.0) Gecko/128.0 
 const ANDROID_DUCK = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0.0.0 Mobile DuckDuckGo/5 Safari/537.36";
 const ANDROID_SAMSUNG = "Mozilla/5.0 (Linux; Android 14; SAMSUNG SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36";
 const ANDROID_WEBVIEW = "Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/128.0.0.0 Mobile Safari/537.36";
+const DESKTOP_CHROME = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
 function guideFor(userAgent: string, extra: Record<string, unknown> = {}) {
   return installGuide(readInstallSignals({ userAgent, notificationPermission: "default", ...extra }));
@@ -218,12 +219,13 @@ test("install reminders depend on the browser and how long ago Not now was", () 
 
   const firefox = installPrompt(readInstallSignals({ userAgent: ANDROID_FIREFOX, notificationPermission: "default" }));
   assert.equal(firefox.kind, "firefox");
-  assert.equal(firefox.copyLink, false);
+  assert.equal(firefox.copyLink, true);
+  assert.equal(firefox.openInChrome, true);
   assert.equal(firefox.quiet, undefined);
   assert.match(firefox.steps.join(" "), /Open the menu ⋮/);
   assert.match(firefox.steps.join(" "), /Tap Install/);
   assert.match(firefox.steps.join(" "), /Add to Home screen/);
-  assert.doesNotMatch(firefox.lede, /Chrome/);
+  assert.match(firefox.lede, /Chrome is the best way to install Spontaco/);
   assert.equal(needsInstallForPush(readInstallSignals({ userAgent: ANDROID_FIREFOX })), false);
   const duckSheet = installPrompt(readInstallSignals({ userAgent: ANDROID_DUCK }));
   assert.equal(duckSheet.copyLink, true);
@@ -320,4 +322,60 @@ test("the install steps sheet reuses the install prompt steps and has a generic 
   for (const how of [ios, other, chrome, desktop]) {
     for (const line of [how.title, how.lede, ...how.steps]) assert.ok(!line.includes("\u2014"), line);
   }
+});
+
+test("the install dialog copy per platform: one primary action and Chrome advice where it helps", () => {
+  const signals = (userAgent: string) => readInstallSignals({ userAgent, notificationPermission: "default" });
+  const MAC_FIREFOX = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:128.0) Gecko/20100101 Firefox/128.0";
+  const MAC_SAFARI = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15";
+
+  const prompted = installHowTo(signals(ANDROID_CHROME), { canPrompt: true });
+  assert.equal(prompted.offerInstall, true);
+  assert.deepEqual(prompted.steps, []);
+  assert.equal(prompted.openInChrome, false);
+  const deskPrompted = installHowTo(signals(DESKTOP_CHROME), { canPrompt: true });
+  assert.equal(deskPrompted.offerInstall, true);
+  assert.deepEqual(deskPrompted.steps, []);
+  assert.equal(installHowTo(signals(ANDROID_SAMSUNG), { canPrompt: true }).kind, "native");
+
+  const ios = installHowTo(signals(IOS_SAFARI));
+  assert.deepEqual(ios.steps, ["Tap the Share button.", "Tap Add to Home Screen.", "Tap Add."]);
+  assert.equal(ios.offerInstall, false);
+  assert.equal(ios.openInChrome, false);
+  const iosOther = installHowTo(signals(IOS_CHROME));
+  assert.equal(iosOther.copyLink, true);
+  assert.match(iosOther.lede, /Safari/);
+  assert.equal(iosOther.openInChrome, false);
+
+  for (const userAgent of [ANDROID_FIREFOX, ANDROID_SAMSUNG, ANDROID_DUCK]) {
+    const how = installHowTo(signals(userAgent));
+    assert.equal(how.openInChrome, true, userAgent);
+    assert.equal(how.copyLink, true, userAgent);
+    assert.equal(how.offerInstall, false, userAgent);
+  }
+  assert.equal(installHowTo(signals(ANDROID_SAMSUNG)).kind, "samsung");
+  assert.match(installHowTo(signals(ANDROID_SAMSUNG)).steps.join(" "), /Add page to, then Home screen/);
+  assert.match(installHowTo(signals(ANDROID_FIREFOX)).lede, /Chrome is the best way to install Spontaco/);
+  assert.equal(installHowTo(signals(ANDROID_CHROME)).openInChrome, false);
+
+  assert.equal(installHowTo(signals(DESKTOP_CHROME)).note, "");
+  for (const userAgent of [MAC_FIREFOX, MAC_SAFARI]) {
+    const how = installHowTo(signals(userAgent));
+    assert.ok(how.steps.length > 0, userAgent);
+    assert.match(how.note, /Chrome or Edge/);
+    assert.equal(how.offerInstall, false);
+  }
+
+  for (const userAgent of [IOS_SAFARI, IOS_CHROME, ANDROID_CHROME, ANDROID_FIREFOX, ANDROID_SAMSUNG, DESKTOP_CHROME, MAC_FIREFOX, MAC_SAFARI]) {
+    const how = installHowTo(signals(userAgent));
+    for (const line of [how.title, how.lede, how.note, ...how.steps]) assert.ok(!line.includes("\u2014"), line);
+  }
+});
+
+test("the Open in Chrome link is an intent URL with the page as its fallback", () => {
+  assert.equal(
+    openInChromeUrl("https://spontaco.example/"),
+    "intent://spontaco.example/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fspontaco.example%2F;end",
+  );
+  assert.match(openInChromeUrl("http://127.0.0.1:3000/"), /^intent:\/\/127\.0\.0\.1:3000\/#Intent;scheme=http;package=com\.android\.chrome;/);
 });

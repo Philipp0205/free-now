@@ -17,6 +17,8 @@ export const INSTALLED_KEY = "fn_installed";
 export const INSTALL_LATER_KEY = "fn_install_later";
 /** Set once the install step after joining a circle was closed, so it never comes back. */
 export const JOIN_INSTALL_KEY = "fn_join_install_done";
+/** "1" keeps the install dialog from opening. The UI specs set it so the modal does not block their clicks. */
+export const NO_INSTALL_MODAL_KEY = "fn_no_install_modal";
 /** Set when the person turned notifications off here, so we do not nag them to turn them back on. */
 export const PUSH_OFF_KEY = "hangry.pushOff";
 
