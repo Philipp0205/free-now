@@ -15,8 +15,12 @@ import {
   PHOTO_SENDING,
   PHOTO_STAGED,
   PHOTO_UNAVAILABLE,
+  PIN_BAR_LABEL,
+  PIN_LABEL,
   REACT_LABEL,
+  UNPIN_LABEL,
 } from "./chat/chat-copy.js";
+import { pinnedMessages, pinPreview, pinSlot } from "./chat/pins.js";
 import { PollSheet, PollBody } from "./chat/poll-view.jsx";
 import { MUTE_COPY } from "./plans/mute-copy.js";
 import { POLL_START_LABEL } from "./chat/poll-copy.js";
@@ -36,6 +40,7 @@ import {
   chatMention,
   chatPhoto,
   chatPicker,
+  chatPinAt,
   chatReactFor,
   chatReplyTo,
   chatStatus,
@@ -92,6 +97,7 @@ function ChatScreen() {
           <button class="text-btn" type="button" onClick={() => { void A.toggleMute(); }}>{thread.muted ? MUTE_COPY.unmute : MUTE_COPY.mute}</button>
         ) : null}
       </header>
+      <PinBar />
       <ChatLog />
       {thread?.removed ? (
         <p class="chat-closed">You were removed from this event.</p>
@@ -103,6 +109,34 @@ function ChatScreen() {
       <GifSheet />
       <PollSheet A={A} />
     </>
+  );
+}
+
+/** The slim bar under the header: the current pin (author and one line), a count when there are several, and an unpin button. */
+function PinBar() {
+  const pins = pinnedMessages(chatThread.value.thread);
+  if (!pins.length) return null;
+  const slot = pinSlot(chatPinAt.value, pins.length);
+  const pin = pins[slot];
+  const live = canReact();
+  return (
+    <div class="pin-bar" style={pin.color ? `--person:${pin.color}` : undefined}>
+      <button
+        class="pin-bar-main"
+        type="button"
+        aria-label={`${PIN_BAR_LABEL}, ${pin.mine ? "you" : pin.name}: ${pinPreview(pin)}`}
+        onClick={() => { A.jumpToMessage(pin.id); chatPinAt.value = pinSlot(slot + 1, pins.length); }}
+      >
+        <strong>{pin.mine ? "You" : pin.name}</strong>
+        <span class="pin-text">{pinPreview(pin)}</span>
+        {pins.length > 1 ? <span class="pin-count">{`${slot + 1}/${pins.length}`}</span> : null}
+      </button>
+      {live ? (
+        <button class="pin-bar-unpin" type="button" aria-label={`${UNPIN_LABEL} message`} onClick={() => { void A.togglePin(pin); }}>
+          <Icon name="close" />
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -218,7 +252,7 @@ function Quote({ quote }) {
   );
 }
 
-function ReactionBar({ message, replyable }) {
+function ReactionBar({ message, replyable, pinnable = false }) {
   const picking = chatPicker.value === message.id;
   const gifOn = replyable && chatGifOn.value;
   return (
@@ -262,6 +296,14 @@ function ReactionBar({ message, replyable }) {
             onMouseDown={keepFocus}
             onClick={() => { if (!A.pressConsumed()) A.startReply(message); }}
           >Reply</button>
+        ) : null}
+        {pinnable ? (
+          <button
+            class="react-pin"
+            type="button"
+            onMouseDown={keepFocus}
+            onClick={() => { if (!A.pressConsumed()) void A.togglePin(message); }}
+          >{(chatThread.value.thread?.pins || []).includes(message.id) ? UNPIN_LABEL : PIN_LABEL}</button>
         ) : null}
         {message.photo ? null : (
           <button
@@ -361,7 +403,7 @@ function MessageRow({ message }) {
       </header>
       <Quote quote={message.replyTo} />
       {editing ? <EditBox /> : message.poll ? <PollBody message={message} live={live} A={A} /> : message.photo ? <PhotoBody message={message} /> : message.gif ? <GifBody gif={message.gif} /> : <MessageText text={message.text} />}
-      {live && barOpen ? <ReactionBar message={message} replyable={replyable} /> : null}
+      {live && barOpen ? <ReactionBar message={message} replyable={replyable} pinnable /> : null}
       <ReactionPills message={message} live={live} />
       <OwnActions message={message} editing={editing} />
     </article>

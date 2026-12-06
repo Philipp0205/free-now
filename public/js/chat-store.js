@@ -39,6 +39,8 @@ export const chatPicker = signal(null);
 export const chatReplyTo = signal(null);
 /** Message id lit up for a moment after a jump to its quote. */
 export const chatFlash = signal(null);
+/** Which pin the bar under the header shows, newest first. A tap on the bar jumps to it and moves on to the next. */
+export const chatPinAt = signal(0);
 /** The open GIF sheet: { reply: { id, name, mine } | null, from, status, gifs, message }. Null when closed. */
 export const chatGif = signal(null);
 /** GIFs are on (the server has a Giphy key). Off hides the composer button and the reaction-bar control. */
@@ -89,6 +91,7 @@ export function resetChatSignals() {
     chatMeName.value = "";
     chatStatus.value = "";
     chatFlash.value = null;
+    chatPinAt.value = 0;
     chatPicker.value = null;
     for (const sig of Object.values(CHAT_FIELDS)) sig.value = sig === chatDraft ? "" : null;
   });

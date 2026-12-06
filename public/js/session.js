@@ -249,6 +249,7 @@ export async function refresh({ initial = false } = {}) {
     banner: state.banner?.id ?? null,
     chats: state.chatSummary,
     thread: state.chatThread?.messages?.map(threadMark) ?? null,
+    pins: state.chatThread?.pins ?? null,
   });
   persistCachedState();
   const hadStatus = Boolean(state.statusMessage);
