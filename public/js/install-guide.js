@@ -19,7 +19,7 @@ export function readInstallSignals({
   let kind = "other";
   if (ios) kind = "ios";
   else if (android) kind = "android";
-  const browser = android ? androidBrowser(userAgent) : "";
+  const browser = android ? androidBrowser(userAgent) : kind === "other" ? desktopBrowser(userAgent) : "";
   return {
     platform: kind,
     inApp,
@@ -36,8 +36,23 @@ function androidBrowser(userAgent) {
   if (/Focus\/|Klar\//i.test(userAgent)) return "other";
   if (/Firefox|Fennec/i.test(userAgent)) return "firefox";
   if (/DuckDuckGo|UCBrowser|Opera Mini|MiuiBrowser/i.test(userAgent)) return "other";
-  if (/Chrome\/|Chromium\/|EdgA\/|Edg\/|SamsungBrowser|OPR\/|Brave|Vivaldi/i.test(userAgent)) return "chromium";
+  if (/SamsungBrowser/i.test(userAgent)) return "samsung";
+  if (/Chrome\/|Chromium\/|EdgA\/|Edg\/|OPR\/|Brave|Vivaldi/i.test(userAgent)) return "chromium";
   return "other";
+}
+
+function desktopBrowser(userAgent) {
+  if (/Firefox/i.test(userAgent)) return "firefox";
+  if (/Chrome\/|Chromium\/|Edg\/|OPR\/|Vivaldi/i.test(userAgent)) return "chromium";
+  if (/Safari/i.test(userAgent)) return "safari";
+  return "other";
+}
+
+/** The Android link that opens a page in Chrome, falling back to the plain page when Chrome is missing. */
+export function openInChromeUrl(href) {
+  const url = new URL(href);
+  const scheme = url.protocol === "http:" ? "http" : "https";
+  return `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(href)};end`;
 }
 
 export function installGuide(signals) {
@@ -380,7 +395,7 @@ export function installPrompt(signals, { canPrompt = false } = {}) {
         ? "Add Spontaco to your Home Screen to get notifications."
         : "Open Spontaco in Safari, then add it to your Home Screen.",
       steps: safari
-        ? ["Tap the Share button.", "Tap Add to Home Screen.", "Open Spontaco from the icon."]
+        ? ["Tap the Share button.", "Tap Add to Home Screen.", "Tap Add."]
         : ["Open this page in Safari.", "Tap Share, then Add to Home Screen."],
       offerInstall: false,
       copyLink: !safari,
@@ -390,14 +405,26 @@ export function installPrompt(signals, { canPrompt = false } = {}) {
     return {
       kind: "firefox",
       title: "Install Spontaco",
-      lede: "Install Spontaco to get notifications.",
+      lede: CHROME_BEST,
       steps: [
         "Open the menu ⋮.",
         "Tap Install. Older versions say Add to Home screen.",
         "Confirm.",
       ],
       offerInstall: false,
-      copyLink: false,
+      copyLink: true,
+      openInChrome: true,
+    };
+  }
+  if (signals.platform === "android" && signals.browser === "samsung" && !canPrompt) {
+    return {
+      kind: "samsung",
+      title: "Install Spontaco",
+      lede: CHROME_BEST,
+      steps: ["Open the menu.", "Tap Add page to, then Home screen.", "Confirm."],
+      offerInstall: false,
+      copyLink: true,
+      openInChrome: true,
     };
   }
   if (signals.platform === "android" && (signals.canInstall === false || signals.inApp)) {
@@ -408,19 +435,10 @@ export function installPrompt(signals, { canPrompt = false } = {}) {
       steps: [],
       offerInstall: false,
       copyLink: true,
+      openInChrome: true,
     };
   }
-  if (signals.platform !== "android") {
-    return {
-      kind: "desktop",
-      title: "Install Spontaco",
-      lede: "Spontaco notifies phones. On a computer, alerts stay in this browser.",
-      steps: [],
-      offerInstall: false,
-      copyLink: false,
-      quiet: true,
-    };
-  }
+  if (signals.platform !== "android") return desktopPrompt(signals, canPrompt);
   return {
     kind: "native",
     title: "Install Spontaco",
@@ -431,19 +449,42 @@ export function installPrompt(signals, { canPrompt = false } = {}) {
   };
 }
 
+const CHROME_BEST = "Chrome is the best way to install Spontaco.";
+
+/** Computers: Chrome and Edge install from a prompt or the menu; other browsers get a hint to switch. */
+function desktopPrompt(signals, canPrompt) {
+  const chromium = signals.browser === "chromium";
+  let steps = ["Open the browser menu.", "Choose Install app or Add to Home screen."];
+  if (signals.browser === "safari") steps = ["Open the File menu.", "Choose Add to Dock."];
+  else if (!chromium) steps = ["Open the browser menu.", "Choose Install if you see it."];
+  return {
+    kind: "desktop",
+    title: "Install Spontaco",
+    lede: "Spontaco notifies phones. On a computer, alerts stay in this browser.",
+    steps: canPrompt ? [] : steps,
+    offerInstall: Boolean(canPrompt),
+    copyLink: false,
+    note: chromium ? "" : "For the easiest install, use Chrome or Edge.",
+    quiet: true,
+  };
+}
+
 /**
- * The small steps sheet for browsers with no install prompt of their own (Settings row, install banner).
- * Steps come from installPrompt; only a computer, which that helper keeps quiet, gets the generic menu steps.
+ * The install steps for every place that shows them (the install dialog, the join sheet, the notification sheet).
+ * Steps come from installPrompt; only a computer, which that helper keeps quiet, gets its own lede.
  */
-export function installHowTo(signals) {
-  const prompt = installPrompt(signals);
+export function installHowTo(signals, { canPrompt = false } = {}) {
+  const prompt = installPrompt(signals, { canPrompt });
   const desktop = Boolean(prompt.quiet);
   return {
     kind: prompt.kind,
     title: prompt.title,
     lede: desktop ? "Add Spontaco to your home screen or desktop so it opens like an app." : prompt.lede,
-    steps: desktop ? ["Open the browser menu.", "Choose Install app or Add to Home screen."] : prompt.steps,
+    steps: prompt.steps,
+    offerInstall: prompt.offerInstall,
     copyLink: prompt.copyLink,
+    openInChrome: Boolean(prompt.openInChrome),
+    note: prompt.note ?? "",
   };
 }
 

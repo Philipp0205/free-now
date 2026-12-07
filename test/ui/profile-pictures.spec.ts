@@ -6,13 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "@playwright/test";
 import zlib from "node:zlib";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import type { Browser, BrowserContext, Page } from "playwright-core";
 import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { openDb } from "../../src/db.js";
 import { createNoopPushSender } from "../../src/push/push.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openYouSection } from "./harness.js";
+import { launchChrome, openYouSection } from "./harness.js";
 import { testEmail } from "../http.js";
 const SHOT_DIR = process.env.HANG_SHOT_DIR || "/workspace/hangry-shots/profile-pictures/";
 const CHROME_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36";
@@ -168,8 +168,7 @@ test.beforeAll(async () => {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   };
   fs.writeFileSync(path.join(tmpRoot, "photo.png"), testPhoto());
-  try { browser = await chromium.launch({ channel: "chrome", headless: true }); }
-  catch { browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true }); }
+  browser = await launchChrome();
 });
 
 test.afterAll(async () => {

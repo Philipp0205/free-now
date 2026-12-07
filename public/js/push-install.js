@@ -1,7 +1,7 @@
 import { pushTitle, nextPushDetail } from "./push-sheet.js";
 import { activeStatus, statusLabel } from "./status.js";
-import { readInstallSignals, installGuide, installHowTo, pushTestMessage, installPrompt, joinInstallStep } from "./install-guide.js";
-import { INSTALLED_KEY, INSTALL_LATER_KEY, JOIN_INSTALL_KEY, PUSH_OFF_KEY, state } from "./state.js";
+import { readInstallSignals, installGuide, installHowTo, pushTestMessage, installPrompt, joinInstallStep, openInChromeUrl } from "./install-guide.js";
+import { INSTALLED_KEY, INSTALL_LATER_KEY, JOIN_INSTALL_KEY, NO_INSTALL_MODAL_KEY, PUSH_OFF_KEY, state } from "./state.js";
 import { api, refresh } from "./session.js";
 import { render } from "./render.js";
 import { avatar } from "./avatars.js";
@@ -12,17 +12,6 @@ import { PUSH_REMINDER_KEY } from "./notifications/push-reminder-logic.js";
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   state.installEvent = event;
-  // The kit's install prompt gets this same event and calls prompt() on it, so Spontaco hears about an accepted install here.
-  const prompt = event.prompt?.bind(event);
-  if (prompt) {
-    event.prompt = () => {
-      const shown = prompt();
-      Promise.resolve(event.userChoice).then((choice) => {
-        if (choice?.outcome === "accepted") installedNow();
-      }, () => {});
-      return shown;
-    };
-  }
   render();
 });
 
@@ -498,17 +487,15 @@ function joinInstallSignals() {
   return joinInstallStep(currentSignals(), { canPrompt: Boolean(state.installEvent) });
 }
 
-/** The kit's install prompt remembers a close in sessionStorage under this key. */
-const INSTALL_PROMPT_KEY = "hangry-install-prompt-dismissed";
-let installPromptStarted = false;
-let installPromptWasWanted = false;
+/** The install dialog opens once per page load, in memory only: a reload brings it back. */
+let installDialogShown = false;
 
 /**
- * Whether the install prompt may show now: every fresh load while Spontaco is not running as the installed app.
- * It waits for the reminder check, so it never flashes up and then stacks with the onboarding sheet.
+ * Whether the install dialog may open now: Spontaco is not running as the installed app.
+ * It waits for the reminder check, so it never stacks with the onboarding sheet.
  * Chat and the past list are full screens of their own, so it stays out of them.
  */
-export function installPromptWanted() {
+function installPromptWanted() {
   return Boolean(state.token && state.me?.circle)
     && state.remindersChecked
     && !state.chat
@@ -520,38 +507,16 @@ export function installPromptWanted() {
     && !state.joinInstall
     && !state.installSheet
     && !state.installOpen
-    && !state.installSteps;
+    && !state.installSteps
+    && localStorage.getItem(NO_INSTALL_MODAL_KEY) !== "1";
 }
 
-/**
- * The kit draws and removes the banner itself and only looks at shouldShow when it is asked to.
- * render() calls this each time, and the kit is only asked again when the answer flips.
- * Closing it lasts for this page: the kit keeps it in sessionStorage, which a reload would
- * otherwise keep, so the first call on a page load clears it and the prompt comes back.
- */
-export function syncInstallPrompt() {
-  const kit = window.AppKit?.installPrompt;
-  if (!kit) return;
-  const wanted = installPromptWanted();
-  if (installPromptStarted && wanted === installPromptWasWanted) return;
-  if (!installPromptStarted) {
-    try {
-      sessionStorage.removeItem(INSTALL_PROMPT_KEY);
-    } catch {
-      /* storage can be blocked */
-    }
-  }
-  installPromptStarted = true;
-  installPromptWasWanted = wanted;
-  kit.init({
-    appName: "Spontaco",
-    iconUrl: "/icons/icon-192.png",
-    text: "One tap from your home screen.",
-    closeLabel: "Close install prompt",
-    storageKey: INSTALL_PROMPT_KEY,
-    dismiss: "session",
-    shouldShow: installPromptWanted,
-  });
+/** render() calls this each time; the first time the dialog is wanted on a page load it opens it. */
+export function syncInstallDialog() {
+  if (installDialogShown || !installPromptWanted()) return;
+  installDialogShown = true;
+  state.installSteps = true;
+  queueMicrotask(render);
 }
 
 function openInstallSteps() {
@@ -564,17 +529,20 @@ export function closeInstallSteps() {
   render();
 }
 
-/** Steps for browsers that offer no install prompt. Same copy as the other install sheets (installHowTo). */
+/** The install dialog: short steps for this browser, one main action, and an X, Close and scrim to dismiss it. */
 export function installStepsSheet() {
-  const how = installHowTo(currentSignals());
+  const how = installHowTo(currentSignals(), { canPrompt: Boolean(state.installEvent) });
   const actions = [];
-  if (state.installEvent) {
-    actions.push(el("button", { class: "btn", type: "button", text: "Install app", onclick: () => { void onInstall(); } }));
+  if (how.offerInstall) {
+    actions.push(el("button", { class: "btn", type: "button", text: "Install", onclick: () => { void onInstall(); } }));
+  }
+  if (how.openInChrome) {
+    actions.push(el("a", { class: "btn", href: openInChromeUrl(location.origin + "/"), text: "Open in Chrome" }));
   }
   if (how.copyLink) {
     const where = how.kind === "ios-other" ? "Safari" : "Chrome";
     actions.push(el("button", {
-      class: "btn",
+      class: how.openInChrome ? "btn secondary" : "btn",
       type: "button",
       text: "Copy link",
       onclick: () => copyText(location.origin + "/", `Link copied. Open it in ${where}.`),
@@ -584,6 +552,7 @@ export function installStepsSheet() {
   return el("div", {}, [
     el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeInstallSteps }),
     el("div", { class: "sheet join-install install-steps", role: "dialog", "aria-modal": "true", "aria-labelledby": "install-steps-title" }, [
+      el("button", { class: "icon-btn install-x", type: "button", "aria-label": "Close install dialog", text: "×", onclick: closeInstallSteps }),
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
         el("h2", { id: "install-steps-title", text: how.title }),
@@ -595,6 +564,7 @@ export function installStepsSheet() {
             el("strong", { text: line }),
           ])))
         : null,
+      how.note ? el("p", { class: "guide-note", text: how.note }) : null,
       el("div", { class: "stack" }, actions),
     ]),
   ]);

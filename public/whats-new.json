@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-06-install-dialog",
+    "date": "2026-12-06",
+    "title": "Install Spontaco with a simple dialog",
+    "bullets": [
+      "Until Spontaco is installed, a dialog on every open shows short steps for your browser.",
+      "On Android, Chrome is the best way to install. Other browsers get an Open in Chrome button.",
+      "Where the browser allows it, one Install button does everything for you."
+    ]
+  },
+  {
     "id": "2026-12-06-chat-pins",
     "date": "2026-12-06",
     "title": "Pin messages in any chat",
