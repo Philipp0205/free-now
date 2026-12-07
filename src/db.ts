@@ -525,6 +525,8 @@ export function openDb(dbPath: string): DatabaseSync {
   ensureColumn(db, "users", "display_at", "display_at INTEGER");
   ensureColumn(db, "users", "standalone_at", "standalone_at INTEGER");
   ensureColumn(db, "users", "push_seen_at", "push_seen_at INTEGER");
+  ensureColumn(db, "users", "install_platform", "install_platform TEXT");
+  addInstallReminderColumn(db);
   ensureColumn(db, "users", "color", "color INTEGER");
   ensureColumn(db, "users", "whats_new_seen", "whats_new_seen TEXT");
   ensureColumn(db, "users", "avatar_rev", "avatar_rev INTEGER");
@@ -718,6 +720,14 @@ function ensureColumn(db: DatabaseSync, table: string, column: string, definitio
   const rows = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name?: string }>;
   if (rows.some((row) => row.name === column)) return;
   db.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
+}
+
+/** Adds install_reminder_sent_at. Users who exist when it is first added get 0, so they are never mailed. */
+function addInstallReminderColumn(db: DatabaseSync): void {
+  const rows = db.prepare("PRAGMA table_info(users)").all() as Array<{ name?: string }>;
+  if (rows.some((row) => row.name === "install_reminder_sent_at")) return;
+  db.exec("ALTER TABLE users ADD COLUMN install_reminder_sent_at INTEGER");
+  db.exec("UPDATE users SET install_reminder_sent_at = 0");
 }
 
 /** Old databases keyed memberships on user_id alone. Rebuild to (user_id, circle_id) and keep every row. */
@@ -2188,6 +2198,25 @@ export function markPushSeen(db: DatabaseSync, userId: string, at: number): void
 /** Newest What's new entry this person has seen. The client decides what newer means. */
 export function setWhatsNewSeen(db: DatabaseSync, userId: string, id: string): void {
   db.prepare("UPDATE users SET whats_new_seen = ? WHERE id = ?").run(id, userId);
+}
+
+export type InstallPlatform = "ios" | "android" | "desktop";
+
+export function setInstallPlatform(db: DatabaseSync, userId: string, platform: InstallPlatform): void {
+  db.prepare("UPDATE users SET install_platform = ? WHERE id = ?").run(platform, userId);
+}
+
+/** Marks the install reminder as sent. True only for the one caller that wins, and only while not installed. */
+export function claimInstallReminder(db: DatabaseSync, userId: string, at: number): boolean {
+  const result = db
+    .prepare("UPDATE users SET install_reminder_sent_at = ? WHERE id = ? AND install_reminder_sent_at IS NULL AND standalone_at IS NULL")
+    .run(at, userId);
+  return Number(result.changes) === 1;
+}
+
+/** Undoes a claim after a failed send so the next sweep retries. */
+export function releaseInstallReminder(db: DatabaseSync, userId: string): void {
+  db.prepare("UPDATE users SET install_reminder_sent_at = NULL WHERE id = ?").run(userId);
 }
 
 export function recordDisplay(db: DatabaseSync, userId: string, standalone: boolean, at: number): void {
