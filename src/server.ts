@@ -3,6 +3,7 @@ import { loadConfig } from "./config.js";
 import { clearExpiredLocations, HISTORY_DAYS, openDb, sweep } from "./db.js";
 import { createApp } from "./app.js";
 import { createMailer } from "./accounts/mail.js";
+import { sendInstallReminders } from "./accounts/install-reminder.js";
 import { installGracefulShutdown } from "./app-kit/shutdown.ts";
 import { syncCalendarFeeds } from "./calendar/freebusy.js";
 import { startPmtilesFetch } from "./map/pmtiles-fetch.js";
@@ -15,6 +16,7 @@ import { addDays, isoDate } from "./lib/time.js";
 const config = loadConfig();
 const db = openDb(config.dbPath);
 const push = config.vapid ? createWebPushSender(config.vapid) : createNoopPushSender();
+const mailer = createMailer(config);
 
 function sweepNow(): void {
   const now = Date.now();
@@ -35,6 +37,9 @@ function clearLocationsNow(): void {
   clearExpiredLocations(db, now, isoDate(now, config.tz));
   void sendStartReminders(db, push, now).catch((error: unknown) => {
     console.error("start reminder failed", error instanceof Error ? error.message : error);
+  });
+  void sendInstallReminders({ db, mailer, now, baseUrl: config.publicBaseUrl ?? "https://imhangry.app" }).catch((error: unknown) => {
+    console.error("install reminder failed", error instanceof Error ? error.name : "unknown");
   });
 }
 
@@ -68,7 +73,7 @@ const server = http.createServer(
     push,
     config,
     now: () => Date.now(),
-    mailer: createMailer(config),
+    mailer,
   }),
 );
 

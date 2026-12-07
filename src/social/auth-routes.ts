@@ -1,7 +1,8 @@
 import type { AppDeps } from "../app.js";
 import { colorHex } from "../chat/chat-color.js";
-import { addMember, getActiveSocialByCreator, getBuzzCircles, getUserByBuzzToken, getUserById, listCirclesForUser, markSocialBuzzed } from "../db.js";
+import { addMember, getActiveSocialByCreator, getBuzzCircles, getUserByBuzzToken, getUserById, listCirclesForUser, markSocialBuzzed, setInstallPlatform } from "../db.js";
 import { accountsFor } from "../accounts/accounts.js";
+import { platformFromUserAgent } from "../accounts/platform.js";
 import { clientKey } from "../lib/client-key.js";
 import type { RouteContext } from "../lib/context.js";
 import { HttpError, matchPath, safeDecode, sendEmpty, sendJson } from "../lib/http.js";
@@ -25,6 +26,7 @@ export async function handleAuthRoutes(ctx: RouteContext): Promise<boolean> {
     const created = await accountsFor(deps, req, limits.accounts).signup({ name, email });
     if (!created.ok) throw new HttpError(400, "enter a valid email");
     const id = created.user.id;
+    setInstallPlatform(deps.db, id, platformFromUserAgent(req.headers["user-agent"]));
     const { token } = await accountsFor(deps, req, limits.accounts).startSession(id);
     if (invited) {
       addMember(deps.db, invited.id, id, now);

@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-06-install-email",
+    "date": "2026-12-06",
+    "title": "A reminder to install the app",
+    "bullets": [
+      "If you sign up but have not installed Spontaco yet, we now send one email with steps for your phone.",
+      "Install the app so notifications work and you hear when a friend is free."
+    ]
+  },
+  {
     "id": "2026-12-06-install-dialog",
     "date": "2026-12-06",
     "title": "Install Spontaco with a simple dialog",
@@ -160,7 +169,7 @@
     "date": "2026-11-27",
     "title": "Map card menu stays tappable",
     "bullets": [
-      "The ⋯ menu on a map card no longer slides under the top bar on small phones.",
+      "The \u22ef menu on a map card no longer slides under the top bar on small phones.",
       "Every item in it, including Share with other circles, can be tapped again."
     ]
   },
@@ -238,7 +247,6 @@
       "Creating a plan, or saying you're free, now keeps title, when and where up front.",
       "Description, photo, end, repeat and who it's for sit behind one More options row.",
       "More options opens by itself when one of them is already set."
-
     ]
   },
   {

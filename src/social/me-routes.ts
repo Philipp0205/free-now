@@ -10,6 +10,7 @@ import { cleanAppVersion, cleanFeedbackText, insertFeedback } from "../admin/fee
 import type { AppDeps } from "../app.js";
 import { hashSecret } from "../app-kit/auth-code.ts";
 import { accountsFor } from "../accounts/accounts.js";
+import { platformFromUserAgent } from "../accounts/platform.js";
 import {
   type UserRow,
   bumpAvatarRev,
@@ -24,6 +25,7 @@ import {
   recordDisplay,
   rotateBuzzToken,
   setBuzzCircle,
+  setInstallPlatform,
   setPaymentUrl,
   setWeroEmail,
   setWhatsNewSeen,
@@ -143,6 +145,7 @@ export async function handleMeRoutes(ctx: AuthedRouteContext): Promise<boolean> 
   if (method === "POST" && pathname === "/api/me/display") {
     if (typeof body.standalone !== "boolean") throw new HttpError(400, "standalone is required");
     recordDisplay(deps.db, me.id, body.standalone, deps.now());
+    setInstallPlatform(deps.db, me.id, platformFromUserAgent(req.headers["user-agent"]));
     sendEmpty(res, 204);
     return true;
   }
