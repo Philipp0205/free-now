@@ -94,7 +94,6 @@ export function inviteField(draft, people) {
     el("label", { class: "sheet-label", for: "invite-query", text: PRIVATE_COPY.label }),
     el("div", { class: "invite-picks" }, [
       ...picked.map((person) => pickedChip(person, () => { toggleInvite(draft, person.id); render(); })),
-      everyone ? el("span", { class: "invite-hint", text: PRIVATE_COPY.everyoneHint }) : null,
     ]),
     input,
     list,

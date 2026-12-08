@@ -2,7 +2,6 @@
 export const PRIVATE_COPY = {
   label: "Who is it for",
   search: "Search friends",
-  everyoneHint: "Everyone in the circle",
   noMatch: "No one matches",
   allPicked: "Everyone is added",
   /** The aria-label of a chip's remove button. */

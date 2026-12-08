@@ -894,7 +894,6 @@ a.btn.pay-paypal { display: flex; align-items: center; justify-content: center; 
 }
 .invite-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .invite-pick-x { flex: none; width: 44px; height: 44px; border: 0; background: transparent; color: inherit; font-size: 20px; line-height: 1; }
-.invite-hint { color: var(--muted); font-size: 14px; }
 .invite-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; border-radius: 14px; background: var(--control); }
 .invite-list[hidden] { display: none; }
 .invite-option, .invite-empty { display: flex; flex: none; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 16px; }
@@ -2394,10 +2393,10 @@ form.sheet,
   text-align: left;
   font-size: 16px;
 }
-.plan-summary-text { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plan-summary-name { font-weight: 600; }
-.plan-summary-name.empty { color: var(--faint); font-weight: 400; }
-.plan-summary-rest { color: var(--muted); }
+.plan-summary-text { display: flex; flex: 1 1 auto; min-width: 0; gap: 0; }
+.plan-summary-name { flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.plan-summary-name.blank { color: var(--faint); font-weight: 400; }
+.plan-summary-rest { flex: none; white-space: pre; color: var(--muted); }
 .plan-summary.open .more-options-chevron { transform: translateY(2px) rotate(-135deg); }
 .plan-summary-body { display: flex; flex-direction: column; gap: 16px; }
 .plan-summary-body > * { flex-shrink: 0; }

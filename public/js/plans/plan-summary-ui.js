@@ -31,7 +31,7 @@ function summaryRow() {
     onclick: () => { state.planSummaryOpen = !open; render(); },
   }, [
     el("span", { class: "plan-summary-text" }, [
-      el("span", { class: name ? "plan-summary-name" : "plan-summary-name empty", text: name || PLAN_SUMMARY_COPY.name }),
+      el("span", { class: name ? "plan-summary-name" : "plan-summary-name blank", text: name || PLAN_SUMMARY_COPY.name }),
       el("span", { class: "plan-summary-rest", text: `${PLAN_SUMMARY_COPY.joiner}${rest}` }),
     ]),
     el("span", { class: "more-options-chevron", "aria-hidden": "true" }),
