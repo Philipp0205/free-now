@@ -6,7 +6,7 @@ import { memberSheet } from "./members.js";
 import { adminEditSheet, arrivalSheet, descriptionField, eventDetailSheet, shareCirclesSheet } from "./event-sheets.js";
 import { feedbackSheet, resetFeedback, whatsNewSheet } from "./whats-new-ui.js";
 import { defaultCurrentWhere, stopWhereSearch, whereBlock, whereFromSocial } from "./where.js";
-import { clock, appTz, copyText, el, mySocial, ttlLabel } from "./lib.js";
+import { clock, appTz, copyText, el, markEmpty, mySocial, ttlLabel } from "./lib.js";
 import { busyAtBlock, endBlock, endSocial, enterPlanMode, friendsSummary, laterTimeChosen, offeringTomorrow, onCreatePlan, onFree, paintBusyAt, paintSummary, planDateField, planHeading, planThrough, planTimeError, repeatBlock, saveOnlyFromButton, sheetField, timeBlock, whenBlock } from "./composer.js";
 import { circleNameSheet, joinLinkSheet } from "./circles.js";
 import { sheetLeaving } from "./sheet-out.js";
@@ -18,6 +18,7 @@ import { draftHasPhoto, releaseDraft, resetPhotoDraft } from "./plans/event-phot
 import { photoField } from "./plans/event-photo-ui.js";
 import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
 import { moreOptions } from "./plans/more-options-ui.js";
+import { planSummaryGroup } from "./plans/plan-summary-ui.js";
 
 export function sheet() {
   if (state.sheet === "new-circle") return circleNameSheet();
@@ -70,37 +71,7 @@ export function sheet() {
         ]),
       ]),
       el("div", { class: "sheet-scroll" }, [
-        el("div", { class: "sheet-form" }, [
-          whenBlock(),
-          planning ? null : timeBlock(),
-          planning ? null : busyAtBlock(),
-          sheetField(planning ? "Plan" : "Note (optional)", "sheet-note", state.noteDraft, (value) => {
-            state.noteDraft = value;
-            paintSummary();
-          }, {
-            placeholder: planning ? "Amanda's inviting everyone for free tacos" : "Rooftop coffee??",
-            maxlength: "80",
-          }),
-          planning ? planDateField() : null,
-          planning ? el("label", { class: "sheet-group" }, [
-            el("span", { class: "sheet-label", text: "Time (optional)" }),
-            el("input", {
-              id: "plan-time",
-              class: "sheet-control",
-              type: "time",
-              value: state.planTime,
-              oninput: (event) => {
-                state.planTime = event.target.value;
-                paintBusyAt();
-              },
-            }),
-            planTimeError(),
-          ]) : null,
-          planning ? busyAtBlock() : null,
-          whereBlock(planning ? state.planWhere : state),
-          planning ? shareToggle("Use my location") : null,
-          foldedOptions(planning),
-        ]),
+        el("div", { class: "sheet-form" }, planning ? planFields() : freeFields()),
       ]),
       el("div", { class: "sheet-dock stack" }, [
         planning ? null : el("p", { class: "sheet-summary", text: friendsSummary() }),
@@ -118,30 +89,78 @@ export function sheet() {
   ]);
 }
 
-/** What the folded fields hold right now, for the More options summary and the open-on-its-own check. */
-function foldedValues(planning) {
-  const mine = planning ? null : mySocial();
+/** The name field of both create sheets. It also repaints the live "Friends get" line and the plan summary. */
+function noteField(planning) {
+  return sheetField(planning ? "Plan" : "Note (optional)", "sheet-note", state.noteDraft, (value) => {
+    state.noteDraft = value;
+    paintSummary();
+  }, {
+    placeholder: planning ? "Amanda's inviting everyone for free tacos" : "Rooftop coffee??",
+    maxlength: "80",
+  });
+}
+
+/** The plan time input with its optional label. */
+function planTimeField() {
+  return el("label", { class: "sheet-group" }, [
+    el("span", { class: "sheet-label", text: "Time (optional)" }),
+    el("input", {
+      id: "plan-time",
+      class: "sheet-control",
+      type: "time",
+      value: state.planTime,
+      "data-empty": state.planTime ? null : "true",
+      oninput: (event) => {
+        state.planTime = markEmpty(event.target).value;
+        paintBusyAt();
+      },
+    }),
+    planTimeError(),
+  ]);
+}
+
+/** The fields of the Plan sheet, top to bottom. Nothing is folded away. */
+function planFields() {
+  const people = invitePeople(state.me?.circle?.members, null, state.me?.user?.id);
+  return [
+    whenBlock(),
+    planSummaryGroup([noteField(true), planDateField(), planTimeField(), endBlock(true)]),
+    busyAtBlock(),
+    whereBlock(state.planWhere),
+    shareToggle("Use my location"),
+    descriptionField(state.planDraft, "sheet-description"),
+    photoField(state.photoDraft, null, "plan"),
+    repeatBlock(),
+    inviteField(state.inviteDraft, people),
+  ];
+}
+
+/** What the folded fields of the Free now sheet hold right now, for the More options summary and the open-on-its-own check. */
+function foldedValues() {
+  const mine = mySocial();
   return {
-    description: planning ? state.planDraft.description : "",
     hasPhoto: draftHasPhoto(state.photoDraft, mine),
     end: state.endDraft,
-    repeat: planning ? state.repeatDraft : "never",
     invites: state.inviteDraft,
     people: invitePeople(state.me?.circle?.members, mine, state.me?.user?.id),
   };
 }
 
-/** The More options row of the create sheets: description, photo, end, repeat and who it is for. */
-function foldedOptions(planning) {
-  const mine = planning ? null : mySocial();
-  const values = foldedValues(planning);
-  return moreOptions([
-    planning ? descriptionField(state.planDraft, "sheet-description") : null,
-    photoField(state.photoDraft, mine, planning ? "plan" : "social"),
-    endBlock(planning),
-    planning ? repeatBlock() : null,
-    inviteField(state.inviteDraft, values.people),
-  ], foldedSummary(values));
+/** The fields of the Free now sheet, with its More options row: photo, end and who it is for. */
+function freeFields() {
+  const values = foldedValues();
+  return [
+    whenBlock(),
+    timeBlock(),
+    busyAtBlock(),
+    noteField(false),
+    whereBlock(state),
+    moreOptions([
+      photoField(state.photoDraft, mySocial(), "social"),
+      endBlock(false),
+      inviteField(state.inviteDraft, values.people),
+    ], foldedSummary(values)),
+  ];
 }
 
 export function openSheet(name, { planDate = "" } = {}) {
@@ -173,7 +192,8 @@ export function openSheet(name, { planDate = "" } = {}) {
     state.planDay = "pick";
     state.planDate = name === "plan" ? planDate : "";
     state.planWhere = emptyWhereSession();
-    state.moreOpen = hasFoldedValue(foldedValues(name === "plan"));
+    state.moreOpen = name === "free" && hasFoldedValue(foldedValues());
+    state.planSummaryOpen = name === "plan" && Boolean(state.planDate || state.planTime || state.endDraft.until || state.endDraft.day);
   }
   if (name === "plan") {
     state.noteDraft = "";

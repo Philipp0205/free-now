@@ -108,7 +108,6 @@ test("a plan with an end shows 19:00 - 22:00, Edit prefills it, and clearing it 
     await openPlanSheet(page);
     const sheet = page.locator("form.sheet");
     await sheet.locator("#sheet-note").fill("Ramen night");
-    await openMoreOptions(page);
     const endInput = sheet.getByLabel("End time", { exact: true });
 
     // An end without a start time is refused before anything is sent.

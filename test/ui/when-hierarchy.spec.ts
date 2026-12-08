@@ -5,6 +5,7 @@ import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { addDays, dayLabel, isoDate } from "../../src/lib/time.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
+import { openPlanDetails } from "./plan-sheet.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const TZ = "Europe/Berlin";
@@ -110,6 +111,7 @@ test("two equal choices, then a visible Plan for another day link at every size"
       await shot(page, `default-${width}x${height}`);
 
       await link(page).click();
+      await openPlanDetails(page);
       await page.locator("#plan-date").waitFor();
       assert.equal(await link(page).getAttribute("aria-pressed"), "true");
       for (const name of ["Now", /^(Later today|Tomorrow)$/]) {
@@ -187,6 +189,7 @@ test("Plan for another day adds a plan on the picked date and time", { timeout: 
     const today = isoDate(Date.now(), TZ);
     const target = addDays(today, 9);
     await link(page).click();
+    await openPlanDetails(page);
     const date = page.locator("#plan-date");
     await date.waitFor();
     assert.equal(await date.getAttribute("min"), today);
@@ -216,6 +219,7 @@ test("the picked date is kept after Now and back through the link", { timeout: 6
   try {
     const target = addDays(isoDate(Date.now(), TZ), 12);
     await link(page).click();
+    await openPlanDetails(page);
     await page.locator("#plan-date").fill(target);
     await segment(page).getByRole("button", { name: "Now", exact: true }).click();
     await page.locator("#plan-date").waitFor({ state: "detached" });
@@ -249,7 +253,7 @@ test("keyboard: Tab reaches the link with a visible focus ring, Enter and Space 
     assert.notEqual(focused.outline, "none", JSON.stringify(focused));
     await shot(page, "keyboard-focus-1280x800");
     await page.keyboard.press("Enter");
-    await page.locator("#plan-date").waitFor();
+    await page.locator('#plan-another-day[aria-pressed="true"]').waitFor();
     assert.equal(await link(page).getAttribute("aria-pressed"), "true");
     assert.equal(await page.evaluate(() => document.activeElement?.id), "plan-another-day", "focus stays on the link");
 
@@ -257,7 +261,7 @@ test("keyboard: Tab reaches the link with a visible focus ring, Enter and Space 
     await page.locator("#plan-date").waitFor({ state: "detached" });
     await link(page).focus();
     await page.keyboard.press("Space");
-    await page.locator("#plan-date").waitFor();
+    await page.locator('#plan-another-day[aria-pressed="true"]').waitFor();
     assert.equal(await link(page).getAttribute("aria-pressed"), "true");
     assert.deepEqual(errors, []);
   } finally {
@@ -274,6 +278,7 @@ test("Enter in the place search on the date path does not add the plan", { timeo
       if (request.method() === "POST" && /\/api\/(plans|socials)$/.test(request.url())) sent.push(request.url());
     });
     await link(page).click();
+    await openPlanDetails(page);
     await page.locator("#plan-date").waitFor();
     await page.locator("#sheet-note").fill("Picnic");
     await page.locator(".sheet button.where-row").click();

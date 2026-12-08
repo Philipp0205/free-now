@@ -1,4 +1,4 @@
-import { el } from "../lib.js";
+import { el, markEmpty } from "../lib.js";
 import { render } from "../render.js";
 import { END_COPY } from "./event-end-copy.js";
 import { endMaxDay, fitEndDay } from "./event-end.js";
@@ -34,10 +34,11 @@ export function endField(draft, idBase = "free-end", startDay = "") {
     type: "time",
     "aria-label": END_COPY.endLabel,
     oninput: (event) => {
-      Object.assign(draft, { until: event.target.value, touched: true, error: "" });
+      Object.assign(draft, { until: markEmpty(event.target).value, touched: true, error: "" });
     },
   });
   input.value = draft.until || "";
+  markEmpty(input);
   return el("div", { class: "sheet-form" }, [
     el("label", { class: "sheet-group" }, [
       el("span", { class: "sheet-label", text: END_COPY.label }),

@@ -1,7 +1,12 @@
 /** Words for private events: the people picker on the Free, Plan and Edit sheets, and the marker on cards. */
 export const PRIVATE_COPY = {
   label: "Who is it for",
-  everyone: "Everyone",
+  search: "Search friends",
+  everyoneHint: "Everyone in the circle",
+  noMatch: "No one matches",
+  allPicked: "Everyone is added",
+  /** The aria-label of a chip's remove button. */
+  remove: (name) => `Remove ${name}`,
   help: "Pick friends and only they can see it. They are the only ones who get a push.",
   helpEveryone: "Everyone in the circle can see it.",
   marker: "Private",

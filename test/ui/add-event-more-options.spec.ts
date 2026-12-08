@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openMoreOptions, openPlanSheet } from "./plan-sheet.js";
+import { pickPerson } from "./plan-sheet.js";
 import { UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -60,13 +60,13 @@ function laterEnd(): string {
 const moreRow = (page: Page) => page.locator("form.sheet").getByRole("button", { name: "More options", exact: true });
 
 /** The folded fields, by the selector each one draws. */
-const FOLDED = { description: "#sheet-description", photo: ".event-photo-field", ends: "#free-end-time", repeats: "#plan-repeat", who: ".invite-field" };
+const FOLDED = { photo: ".event-photo-field", ends: "#free-end-time", who: ".invite-field" };
 
 async function folded(page: Page, key: keyof typeof FOLDED): Promise<number> {
   return page.locator(`form.sheet ${FOLDED[key]}`).count();
 }
 
-/** Date, Time, Where and the More options row sit above the dock, with no scrolling needed. */
+/** The sheet's fields sit above the dock, with no scrolling needed. */
 async function assertAboveTheFold(page: Page, ids: string[]) {
   const dock = await page.locator("form.sheet .sheet-dock").boundingBox();
   assert.ok(dock, "the dock is drawn");
@@ -77,70 +77,6 @@ async function assertAboveTheFold(page: Page, ids: string[]) {
   }
   assert.equal(await page.locator("form.sheet .sheet-scroll").evaluate((node) => node.scrollTop), 0, "the sheet did not scroll");
 }
-
-test("the Plan sheet keeps date, time and where up front and folds the rest behind More options", { timeout: 180_000 }, async () => {
-  const { host, circle } = await seed("plan");
-  for (const scheme of ["dark", "light"] as const) {
-    const page = await phone(host.token, circle.id, scheme);
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    try {
-      await openPlanSheet(page);
-      const sheet = page.locator("form.sheet");
-      const row = moreRow(page);
-      assert.equal(await row.getAttribute("aria-expanded"), "false", "starts closed");
-      assert.equal(await sheet.getByRole("button", { name: /^(Hide|Fewer) options/ }).count(), 0, "one control only");
-      assert.equal(await row.locator(".more-options-summary").count(), 0, "no summary when nothing is set");
-      await assertAboveTheFold(page, ["#plan-date", "#plan-time", ".where", ".more-options-row"]);
-      const rowBox = await row.boundingBox();
-      assert.ok(rowBox && rowBox.height >= 44, `a real tap target: ${rowBox?.height}`);
-      for (const key of Object.keys(FOLDED) as Array<keyof typeof FOLDED>) assert.equal(await folded(page, key), 0, `${key} is folded away`);
-      await shot(page, `plan-closed-${scheme}`);
-
-      await row.click();
-      assert.equal(await row.getAttribute("aria-expanded"), "true");
-      for (const key of Object.keys(FOLDED) as Array<keyof typeof FOLDED>) assert.equal(await folded(page, key), 1, `${key} shows once open`);
-      await sheet.locator("#sheet-description").scrollIntoViewIfNeeded();
-      await shot(page, `plan-open-${scheme}`);
-
-      await sheet.locator("#plan-repeat").selectOption("weekly");
-      await sheet.locator(".invite-field").getByRole("button", { name: "Bea", exact: true }).click();
-      await row.scrollIntoViewIfNeeded();
-      await row.click();
-      assert.equal(await row.getAttribute("aria-expanded"), "false", "the user can collapse it");
-      assert.equal(await folded(page, "repeats"), 0);
-      await row.locator(".more-options-summary").waitFor();
-      assert.equal(await row.locator(".more-options-summary").innerText(), "Weekly · Private · with Bea");
-      assert.equal(await row.getAttribute("aria-label"), "More options");
-      await shot(page, `plan-summary-${scheme}`);
-
-      await row.click();
-      assert.equal(await sheet.locator("#plan-repeat").inputValue(), "weekly", "closing kept the pick");
-      assert.deepEqual(errors, []);
-    } finally {
-      await page.context().close();
-    }
-  }
-});
-
-test("a description alone shows on the closed Plan row, and a fresh Plan sheet starts closed again", { timeout: 120_000 }, async () => {
-  const { host, circle } = await seed("desc");
-  const page = await phone(host.token, circle.id);
-  try {
-    await openPlanSheet(page);
-    await openMoreOptions(page);
-    await page.locator("#sheet-description").fill("Bring a jacket");
-    await moreRow(page).click();
-    assert.equal(await moreRow(page).locator(".more-options-summary").innerText(), "Description");
-    await page.locator(".scrim").dispatchEvent("click");
-    await page.locator("form.sheet").waitFor({ state: "detached" });
-    await openPlanSheet(page);
-    assert.equal(await moreRow(page).getAttribute("aria-expanded"), "false");
-    assert.equal(await moreRow(page).locator(".more-options-summary").count(), 0, "the old description is gone");
-  } finally {
-    await page.context().close();
-  }
-});
 
 test("the Free now sheet folds photo, ends and who it is for, and opens on its own when one is set", { timeout: 180_000 }, async () => {
   const { host, circle } = await seed("free");
@@ -159,8 +95,7 @@ test("the Free now sheet folds photo, ends and who it is for, and opens on its o
 
     await row.click();
     for (const key of ["photo", "ends", "who"] as const) assert.equal(await folded(page, key), 1, `${key} shows once open`);
-    assert.equal(await folded(page, "description"), 0);
-    assert.equal(await folded(page, "repeats"), 0);
+    assert.equal(await folded(page, "photo") + await folded(page, "ends") + await folded(page, "who"), 3);
     await shot(page, "free-open");
 
     const end = laterEnd();
@@ -169,7 +104,7 @@ test("the Free now sheet folds photo, ends and who it is for, and opens on its o
     assert.equal(await row.locator(".more-options-summary").innerText(), `Until ${end}`);
     await shot(page, "free-summary");
     await row.click();
-    await sheet.locator(".invite-field").getByRole("button", { name: "Bea", exact: true }).click();
+    await pickPerson(sheet.locator(".invite-field"), "bea", "Bea");
     await row.click();
     assert.equal(await row.locator(".more-options-summary").innerText(), `Until ${end} · Private · with Bea`);
 

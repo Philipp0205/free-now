@@ -878,8 +878,28 @@ a.btn.pay-paypal { display: flex; align-items: center; justify-content: center; 
 .card-copy .private-line, .card-copy .repeat-line { color: color-mix(in srgb, var(--text) 78%, transparent); }
 .repeat-edit .btn { margin-top: 8px; }
 .invite-field .help { margin: 6px 0 0; }
-.invite-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.invite-chips .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Who is it for: picked friends as chips, a search box, and a list that opens in the flow of the sheet. */
+.invite-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.invite-picks:empty { display: none; }
+.invite-pick {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding-left: 14px;
+  border-radius: 999px;
+  background: var(--ak-btn-fill);
+  color: var(--ak-btn-ink);
+  font-size: 14px;
+}
+.invite-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invite-pick-x { flex: none; width: 44px; height: 44px; border: 0; background: transparent; color: inherit; font-size: 20px; line-height: 1; }
+.invite-hint { color: var(--muted); font-size: 14px; }
+.invite-list { display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; border-radius: 14px; background: var(--control); }
+.invite-list[hidden] { display: none; }
+.invite-option, .invite-empty { display: flex; flex: none; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 16px; }
+.invite-option.active { background: var(--fill); color: var(--ink); }
+.invite-empty { color: var(--muted); }
 .also-circles { display: flex; flex-wrap: wrap; gap: 8px; }
 .also-circles .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The home circle in Share with other circles: always in, not a button. */
@@ -2357,6 +2377,36 @@ form.sheet,
 .more-options.open .more-options-chevron { transform: translateY(2px) rotate(-135deg); }
 .more-options-body { display: flex; flex-direction: column; gap: 16px; }
 .more-options-body > * { flex-shrink: 0; }
+/* The Plan sheet's summary row: "Tacos · Fri 12 Dec · 19:00–21:00". It opens the name, date, time and end fields under it. */
+.plan-summary { display: flex; flex-direction: column; gap: 16px; }
+.plan-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--control);
+  color: var(--text);
+  text-align: left;
+  font-size: 16px;
+}
+.plan-summary-text { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-summary-name { font-weight: 600; }
+.plan-summary-name.empty { color: var(--faint); font-weight: 400; }
+.plan-summary-rest { color: var(--muted); }
+.plan-summary.open .more-options-chevron { transform: translateY(2px) rotate(-135deg); }
+.plan-summary-body { display: flex; flex-direction: column; gap: 16px; }
+.plan-summary-body > * { flex-shrink: 0; }
+/* No / plan for later on one row when it fits (390px): the Now / Later toggle, then the plan-for-another-day button. Narrower phones wrap it. */
+.when-compact { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 6px; }
+.when-compact .sheet-label { flex: 0 0 100%; }
+.when-compact .segment { flex: 1 1 160px; min-width: 0; }
+.when-compact .segment button { font-size: 15px; padding: 0 4px; white-space: nowrap; }
+.when-compact .when-other { flex: 0 0 auto; align-self: center; white-space: nowrap; padding: 0 8px; }
 /* Fields keep their own height. Only .sheet-scroll gives way when the keyboard is up. */
 .sheet-form > *,
 .sheet-group > *,
@@ -2418,9 +2468,13 @@ textarea.sheet-control[aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--
 .whats-new-entry ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .whats-new-entry li { color: color-mix(in srgb, var(--ak-text) 86%, transparent); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .whats-new-entry + .whats-new-entry { padding-top: 20px; border-top: 1px solid var(--wash); }
-/* iOS gives a native date field its own width and centred text. Keep it a normal row. */
-input[type="date"].sheet-control { display: block; -webkit-appearance: none; appearance: none; text-align: left; }
-input[type="date"].sheet-control::-webkit-date-and-time-value { text-align: left; }
+/* iOS gives a native date field its own width and centred text. Keep it a normal row, with the value centred in the box. */
+input[type="date"].sheet-control,
+input[type="time"].sheet-control { display: block; -webkit-appearance: none; appearance: none; text-align: left; line-height: 52px; }
+input[type="date"].sheet-control::-webkit-date-and-time-value,
+input[type="time"].sheet-control::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.2em; }
+/* WebKit paints the current time in an empty time field. Mute it so an empty one does not look set. */
+input[type="time"].sheet-control[data-empty] { color: var(--faint); }
 .segment {
   display: grid;
   grid-template-columns: 1fr 1fr;

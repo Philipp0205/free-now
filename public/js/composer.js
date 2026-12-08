@@ -17,7 +17,7 @@ import { savePhotoDraft } from "./plans/event-photo.js";
 /** Now and Later make you free. Plan for another day, a quieter link, makes a plan on a date. */
 export function whenBlock() {
   const planning = state.whenMode === "pick";
-  return el("div", { class: "sheet-group" }, [
+  return el("div", { class: planning ? "sheet-group when-compact" : "sheet-group" }, [
     el("span", { class: "sheet-label", id: "when-label", text: "When" }),
     el("div", { class: "segment", role: "group", "aria-labelledby": "when-label" }, [
       whenChoice("now", "Now"),
@@ -177,6 +177,7 @@ export function timeBlock() {
       type: "time",
       min: min || null,
       value: /^\d{2}:\d{2}$/.test(state.startChoice) ? state.startChoice : "",
+      "data-empty": /^\d{2}:\d{2}$/.test(state.startChoice) ? null : "true",
       oninput: (event) => {
         state.startChoice = event.target.value;
         const zone = state.meta?.tz || "Europe/Berlin";
@@ -367,7 +368,8 @@ function endBody(start, needsStart) {
   const error = endError(state.endDraft, start, needsStart);
   if (!error) return endPayload(state.endDraft);
   state.endDraft.error = error;
-  state.moreOpen = true;
+  if (needsStart) state.planSummaryOpen = true;
+  else state.moreOpen = true;
   render();
   return null;
 }
@@ -415,6 +417,7 @@ export async function onCreatePlan(event) {
   const date = chosenPlanDay();
   if (!date) {
     state.error = PICK_DATE_ERROR;
+    state.planSummaryOpen = true;
     render();
     return;
   }
