@@ -2348,7 +2348,7 @@ export function listNotifications(db: DatabaseSync, userId: string, circleId: st
   return all<NotificationRow>(
     db,
     `SELECT * FROM notifications
-     WHERE user_id = ? AND (circle_id = ? OR (circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL})))
+     WHERE user_id = ? AND read_at IS NULL AND (circle_id = ? OR (circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL})))
      ORDER BY created_at DESC, rowid DESC LIMIT ?`,
     userId,
     circleId,
@@ -2361,7 +2361,7 @@ export function listPersonalNotifications(db: DatabaseSync, userId: string, limi
   return all<NotificationRow>(
     db,
     `SELECT * FROM notifications
-     WHERE user_id = ? AND circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL})
+     WHERE user_id = ? AND read_at IS NULL AND circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL})
      ORDER BY created_at DESC, rowid DESC LIMIT ?`,
     userId,
     limit,

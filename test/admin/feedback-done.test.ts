@@ -101,10 +101,10 @@ test("done sends one personal alert to the submitter only, and nobody else sees 
     const alexMe = await api(port, "GET", "/api/me", { token: alex.token });
     assert.equal(JSON.stringify(alexMe).includes("dark map"), false);
 
-    // Reading clears it like any other alert.
+    // Seen means gone: reading it removes it from the list like any other alert.
     await api(port, "POST", "/api/notifications/read", { token: bea.token, body: {}, status: 204 });
     const after = await api(port, "GET", "/api/notifications", { token: bea.token });
-    assert.ok(after.notifications.find((note: { kind: string }) => note.kind === "feedback-done").readAt);
+    assert.equal(after.notifications.some((note: { kind: string }) => note.kind === "feedback-done"), false);
   }, ENV);
 });
 
@@ -156,7 +156,7 @@ test("the submitter still gets it after leaving the source circle, or with no ci
     assert.equal(alone.notifications.every((note: { kind: string }) => note.kind === "feedback-done"), true);
     await api(port, "POST", "/api/notifications/read", { token: bea.token, body: {}, status: 204 });
     const read = await api(port, "GET", "/api/notifications", { token: bea.token });
-    assert.equal(read.notifications.every((note: { readAt: number | null }) => note.readAt !== null), true);
+    assert.deepEqual(read.notifications, [], "seen alerts are no longer listed");
     assert.equal(doneRows(db, first).length + doneRows(db, second).length, 2);
   }, ENV);
 });
@@ -272,7 +272,7 @@ test("untrusted feedback text is stored as plain text and the client renders ale
   assert.match(card, /el\("h3", \{ text: note\.title \}\)/);
   assert.match(card, /el\("p", \{ text: note\.body \}\)/);
   assert.equal(/innerHTML|insertAdjacentHTML/.test(card), false);
-  assert.match(alerts, /state\.notifications\.map\(alertCard\)/);
+  assert.match(alerts, /notes\.map\(alertCard\)/);
   assert.match(client("lib"), /else if \(key === "text"\) node\.textContent = String\(value\);/);
   assert.match(alerts, /function openNotification\(note\) \{\n  if \(note\.kind === "feedback-done"\) \{[^}]*void openWhatsNewList\(\);/);
 });
@@ -339,7 +339,8 @@ test("zero-circle submitter reads their alert with no circle named; unrelated pe
     // Reading with no circle clears only Bea's personal alerts.
     await api(port, "POST", "/api/notifications/read", { token: bea.token, body: {}, status: 204 });
     const read = await api(port, "GET", "/api/notifications", { token: bea.token });
-    assert.ok(read.notifications[0].readAt);
+    assert.deepEqual(read.notifications, [], "seen alerts are no longer listed");
+    assert.equal(doneRows(db, id).length, 1, "the row is kept, only hidden");
   }, ENV);
 });
 

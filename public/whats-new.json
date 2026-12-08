@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-08-alerts-seen",
+    "date": "2026-12-08",
+    "title": "Seen alerts are gone next time",
+    "bullets": [
+      "Alerts you have seen in the Alerts view are gone the next time you open it.",
+      "This covers every kind of alert, and the bell badge clears as before."
+    ]
+  },
+  {
     "id": "2026-12-06-install-email",
     "date": "2026-12-06",
     "title": "A reminder to install the app",

@@ -3,7 +3,7 @@ import { CIRCLE_KEY, FEEDBACK_MAX, TOKEN_KEY, state } from "./state.js";
 import { noteBuzz } from "./flic.js";
 import { isTyping } from "./lib.js";
 import { render, useNamedCircleDefault } from "./render.js";
-import { applyAlertUnread, chatTargetUrl, forgetOpenUnread, markChatAlertsRead, noteNewestAlert } from "./alerts.js";
+import { afterAlertsLoaded, applyAlertUnread, chatTargetUrl, forgetOpenUnread, markChatAlertsRead, noteNewestAlert } from "./alerts.js";
 import { flushChatQueue, openChat } from "./chat.js";
 import { noteRainThread } from "./emoji-rain.js";
 import { considerReminders, noteInviteJoin, reportDisplay, syncPushDetail } from "./push-install.js";
@@ -85,7 +85,7 @@ export function restoreCachedState() {
     state.me = saved.me;
     state.socials = saved.socials || [];
     state.plans = saved.plans || [];
-    state.notifications = saved.notifications || [];
+    state.notifications = (saved.notifications || []).filter((note) => !note.readAt);
     return true;
   } catch {
     return false;
@@ -238,6 +238,7 @@ export async function refresh({ initial = false } = {}) {
     }
   }
   noteNewestAlert();
+  afterAlertsLoaded();
   const signature = JSON.stringify({
     socials: state.socials,
     plans: state.plans,
@@ -476,6 +477,7 @@ async function refreshPersonalAlerts(seq) {
   refreshApplied = seq;
   state.notifications = Array.isArray(data?.notifications) ? data.notifications : [];
   noteNewestAlert();
+  afterAlertsLoaded();
   const signature = JSON.stringify({
     personal: state.notifications.map((note) => [note.id, note.readAt]),
     banner: state.banner?.id ?? null,

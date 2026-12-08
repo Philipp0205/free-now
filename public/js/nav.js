@@ -2,7 +2,7 @@ import { state } from "./state.js";
 import { closeMapCard, mapCardOpen, refreshPins } from "./map-card.js";
 import { render } from "./render.js";
 import { closePast } from "./home.js";
-import { markAlertsRead } from "./alerts.js";
+import { endAlertsVisit, markAlertsRead } from "./alerts.js";
 import { clearReply, closeChat, closeGif, closeReactUi, openChat } from "./chat.js";
 import { closePoll } from "./chat/poll-actions.js";
 import { closeYouSection } from "./you.js";
@@ -478,6 +478,7 @@ const ALERTS_RETURN_TABS = ["home", "map", "circle", "you"];
 
 /** A second tap on the bell leaves Alerts for the tab the user came from. */
 export function closeAlerts() {
+  endAlertsVisit();
   state.tab = ALERTS_RETURN_TABS.includes(state.alertsReturn) ? state.alertsReturn : "home";
   state.sheet = null;
   state.focusPlan = "";
@@ -486,6 +487,7 @@ export function closeAlerts() {
 
 export async function onTab(id) {
   if (id === "chat") {
+    endAlertsVisit();
     state.sheet = null;
     await openChat({ kind: "circle" });
     return;
@@ -494,11 +496,14 @@ export async function onTab(id) {
     // Chat was tapped and is still loading, so the tab bar is still on screen. Drop it for this tab.
     state.chat = null;
     state.chatThread = null;
+    endAlertsVisit();
   }
   if (id === "alerts" && state.tab !== "alerts") {
+    endAlertsVisit();
     state.alertsReturn = ALERTS_RETURN_TABS.includes(state.tab) ? state.tab : "home";
   }
   state.tab = id;
+  if (id !== "alerts") endAlertsVisit();
   state.youSection = null;
   state.busyPreview = null;
   state.sheet = null;
