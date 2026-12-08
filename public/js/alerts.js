@@ -273,6 +273,26 @@ function alertCard(note) {
   ]);
 }
 
+/** The "Mark all as read" row: absent with no alerts, disabled when every shown alert is read. The rows stay on screen. */
+function markAllRow(notes) {
+  if (!notes.length) return null;
+  const button = el("button", {
+    class: "text-btn mark-all-read",
+    type: "button",
+    text: "Mark all as read",
+    onclick: () => {
+      markAlertsRead()
+        .then(() => {
+          state.signature = "";
+          render();
+        })
+        .catch(() => {});
+    },
+  });
+  button.disabled = !notes.some((note) => !note.readAt);
+  return el("div", { class: "mark-all-row" }, [button]);
+}
+
 export function alertsScreen() {
   const notes = shownAlerts();
   const items = notes.length
@@ -286,8 +306,9 @@ export function alertsScreen() {
       })
     : null;
   return el("div", {}, [
-    screenHeader("Alerts", { large: false }),
+    screenHeader("Alerts"),
     dev,
+    markAllRow(notes),
     el("div", { class: "list" }, items),
   ]);
 }

@@ -413,7 +413,7 @@ for (const name of ["Now", "Events", "Circle", "You"]) {
   });
 }
 
-test("the collapsed bar survives a refresh redraw, and Alerts keeps its plain header", { timeout: 120_000 }, async () => {
+test("the collapsed bar survives a refresh redraw, and Alerts has the same large title bar", { timeout: 120_000 }, async () => {
   const host = await seed();
   const page = await phone(host.token, { width: 360, height: 640 });
   try {
@@ -438,8 +438,8 @@ test("the collapsed bar survives a refresh redraw, and Alerts keeps its plain he
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator(".screen-head .icon-btn[aria-label^='Alerts']").click();
     await page.getByRole("heading", { name: "Alerts", exact: true, level: 1 }).waitFor();
-    assert.equal(await page.locator(".ak-navbar").count(), 0, "Alerts is not a large-title screen");
-    assert.equal(await page.locator(".ak-large-title").count(), 0);
+    assert.equal(await page.locator(".ak-navbar").count(), 1, "Alerts has the same large-title bar as the tabs");
+    assert.equal(await page.locator(".ak-large-title").count(), 1);
   } finally {
     await page.context().close();
   }

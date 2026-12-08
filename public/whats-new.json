@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-08-alerts-polish",
+    "date": "2026-12-08",
+    "title": "A steadier header and Mark all as read in Alerts",
+    "bullets": [
+      "The bell and the circle switcher now stay exactly in place when you open Alerts.",
+      "Alerts has a Mark all as read button above the list, so clearing everything takes one tap."
+    ]
+  },
+  {
     "id": "2026-12-08-ended-events-stay",
     "date": "2026-12-08",
     "title": "Ended events stay in the Events calendar, marked Ended",
