@@ -70,6 +70,7 @@ async function checkTabs(page: Page, label: string) {
     await tab(page, name).click();
     await page.locator(`nav.tabbar button[aria-current='page']`, { hasText: name }).waitFor();
     await switcher(page).waitFor();
+    if (name === "Now") await page.locator(".wrapped-entry").waitFor({ state: "visible" });
     const before = await boxes(page);
     await bell(page).click();
     await alertsTitle(page).waitFor();
@@ -86,8 +87,10 @@ test("the bell and the circle switcher stay put when Alerts opens, from every ta
   await call("POST", `/api/socials?circle=${circle.id}`, friend.token, { note: "Coffee now" });
   const page = await phone(user.token, circle.id);
   try {
+    await page.clock.setFixedTime(Date.parse("2026-12-08T11:00:00Z"));
     await page.goto(hangry.baseUrl);
     await switcher(page).waitFor();
+    await page.locator(".wrapped-entry").waitFor();
     assert.equal(await page.getByText("Confirm your email").count(), 0);
     await checkTabs(page, "verified");
   } finally {
@@ -100,8 +103,10 @@ test("the bell and the circle switcher stay put with the Confirm your email noti
   await call("POST", `/api/socials?circle=${circle.id}`, friend.token, { note: "Tea now" });
   const page = await phone(user.token, circle.id);
   try {
+    await page.clock.setFixedTime(Date.parse("2026-12-08T11:00:00Z"));
     await page.goto(hangry.baseUrl);
     await switcher(page).waitFor();
+    await page.locator(".wrapped-entry").waitFor();
     await page.getByText("Confirm your email").first().waitFor();
     await checkTabs(page, "notice");
   } finally {

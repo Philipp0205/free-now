@@ -41,7 +41,7 @@ async function phone(token: string, { width, height, reducedMotion = "no-prefere
     localStorage.setItem("fn_token", value);
     localStorage.setItem("fn_installed", "1");
     localStorage.setItem("fn_install_later", String(Date.now()));
-    // In December and January a Wrapped card sits above the title. Dismissed, the bar is the first thing on screen.
+    // In December and January a Wrapped card sits below the title. Dismissed, it stays out of the way of these checks.
     localStorage.setItem("fn_wrapped_dismissed_2026", "1");
     const spy = { count: 0, directions: [] as (string | null)[] };
     (window as any).__vt = spy;
