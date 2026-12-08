@@ -16,6 +16,7 @@ import { emailField, onResendEmail, saveEmail } from "./account.js";
 import { billsSection, billsSummary, ensureBills, loadBills } from "./bills.js";
 import { themePanel, themeSummary } from "./app-meta/theme-ui.js";
 import { THEME_COPY } from "./app-meta/theme-copy.js";
+import { tacoCard } from "./taco/taco-ui.js";
 
 const YOU_SECTIONS = [
   { id: "profile", title: "Profile" },
@@ -74,6 +75,7 @@ export function youScreen() {
   ensureBills();
   return el("div", {}, [
     screenHeader("You"),
+    tacoCard(state.me),
     el("div", { class: "panel panel-rows" }, YOU_SECTIONS.map((section) => (
       youMenuRow(section.title, youSectionSummary(section.id), () => openYouSection(section.id))
     ))),
@@ -109,6 +111,7 @@ function youSectionScreen(id) {
 function profileSection() {
   const hasPhoto = Boolean(state.me.user.avatarRev);
   return [
+    tacoCard(state.me),
     el("div", { class: "profile-hero" }, [
       el("button", {
         class: "avatar-btn",

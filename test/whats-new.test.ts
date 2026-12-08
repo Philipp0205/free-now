@@ -676,9 +676,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v185 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v190 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v185");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v190");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
@@ -698,8 +698,21 @@ test("the build label is hangry-v185 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is ended-events-stay, in plain words, and the buzzer-effects entry follows it", () => {
+test("the newest entry is taco-levels, in plain words, and the ended-events-stay entry follows it", () => {
   const top = RAW[0];
+  assert.equal(top.id, "2026-12-08-taco-levels");
+  assert.equal(top.date, "2026-12-08");
+  assert.equal(top.title, "Level up your taco");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /empty shell/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-ended-events-stay"), RAW.findIndex((e) => e.id === "2026-12-08-taco-levels") + 1, "the ended-events-stay entry follows it");
+});
+
+test("the ended-events-stay entry is kept, in plain words, and the buzzer-effects entry follows it", () => {
+  const top = byId("2026-12-08-ended-events-stay");
   assert.equal(top.id, "2026-12-08-ended-events-stay");
   assert.equal(top.date, "2026-12-08");
   assert.ok(top.title.length <= 60);
