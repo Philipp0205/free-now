@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-08-ended-events-stay",
+    "date": "2026-12-08",
+    "title": "Ended events stay in the Events calendar, marked Ended",
+    "bullets": [
+      "When a host ends a plan, it stays in the Events calendar on its day, marked Ended.",
+      "It still disappears from Google Calendar and other calendars you subscribed with."
+    ]
+  },
+  {
     "id": "2026-12-08-buzzer-effects",
     "date": "2026-12-08",
     "title": "The buzzer is back to its usual animations",

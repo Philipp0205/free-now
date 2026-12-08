@@ -84,7 +84,7 @@ test("ended and over events leave the calendar, alerts, Past (cancelled only) an
     await api(port, "POST", "/api/socials", { token: bea.token, body: { note: "Walk" }, status: 201 });
 
     const month = await api(port, "GET", "/api/calendar-month?from=2026-05-25&to=2026-06-10", { token: alex.token, status: 200 });
-    assert.deepEqual(month.plans.map((row: { note: string }) => row.note), ["Ski trip"], "the multi-day plan is on its middle day");
+    assert.deepEqual(month.plans.map((row: { note: string }) => row.note), ["Ski trip", "Cancelled brunch"], "the multi-day plan is on its middle day, the ended future brunch stays, the ended past run is gone");
     assert.deepEqual(month.socials.map((row: { note: string }) => row.note), ["Walk"]);
 
     const alerts = await api(port, "GET", "/api/notifications", { token: alex.token, status: 200 });

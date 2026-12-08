@@ -528,7 +528,7 @@ export function endManaged(kind, item) {
   const who = item.creator?.name || "They";
   state.confirm = {
     title: "End this?",
-    body: own ? "Friends will no longer see it." : `${who} will be told this ended.`,
+    body: own ? (kind === "plan" ? "It stays in the Events calendar as ended and is removed from calendars you added it to." : "Friends will no longer see it.") : `${who} will be told this ended.`,
     confirmLabel: "End",
     action: async () => {
       await run(async () => {
