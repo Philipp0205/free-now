@@ -80,31 +80,31 @@ async function paintedShare(page: Page) {
   });
 }
 
-test("a flagged press plays the birthday overlay for a member, ends by itself and skips the rotation", { timeout: 90_000 }, async () => {
+test("a flagged press plays the normal rotation, ends by itself and uses a rotation slot", { timeout: 90_000 }, async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const { noa, miaLink, cyLink } = await seed();
   const { context, page, errors } = await phone(noa.token);
   try {
     await press(miaLink);
-    assert.equal(await seeBuzz(page), "birthday");
-    assert.equal(await page.locator(".buzzer .buzzer-sr").textContent(), "Happy birthday Mia");
+    assert.equal(await seeBuzz(page), "shockwave");
+    assert.equal(await page.locator(".buzzer .buzzer-sr").textContent(), "Mia is free now");
     assert.equal(await page.locator(".buzzer canvas").count(), 1);
     await page.waitForTimeout(1300);
-    assert.ok((await paintedShare(page)) > 0.2, "the birthday scene is painted");
-    await page.screenshot({ path: new URL("birthday-390.png", SHOTS).pathname });
+    assert.ok((await paintedShare(page)) > 0.2, "the scene is painted");
+    await page.screenshot({ path: new URL("flagged-390.png", SHOTS).pathname });
     // Finite: it removes itself and stops asking for frames.
     await page.locator(".buzzer").waitFor({ state: "detached", timeout: 4000 });
     const before = await frames(page);
     assert.ok(before > 30, `ran ${before} frames`);
     await page.waitForTimeout(300);
     assert.equal(await frames(page), before, "no frames after the end");
-    assert.equal(await rotationIndex(page), null, "a birthday buzz uses no rotation slot");
+    assert.equal(await rotationIndex(page), "1", "a flagged press uses a rotation slot");
 
-    // A normal user's buzz still plays one of the four rotating animations, starting at the first.
+    // The next press plays the next animation of the rotation.
     await press(cyLink);
     const normal = await seeBuzz(page);
     assert.ok(ROTATION.includes(normal), normal);
-    assert.equal(normal, "shockwave");
+    assert.equal(normal, "slam");
     assert.equal(await page.locator(".buzzer .buzzer-sr").textContent(), "Cy is free now");
     await page.touchscreen.tap(195, 420);
     await page.locator(".buzzer").waitFor({ state: "detached", timeout: 2000 });
@@ -114,7 +114,7 @@ test("a flagged press plays the birthday overlay for a member, ends by itself an
   }
 });
 
-test("a birthday buzz between normal ones leaves the rotation order alone", { timeout: 90_000 }, async () => {
+test("a flagged press between normal ones keeps the rotation order", { timeout: 90_000 }, async () => {
   const { noa, miaLink, cyLink } = await seed();
   const { context, page, errors } = await phone(noa.token);
   try {
@@ -125,31 +125,32 @@ test("a birthday buzz between normal ones leaves the rotation order alone", { ti
       await page.touchscreen.tap(195, 420);
       await page.locator(".buzzer").waitFor({ state: "detached", timeout: 2000 });
     }
-    assert.deepEqual(seen, ["shockwave", "birthday", "slam"]);
+    assert.deepEqual(seen, ["shockwave", "slam", "flood"]);
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
   }
 });
 
-test("reduced motion shows the still birthday overlay with the name as text, and it ends", { timeout: 60_000 }, async () => {
+test("reduced motion shows the still overlay with the name as text, and it ends", { timeout: 60_000 }, async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const { noa, miaLink } = await seed();
   const { context, page, errors } = await phone(noa.token, "reduce");
   try {
     await press(miaLink);
-    assert.equal(await seeBuzz(page), "birthday");
+    assert.equal(await seeBuzz(page), "shockwave");
     const overlay = page.locator(".buzzer.reduced");
     await overlay.waitFor();
     assert.equal(await overlay.locator("canvas").count(), 0);
     await page.waitForTimeout(900);
-    assert.equal(await overlay.locator(".buzzer-name").textContent(), "Happy birthday Mia");
-    assert.equal(await overlay.locator(".buzzer-sr").textContent(), "Happy birthday Mia");
+    assert.equal(await overlay.locator(".buzzer-name").textContent(), "Mia");
+    assert.equal(await overlay.locator(".buzzer-sub").textContent(), "is free now");
+    assert.equal(await overlay.locator(".buzzer-sr").textContent(), "Mia is free now");
     assert.equal(await overlay.evaluate((el) => Number(getComputedStyle(el).opacity)), 1);
-    await page.screenshot({ path: new URL("birthday-reduced.png", SHOTS).pathname });
-    await page.locator(".buzzer").waitFor({ state: "detached", timeout: 3000 });
+    await page.screenshot({ path: new URL("flagged-reduced.png", SHOTS).pathname });
+    await page.locator(".buzzer").waitFor({ state: "detached", timeout: 4000 });
     assert.equal(await frames(page), 0);
-    assert.equal(await rotationIndex(page), null);
+    assert.equal(await rotationIndex(page), "1");
     assert.deepEqual(errors, []);
   } finally {
     await context.close();
@@ -162,14 +163,14 @@ test("a long name fits on a small screen and the HTML in it stays text", { timeo
   try {
     const started = await page.evaluate(`(async () => {
       const m = await import("/js/buzzer.js");
-      return m.playBuzzer({ name: "<b>Bartholomew Maximilian Featherstonehaugh</b>", animation: "birthday" });
+      return m.playBuzzer({ name: "<b>Bartholomew Maximilian Featherstonehaugh</b>", animation: "slam" });
     })()`);
     assert.equal(started, true);
     await page.waitForTimeout(1300);
-    assert.equal(await page.locator(".buzzer-sr").textContent(), "Happy birthday <b>Bartholomew Maximilia");
+    assert.equal(await page.locator(".buzzer-sr").textContent(), "<b>Bartholomew Maximilia is free now");
     assert.equal(await page.locator(".buzzer b").count(), 0, "the name is canvas text, not HTML");
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 0, true);
-    await page.screenshot({ path: new URL("birthday-long-320.png", SHOTS).pathname });
+    await page.screenshot({ path: new URL("long-name-320.png", SHOTS).pathname });
     await page.keyboard.press("Escape");
     await page.locator(".buzzer").waitFor({ state: "detached", timeout: 2000 });
     assert.deepEqual(errors, []);

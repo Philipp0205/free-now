@@ -1,5 +1,4 @@
-import { consumeBuzz, buzzerPlaying, playBuzzer, nextBuzzIndex, nextTestBuzzAnimation } from "./buzzer.js";
-import { animationFor } from "./buzzer/birthday-rules.js";
+import { consumeBuzz, buzzerPlaying, playBuzzer, nextBuzzIndex } from "./buzzer.js";
 import { state } from "./state.js";
 import { api } from "./session.js";
 import { render } from "./render.js";
@@ -14,17 +13,17 @@ export function noteBuzz() {
   try {
     const buzz = consumeBuzz(state.socials, localStorage);
     if (!buzz || document.hidden || buzzerPlaying()) return;
-    playBuzzer({ name: buzz.name, animation: animationFor(buzz, () => nextBuzzIndex(localStorage)), sound: true });
+    playBuzzer({ name: buzz.name, animation: nextBuzzIndex(localStorage), sound: true });
   } catch {
     /* the overlay is a nicety */
   }
 }
 
-/** The Test buzzer button: plays the next animation of its own cycle here. Nothing is sent. */
+/** The Test buzzer button: plays the next animation here. Nothing is sent. */
 function testBuzzer() {
   try {
     if (buzzerPlaying()) return;
-    playBuzzer({ name: state.me.user.name, animation: nextTestBuzzAnimation(localStorage), sound: true });
+    playBuzzer({ name: state.me.user.name, animation: nextBuzzIndex(localStorage), sound: true });
   } catch {
     /* the overlay is a nicety */
   }
