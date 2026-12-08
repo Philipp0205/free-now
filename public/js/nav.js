@@ -242,9 +242,9 @@ function finePointer() {
   return Boolean(window.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches);
 }
 
-/** Snap heights low to high. One entry when the sheet is too short to have a half stop, or on a desktop pointer. */
+/** Snap heights low to high. One entry when the sheet is too short to have a half stop, is full screen, or on a desktop pointer. */
 function snapHeights(panel, full) {
-  if (!panel.dataset.snap || finePointer()) return [full];
+  if (!panel.dataset.snap || panel.classList.contains("sheet-full") || finePointer()) return [full];
   const half = Math.round(viewportHeight() * HALF_FRACTION);
   return full - half >= SNAP_MIN_GAP ? [half, full] : [full];
 }
