@@ -322,6 +322,7 @@ async function releaseMissingCircle() {
   state.chatThread = null;
   state.past = false;
   state.pastDays = null;
+  state.wrapped = null;
   state.sheet = null;
   state.confirm = null;
   state.circleMenu = false;
@@ -455,6 +456,7 @@ export function clearSession() {
   state.bootstrappedNotifs = false;
   state.past = false;
   state.pastDays = null;
+  state.wrapped = null;
   state.calendarFeed = null;
   state.calendarSync = null;
   state.busyPreview = null;

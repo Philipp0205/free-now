@@ -17,6 +17,9 @@ import { billsSection, billsSummary, ensureBills, loadBills } from "./bills.js";
 import { themePanel, themeSummary } from "./app-meta/theme-ui.js";
 import { THEME_COPY } from "./app-meta/theme-copy.js";
 import { tacoCard } from "./taco/taco-ui.js";
+import { WRAPPED_COPY } from "./wrapped/wrapped-copy.js";
+import { WRAPPED_YEAR } from "./wrapped/wrapped-logic.js";
+import { openWrapped } from "./wrapped/wrapped-ui.js";
 
 const YOU_SECTIONS = [
   { id: "profile", title: "Profile" },
@@ -184,11 +187,17 @@ function notificationsSection() {
   ];
 }
 
+/** The permanent Wrapped row in Account. It is not tied to the December window. */
+function wrappedRow() {
+  return youMenuRow(WRAPPED_COPY.entryTitle(WRAPPED_YEAR), WRAPPED_COPY.accountSummary, () => openWrapped(WRAPPED_YEAR));
+}
+
 function accountSection() {
   const code = state.me.user.buzzToken;
   const legacy = Boolean(state.me.user.recoveryIsFlic);
   return [
     emailPanel(),
+    el("div", { class: "panel panel-rows" }, [wrappedRow()]),
     el("div", { class: "panel" }, [
       el("button", {
         class: "text-btn",

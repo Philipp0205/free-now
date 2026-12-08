@@ -44,13 +44,14 @@ import {
 import { clientKey } from "../lib/client-key.js";
 import type { AuthedRouteContext } from "../lib/context.js";
 import { HttpError, firstHeader, matchPath, safeDecode, sendEmpty, sendJson } from "../lib/http.js";
-import { isoDate } from "../lib/time.js";
 import { cleanPaymentUrl, cleanWeroEmail } from "../lib/payment-url.js";
+import { isoDate } from "../lib/time.js";
 import { cleanLabel, parseId } from "../lib/validate.js";
 import { BUZZ_PRESSES, buzzCirclesFor, mePayload, requireCircle } from "./circles.js";
 import { humanCode } from "./code.js";
 import { StatusError, ownStatus, saveBusyHours, saveStatus } from "./status.js";
 import { awardTacoPoints } from "./taco.js";
+import { computeWrapped, parseWrappedYear } from "./wrapped.js";
 
 export async function handleMeRoutes(ctx: AuthedRouteContext): Promise<boolean> {
   const { req, res, deps, limits, method, pathname, body, requested, me, agent } = ctx;
@@ -100,6 +101,13 @@ export async function handleMeRoutes(ctx: AuthedRouteContext): Promise<boolean> 
     if (weroEmail !== undefined) setWeroEmail(deps.db, me.id, weroEmail);
     const updated = { ...me, name };
     sendJson(res, 200, mePayload(deps, req, updated, requested, agent));
+    return true;
+  }
+
+  if (method === "GET" && pathname === "/api/me/wrapped") {
+    const now = deps.now();
+    const year = parseWrappedYear(new URL(req.url ?? "/", "http://x").searchParams.get("year"), isoDate(now, deps.config.tz));
+    sendJson(res, 200, computeWrapped(deps.db, me.id, year, now, deps.config.tz));
     return true;
   }
 
