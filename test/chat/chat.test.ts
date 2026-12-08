@@ -8,14 +8,13 @@ import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { openDb } from "../../src/db.js";
 import type { PushPayload, PushSender } from "../../src/push/push.js";
-import { setPushThrottleEnabled } from "../../src/push/throttle.js";
 import { testEmail } from "../http.js";
 const START = Date.parse("2026-06-01T15:00:00.000Z");
 
 async function withApp(fn: (ctx: { port: number; db: DatabaseSync; sent: Array<{ endpoint: string; payload: PushPayload }>; at: (ms: number) => void }) => Promise<void>) {
   const sent: Array<{ endpoint: string; payload: PushPayload }> = [];
   // This test counts every chat push to one person; the throttle has its own tests in test/push/throttle.test.ts.
-  setPushThrottleEnabled(false);
+  process.env.PUSH_THROTTLE = "off";
   let now = START;
   const db = openDb(":memory:");
   const push: PushSender = { async send(sub, payload) { sent.push({ endpoint: sub.endpoint, payload }); } };

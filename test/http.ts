@@ -8,7 +8,6 @@ import { type MailMessage, stubMailer } from "../src/app-kit/mailer.ts";
 import type { CalendarNet } from "../src/calendar/freebusy.js";
 import type { GiphyFetch } from "../src/chat/giphy.js";
 import type { PushPayload, PushSender } from "../src/push/push.js";
-import { setPushThrottleEnabled } from "../src/push/throttle.js";
 
 // Shared by the route tests. Not a test file: `npm test` only runs `test/*.test.ts`.
 
@@ -65,7 +64,7 @@ export async function withApp(fn: (ctx: AppCtx<PushPayload>) => Promise<void>, o
 export async function withApp(fn: (ctx: any) => Promise<void>, options: WithAppOptions = {}): Promise<void> {
   const sent: Array<PushPayload | SentPush> = [];
   // These route tests count every push to one person; the throttle has its own tests in test/push/throttle.test.ts.
-  setPushThrottleEnabled(false);
+  process.env.PUSH_THROTTLE = "off";
   let now = START;
   const db = openDb(":memory:");
   const push: PushSender = options.push ?? {

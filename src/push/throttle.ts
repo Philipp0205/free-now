@@ -59,14 +59,10 @@ function prune(sent: Map<string, Array<{ at: number; key: string }>>, now: numbe
 /** The throttle notifyUsers uses. */
 export const pushThrottle = createThrottle();
 
-let enabled = true;
-
-/** Tests that count several pushes to one person in a row switch the live throttle off. On by default. */
-export function setPushThrottleEnabled(on: boolean): void {
-  enabled = on;
-}
+// Tests that count several pushes to one person in a row start the app with PUSH_THROTTLE=off. On by default.
+const enabled = () => process.env.PUSH_THROTTLE !== "off";
 
 /** The verdict for one notice from the live throttle. */
 export function checkPush(userId: string, kind: string, refId: string | null, now: number): "ok" | "collapse" | "cap" {
-  return enabled ? pushThrottle.check(userId, kind, refId, now) : "ok";
+  return enabled() ? pushThrottle.check(userId, kind, refId, now) : "ok";
 }
