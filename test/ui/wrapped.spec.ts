@@ -33,6 +33,7 @@ function addHistory(circleId: string, alex: string, bea: string) {
   const plan = (name: string, creator: string, day: string, who: string[]) => {
     const id = `${name}-${stamp}`;
     db.prepare("INSERT INTO plans (id, circle_id, creator_id, note, for_date, created_at) VALUES (?, ?, ?, 'Picnic', ?, ?)").run(id, circleId, creator, day, NOW - 60 * 86_400_000);
+    db.prepare("INSERT OR IGNORE INTO plan_circles (plan_id, circle_id, added_at) VALUES (?, ?, ?)").run(id, circleId, NOW);
     for (const user of who) db.prepare("INSERT INTO plan_joins (plan_id, user_id, joined_at, reply) VALUES (?, ?, ?, 'coming')").run(id, user, NOW);
   };
   plan("p1", bea, "2026-10-17", [bea, alex]);
@@ -97,6 +98,17 @@ async function waitForCard(page: Page, text: RegExp) {
   await card(page).filter({ hasText: text }).waitFor();
 }
 
+/** On the awards card: the viewer's line is highlighted, the other is not, nothing scrolls sideways. Takes a shot. */
+async function checkAwards(page: Page, name: string) {
+  const lines = card(page).locator(".wrapped-awards p");
+  assert.deepEqual(await lines.allInnerTexts(), ["🏆 Top host: Bea, 2 plans", "🏆 Top joiner: You, 3 plans"]);
+  assert.deepEqual(await lines.evaluateAll((all) => all.map((line) => line.className)), ["", "me"]);
+  const weights = await lines.evaluateAll((all) => all.map((line) => Number(getComputedStyle(line).fontWeight)));
+  assert.ok(weights[1] > weights[0], "the viewer's line is bold");
+  assert.equal(await card(page).evaluate((node) => node.scrollWidth > node.clientWidth), false, "no sideways scroll");
+  await shot(page, name);
+}
+
 test("December: the card on Now opens the story, tapping walks every card, and the summary has the numbers", { timeout: 120_000 }, async () => {
   const page = await open(await seed(true), SIZES[1]);
   try {
@@ -107,12 +119,14 @@ test("December: the card on Now opens the story, tapping walks every card, and t
     assert.equal(await page.evaluate(() => document.activeElement?.id), "wrapped-view", "focus moves into the story");
     const expected = [
       /Your 2026 Wrapped/, /3\s*plans joined\. And you hosted 1\./, /1\s*time you told friends/, /3\s*messages sent/,
-      /Bea, 3 together/, /November[\s\S]*Saturday is your day/, /1\s*circle to hang out in\. 1 new this year\./, /All in one place/,
+      /Bea, 3 together/, /Friends[\s\S]*Top host: Bea, 2 plans[\s\S]*Top joiner: You, 3 plans/,
+      /November[\s\S]*Saturday is your day/, /1\s*circle to hang out in\. 1 new this year\./, /All in one place/,
     ];
     for (const [index, pattern] of expected.entries()) {
       await waitForCard(page, pattern);
       assert.deepEqual(await progress(page), [index + 1, expected.length]);
       if (index === 3) await shot(page, "messages");
+      if (index === 5) await checkAwards(page, "awards");
       if (index < expected.length - 1) await tap(page, "next");
     }
     await shot(page, "summary");
@@ -122,9 +136,9 @@ test("December: the card on Now opens the story, tapping walks every card, and t
     }
     assert.match(summary, /Plans are only kept for 90 days.*since 9 September 2026/);
     await tap(page, "next");
-    assert.deepEqual(await progress(page), [8, 8], "the last card stays put");
+    assert.deepEqual(await progress(page), [9, 9], "the last card stays put");
     await tap(page, "back");
-    assert.deepEqual(await progress(page), [7, 8]);
+    assert.deepEqual(await progress(page), [8, 9]);
     await page.keyboard.press("Escape");
     await story(page).waitFor({ state: "detached" });
     await entry(page).waitFor();
@@ -140,10 +154,10 @@ test("the story answers keys and swipes, and the close button leaves it", { time
     await story(page).waitFor();
     await waitForCard(page, /Your 2026 Wrapped/);
     await page.keyboard.press("ArrowRight");
-    assert.deepEqual(await progress(page), [2, 8]);
+    assert.deepEqual(await progress(page), [2, 9]);
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowLeft");
-    assert.deepEqual(await progress(page), [2, 8]);
+    assert.deepEqual(await progress(page), [2, 9]);
     const box = await story(page).locator(".wrapped-stage").boundingBox();
     assert.ok(box);
     const y = box.y + box.height / 2;
@@ -151,12 +165,12 @@ test("the story answers keys and swipes, and the close button leaves it", { time
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.2, y, { steps: 6 });
     await page.mouse.up();
-    assert.deepEqual(await progress(page), [3, 8], "a swipe left is one step forward");
+    assert.deepEqual(await progress(page), [3, 9], "a swipe left is one step forward");
     await page.mouse.move(box.x + box.width * 0.2, y);
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.8, y, { steps: 6 });
     await page.mouse.up();
-    assert.deepEqual(await progress(page), [2, 8], "a swipe right is one step back");
+    assert.deepEqual(await progress(page), [2, 9], "a swipe right is one step back");
     await story(page).getByRole("button", { name: "Close Wrapped", exact: true }).click();
     await story(page).waitFor({ state: "detached" });
     await entry(page).waitFor();
@@ -241,6 +255,9 @@ for (const size of SIZES) {
         for (const _ of Array(4)) await tap(page, "next");
         await waitForCard(page, /Bea, 3 together/);
         await shot(page, `buddies-${scheme}-${size[0]}`);
+        await tap(page, "next");
+        await waitForCard(page, /Top host: Bea/);
+        await checkAwards(page, `awards-${scheme}-${size[0]}`);
         for (const _ of Array(3)) await tap(page, "next");
         await waitForCard(page, /All in one place/);
         await shot(page, `summary-${scheme}-${size[0]}`);

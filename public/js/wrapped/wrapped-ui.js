@@ -2,7 +2,7 @@ import { state } from "../state.js";
 import { api } from "../session.js";
 import { render } from "../render.js";
 import { el, skeletonList } from "../lib.js";
-import { WRAPPED_COPY as COPY, buddyLine, cardText, sinceNote, summaryRows } from "./wrapped-copy.js";
+import { WRAPPED_COPY as COPY, AWARD_LABELS, awardLine, buddyLine, cardText, sinceNote, summaryRows } from "./wrapped-copy.js";
 import { WRAPPED_YEAR, cardsFor, dismissWrapped, isQuiet, isWrappedDismissed, wrappedYear } from "./wrapped-logic.js";
 
 /** A swipe is at least this many px sideways, and more sideways than up or down. */
@@ -102,8 +102,21 @@ function cardBody(card, year) {
     el("p", { class: text.kicker === COPY.taco ? "wrapped-kicker taco" : "wrapped-kicker", text: text.kicker }),
     text.big ? el("p", { class: card.id === "intro" ? "wrapped-big title" : "wrapped-big", text: text.big }) : null,
     card.id === "buddies" ? buddyList(card.buddies) : null,
+    card.id === "awards" ? awardList(card.circles) : null,
     el("p", { class: "wrapped-line", text: text.line }),
   ];
+}
+
+/** One block per circle: its name, then the top host and top joiner lines. The viewer's own line is highlighted. */
+function awardList(circles) {
+  const line = (label, winner) => (
+    winner ? el("p", { class: winner.isMe ? "me" : "", text: awardLine(label, winner) }) : null
+  );
+  return el("ul", { class: "wrapped-awards" }, circles.map((circle) => el("li", {}, [
+    el("h3", { text: circle.circleName }),
+    line(AWARD_LABELS.host, circle.topHost),
+    line(AWARD_LABELS.joiner, circle.topJoiner),
+  ])));
 }
 
 function buddyList(buddies) {

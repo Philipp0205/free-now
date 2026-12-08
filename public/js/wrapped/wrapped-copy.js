@@ -75,6 +75,7 @@ const CARD_TEXT = {
   presses: (card) => ({ kicker: "Free now", big: String(card.count), line: `${card.count === 1 ? "time" : "times"} you told friends you were free.` }),
   messages: (card) => ({ kicker: "You had things to say", big: String(card.count), line: `${card.count === 1 ? "message" : "messages"} sent in your circles.` }),
   buddies: buddiesText,
+  awards: () => ({ kicker: "Circle awards", big: "", line: "Who hosted and who joined the most." }),
   busiest: busiestText,
   circles: circlesText,
 };
@@ -88,6 +89,14 @@ export function cardText(card, year) {
 export function buddyLine(buddy) {
   return `${buddy.name}, ${buddy.shared} together`;
 }
+
+/** One award line: "🏆 Top host: Bea, 5 plans". The viewer shows as "You". */
+export function awardLine(label, winner) {
+  const who = winner.isMe ? "You" : winner.name;
+  return `🏆 ${label}: ${who}, ${winner.count} ${winner.count === 1 ? "plan" : "plans"}`;
+}
+
+export const AWARD_LABELS = { host: "Top host", joiner: "Top joiner" };
 
 /** The label and value rows of the summary card. Rows with nothing in them are left out. */
 export function summaryRows(data) {

@@ -46,6 +46,7 @@ export function cardsFor(data) {
   if (data.freeNowPresses > 0) cards.push({ id: "presses", count: data.freeNowPresses });
   if (data.messagesSent > 0) cards.push({ id: "messages", count: data.messagesSent });
   if (data.topBuddies.length) cards.push({ id: "buddies", buddies: data.topBuddies });
+  if (data.circleAwards?.length) cards.push({ id: "awards", circles: data.circleAwards });
   if (data.busiestMonth || data.busiestWeekday) {
     cards.push({ id: "busiest", month: data.busiestMonth, weekday: data.busiestWeekday });
   }

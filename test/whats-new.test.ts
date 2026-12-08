@@ -708,6 +708,7 @@ test("the newest entry is wrapped-2026, in plain words, and the ended-events-sta
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /year in a few cards/);
+  assert.match(top.bullets.join(" "), /circle awards/);
   assert.match(top.bullets.join(" "), /kept for 90 days/);
   assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-ended-events-stay"), 1, "the ended-events-stay entry follows it");
 });

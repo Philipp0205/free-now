@@ -5,6 +5,15 @@ import { addDays, isoDate, zonedDateTime } from "../lib/time.js";
 
 export type WrappedBuddy = { id: string; name: string; shared: number };
 
+export type WrappedWinner = { id: string; name: string; count: number; isMe: boolean };
+export type WrappedCircleAward = {
+  circleId: string;
+  circleName: string;
+  activity: number;
+  topHost: WrappedWinner | null;
+  topJoiner: WrappedWinner | null;
+};
+
 export type Wrapped = {
   year: number;
   eventsSince: string;
@@ -13,6 +22,7 @@ export type Wrapped = {
   freeNowPresses: number;
   messagesSent: number;
   topBuddies: WrappedBuddy[];
+  circleAwards: WrappedCircleAward[];
   busiestMonth: { month: number; count: number } | null;
   busiestWeekday: { weekday: number; count: number } | null;
   circles: number;
@@ -93,6 +103,80 @@ function buddySql(members: string, eventJoin: string, when: string): string {
     WHERE mine.user_id = ?1 AND o.user_id <> ?1 AND ${when} BETWEEN ?2 AND ?3
       AND o.user_id IN (SELECT b.user_id FROM memberships a JOIN memberships b ON b.circle_id = a.circle_id WHERE a.user_id = ?1)
     GROUP BY o.user_id`;
+}
+
+type Awardee = { circleId: string; id: string; name: string; at: number };
+
+/** Current members of the viewer's circles, one row per person and plan, oldest first. ?1 viewer, ?2 and ?3 the window. */
+function awardRows(db: DatabaseSync, people: string, w: Window): Awardee[] {
+  return db
+    .prepare(
+      `WITH people AS (${people})
+       SELECT pc.circle_id AS circleId, u.id AS id, u.name AS name, MIN(x.at) AS at
+       FROM plan_circles pc
+       JOIN plans p ON p.id = pc.plan_id
+       JOIN people x ON x.plan_id = p.id
+       JOIN memberships mine ON mine.circle_id = pc.circle_id AND mine.user_id = ?1
+       JOIN memberships m ON m.circle_id = pc.circle_id AND m.user_id = x.user_id
+       JOIN users u ON u.id = x.user_id
+       WHERE p.for_date BETWEEN ?2 AND ?3
+       GROUP BY pc.circle_id, p.id, u.id
+       ORDER BY at`,
+    )
+    .all(w.userId, w.from, w.to) as Awardee[];
+}
+
+type Winner = WrappedWinner;
+
+/** Per circle, the person with the most rows. A tie goes to who got there first, then name, then id. */
+function winners(rows: Awardee[], me: string): Map<string, Winner> {
+  const tally = new Map<string, Map<string, { name: string; count: number; at: number }>>();
+  for (const row of rows) {
+    const circle = tally.get(row.circleId) ?? new Map();
+    const entry = circle.get(row.id) ?? { name: row.name, count: 0, at: 0 };
+    circle.set(row.id, { name: row.name, count: entry.count + 1, at: row.at });
+    tally.set(row.circleId, circle);
+  }
+  const best = new Map<string, Winner>();
+  for (const [circleId, people] of tally) {
+    const ranked = [...people].sort(
+      ([idA, a], [idB, b]) =>
+        b.count - a.count || a.at - b.at || a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || idA.localeCompare(idB),
+    );
+    const [id, top] = ranked[0];
+    best.set(circleId, { id, name: top.name, count: top.count, isMe: id === me });
+  }
+  return best;
+}
+
+/** The three busiest circles of the viewer, with who hosted and who joined the most there. */
+function circleAwards(db: DatabaseSync, w: Window): WrappedCircleAward[] {
+  const hosts = winners(awardRows(db, "SELECT id AS plan_id, creator_id AS user_id, created_at AS at FROM plans", w), w.userId);
+  const joiners = winners(
+    awardRows(
+      db,
+      `SELECT plan_id, user_id, joined_at AS at FROM plan_joins WHERE ${YES}
+       UNION ALL SELECT id, creator_id, created_at FROM plans`,
+      w,
+    ),
+    w.userId,
+  );
+  const busy = db
+    .prepare(
+      `SELECT c.id AS circleId, c.name AS circleName, COUNT(DISTINCT p.id) AS activity
+       FROM memberships mine
+       JOIN circles c ON c.id = mine.circle_id
+       JOIN plan_circles pc ON pc.circle_id = c.id
+       JOIN plans p ON p.id = pc.plan_id
+       WHERE mine.user_id = ? AND p.for_date BETWEEN ? AND ?
+       GROUP BY c.id`,
+    )
+    .all(w.userId, w.from, w.to) as { circleId: string; circleName: string; activity: number }[];
+  return busy
+    .map((row) => ({ ...row, topHost: hosts.get(row.circleId) ?? null, topJoiner: joiners.get(row.circleId) ?? null }))
+    .filter((row) => row.topHost || row.topJoiner)
+    .sort((a, b) => b.activity - a.activity || a.circleName.localeCompare(b.circleName))
+    .slice(0, 3);
 }
 
 function topBuddies(db: DatabaseSync, w: Window): WrappedBuddy[] {
@@ -176,6 +260,7 @@ export function computeWrapped(db: DatabaseSync, userId: string, year: number, n
     freeNowPresses: pressesIn(db, w),
     messagesSent: messagesIn(db, calendar),
     topBuddies: topBuddies(db, w),
+    circleAwards: circleAwards(db, w),
     busiestMonth: month && { month: month.key, count: month.count },
     busiestWeekday: weekday && { weekday: weekday.key, count: weekday.count },
     circles: count(db, "SELECT COUNT(*) AS n FROM memberships WHERE user_id = ?", userId),

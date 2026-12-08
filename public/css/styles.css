@@ -2047,6 +2047,10 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .wrapped-note { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .wrapped-buddies { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .wrapped-buddies li { font-size: 28px; font-weight: 750; line-height: 1.15; color: var(--text); overflow-wrap: anywhere; }
+.wrapped-awards { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.wrapped-awards h3 { margin: 0 0 4px; font-size: 20px; line-height: 1.2; color: var(--text); overflow-wrap: anywhere; }
+.wrapped-awards p { margin: 2px 0 0; font-size: 17px; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.wrapped-awards p.me { color: var(--pink-text); font-weight: 800; }
 .wrapped-summary { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .wrapped-summary li { display: flex; justify-content: space-between; gap: 12px; font-size: 17px; color: var(--text); }
 .wrapped-summary span { color: var(--muted); }

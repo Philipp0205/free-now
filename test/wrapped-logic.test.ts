@@ -9,7 +9,7 @@ import {
   isWrappedDismissed,
   wrappedYear,
 } from "../public/js/wrapped/wrapped-logic.js";
-import { cardText, summaryRows, sinceNote } from "../public/js/wrapped/wrapped-copy.js";
+import { awardLine, cardText, summaryRows, sinceNote } from "../public/js/wrapped/wrapped-copy.js";
 
 // Local noon, so the test holds in any time zone.
 const local = (year: number, month: number, day: number) => new Date(year, month - 1, day, 12).getTime();
@@ -63,6 +63,18 @@ test("cards come in order and empty ones are skipped", () => {
   );
   assert.deepEqual(cardsFor({ ...FULL, plansJoined: 0, plansHosted: 2 }).map((card) => card.id).slice(0, 2), ["intro", "plans"]);
   assert.deepEqual(cardsFor({ ...FULL, busiestMonth: null }).find((card) => card.id === "busiest"), { id: "busiest", month: null, weekday: FULL.busiestWeekday });
+});
+
+test("the awards card follows buddies, or takes their place, and is skipped when empty", () => {
+  const win = { id: "b", name: "Bea", count: 5, isMe: false };
+  const circleAwards = [{ circleId: "c1", circleName: "friends", activity: 6, topHost: win, topJoiner: null }];
+  const ids = (data: object) => cardsFor(data as typeof FULL).map((card) => card.id);
+  assert.deepEqual(ids({ ...FULL, circleAwards }), ["intro", "plans", "presses", "messages", "buddies", "awards", "busiest", "circles", "summary"]);
+  assert.deepEqual(ids({ ...FULL, topBuddies: [], circleAwards }), ["intro", "plans", "presses", "messages", "awards", "busiest", "circles", "summary"]);
+  assert.deepEqual(cardsFor({ ...FULL, circleAwards } as typeof FULL).find((card) => card.id === "awards"), { id: "awards", circles: circleAwards });
+  assert.ok(!ids({ ...FULL, circleAwards: [] }).includes("awards"));
+  assert.equal(awardLine("Top host", win), "🏆 Top host: Bea, 5 plans");
+  assert.equal(awardLine("Top joiner", { ...win, count: 1, isMe: true }), "🏆 Top joiner: You, 1 plan");
 });
 
 test("a quiet year is the intro and a summary", () => {
