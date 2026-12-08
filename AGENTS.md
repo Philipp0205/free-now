@@ -17,7 +17,7 @@ Before reporting a change done, run all three from the repo root and report pass
 
 Full `scripts/check.sh` takes about 8 to 10 minutes with 4 workers, mostly `test:ui`.
 
-- Run it once, after your last edit, with a bash timeout of at least 2700000 ms (45 min).
+- Run it once, after your last edit, with a bash timeout of at least 3600000 ms (60 min): the lock wait behind other runs plus a full run can pass 45 min. If the call still times out, do not `sleep` and poll the lock or the logs: stop, and report that the check did not finish and that the code is complete.
 - If it fails, fix the cause and rerun only the failing file (`npx playwright test test/ui/<name>.spec.ts` or `npx tsx --test test/<name>.test.ts`) until it passes. Then run the full check one final time.
 - If the full run is red only on UI specs that pass alone without changes (one or several), report each as a flake with its name and size, and stop. Start another full run only after you changed code to fix a real failure.
 - Once the full check is green after your last edit, stop testing. Do not rerun it or its parts just to re-confirm.
@@ -44,7 +44,7 @@ A spec about install UI removes that flag in its own `addInitScript` (see `pwa-i
 For user-facing changes:
 
 - Bump `export const APP_VERSION` in `public/js/app.js` to the next `hangry-vN` label. It is the only build label, and feedback sends it. There is no `CACHE` constant and no hand-maintained `SHELL` list: the service worker source is `sw/sw.js`, and Vite (`vite.config.ts`, vite-plugin-pwa `injectManifest`) builds it into `dist/client/sw.js` with a Workbox precache of the app shell, bundled JS and CSS, `/whats-new.json`, icons, manifest and vendor files. A new build gets new precache revisions, and on activate the worker deletes old `hangry-vN` caches.
-- Add a newest-first entry to `public/whats-new.json`: `id` matching `^[a-z0-9-]{1,64}$` (usually `YYYY-MM-DD-short-slug`), `date` as `YYYY-MM-DD`, `title` of at most 60 characters, and 2 to 4 bullets of at most 140 characters each. No em dashes. Add or update a test in `test/whats-new.test.ts` for the new entry, and keep older entries. `test/whats-new.test.ts` also checks `APP_VERSION` and that the built worker precaches `/whats-new.json`.
+- Add a newest-first entry to `public/whats-new.json`: `id` matching `^[a-z0-9-]{1,64}$` (usually `YYYY-MM-DD-short-slug`), `date` as `YYYY-MM-DD`, `title` of at most 60 characters, and 2 to 4 bullets of at most 140 characters each. No em dashes. Add or update a test in `test/whats-new.test.ts` for the new entry, and keep older entries. In that test, look an entry up by id (`const byId = (id: string) => RAW.find((e) => e.id === id)!`) and check order with `RAW.findIndex`, never a fixed `RAW[n]`: a new entry must not shift the other tests, and needs no index-shift script. `test/whats-new.test.ts` also checks `APP_VERSION` and that the built worker precaches `/whats-new.json`.
 - `npm run build` runs `tsc` (server, `dist/`) then `vite build` (client, `dist/client/`). The server serves `dist/client` when it exists and raw `public/` otherwise. Tests that read the built worker or bundle need the build first. `scripts/check.sh` runs `npm ci`, typecheck, build, `npm test` and `npm run test:ui` in that order, so a partial test run after a source change needs `npm run build` first.
 
 Docs-only or test-only changes do not bump the version or add a What's New entry. Internal folder moves that change public URLs bump `APP_VERSION` but do not add a What's New entry.
