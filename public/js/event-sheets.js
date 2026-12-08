@@ -9,7 +9,7 @@ import { canManageEvent, linkify } from "./cards.js";
 import { chatRow } from "./chat.js";
 import { deliveryLine } from "./push-install.js";
 import { calPlanOver, calSocialDay, calSocialOver, calToday, mapCircleLine, mapEvents } from "./events.js";
-import { appTz, clock, el, mapsHref, paypalEntry, remaining, run, scheduleErrorClear, weroEntry } from "./lib.js";
+import { appTz, clock, el, icon, mapsHref, paypalEntry, remaining, run, scheduleErrorClear, weroEntry } from "./lib.js";
 import { PICK_DATE_ERROR, planDayBlock, planTimeError, saveOnlyFromButton, sheetField } from "./composer.js";
 import { arrivalDefault, chooseArrival, replyLine } from "./replies.js";
 import { cardActions, planOpen } from "./plan-share.js";
@@ -91,15 +91,20 @@ function editButton(kind, item) {
   return el("button", { class: "text-btn", type: "button", text: "Edit", onclick: () => { closeSheet(); openAdminEdit(kind, item); } });
 }
 
+/** The round close (x) in the top right of the details head. */
+function detailClose() {
+  return el("button", { class: "sheet-close", type: "button", "aria-label": "Close", onclick: closeSheet }, [icon("close")]);
+}
+
 export function eventDetailSheet() {
   const detail = state.eventDetail;
   const item = eventDetailItem();
   if (!detail || !item) {
     return el("div", {}, [
       el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
-      el("div", { class: "sheet", role: "dialog", "aria-label": "Details" }, [
+      el("div", { class: "sheet sheet-full", role: "dialog", "aria-label": "Details" }, [
         el("div", { class: "sheet-head" }, [
-          el("div", { class: "grabber" }),
+          detailClose(),
           el("h2", { text: "Details" }),
           el("p", { class: "help", text: "This hangout is gone." }),
         ]),
@@ -119,9 +124,9 @@ export function eventDetailSheet() {
     : guestDetailRow(text, person, kind, item);
   return el("div", {}, [
     el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
-    el("div", { class: "sheet", role: "dialog", "aria-label": "Details", "data-snap": `event-detail:${kind}:${item.id}` }, [
+    el("div", { class: "sheet sheet-full", role: "dialog", "aria-label": "Details", "data-snap": `event-detail:${kind}:${item.id}` }, [
       el("div", { class: kind === "plan" ? `sheet-head card-grad ${planGradientClass(item)}` : "sheet-head" }, [
-        el("div", { class: "grabber" }),
+        detailClose(),
         el("h2", { text: title }),
         el("p", { class: "help", text: `${when} · ${item.creator.name}` }),
       ]),

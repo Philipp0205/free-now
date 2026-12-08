@@ -191,7 +191,7 @@ test("a banner in light, and the missed marker after a plan ended with no photo"
     const sheet = page.locator(".sheet[aria-label='Details']");
     await sheet.locator(".moment-banner").waitFor();
     await shot(page, "banner-light");
-    await page.locator("button.scrim").click({ position: { x: 10, y: 10 } });
+    await sheet.locator(".sheet-close").click(); // full-screen details cover the scrim
     await sheet.waitFor({ state: "detached" });
 
     await page.locator(".tabbar").getByRole("button", { name: "Events", exact: true }).click();

@@ -71,7 +71,8 @@ async function openDetails(page: Page, note: string) {
 }
 
 async function closeDetails(page: Page) {
-  await page.locator(".scrim").click({ position: { x: 10, y: 10 } });
+  // The full-screen details cover the scrim, so the close button in the head closes them.
+  await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click();
   await page.getByRole("dialog", { name: "Details" }).waitFor({ state: "detached" });
 }
 
