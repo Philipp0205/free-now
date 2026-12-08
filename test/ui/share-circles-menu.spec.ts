@@ -101,12 +101,12 @@ for (const [width, height] of SIZES) {
       const card = planCard(page, note);
       await card.waitFor();
 
-      // Menu: first item. The external Share link is a button on the card now, not in ⋯.
+      // Menu: first item. The external Share link is not on the Now card, and not in ⋯.
       await openMenu(page, card);
       const texts = await menuTexts(page);
       assert.equal(texts[0], "Share with other circles", JSON.stringify(texts));
       assert.equal(texts.includes("Share link"), false, JSON.stringify(texts));
-      assert.equal(await card.locator(".card-share").count(), 1, "card Share button stays separate");
+      assert.equal(await card.locator(".card-share").count(), 0, "no Share button on the Now card");
       await fits(page, page.getByRole("menu"), "menu");
       await shot(page, "1-menu");
       await page.getByRole("menuitem", { name: "Share with other circles" }).click();
@@ -213,7 +213,7 @@ test("the item is hidden for a member, a one-circle host, and a free post", { ti
         const texts = await menuTexts(page);
         assert.equal(texts.includes("Share link"), false, JSON.stringify(texts));
         assert.equal(texts.includes("Share with other circles"), false, `${note}: ${JSON.stringify(texts)}`);
-        await card.getByRole("button", { name: `Share ${note}`, exact: true }).waitFor();
+        assert.equal(await card.locator(".card-share").count(), 0, `${note}: no Share on the Now card`);
         await page.keyboard.press("Escape");
         await page.getByRole("menu").waitFor({ state: "detached" });
       }

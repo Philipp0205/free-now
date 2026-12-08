@@ -698,7 +698,7 @@ test("the build label is hangry-v193 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is planning-sheet, in plain words, and the wrapped-2026 entry follows it", () => {
+test("the newest entry is planning-sheet, in plain words, and the event-sheet-full entry follows it", () => {
   const top = byId("2026-12-08-planning-sheet");
   assert.equal(top.date, "2026-12-08");
   assert.ok(top.title.length <= 60);
@@ -707,11 +707,23 @@ test("the newest entry is planning-sheet, in plain words, and the wrapped-2026 e
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /summary row/);
   assert.match(top.bullets.join(" "), /Safari/);
-  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-wrapped-2026"), RAW.findIndex((e) => e.id === "2026-12-08-planning-sheet") + 1, "the wrapped-2026 entry follows it");
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-event-sheet-full"), RAW.findIndex((e) => e.id === "2026-12-08-planning-sheet") + 1, "the event-sheet-full entry follows it");
+});
+test("the event-sheet-full entry is kept, in plain words, and the wrapped-2026 entry follows it", () => {
+  const top = byId("2026-12-08-event-sheet-full");
+  assert.equal(top.date, "2026-12-08");
+  assert.ok(top.title.length <= 60);
+  assert.equal(top.bullets.length, 2);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /full screen/);
+  assert.match(top.bullets.join(" "), /Share button/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-wrapped-2026"), RAW.findIndex((e) => e.id === "2026-12-08-event-sheet-full") + 1, "the wrapped-2026 entry follows it");
 });
 
 test("the wrapped-2026 entry is kept, in plain words, and the ended-events-stay entry follows it", () => {
   const top = byId("2026-12-08-wrapped-2026");
+  assert.equal(top.id, "2026-12-08-wrapped-2026");
   assert.equal(top.date, "2026-12-08");
   assert.equal(top.title, "Your Spontaco Wrapped 2026");
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);

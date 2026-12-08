@@ -139,7 +139,7 @@ test("friend toggles I'm in and undoes; host stays In ✓; overflow actions work
       await card.locator(".in-toggle.on").waitFor();
       await page.getByText(/arriving 20:15/i).waitFor();
 
-      await card.getByRole("button", { name: "Share Rooftop drinks", exact: true }).click();
+      assert.equal(await card.locator(".card-share").count(), 0, "no Share on the Now card");
     } finally {
       await page.context().close();
     }
