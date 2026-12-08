@@ -11,6 +11,7 @@ import {
   withTx,
 } from "../db.js";
 import type { PushPayload, PushSender } from "./push.js";
+import { checkPush } from "./throttle.js";
 
 const TRACKED_KINDS = new Set(["social", "plan", "chat"]);
 
@@ -156,7 +157,7 @@ export async function notifyUsers(
         });
       }
       const track = Boolean(circle && notice.refId && TRACKED_KINDS.has(notice.kind));
-      for (const sub of notice.skipPush ? [] : listPushSubs(db, notice.userId)) {
+      for (const sub of pushTargets(db, notice, now)) {
         const deliveryId = crypto.randomUUID();
         let tracked = false;
         if (track && circle && notice.refId) {
@@ -213,6 +214,17 @@ export async function notifyUsers(
       if (status === 404 || status === 410) deletePushSub(db, delivery.endpoint);
     }
   }
+}
+
+/** The subscriptions to push to, or none when skipPush is set or the throttle says no. */
+function pushTargets(db: DatabaseSync, notice: Notice, now: number) {
+  if (notice.skipPush) return [];
+  const subs = listPushSubs(db, notice.userId);
+  if (subs.length === 0) return subs;
+  const verdict = checkPush(notice.userId, notice.kind, notice.refId, now);
+  if (verdict === "ok") return subs;
+  console.log(`push skipped user=${notice.userId} reason=${verdict}`);
+  return [];
 }
 
 function scopeNotice(
