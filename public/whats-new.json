@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-08-taco-shell-button",
+    "date": "2026-12-08",
+    "title": "A taco shell button on Now",
+    "bullets": [
+      "The big button on Now is a taco shell now. Press it and it wobbles.",
+      "When you are free, the shell fills up with toppings."
+    ]
+  },
+  {
     "id": "2026-12-08-ended-events-stay",
     "date": "2026-12-08",
     "title": "Ended events stay in the Events calendar, marked Ended",
