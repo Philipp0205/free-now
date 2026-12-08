@@ -60,9 +60,9 @@ async function openAs(token: string, width: number, height: number): Promise<Pag
   return page;
 }
 
-async function closeByScrim(page: Page) {
-  // A sheet that just closed lingers as an inert copy for a moment; only the live scrim counts.
-  await page.locator(".scrim:not([inert] *)").click({ position: { x: 10, y: 10 } });
+async function closeDetails(page: Page) {
+  // The details sheet covers the scrim now, so its close button does the closing.
+  await page.getByRole("dialog", { name: "Details" }).getByRole("button", { name: "Close" }).click();
   await page.getByRole("dialog", { name: "Details" }).waitFor({ state: "detached" });
 }
 
@@ -86,7 +86,7 @@ test("tapping an event chat title opens its details sheet on top of the chat, an
           maxHeight: await dialog.evaluate((node) => (node as HTMLElement).style.maxHeight),
         };
         assert.match(fromCard.snap || "", new RegExp(`^event-detail:${kind}:`), tag);
-        await closeByScrim(page);
+        await closeDetails(page);
 
         // Into that event's chat.
         await page.locator(card).locator(".chat-row").click();
@@ -134,7 +134,7 @@ test("tapping an event chat title opens its details sheet on top of the chat, an
         await shot(page, `${kind}-details`, width, height);
 
         // Close it: back in the same chat, same spot.
-        await closeByScrim(page);
+        await closeDetails(page);
         await page.locator(".chat-screen").waitFor();
         await page.locator(".chat-head h1", { hasText: title }).waitFor();
         await page.waitForTimeout(150);
@@ -144,7 +144,7 @@ test("tapping an event chat title opens its details sheet on top of the chat, an
         // And the sheet opens again, then Back leaves the chat as before.
         await button.click();
         await dialog.waitFor();
-        await closeByScrim(page);
+        await closeDetails(page);
         await page.getByRole("button", { name: "Back" }).click();
         await page.locator(".chat-screen").waitFor({ state: "detached" });
         await page.locator("article h3", { hasText: title }).waitFor();

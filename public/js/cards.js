@@ -160,7 +160,7 @@ export function planCard(plan) {
       ]),
       eventPhoto("plan", plan),
       chatRow("plan", plan),
-      cardActions("plan", plan, { locked: mine }),
+      cardActions("plan", plan, { locked: mine, share: false }),
     ]),
   ]);
 }

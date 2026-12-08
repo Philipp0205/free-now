@@ -103,7 +103,7 @@ async function padSheet(page: Page) {
 
 async function grab(page: Page) {
   // .phone is the live page. A sheet that was just closed is still sliding off on the body for a moment.
-  const box = (await page.locator(".phone .sheet .grabber").boundingBox())!;
+  const box = (await page.locator(".phone .sheet .grabber, .phone .sheet-full .sheet-head h2").boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
@@ -256,7 +256,7 @@ const dockBox = (page: Page) => page.locator(".sheet .sheet-dock").evaluate((nod
 });
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`event details open at half, go full, keep their stop through a refresh, and flick closed (${reducedMotion})`, { timeout: 300_000 }, async () => {
+  test(`event details open full screen, keep it through a refresh, close by swipe and Back (${reducedMotion})`, { timeout: 300_000 }, async () => {
     const { host, circle, plan } = await seedCrowd();
     for (const [width, height] of SIZES) {
       const tag = `details ${width}x${height} ${reducedMotion}`;
@@ -264,42 +264,16 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       try {
         await page.locator(`.card-plan[data-plan="${plan.id}"] .card-body`).click();
         await page.getByRole("dialog", { name: "Details" }).waitFor();
-        const half = Math.round(height * 0.5);
-        const opened = await sheetBox(page);
-        const natural = await page.getByRole("dialog").evaluate((node) => {
-          const panel = node as HTMLElement;
-          const held = panel.style.maxHeight;
-          panel.style.maxHeight = "";
-          const value = panel.getBoundingClientRect().height;
-          panel.style.maxHeight = held;
-          return value;
-        });
         assert.equal(await page.locator(".sheet.snap-settle").count(), 0, `${tag}: no settle animation on open`);
-        if (natural - half < 48) {
-          // Genuinely too short for two stops: it opens at its natural height.
-          console.log(`${tag}: details are only ${natural}px tall, too short for a half stop; asserting natural height only`);
-          assert.ok(Math.abs(opened.height - natural) <= 1, `${tag}: opens at its natural height ${opened.height} vs ${natural}`);
-          assert.equal(await page.getByRole("dialog").evaluate((node) => (node as HTMLElement).style.maxHeight), "", `${tag}: no cap`);
-          continue;
-        }
-
-        assert.ok(Math.abs(opened.height - half) <= 2, `${tag}: opens at half ${opened.height} vs ${half}`);
+        const opened = await sheetBox(page);
+        assert.ok(opened.top <= 1, `${tag}: opens full screen, top ${opened.top}`);
         assert.ok(Math.abs(opened.bottom - height) <= 1, `${tag}: bottom edge`);
-        const dockHalf = await dockBox(page);
-        assert.ok(dockHalf.height > 20 && dockHalf.bottom <= height + 1 && dockHalf.top >= opened.top, `${tag}: the dock stays visible at half`);
+        const dock = await dockBox(page);
+        assert.ok(dock.height > 20 && dock.bottom <= height + 1 && dock.top >= opened.top, `${tag}: the dock stays visible`);
         await page.locator(".sheet .sheet-dock").getByRole("button", { name: "End plan" }).waitFor();
-        if (width === 360 || width === 390) await shot(page, `details-half-${reducedMotion}`);
-
-        // A slow drag up goes to full.
-        await drag(page, -(height - half), "slow");
-        await page.waitForTimeout(SETTLE);
-        const full = await sheetBox(page);
-        assert.ok(Math.abs(full.height - natural) <= 2, `${tag}: full ${full.height} vs ${natural}`);
-        assert.ok(Math.abs(full.bottom - height) <= 1, `${tag}: full on the bottom edge`);
-        assert.ok((await dockBox(page)).bottom <= height + 1, `${tag}: the dock stays visible at full`);
         if (width === 360 || width === 390) await shot(page, `details-full-${reducedMotion}`);
 
-        // A re-render (someone else posts, the 3s refresh redraws) keeps the full stop.
+        // A re-render (someone else posts, the 3s refresh redraws) keeps it full.
         await page.evaluate(() => {
           (window as any).__draws = 0;
           new MutationObserver(() => { (window as any).__draws += 1; }).observe(document.getElementById("app")!, { childList: true, subtree: true });
@@ -309,28 +283,26 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         await page.waitForFunction(() => (window as any).__draws > 0, undefined, { timeout: 25_000 });
         await page.waitForTimeout(3500);
         const kept = await sheetBox(page);
-        assert.ok(Math.abs(kept.height - full.height) <= 2, `${tag}: still full after a refresh (${kept.height} vs ${full.height})`);
+        assert.ok(kept.top <= 1 && Math.abs(kept.bottom - height) <= 1, `${tag}: still full screen after a refresh`);
 
-        // A flick down from full goes to half.
-        await drag(page, 70, "flick");
-        await page.waitForTimeout(SETTLE);
-        const flicked = await sheetBox(page);
-        assert.ok(Math.abs(flicked.height - half) <= 2, `${tag}: flick from full lands on half (${flicked.height})`);
-        assert.ok((await dockBox(page)).bottom <= height + 1, `${tag}: the dock is visible again at half`);
+        // A slow pull past 72px closes it: there is no half stop to land on.
+        await drag(page, 130, "slow");
+        await page.getByRole("dialog").waitFor({ state: "detached" });
 
-        // A refresh while at half keeps half.
-        await hangry.call("POST", "/api/socials", poster.token, { note: `Tea ${width}` });
-        await page.waitForTimeout(3500);
-        assert.ok(Math.abs((await sheetBox(page)).height - half) <= 2, `${tag}: still half after a refresh`);
-
-        // A flick down from half closes it.
+        // Reopening is full screen again, and a flick down closes it.
+        await page.locator(`.card-plan[data-plan="${plan.id}"] .card-body`).click();
+        await page.getByRole("dialog", { name: "Details" }).waitFor();
+        const again = await sheetBox(page);
+        assert.ok(again.top <= 1 && Math.abs(again.bottom - height) <= 1, `${tag}: reopens full screen`);
         await drag(page, 60, "flick");
         await page.getByRole("dialog").waitFor({ state: "detached" });
 
-        // Reopening starts on half again.
+        // Back closes it and stays on Now.
         await page.locator(`.card-plan[data-plan="${plan.id}"] .card-body`).click();
         await page.getByRole("dialog", { name: "Details" }).waitFor();
-        assert.ok(Math.abs((await sheetBox(page)).height - half) <= 2, `${tag}: reopens at half`);
+        await page.goBack();
+        await page.getByRole("dialog").waitFor({ state: "detached" });
+        await page.locator(`.card-plan[data-plan="${plan.id}"]`).waitFor();
       } finally {
         await page.context().close();
       }
