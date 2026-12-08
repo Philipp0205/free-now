@@ -12,6 +12,7 @@ import { closeSheet } from "./sheets.js";
 import { sheetLeaving } from "./sheet-out.js";
 import { closeInstallSteps, dismissJoinInstall } from "./push-install.js";
 import { closeLightbox, lightboxIsOpen } from "./plans/event-photo-ui.js";
+import { closeWrapped } from "./wrapped/wrapped-ui.js";
 
 /** How many history entries the app pushed for open overlays (sheets, panels, non-home tabs). */
 let overlayHistoryDepth = 0;
@@ -41,6 +42,7 @@ function currentOverlayDepth() {
   if (state.circleMenu) depth += 1;
   if (state.chat) depth += 1;
   if (state.past) depth += 1;
+  if (state.wrapped) depth += 1;
   if (state.tab === "you" && state.youSection) depth += 1;
   if (state.tab === "you" && state.busyPreview?.open) depth += 1;
   return depth + tabLayers();
@@ -130,6 +132,10 @@ function dismissTopOverlay() {
   }
   if (state.past) {
     closePast();
+    return;
+  }
+  if (state.wrapped) {
+    closeWrapped();
     return;
   }
   if (state.tab === "you" && state.busyPreview?.open) {
