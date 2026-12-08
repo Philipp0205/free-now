@@ -3052,6 +3052,41 @@ html[data-ak-scheme="light"] .status-off::before { background: #ff9f0a; }
 }
 .sheet-head.card-grad .grabber { background: rgba(255, 255, 255, 0.35); }
 .sheet-head.card-grad .help { color: rgba(255, 255, 255, 0.78); }
+/* The event details sheet: the whole visible viewport (the phone column on desktop), no gap on top, no half stop. */
+.sheet.sheet-full {
+  top: var(--vv-top, 0px);
+  bottom: auto;
+  height: var(--vv-height, 100dvh);
+  max-height: none;
+  border-radius: 0;
+  padding: 0 20px 0;
+}
+.sheet-full .sheet-head,
+.sheet-full .sheet-head.card-grad {
+  margin: 0 -20px;
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 68px 16px 20px;
+  border-radius: 0;
+}
+.sheet-full .sheet-scroll { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.sheet-full .sheet-scroll:has(+ .sheet-dock) { padding-bottom: 12px; }
+.sheet-full .sheet-dock { padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+.sheet-close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: var(--hover);
+  color: var(--text);
+  touch-action: manipulation;
+}
+.sheet-close svg { width: 22px; height: 22px; }
+.sheet-head.card-grad .sheet-close { background: rgba(0, 0, 0, 0.28); color: #fff; }
 .card-grad .removed-note { color: rgba(255, 255, 255, 0.72); }
 
 /* Light home cards and compact rows (option A): soft tinted paper, near-black type, a small colour chip and a soft

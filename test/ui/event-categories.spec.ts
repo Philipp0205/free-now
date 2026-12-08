@@ -106,7 +106,7 @@ async function checkChip(page: Page, title: string, category: string | null) {
     await detail.waitFor();
     assert.equal(await detail.getAttribute("aria-label"), `Category: ${category}`);
   }
-  await page.locator(".scrim").click({ position: { x: 20, y: 20 } });
+  await page.locator(".sheet").getByRole("button", { name: "Close", exact: true }).click();
   await page.locator(".sheet").waitFor({ state: "detached" });
 }
 

@@ -9,6 +9,15 @@
     ]
   },
   {
+    "id": "2026-12-08-event-sheet-full",
+    "date": "2026-12-08",
+    "title": "Event details open full screen",
+    "bullets": [
+      "The event details now open full screen, with a round close button at the top right. Swipe down or press Back to close.",
+      "The Share button is gone from the event card on Now. You can still share a plan from the map card or the compact list."
+    ]
+  },
+  {
     "id": "2026-12-08-wrapped-2026",
     "date": "2026-12-08",
     "title": "Your Spontaco Wrapped 2026",

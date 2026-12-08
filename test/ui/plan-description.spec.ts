@@ -188,7 +188,7 @@ test("a plan added with a description shows it on the card, the details and the 
       const detail = page.locator(".sheet .detail-desc");
       await detail.waitFor();
       assert.match((await detail.textContent()) ?? "", /^Meet at the side door/);
-      await page.locator(".scrim").click({ position: { x: 20, y: 20 } });
+      await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click(); // full-screen details cover the scrim
       await detail.waitFor({ state: "detached" });
 
       await page.locator(".card-plan").getByRole("button", { name: /^More for / }).click();
