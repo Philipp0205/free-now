@@ -698,7 +698,7 @@ test("the build label is hangry-v188 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the notification-tray entry is newest, in plain words, and the wrapped-2026 entry follows it", () => {
+test("the notification-tray entry is newest, in plain words, and the event-sheet-full entry follows it", () => {
   const top = byId("2026-12-08-notification-tray");
   assert.equal(top.date, "2026-12-08");
   assert.equal(top.title, "Cleaner notifications, fewer repeats");
@@ -706,11 +706,26 @@ test("the notification-tray entry is newest, in plain words, and the wrapped-202
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
-  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-wrapped-2026"), RAW.findIndex((e) => e.id === "2026-12-08-notification-tray") + 1);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-event-sheet-full"), RAW.findIndex((e) => e.id === "2026-12-08-notification-tray") + 1);
+});
+
+test("the event-sheet-full entry is kept, in plain words, and the wrapped-2026 entry follows it", () => {
+  const top = byId("2026-12-08-event-sheet-full");
+  assert.equal(top.date, "2026-12-08");
+  assert.ok(top.title.length <= 60);
+  assert.equal(top.bullets.length, 2);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /full screen/);
+  assert.match(top.bullets.join(" "), /Share button/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-wrapped-2026"), RAW.findIndex((e) => e.id === "2026-12-08-event-sheet-full") + 1, "the wrapped-2026 entry follows it");
 });
 
 test("the wrapped-2026 entry is kept, in plain words, and the ended-events-stay entry follows it", () => {
   const top = byId("2026-12-08-wrapped-2026");
+});
+
+  assert.equal(top.id, "2026-12-08-wrapped-2026");
   assert.equal(top.date, "2026-12-08");
   assert.equal(top.title, "Your Spontaco Wrapped 2026");
   assert.ok(top.title.length <= 60);
