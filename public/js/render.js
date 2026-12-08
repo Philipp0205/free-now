@@ -22,6 +22,7 @@ import { bindLargeTitle, bindPullToRefresh } from "./native.js";
 import { onCreateCircle, onJoinCircle } from "./circles.js";
 import { accountNotices, emailField, emailGate, linkScreen, lostCodeForm, needsEmail } from "./account.js";
 import { slideOutSheet, takeLeavingSheet } from "./sheet-out.js";
+import { wrappedScreen } from "./wrapped/wrapped-ui.js";
 
 /** Set by a tab bar tap that changes the page; the next render fades that page in once, then clears it. */
 let pageEntrance = false;
@@ -100,7 +101,7 @@ export function render() {
   }
   if (bag.whereResults.length && picking) queueMicrotask(() => revealWhereResults());
   document.documentElement.classList.toggle("sheet-open", sheetIsOpen());
-  if (!state.chat && !state.past && !sheetIsOpen() && document.scrollingElement) {
+  if (!state.chat && !state.past && !state.wrapped && !sheetIsOpen() && document.scrollingElement) {
     // Back from a sheet, chat or place: the document scroll collapsed while covered, so use the saved one.
     // This runs after sheet-open is toggled off, or the collapsed document would clamp it to 0.
     const switched = (wasCovered || shownTab !== state.tab) && !freshTab;
@@ -357,6 +358,10 @@ function shell() {
   }
   if (state.past) {
     phone.append(pastScreen());
+    return phone;
+  }
+  if (state.wrapped) {
+    phone.append(wrappedScreen());
     return phone;
   }
   if (state.statusMessage) phone.append(el("p", { class: "status-banner", role: "status", text: state.statusMessage }));
