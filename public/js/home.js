@@ -15,6 +15,7 @@ import { shareInvite } from "./plan-share.js";
 import { openSheet } from "./sheets.js";
 import { navigate } from "./native.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
+import { momentBlock } from "./plans/moment-ui.js";
 
 export function home() {
   const mine = mySocial();
@@ -158,6 +159,7 @@ function pastCard(event) {
     el("h3", { text: event.note || (event.kind === "plan" ? "Plan" : "Free now") }),
     el("p", { text: bits.join(" · ") }),
     people.length ? el("p", { text: people.join(" · ") }) : null,
+    event.kind === "plan" ? momentBlock(event, true) : null,
     chatChip(event.kind, event.id),
   ]);
 }

@@ -15,6 +15,7 @@ import {
 import { HttpError, firstHeader, sendJson } from "../lib/http.js";
 import { parseId } from "../lib/validate.js";
 import { canViewEventPhoto, loadEvent } from "./event-photo-access.js";
+import { sweepOrphanMomentPhotos } from "./moment-photo.js";
 import type { EventKind } from "./visibility.js";
 
 const PHOTO_PATH = /^\/api\/(socials|plans)\/([^/]+)\/photo$/;
@@ -44,6 +45,7 @@ export async function sweepOrphanPhotos(db: DatabaseSync, dir: string): Promise<
     /* the hourly sweep tries again */
   }
   await sweepOrphanChatPhotos(db, dir);
+  await sweepOrphanMomentPhotos(db, dir);
 }
 
 /** Upload, replace, serve or remove an event's cover photo. Read before the JSON body parser, like avatars. */

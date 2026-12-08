@@ -24,6 +24,7 @@ const MUTABLE_KINDS = new Set([
   "arrived",
   "ended",
   "plan-remind",
+  "plan-moment",
   "social",
   "plan",
 ]);

@@ -258,6 +258,20 @@ CREATE TABLE IF NOT EXISTS plan_joins (
   PRIMARY KEY (plan_id, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS plan_moments (
+  plan_id TEXT PRIMARY KEY REFERENCES plans(id) ON DELETE CASCADE,
+  moment_at INTEGER NOT NULL,
+  notified_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS plan_moment_photos (
+  id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_plan_moment_photos_plan ON plan_moment_photos(plan_id);
+
 CREATE TABLE IF NOT EXISTS push_subs (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),

@@ -4,6 +4,7 @@ import { getPlanReply, getSocialReply, listPastPlans, listPastSocials, listPlanJ
 import { visiblePaymentUrls, visibleWeroEmails } from "../lib/payment-url.js";
 import { addDays, clockLabel, isoDate } from "../lib/time.js";
 import { isInReply } from "./events.js";
+import { momentField } from "./moment.js";
 import { isPlanCancelled, isSocialCancelled } from "./over.js";
 import { type PersonStatus, visibleStatuses } from "./status.js";
 import { visibleEvents } from "./visibility.js";
@@ -18,6 +19,7 @@ type PastEvent = {
   place: string;
   host: { id: string; name: string; color: string; avatarRev: number | null; status: PersonStatus | null; paymentUrl: string | null; weroEmail: string | null };
   people: Array<{ id: string; name: string; color: string; avatarRev: number | null; status: PersonStatus | null; paymentUrl: string | null; weroEmail: string | null; arriveAt: number | null }>;
+  moment?: ReturnType<typeof momentField>["moment"];
 };
 
 export function pastDays(deps: AppDeps, circleId: string, viewerId: string) {
@@ -61,6 +63,7 @@ export function pastDays(deps: AppDeps, circleId: string, viewerId: string) {
       people: listPlanJoins(deps.db, plan.id)
         .filter((join) => isInReply(join.reply))
         .map((join) => ({ id: join.id, name: join.name, color: colorHex(join.id, join.color), avatarRev: join.avatar_rev || null, status: statuses.get(join.id) ?? null, paymentUrl: payments.get(join.id) ?? null, weroEmail: weroEmails.get(join.id) ?? null, arriveAt: join.arrive_at })),
+      ...momentField(deps.db, plan, viewerId, today, now),
     });
   }
   events.sort((a, b) => b.day.localeCompare(a.day) || b.at - a.at || b.id.localeCompare(a.id));

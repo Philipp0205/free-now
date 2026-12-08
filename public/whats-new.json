@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-08-taco-moment",
+    "date": "2026-12-08",
+    "title": "Taco moment: one group photo per plan",
+    "bullets": [
+      "At a random time during a plan, everyone who is in gets a notification to snap the group.",
+      "One photo is enough for the whole group. Open the plan to see it and add more.",
+      "If nobody snaps one, the plan shows Taco moment missed once it ends."
+    ]
+  },
+  {
     "id": "2026-12-08-ended-events-stay",
     "date": "2026-12-08",
     "title": "Ended events stay in the Events calendar, marked Ended",
