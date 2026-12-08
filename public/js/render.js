@@ -3,7 +3,7 @@ import { state } from "./state.js";
 import { RETRY_NOTE, calendarLanding, onRecover, onStart } from "./session.js";
 import { mountMap, mountWhereMap } from "./map-card.js";
 import { anchorOpenSheet, revealWhereResults } from "./keyboard-ui.js";
-import { alertsScreen, banner, circleUnread, personalAlerts } from "./alerts.js";
+import { alertsScreen, banner, circleUnread, personalAlerts, syncAlertsVisit } from "./alerts.js";
 import { home, pastScreen } from "./home.js";
 import { circleScreen } from "./members.js";
 import { chatScreen, growComposer, releaseChatScreen, setChatLogPlace, stickChatLog } from "./chat.js";
@@ -45,6 +45,7 @@ export function render() {
   const freshTab = pageEntrance;
   const openMenu = captureOpenMenu();
   const leavingSheet = takeLeavingSheet();
+  syncAlertsVisit();
   document.getElementById("app").replaceChildren(view());
   // The chat screen is one stable host that view() hands back each time; if it did not come back, chat was left.
   releaseChatScreen();

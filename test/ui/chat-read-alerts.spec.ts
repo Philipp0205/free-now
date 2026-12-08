@@ -184,11 +184,11 @@ for (const [width, height] of SIZES) {
       assert.equal(await switchDot(page).count(), 0);
       await shot(page, "7-plan-after-reload");
 
-      // The server no longer lists the chat alerts. Only the (read) plan alert is left.
+      // The server no longer lists the chat alerts, and the plan alert was seen earlier, so it is gone too.
       const listed = await call("GET", `/api/notifications?circle=${home.id}`, uma.token);
       assert.equal(listed.notifications.filter((n: { kind: string }) => n.kind === "chat").length, 0);
-      assert.ok(listed.notifications.some((n: { kind: string }) => n.kind === "plan"));
-      await expectOverviewWithoutChat(page, listed.notifications.length);
+      assert.equal(listed.notifications.length, 0);
+      await expectOverviewWithoutChat(page);
       await shot(page, "8-plan-alerts-overview");
     } finally {
       await page.context().close();
@@ -196,11 +196,11 @@ for (const [width, height] of SIZES) {
   });
 }
 
-/** Opens the bell: the overview lists exactly the non-chat rows, none of them about the chat, and no banner shows. */
-async function expectOverviewWithoutChat(page: Page, rows: number) {
+/** Opens the bell: the overview is empty, nothing is about the chat, and no banner shows. */
+async function expectOverviewWithoutChat(page: Page) {
   await bell(page).click();
-  await page.locator(".alert-card").first().waitFor();
-  assert.equal(await page.locator(".alert-card").count(), rows);
+  await page.getByText("When a friend is free, it shows up here.").waitFor();
+  assert.equal(await page.locator(".alert-card").count(), 0);
   assert.equal(await page.locator(".alert-card", { hasText: /I do|dinner at Home|Who brings/ }).count(), 0);
   assert.equal(await page.locator(".banner").count(), 0);
 }

@@ -8,13 +8,88 @@ import { openWhatsNewList } from "./whats-new-ui.js";
 import { showOnMap } from "./map-card.js";
 import { closeAlerts, onTab } from "./nav.js";
 
+// Alerts shown during this Alerts visit. Seen alerts leave the server list, but stay here until the visit ends.
+let hold = { key: "", notes: [] };
+let marking = false;
+
+/** Alerts is on screen: its tab is active and no chat covers it. */
+function alertsOnScreen() {
+  return state.tab === "alerts" && !state.chat;
+}
+
+/** What the hold is scoped to: the circle while Alerts is on screen, "personal" without a circle, else nothing. */
+function holdKey() {
+  if (!state.me) return "";
+  if (!state.me.circle) return "personal";
+  return alertsOnScreen() ? state.me.circle.id : "";
+}
+
+/** Alerts the server still lists as unseen. Seen rows can linger in state.notifications until the next poll. */
+function unseenAlerts() {
+  return state.notifications.filter((note) => !note.readAt);
+}
+
+/** Every render: once Alerts is off screen (another tab, the map from an alert card, a chat, Back), the visit is over. */
+export function syncAlertsVisit() {
+  if (!holdKey()) endAlertsVisit();
+}
+
+/** The visit is over (tab switch, Back, chat opened): the next open shows only unseen alerts. */
+export function endAlertsVisit() {
+  hold = { key: "", notes: [] };
+}
+
+/** Fresh server list merged with the visit's hold, deduped by id, newest first. */
+function shownAlerts() {
+  const key = holdKey();
+  if (!key) {
+    endAlertsVisit();
+    return unseenAlerts();
+  }
+  if (hold.key !== key) hold = { key, notes: [] };
+  // Rows the server no longer lists are seen. Keep them only if this visit already showed them.
+  const held = new Set(hold.notes.map((note) => note.id));
+  const fresh = state.notifications.filter((note) => !note.readAt || held.has(note.id));
+  const ids = new Set(fresh.map((note) => note.id));
+  const merged = [...fresh, ...hold.notes.filter((note) => !ids.has(note.id))];
+  merged.sort((a, b) => b.createdAt - a.createdAt);
+  hold.notes = merged;
+  return merged;
+}
+
+function withReadAt(list, readAt) {
+  return list.map((note) => ({ ...note, readAt: note.readAt ?? readAt }));
+}
+
+/** After a poll: drop the hold once Alerts is off screen, and mark what is shown as seen. */
+export function afterAlertsLoaded() {
+  if (!holdKey()) endAlertsVisit();
+  markShownAlertsSeen();
+}
+
+/** Alerts rendered on screen count as seen: mark them read once, then repaint. Safe to call on every poll. */
+function markShownAlertsSeen() {
+  const personal = !state.me?.circle;
+  if (marking || (!personal && !alertsOnScreen())) return;
+  if (!state.notifications.some((note) => !note.readAt)) return;
+  marking = true;
+  (personal ? markPersonalAlertsRead() : markAlertsRead())
+    .then(() => {
+      state.signature = "";
+      if (!state.sheet && !isTyping()) render();
+    })
+    .catch(() => {})
+    .finally(() => { marking = false; });
+}
+
 /** Without a circle there is no Alerts tab, so the person's own alerts sit under the setup forms. */
 export function personalAlerts() {
-  if (!state.notifications.length) return null;
-  const unread = state.notifications.filter((note) => !note.readAt).length;
+  const notes = shownAlerts();
+  if (!notes.length) return null;
+  const unread = notes.filter((note) => !note.readAt).length;
   return el("section", { class: "personal-alerts", "aria-label": unread ? `Your alerts, ${unread} unread` : "Your alerts" }, [
     el("h2", { class: "personal-alerts-title", text: "Your alerts" }),
-    el("div", { class: "list" }, state.notifications.map(alertCard)),
+    el("div", { class: "list" }, notes.map(alertCard)),
   ]);
 }
 
@@ -93,7 +168,8 @@ async function markPersonalAlertsRead() {
     return;
   }
   const readAt = Date.now();
-  state.notifications = state.notifications.map((note) => ({ ...note, readAt: note.readAt ?? readAt }));
+  state.notifications = withReadAt(state.notifications, readAt);
+  hold.notes = withReadAt(hold.notes, readAt);
   state.signature = "";
   if (!state.sheet) render();
 }
@@ -102,7 +178,8 @@ async function markPersonalAlertsRead() {
 export async function markAlertsRead() {
   await api("/api/notifications/read", { method: "POST", body: {} });
   const readAt = Date.now();
-  state.notifications = state.notifications.map((note) => ({ ...note, readAt: note.readAt ?? readAt }));
+  state.notifications = withReadAt(state.notifications, readAt);
+  hold.notes = withReadAt(hold.notes, readAt);
   const current = state.me?.circles?.find((circle) => circle.id === state.me?.circle?.id);
   if (current) current.alertUnread = 0;
   persistCachedState();
@@ -197,8 +274,9 @@ function alertCard(note) {
 }
 
 export function alertsScreen() {
-  const items = state.notifications.length
-    ? state.notifications.map(alertCard)
+  const notes = shownAlerts();
+  const items = notes.length
+    ? notes.map(alertCard)
     : [el("p", { class: "help", style: "padding: 8px 20px", text: "When a friend is free, it shows up here." })];
   const dev = state.meta?.devMode
     ? el("p", {
@@ -237,6 +315,7 @@ function openNotification(note) {
     return;
   }
   if (note.kind === "chat" && note.refId) {
+    endAlertsVisit();
     if (note.refId === "circle") void openChat({ kind: "circle" });
     else {
       const [kind, id] = note.refId.split(":");
