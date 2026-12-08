@@ -149,6 +149,8 @@ export const state = {
   chatSummary: { circle: { unread: 0, muted: false }, events: [], unreadByCircle: {} },
   past: false,
   pastDays: null,
+  /** The open Wrapped story: { year, status: "loading" | "ready" | "error", data, index, enter, focus }. Null when closed. See wrapped/. */
+  wrapped: null,
   circleId: localStorage.getItem(CIRCLE_KEY) || "",
   circleMenu: false,
   cardMenu: null,
