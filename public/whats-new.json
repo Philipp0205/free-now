@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-08-buzzer-effects",
+    "date": "2026-12-08",
+    "title": "The buzzer is back to its usual animations",
+    "bullets": [
+      "When a friend presses their Flic button, you see the four rotating buzzer animations again: shockwave, slam, flood and bell.",
+      "The Test buzzer in the button setup walks the same four animations."
+    ]
+  },
+  {
     "id": "2026-12-08-alerts-seen",
     "date": "2026-12-08",
     "title": "Seen alerts are gone next time",

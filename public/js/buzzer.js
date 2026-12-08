@@ -5,16 +5,10 @@
  * textContent in the reduced-motion variant), never as HTML.
  */
 
-import { birthday } from "./buzzer/birthday-drawer.js";
-import { buzzLines } from "./buzzer/birthday-copy.js";
-import { BIRTHDAY, payloadAnimation } from "./buzzer/birthday-rules.js";
 import { playLizard } from "./buzzer/lizard-sound.js";
 
 export const BUZZ_ANIMATIONS = ["shockwave", "slam", "flood", "bell"];
 export const BUZZ_INDEX_KEY = "fn_buzz_index";
-export const BUZZ_TEST_INDEX_KEY = "fn_buzz_test_index";
-/** The Test button's cycle: the rotation plus birthday once. Kept apart so real buzzes never get birthday. */
-const BUZZ_TEST_ANIMATIONS = [...BUZZ_ANIMATIONS, BIRTHDAY];
 export const BUZZ_SEEN_KEY = "fn_buzz_seen";
 /** A buzz older than this is stale: the app was closed or offline, so it plays nothing. */
 export const BUZZ_FRESH_MS = 120000;
@@ -45,23 +39,6 @@ export function nextBuzzIndex(storage) {
     // The name is still right; the next press may repeat it.
   }
   return BUZZ_ANIMATIONS[index];
-}
-
-/** The animation for one Test press, from its own cycle in storage. Never reads or writes fn_buzz_index. */
-export function nextTestBuzzAnimation(storage) {
-  let index = 0;
-  try {
-    const raw = storage.getItem(BUZZ_TEST_INDEX_KEY);
-    if (typeof raw === "string" && /^\d{1,9}$/.test(raw)) index = Number(raw) % BUZZ_TEST_ANIMATIONS.length;
-  } catch {
-    return BUZZ_TEST_ANIMATIONS[0];
-  }
-  try {
-    storage.setItem(BUZZ_TEST_INDEX_KEY, String((index + 1) % BUZZ_TEST_ANIMATIONS.length));
-  } catch {
-    // The name is still right; the next press may repeat it.
-  }
-  return BUZZ_TEST_ANIMATIONS[index];
 }
 
 function isTime(value) {
@@ -108,8 +85,7 @@ export function consumeBuzz(socials, storage, now = Date.now()) {
   }
   if (!social) return null;
   const creator = social.creator && social.creator.name;
-  const animation = payloadAnimation(social);
-  return { social, name: String(creator ?? social.creatorName ?? "").trim() || "Someone", ...(animation ? { animation } : {}) };
+  return { social, name: String(creator ?? social.creatorName ?? "").trim() || "Someone" };
 }
 
 /** A name that is safe to draw: one line, at most BUZZ_NAME_MAX characters, never empty. */
@@ -653,7 +629,7 @@ const bellConfetti = {
   },
 };
 
-const DRAWERS = { shockwave, slam, flood, bell: bellConfetti, birthday };
+const DRAWERS = { shockwave, slam, flood, bell: bellConfetti };
 
 /* ---------- DOM ---------- */
 
@@ -681,7 +657,6 @@ export function buzzerPlaying() {
 export function playBuzzer({ name, animation, onEnd, sound } = {}) {
   if (active || typeof document === "undefined") return false;
   const who = cleanBuzzName(name);
-  const lines = buzzLines(animation, who);
   const drawer = DRAWERS[animation] || DRAWERS[BUZZ_ANIMATIONS[0]];
 
   const overlay = document.createElement("div");
@@ -767,11 +742,11 @@ export function playBuzzer({ name, animation, onEnd, sound } = {}) {
     const nameEl = document.createElement("div");
     nameEl.className = "buzzer-name";
     nameEl.setAttribute("aria-hidden", "true");
-    nameEl.textContent = lines.name;
+    nameEl.textContent = who;
     const subEl = document.createElement("div");
     subEl.className = "buzzer-sub";
     subEl.setAttribute("aria-hidden", "true");
-    subEl.textContent = lines.sub;
+    subEl.textContent = "is free now";
     overlay.append(nameEl, subEl);
   } else {
     overlay.append(canvas);
@@ -780,7 +755,7 @@ export function playBuzzer({ name, animation, onEnd, sound } = {}) {
   // Added after the live region is in the page so screen readers announce it.
   const sr = document.createElement("span");
   sr.className = "buzzer-sr";
-  sr.textContent = lines.sr;
+  sr.textContent = who + " is free now";
   overlay.append(sr);
 
   if (still) {
