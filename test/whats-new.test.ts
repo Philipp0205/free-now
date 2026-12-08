@@ -723,8 +723,6 @@ test("the event-sheet-full entry is kept, in plain words, and the wrapped-2026 e
 
 test("the wrapped-2026 entry is kept, in plain words, and the ended-events-stay entry follows it", () => {
   const top = byId("2026-12-08-wrapped-2026");
-});
-
   assert.equal(top.id, "2026-12-08-wrapped-2026");
   assert.equal(top.date, "2026-12-08");
   assert.equal(top.title, "Your Spontaco Wrapped 2026");
