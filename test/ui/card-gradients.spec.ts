@@ -121,7 +121,7 @@ test("each plan card has its own gradient, kept after reload, on the map and in 
       await head.evaluate((node) => getComputedStyle(node).backgroundImage),
       first[ids[1]].image,
     );
-    await page.locator(".scrim").click({ position: { x: 10, y: 10 } });
+    await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click(); // full-screen details cover the scrim
     await head.waitFor({ state: "detached" });
 
     // Map card for the plan with a place.

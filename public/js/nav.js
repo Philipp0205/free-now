@@ -12,6 +12,7 @@ import { closeSheet } from "./sheets.js";
 import { sheetLeaving } from "./sheet-out.js";
 import { closeInstallSteps, dismissJoinInstall } from "./push-install.js";
 import { closeLightbox, lightboxIsOpen } from "./plans/event-photo-ui.js";
+import { closeWrapped } from "./wrapped/wrapped-ui.js";
 
 /** How many history entries the app pushed for open overlays (sheets, panels, non-home tabs). */
 let overlayHistoryDepth = 0;
@@ -41,6 +42,7 @@ function currentOverlayDepth() {
   if (state.circleMenu) depth += 1;
   if (state.chat) depth += 1;
   if (state.past) depth += 1;
+  if (state.wrapped) depth += 1;
   if (state.tab === "you" && state.youSection) depth += 1;
   if (state.tab === "you" && state.busyPreview?.open) depth += 1;
   return depth + tabLayers();
@@ -130,6 +132,10 @@ function dismissTopOverlay() {
   }
   if (state.past) {
     closePast();
+    return;
+  }
+  if (state.wrapped) {
+    closeWrapped();
     return;
   }
   if (state.tab === "you" && state.busyPreview?.open) {
@@ -236,9 +242,9 @@ function finePointer() {
   return Boolean(window.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches);
 }
 
-/** Snap heights low to high. One entry when the sheet is too short to have a half stop, or on a desktop pointer. */
+/** Snap heights low to high. One entry when the sheet is too short to have a half stop, is full screen, or on a desktop pointer. */
 function snapHeights(panel, full) {
-  if (!panel.dataset.snap || finePointer()) return [full];
+  if (!panel.dataset.snap || panel.classList.contains("sheet-full") || finePointer()) return [full];
   const half = Math.round(viewportHeight() * HALF_FRACTION);
   return full - half >= SNAP_MIN_GAP ? [half, full] : [full];
 }

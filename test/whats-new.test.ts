@@ -698,7 +698,7 @@ test("the build label is hangry-v194 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is taco-shell-button, in plain words, and the ended-events-stay entry follows it", () => {
+test("the newest entry is taco-shell-button, in plain words, and the event-sheet-full entry follows it", () => {
   const top = byId("2026-12-08-taco-shell-button");
   assert.equal(RAW[0].id, top.id);
   assert.equal(top.date, "2026-12-08");
@@ -707,11 +707,39 @@ test("the newest entry is taco-shell-button, in plain words, and the ended-event
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /taco shell/);
-  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-ended-events-stay"), RAW.findIndex((e) => e.id === top.id) + 1, "the ended-events-stay entry follows it");
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-event-sheet-full"), RAW.findIndex((e) => e.id === top.id) + 1, "the event-sheet-full entry follows it");
+});
+
+test("the event-sheet-full entry is kept, in plain words, and the wrapped-2026 entry follows it", () => {
+  const top = byId("2026-12-08-event-sheet-full");
+  assert.equal(top.date, "2026-12-08");
+  assert.ok(top.title.length <= 60);
+  assert.equal(top.bullets.length, 2);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /full screen/);
+  assert.match(top.bullets.join(" "), /Share button/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-wrapped-2026"), RAW.findIndex((e) => e.id === "2026-12-08-event-sheet-full") + 1, "the wrapped-2026 entry follows it");
+});
+
+test("the wrapped-2026 entry is kept, in plain words, and the ended-events-stay entry follows it", () => {
+  const top = byId("2026-12-08-wrapped-2026");
+  assert.equal(top.id, "2026-12-08-wrapped-2026");
+  assert.equal(top.date, "2026-12-08");
+  assert.equal(top.title, "Your Spontaco Wrapped 2026");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /year in a few cards/);
+  assert.match(top.bullets.join(" "), /circle awards/);
+  assert.match(top.bullets.join(" "), /kept for 90 days/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-ended-events-stay"), RAW.findIndex((e) => e.id === "2026-12-08-wrapped-2026") + 1, "the ended-events-stay entry follows it");
 });
 
 test("the ended-events-stay entry is kept, in plain words, and the buzzer-effects entry follows it", () => {
   const top = byId("2026-12-08-ended-events-stay");
+  assert.equal(top.id, "2026-12-08-ended-events-stay");
   assert.equal(top.date, "2026-12-08");
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);

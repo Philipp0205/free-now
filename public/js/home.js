@@ -16,10 +16,11 @@ import { openSheet } from "./sheets.js";
 import { navigate } from "./native.js";
 import { tacoShell } from "./home/taco-shell.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
+import { wrappedHomeCard } from "./wrapped/wrapped-ui.js";
 
 export function home() {
   const mine = mySocial();
-  const parts = [homeChatBanner(), pushReminderBanner(), screenHeader("Now")];
+  const parts = [homeChatBanner(), pushReminderBanner(), wrappedHomeCard(), screenHeader("Now")];
   parts.push(
     el("div", { class: "now-row" }, [
       tacoShell(
