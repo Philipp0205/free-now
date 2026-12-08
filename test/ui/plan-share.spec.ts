@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { UA as CHROME_UA, useHangry } from "./harness.js";
+import { UA as CHROME_UA, openEventsMap, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const PLACE = "Secret Garden Bar";
 
@@ -73,8 +73,13 @@ test("the host shares a plan, a friend opens the link on the map, an outsider se
     await asUser(hostPage, host.token);
     await hostPage.goto(hangry.baseUrl);
     await dismiss(hostPage);
-    const card = hostPage.locator(".card-plan", { has: hostPage.getByRole("heading", { name: "Rooftop drinks" }) });
-    await card.getByRole("button", { name: "Share Rooftop drinks", exact: true }).click();
+    // The map card (not the Now card) has the Share button.
+    await openEventsMap(hostPage);
+    const pin = hostPage.locator(".leaflet-marker-icon.pin").first();
+    await pin.waitFor({ timeout: 10_000 });
+    await hostPage.waitForTimeout(400);
+    await pin.click();
+    await hostPage.locator(".map-card").getByRole("button", { name: "Share Rooftop drinks", exact: true }).click();
     await hostPage.locator(".toast", { hasText: "Link copied" }).waitFor();
     const copied = await hostPage.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
     assert.equal(copied.length, 1);
@@ -149,7 +154,7 @@ test("a plan with no place opens on its card at home", { timeout: 90_000 }, asyn
   }
 });
 
-test("at 320x568 the chat row, I'm in toggle, Share and more menu fit the card", { timeout: 90_000 }, async () => {
+test("at 320x568 the chat row, I'm in toggle and more menu fit the card, with no Share on it", { timeout: 90_000 }, async () => {
   const { host } = await people("A circle with a rather long name");
   const plan = await makePlan(host.token, { note: "A plan with a fairly long title for a tiny phone", place: PLACE, lat: 52.5, lng: 13.42 });
   const page = await phone(320, 568);
@@ -161,11 +166,11 @@ test("at 320x568 the chat row, I'm in toggle, Share and more menu fit the card",
     await card.getByRole("button", { name: /^More for / }).waitFor();
     await card.getByRole("button", { name: "Chat" }).waitFor();
     await card.getByRole("button", { name: "In ✓" }).waitFor();
-    await card.locator(".card-share").waitFor();
+    assert.equal(await card.locator(".card-share").count(), 0, "no Share on the Now card");
     const fit = await card.evaluate((node) => {
       const box = node.getBoundingClientRect();
       const out: string[] = [];
-      const controls = [...node.querySelectorAll(".chat-row, .in-toggle, .card-share, .card-more")].map((el) => {
+      const controls = [...node.querySelectorAll(".chat-row, .in-toggle, .card-more")].map((el) => {
         const r = el.getBoundingClientRect();
         return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height, width: r.width, cls: el.className };
       });
@@ -211,7 +216,7 @@ test("the host stops sharing in Edit; the old link no longer works and Share mak
   const plan = await makePlan(host.token, { note: "Board games" });
   const oldLink = `${hangry.baseUrl}/p/${plan.shareId}`;
 
-  // A friend in the circle gets Share on the card and ⋯ (Can't) but no host actions.
+  // A friend in the circle gets Can't on the card, no Share there, and no host actions in ⋯.
   const friendPage = await phone();
   try {
     await asUser(friendPage, friend.token);
@@ -219,12 +224,12 @@ test("the host stops sharing in Edit; the old link no longer works and Share mak
     await dismiss(friendPage);
     const card = friendPage.locator(".card-plan", { hasText: "Board games" });
     await card.waitFor();
-    await card.getByRole("button", { name: "Share Board games", exact: true }).waitFor();
+    assert.equal(await card.locator(".card-share").count(), 0, "no Share on the Now card");
     await card.getByRole("button", { name: "Can't make it", exact: true }).waitFor();
     await card.getByRole("button", { name: /^More for / }).click();
     const menu = friendPage.getByRole("menu");
     assert.equal(await menu.getByRole("menuitem", { name: "Can't make it" }).count(), 0);
-    assert.equal(await menu.getByRole("menuitem", { name: "Share link" }).count(), 0, "Share lives on the card now");
+    assert.equal(await menu.getByRole("menuitem", { name: "Share link" }).count(), 0, "Share is not in the menu");
     for (const name of ["Edit", "End plan", "Stop sharing"]) {
       assert.equal(await menu.getByRole("menuitem", { name, exact: true }).count(), 0, `friend should not see ${name}`);
     }
@@ -257,10 +262,12 @@ test("the host stops sharing in Edit; the old link no longer works and Share mak
     }
 
     await hostPage.keyboard.press("Escape").catch(() => {});
+    await hostPage.evaluate(() => localStorage.setItem("fn_compact_home", "1"));
     await hostPage.goto(hangry.baseUrl);
     await dismiss(hostPage);
-    // No link now and no share sheet in this browser: the tap makes a new link and copies it.
-    await hostPage.locator(".card-plan", { hasText: "Board games" }).getByRole("button", { name: "Share Board games", exact: true }).click();
+    // No link now and no share sheet in this browser: the tap in the details makes a new link and copies it.
+    await hostPage.locator(".compact-row", { hasText: "Board games" }).click();
+    await hostPage.getByRole("dialog", { name: "Details" }).getByRole("button", { name: "Share Board games", exact: true }).click();
     await hostPage.locator(".toast", { hasText: "Link copied" }).waitFor();
     const copied = await hostPage.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
     assert.match(copied.at(-1)!, new RegExp(`^${hangry.baseUrl}/p/[A-Za-z0-9_-]{24}$`));

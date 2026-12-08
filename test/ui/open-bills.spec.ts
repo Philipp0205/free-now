@@ -154,7 +154,7 @@ test("marking someone paid from Bills updates the totals, the event and the othe
     // Sam's tick from the sheet reaches the right circle (Alex is in two) and settles the event.
     await group.getByRole("checkbox", { name: "Mark Sam paid" }).check();
     await group.getByText("Paid · by Alex").nth(1).waitFor();
-    await page.locator(".scrim").click({ position: { x: 10, y: 10 } });
+    await details.locator(".sheet-close").click(); // full-screen details cover the scrim
     await details.waitFor({ state: "detached" });
     await owed.waitFor({ state: "detached" });
     await region(page, "Totals").getByText("€0.00").waitFor();

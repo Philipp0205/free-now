@@ -85,15 +85,16 @@ async function makePlan(token: string, body: Record<string, unknown>) {
 
 type Phone = { page: Page; errors: string[]; logs: string[] };
 
-async function phone(token: string, width = 360, height = 640, circleId = ""): Promise<Phone> {
+async function phone(token: string, width = 360, height = 640, circleId = "", compact = true): Promise<Phone> {
   const context = await hangry.browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, userAgent: UA, timezoneId: TZ });
   await skipWhatsNew(context);
   await context.addInitScript(STUBS);
-  await context.addInitScript(([value, circle]) => {
+  await context.addInitScript(([value, circle, rows]) => {
     localStorage.setItem("fn_install_later", String(Date.now()));
     localStorage.setItem("fn_token", value);
     if (circle) localStorage.setItem("fn_circle", circle);
-  }, [token, circleId] as const);
+    if (rows) localStorage.setItem("fn_compact_home", "1");
+  }, [token, circleId, compact] as const);
   await context.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.fulfill({ status: 204, body: "" }));
   const page = await context.newPage();
   const errors: string[] = [];
@@ -107,6 +108,13 @@ async function phone(token: string, width = 360, height = 640, circleId = ""): P
 }
 
 const planCard = (page: Page, note: string) => page.locator(".card-plan", { has: page.getByRole("heading", { name: note }) });
+/** The details sheet of a plan, opened from its row in the compact list: Share lives there, not on the Now card. */
+async function openDetails(page: Page, note: string) {
+  await page.locator(".compact-row", { hasText: note }).click();
+  const details = page.getByRole("dialog", { name: "Details" });
+  await details.waitFor();
+  return details;
+}
 const win = <T>(page: Page, key: string) => page.evaluate((name) => (window as any)[name], key) as Promise<T>;
 const setMode = (page: Page, share: string, clip = "ok") => page.evaluate(([s, c]) => {
   (window as any).__shareMode = s;
@@ -177,22 +185,6 @@ async function showActions(card: Locator) {
   await row.evaluate((node) => node.scrollIntoView({ block: "center" }));
 }
 
-/** Where the first card's Share and In buttons sit on first load, against the viewport and the tab bar. */
-async function foldReport(page: Page) {
-  // A string, so tsx does not wrap the inner helper in __name (which the page does not have).
-  return page.evaluate(`(() => {
-    const card = document.querySelector(".cards > .card-plan");
-    const tabTop = document.querySelector(".tabbar")?.getBoundingClientRect().top ?? window.innerHeight;
-    function at(selector) {
-      const node = card && card.querySelector(selector);
-      if (!node) return null;
-      const r = node.getBoundingClientRect();
-      return { top: Math.round(r.top), bottom: Math.round(r.bottom), inViewport: r.top >= 0 && r.bottom <= window.innerHeight, clearOfTabbar: r.bottom <= tabTop };
-    }
-    return { viewport: window.innerWidth + "x" + window.innerHeight, scrollY: window.scrollY, tabbarTop: Math.round(tabTop), share: at(".card-share"), inButton: at(".in-toggle") };
-  })()`);
-}
-
 async function openMap(page: Page) {
   await openEventsMap(page);
   const pin = page.locator(".leaflet-marker-icon.pin").first();
@@ -205,48 +197,48 @@ async function openMap(page: Page) {
 }
 
 for (const [width, height] of SIZES) {
-  test(`at ${width}x${height}: Share on the list and map card fits, labels itself and goes through the ready state`, { timeout: 120_000 }, async () => {
+  test(`at ${width}x${height}: Share lives on the map card and the details, not the Now card, and goes through the ready state`, { timeout: 120_000 }, async () => {
     const { host, friend } = await people(`Crew ${width}`);
     const note = `Bouldering at the big hall ${width}`;
     const plan = await makePlan(host.token, { note, place: PLACE, lat: 52.5, lng: 13.42, precise: true });
-    const member = await phone(friend.token, width, height);
+    const member = await phone(friend.token, width, height, "", false);
     const { page } = member;
     try {
       const card = planCard(page, note);
-      const share = card.getByRole("button", { name: `Share ${note}`, exact: true });
-      await share.waitFor();
-      assert.equal((await share.innerText()).trim(), "Share");
-      // Measured only, the layout is not changed for it.
-      console.log(`fold ${width}x${height}: ${JSON.stringify(await foldReport(page))}`);
-      await checkLayout(page, card, `list ${width}`);
-      await showActions(card);
+      await card.waitFor();
+      assert.equal(await card.locator(".card-share").count(), 0, "no Share on the Now card");
+      assert.equal(await card.locator(".in-toggle").count(), 1, "In stays");
       await shot(page, "1-list-card");
 
+      // Map card: the Share button, same rules.
+      const mapCard = await openMap(page);
+      const mapShare = mapCard.getByRole("button", { name: `Share ${note}`, exact: true });
+      await mapShare.waitFor();
+      assert.equal((await mapShare.innerText()).trim(), "Share");
+      await checkLayout(page, mapCard, `map ${width}`);
+      await shot(page, "2-map-card");
+
       // Known link: one tap shares, no request first.
-      await share.click();
+      await mapShare.click();
       await page.waitForFunction(() => (window as any).__shares.length === 1);
       const [first] = await win<any[]>(page, "__shares");
       assert.equal(first.inEvent, "click");
       assert.equal(first.data.url, `${hangry.baseUrl}/p/${plan.shareId}`);
-
-      // Map card: same button, same rules.
-      const mapCard = await openMap(page);
-      await mapCard.getByRole("button", { name: `Share ${note}`, exact: true }).waitFor();
-      await checkLayout(page, mapCard, `map ${width}`);
-      await shot(page, "2-map-card");
       await page.locator(".tabbar").getByRole("button", { name: /^Now/ }).click();
 
       // The host stops sharing, so the member's next tap has to make a new link first.
       await call("DELETE", `/api/plans/${plan.id}/share`, host.token);
       await page.reload();
+      await page.getByRole("group", { name: "Event list" }).getByRole("button", { name: "Compact" }).click();
+      const details = await openDetails(page, note);
+      const share = details.getByRole("button", { name: `Share ${note}`, exact: true });
       await share.waitFor();
       await share.click();
-      const ready = card.getByRole("button", { name: `Send link for ${note}`, exact: true });
+      const ready = details.getByRole("button", { name: `Send link for ${note}`, exact: true });
       await ready.waitFor();
       assert.equal((await ready.innerText()).trim(), "Send link");
       await page.locator(".toast", { hasText: "Link ready. Tap Send link." }).waitFor();
-      await checkLayout(page, card, `ready ${width}`);
-      await showActions(card);
+      await showActions(details);
       await shot(page, "3-ready-toast");
       // The reload cleared the recorded calls: the request alone opened no share sheet.
       assert.equal((await win<any[]>(page, "__shares")).length, 0, "no share sheet after the request");
@@ -262,7 +254,7 @@ for (const [width, height] of SIZES) {
       await setMode(page, "none");
       await share.click();
       await page.locator(".toast", { hasText: "Link copied" }).waitFor();
-      await showActions(card);
+      await showActions(details);
       await shot(page, "4-copied-toast");
       await noLinkLeak(member, [plan.shareId, second.data.url.split("/p/")[1]]);
       assert.deepEqual(member.errors, []);
@@ -279,8 +271,8 @@ test("a known link shares inside the tap with title, day and time only, and the 
   const member = await phone(friend.token);
   const { page } = member;
   try {
-    const card = planCard(page, "Bouldering");
-    await card.getByRole("button", { name: "Share Bouldering", exact: true }).click();
+    const details = await openDetails(page, "Bouldering");
+    await details.getByRole("button", { name: "Share Bouldering", exact: true }).click();
     await page.waitForFunction(() => (window as any).__shares.length === 1);
     const [call1] = await win<any[]>(page, "__shares");
     assert.equal(call1.inEvent, "click", "navigator.share ran inside the click handler");
@@ -296,11 +288,10 @@ test("a known link shares inside the tap with title, day and time only, and the 
       assert.ok(!blob.includes(leak), `payload has ${leak}`);
     }
 
-    // The tap neither opened the details sheet nor the ⋯ menu.
+    // The tap stayed on the details sheet: no other sheet, no menu.
     await page.waitForTimeout(300);
-    assert.equal(await page.getByRole("dialog").count(), 0, "no sheet opened");
+    assert.equal(await page.getByRole("dialog").count(), 1, "only the details sheet is open");
     assert.equal(await page.getByRole("menu").count(), 0, "no menu opened");
-    assert.equal(await card.locator(".card-more").getAttribute("aria-expanded"), "false");
     assert.equal(await page.locator(".toast").count(), 0, "a finished share says nothing");
     await noLinkLeak(member, [plan.shareId]);
     assert.deepEqual(member.errors, []);
@@ -315,7 +306,7 @@ test("cancel is quiet; a share error copies; a failed copy asks to try again and
   const member = await phone(friend.token);
   const { page } = member;
   try {
-    const share = planCard(page, "Pizza night").locator(".card-share");
+    const share = (await openDetails(page, "Pizza night")).locator(".card-share");
     await share.waitFor();
 
     // AbortError: the person closed the sheet. No toast, no copy, button unchanged.
@@ -337,15 +328,16 @@ test("cancel is quiet; a share error copies; a failed copy asks to try again and
     await setMode(page, "notallowed", "fail");
     await share.click();
     await page.locator(".toast", { hasText: "Couldn't share. Try again." }).waitFor();
-    const retry = planCard(page, "Pizza night").getByRole("button", { name: "Copy link for Pizza night", exact: true });
+    const details = page.getByRole("dialog", { name: "Details" });
+    const retry = details.getByRole("button", { name: "Copy link for Pizza night", exact: true });
     await retry.waitFor();
-    await showActions(planCard(page, "Pizza night"));
+    await showActions(details);
     await shot(page, "5-copy-failed");
     await setMode(page, "notallowed", "ok");
     await retry.click();
     await page.locator(".toast", { hasText: "Link copied" }).waitFor();
     assert.equal((await win<string[]>(page, "__copied")).length, 2);
-    await planCard(page, "Pizza night").getByRole("button", { name: "Share Pizza night", exact: true }).waitFor();
+    await details.getByRole("button", { name: "Share Pizza night", exact: true }).waitFor();
     await noLinkLeak(member, [plan.shareId]);
     assert.deepEqual(member.errors, []);
   } finally {
@@ -360,7 +352,7 @@ test("without navigator.share the button copies; a failed copy says so without t
   const { page } = member;
   try {
     await setMode(page, "none");
-    const share = planCard(page, "Board games").getByRole("button", { name: "Share Board games", exact: true });
+    const share = (await openDetails(page, "Board games")).getByRole("button", { name: "Share Board games", exact: true });
     await share.click();
     await page.locator(".toast", { hasText: "Link copied" }).waitFor();
     assert.deepEqual(await win(page, "__copied"), [`${hangry.baseUrl}/p/${plan.shareId}`]);
@@ -397,7 +389,7 @@ test("a failed link request says so and the next tap works; a double tap makes o
       await held;
       return route.fallback();
     });
-    const card = planCard(page, "Lake swim");
+    const card = await openDetails(page, "Lake swim");
     const share = card.locator(".card-share");
     await share.click();
     await page.locator(".toast", { hasText: "Couldn't get a link. Try again." }).waitFor();
@@ -431,7 +423,7 @@ test("an ended plan says so and the button stays usable", { timeout: 60_000 }, a
   const member = await phone(friend.token);
   const { page } = member;
   try {
-    const share = planCard(page, "Gone soon").locator(".card-share");
+    const share = (await openDetails(page, "Gone soon")).locator(".card-share");
     await share.waitFor();
     await call("DELETE", `/api/plans/${plan.id}`, host.token);
     await share.click();
@@ -463,16 +455,31 @@ test("who sees it: a member does; a free post, a stale past plan and a removed g
       return route.fulfill({ response, json: body });
     });
     await page.reload();
-    await planCard(page, "Open plan").getByRole("button", { name: "Share Open plan", exact: true }).waitFor();
-    await planCard(page, "Yesterday plan").waitFor();
-    assert.equal(await planCard(page, "Yesterday plan").locator(".card-share").count(), 0, "past plan");
-    const removed = planCard(page, "Kicked plan");
-    await removed.locator(".removed-note").waitFor();
-    assert.equal(await removed.locator(".card-share").count(), 0, "removed guest");
-    const social = page.locator(".card-now", { hasText: "Free for coffee" });
-    await social.waitFor();
+    const open = await openDetails(page, "Open plan");
+    await open.getByRole("button", { name: "Share Open plan", exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await open.waitFor({ state: "detached" });
+    const past = await openDetails(page, "Yesterday plan");
+    await past.getByRole("heading", { name: "Yesterday plan" }).waitFor();
+    assert.equal(await past.locator(".card-share").count(), 0, "past plan");
+    await page.keyboard.press("Escape");
+    await past.waitFor({ state: "detached" });
+    const removedRow = await openDetails(page, "Kicked plan");
+    await removedRow.getByRole("heading", { name: "Kicked plan" }).waitFor();
+    assert.equal(await removedRow.locator(".card-share").count(), 0, "removed guest");
+    await page.keyboard.press("Escape");
+    await removedRow.waitFor({ state: "detached" });
+    await page.locator(".compact-row", { hasText: "Free for coffee" }).click();
+    const social = page.getByRole("dialog", { name: "Details" });
+    await social.getByRole("heading", { name: "Free for coffee" }).waitFor();
     assert.equal(await social.locator(".card-share").count(), 0, "free post");
-    assert.equal(await page.locator(".card-share").count(), 1);
+    await page.keyboard.press("Escape");
+    await social.waitFor({ state: "detached" });
+
+    // Back on the cards, none of them has Share and the ⋯ menu has no Share link.
+    await page.getByRole("group", { name: "Event list" }).getByRole("button", { name: "Cards" }).click();
+    await planCard(page, "Open plan").waitFor();
+    assert.equal(await page.locator(".card .card-share").count(), 0);
 
     await planCard(page, "Open plan").locator(".card-more").click();
     const texts = await page.getByRole("menu").getByRole("menuitem").allInnerTexts();
@@ -484,15 +491,16 @@ test("who sees it: a member does; a free post, a stale past plan and a removed g
   }
 });
 
-test("a host in two circles keeps Share with other circles in ⋯, apart from the card Share", { timeout: 90_000 }, async () => {
+test("a host in two circles keeps Share with other circles in ⋯, and the Now card has no Share", { timeout: 90_000 }, async () => {
   const { host, circle } = await people("Friends");
   await call("POST", "/api/circles", host.token, { name: "Climbing" });
   await call("POST", `/api/plans?circle=${circle.id}`, host.token, { note: "Crag day", time: "10:00" });
-  const owner = await phone(host.token, 360, 640, circle.id);
+  const owner = await phone(host.token, 360, 640, circle.id, false);
   const { page } = owner;
   try {
     const card = planCard(page, "Crag day");
-    await card.getByRole("button", { name: "Share Crag day", exact: true }).waitFor();
+    await card.waitFor();
+    assert.equal(await card.locator(".card-share").count(), 0, "no Share on the Now card");
     await card.locator(".card-more").click();
     const texts = await page.getByRole("menu").getByRole("menuitem").allInnerTexts();
     assert.equal(texts[0], "Share with other circles", JSON.stringify(texts));
