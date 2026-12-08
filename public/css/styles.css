@@ -3451,6 +3451,9 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
   scroll-margin-bottom: calc(var(--tab) + 12px);
 }
 .cal-event .cal-dot { width: 10px; height: 10px; }
+.cal-event.ended { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
+.cal-event.ended .cal-event-copy strong { color: var(--muted); text-decoration: line-through; }
+.cal-event.ended .cal-dot, .cal-event.ended .cal-row-crowd { opacity: 0.5; }
 .cal-event-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .cal-event-copy strong { font-size: 16px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cal-event-copy span { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

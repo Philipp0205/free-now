@@ -207,10 +207,10 @@ export function calSocialOver(social) {
 }
 
 export function calPlanOver(plan) {
-  return !planOpen(plan);
+  return Boolean(plan.endedAt) || !planOpen(plan);
 }
 
-/** Every loaded event that is not over, by day, in time order (a plan with no time comes last). A multi-day event is on each day it covers. */
+/** Every loaded event that is not over, by day, in time order (a plan with no time comes last). A plan the host ended stays, marked ended. A multi-day event is on each day it covers. */
 function calendarByDay(joinFilter = state.joiningOnly) {
   const days = new Map();
   const add = (day, entry) => {
@@ -218,7 +218,7 @@ function calendarByDay(joinFilter = state.joiningOnly) {
     days.get(day).push(entry);
   };
   for (const plan of filterJoining(state.calendarPlans, joinFilter, state.me.user.id)) {
-    if (calPlanOver(plan)) continue;
+    if (!plan.endedAt && calPlanOver(plan)) continue;
     const entry = { kind: "plan", item: plan, at: plan.time || "~" };
     for (const day of eventDays(plan.forDate, plan.endsOn)) add(day, entry);
   }
@@ -407,9 +407,11 @@ function calendarRow(entry) {
   const { kind, item } = entry;
   const title = item.note || (kind === "plan" ? "Plan" : "Free now");
   const bits = [calendarWhen(kind, item), item.creator?.name];
+  const ended = kind === "plan" && Boolean(item.endedAt);
+  if (ended) bits.unshift("Ended");
   if (state.mapAllCircles && (state.me?.circles || []).length >= 2 && item.circleName) bits.push(item.circleName);
   return el("button", {
-    class: "cal-event",
+    class: ended ? "cal-event ended" : "cal-event",
     type: "button",
     "data-kind": kind,
     "data-id": item.id,

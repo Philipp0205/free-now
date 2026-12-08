@@ -88,7 +88,8 @@ async function checkCalendar(page: Page, tag: string, width: number) {
   await openCalendar(page, TODAY);
   const today = await dayTitles(page);
   assert.ok(today.includes("Ski trip") && today.includes("Evening pizza"), `${tag} today ${today}`);
-  for (const gone of ["Morning run", "Coffee on the steps", "Cancelled brunch", "Old hike"]) assert.equal(today.includes(gone), false, `${tag} ${gone} is off the calendar`);
+  for (const gone of ["Morning run", "Coffee on the steps", "Old hike"]) assert.equal(today.includes(gone), false, `${tag} ${gone} is off the calendar`);
+  assert.equal(today.includes("Cancelled brunch"), false, `${tag} the brunch is two days away`);
   assert.equal(await page.locator(".cal-event.over, .cal-crowd.over").count(), 0, `${tag} nothing is styled as ended`);
   assert.equal((await page.locator(".cal-day").textContent())?.includes("Ended"), false, `${tag} no Ended label`);
   assert.equal((await page.locator(".cal-title").textContent())?.trim(), "November 2026", tag);
@@ -98,11 +99,12 @@ async function checkCalendar(page: Page, tag: string, width: number) {
   await cell(page, YESTERDAY).click();
   assert.deepEqual(await dayTitles(page), ["Ski trip"], `${tag} the running trip is on yesterday, the hike is not`);
   await cell(page, IN_TWO_DAYS).click();
-  assert.deepEqual(await dayTitles(page), ["Ski trip"], `${tag} the trip's last day, no cancelled brunch`);
+  assert.deepEqual([...(await dayTitles(page))].sort(), ["Cancelled brunch", "Ski trip"], `${tag} the trip's last day, and the ended future brunch stays, marked Ended`);
+  assert.match((await page.locator(".cal-event", { hasText: "Cancelled brunch" }).textContent()) || "", /Ended/, tag);
   await shot(page, `calendar-last-day-${width}.png`);
 }
 
-test("ended and cancelled events are off the calendar and alerts; Past events keeps what happened", { timeout: 240_000 }, async () => {
+test("ended past events are off the calendar and alerts, an ended future plan stays on it; Past events keeps what happened", { timeout: 240_000 }, async () => {
   const { alex, circle } = await seed();
 
   const phone = await open(360, 640, alex.token, circle.id, true);

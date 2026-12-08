@@ -488,9 +488,26 @@ test("ending a plan keeps the UID as CANCELLED with a higher SEQUENCE", async ()
     const event = await read("bea");
     assert.equal(field(event, "STATUS"), "CANCELLED");
     assert.equal(field(event, "SEQUENCE"), "60");
-    // The in-app calendar drops it, while the feed keeps the tombstone.
+    // The in-app calendar keeps it, marked ended, and the feed keeps the tombstone with a stable SEQUENCE.
     const month = await api(port, "GET", `/api/calendar-month?from=2026-06-01&to=2026-06-30&circle=${a.id}`, { token: alex.token, status: 200 });
-    assert.equal(month.plans.some((row: { id: string }) => row.id === plan.id), false);
+    const kept = month.plans.find((row: { id: string }) => row.id === plan.id);
+    assert.equal(typeof kept.endedAt, "number");
+    const again = await read("bea");
+    assert.equal(field(again, "STATUS"), "CANCELLED");
+    assert.equal(field(again, "SEQUENCE"), "60");
+  });
+});
+
+test("a naturally past plan stays out of the calendar month, an ended future one stays in for a member", async () => {
+  await withApp(async ({ port, at }) => {
+    const { alex, bea, plan, a } = await subscribed(port);
+    const path = `/api/calendar-month?from=2026-06-01&to=2026-06-30&circle=${a.id}`;
+    await api(port, "DELETE", `/api/plans/${plan.id}?circle=${a.id}`, { token: alex.token, status: 204 });
+    const seen = (await api(port, "GET", path, { token: bea.token, status: 200 })).plans.find((row: { id: string }) => row.id === plan.id);
+    assert.equal(typeof seen.endedAt, "number");
+    at(Date.parse("2026-06-30T12:00:00Z"));
+    const later = (await api(port, "GET", path, { token: bea.token, status: 200 })).plans;
+    assert.equal(later.some((row: { id: string }) => row.id === plan.id), false);
   });
 });
 

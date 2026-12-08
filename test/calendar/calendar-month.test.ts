@@ -160,14 +160,15 @@ test("a later-today social lands on the day it starts", async () => {
   }, ctxOpts);
 });
 
-test("an ended plan in range leaves the calendar", async () => {
+test("an ended plan in range leaves the Home feed but stays in the calendar, marked ended", async () => {
   await withApp(async ({ port }) => {
     const { alex, home, late } = await setup(port);
     await api(port, "DELETE", `/api/plans/${late.id}?circle=${home.id}`, { token: alex.token, status: 204 });
     const plans = (await api(port, "GET", "/api/plans?all=1", { token: alex.token, status: 200 })).plans as Row[];
     assert.equal(plans.some((row) => row.id === late.id), false, "the Home feed drops it");
     const all = await month(port, alex.token, `${JUNE}&all=1`);
-    assert.equal(all.plans.some((row) => row.id === late.id), false, "and so does the calendar");
+    const kept = all.plans.find((row) => row.id === late.id) as (Row & { endedAt: number | null }) | undefined;
+    assert.equal(typeof kept?.endedAt, "number", "the calendar keeps it with endedAt");
   }, ctxOpts);
 });
 

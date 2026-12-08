@@ -126,7 +126,7 @@ function readCalendarRange(url: URL): { from: string; to: string } {
 
 /**
  * Every plan (on any day of its range) and social (from the app-timezone day it started through its end day) in [from, to],
- * across `circles`, left out once over (ended, past its last day or end time). Each event once, with its home circle.
+ * across `circles`, left out once over (past its last day or end time). A plan the host ended stays until then, marked by endedAt. Each event once, with its home circle.
  */
 function calendarMonth(deps: AppDeps, circles: CircleRow[], range: { from: string; to: string }, viewerId: string) {
   const tz = deps.config.tz;
@@ -138,7 +138,7 @@ function calendarMonth(deps: AppDeps, circles: CircleRow[], range: { from: strin
   const fromMs = zonedDateTime(addDays(range.from, -1), "00:00", tz);
   const toMs = zonedDateTime(addDays(range.to, 2), "00:00", tz);
   for (const circle of circles) {
-    for (const row of visibleEvents(deps.db, "plan", listPlansOnDays(deps.db, circle.id, range.from, range.to), viewerId)) if (!plans.has(row.id) && !isPlanOver(row, now, tz)) plans.set(row.id, row);
+    for (const row of visibleEvents(deps.db, "plan", listPlansOnDays(deps.db, circle.id, range.from, range.to), viewerId)) if (!plans.has(row.id) && !isPlanOver({ ...row, ended_at: null }, now, tz)) plans.set(row.id, row);
     for (const row of visibleEvents(deps.db, "social", listSocialsOverlapping(deps.db, circle.id, fromMs, toMs), viewerId)) {
       if (isSocialOver(row, now)) continue;
       const day = isoDate(row.starts_at ?? row.created_at, tz);

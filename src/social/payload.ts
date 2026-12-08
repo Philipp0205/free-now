@@ -125,6 +125,8 @@ export function planPayload(db: DatabaseSync, plan: PlanRow, today: string, view
     whenLabel: plan.ends_on ? shortRange(plan.for_date, plan.ends_on, today) : dayLabel(plan.for_date, today),
     time: plan.at_time,
     endsAt: plan.ends_at ?? null,
+    // When the host ended it by hand, else null.
+    endedAt: plan.ended_at ?? null,
     // Inclusive last day of a multi-day plan, so the client never guesses from ends_at around midnight. Null for one day.
     endsOn: plan.ends_on ?? null,
     // Only the rule, never the series id. The payload already goes only to people who can see the plan.
