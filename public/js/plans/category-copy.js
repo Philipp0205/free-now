@@ -1,0 +1,17 @@
+/** Words and emoji for event categories. "other" has no chip, so it is not listed here. */
+export const CATEGORY_COPY = {
+  label: "Category",
+  auto: "Auto",
+  other: "Other",
+  chipLabel: (name) => `Category: ${name}`,
+  names: {
+    food: { emoji: "🍽️", name: "food" },
+    drinks: { emoji: "🍻", name: "drinks" },
+    coffee: { emoji: "☕", name: "coffee" },
+    sport: { emoji: "🏃", name: "sport" },
+    outdoors: { emoji: "🌲", name: "outdoors" },
+    culture: { emoji: "🎭", name: "culture" },
+    games: { emoji: "🎲", name: "games" },
+    party: { emoji: "🎉", name: "party" },
+  },
+};

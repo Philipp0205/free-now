@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-08-event-categories",
+    "date": "2026-12-08",
+    "title": "Events get a category",
+    "bullets": [
+      "Plans now show a small chip like food, drinks or sport, picked from the title.",
+      "Hosts can pick a category in the plan form, or leave it on Auto."
+    ]
+  },
+  {
     "id": "2026-12-08-ended-events-stay",
     "date": "2026-12-08",
     "title": "Ended events stay in the Events calendar, marked Ended",

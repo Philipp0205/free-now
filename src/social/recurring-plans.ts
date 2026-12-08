@@ -16,6 +16,7 @@ import {
   type UserRow,
 } from "../db.js";
 import { HttpError } from "../lib/http.js";
+import type { Category } from "./category.js";
 import { copyEventMutes } from "../chat/chat.js";
 import { readEventPhoto, removeEventPhoto, writeEventPhoto } from "../lib/event-photo.js";
 import { anchorDayOf, isRecurrence, nextEndsAt, nextOccurrenceDate, readRecurrence, type Recurrence } from "../lib/recurrence.js";
@@ -83,6 +84,8 @@ function insertNext(deps: Deps, from: PlanRow, rule: Recurrence, slot: Slot, now
       seriesId: from.series_id,
       recurrence: rule,
       seriesDay: from.series_day ?? anchorDayOf(from.for_date),
+      category: from.category as Category | null,
+      categoryManual: from.category_manual === 1,
       priceCents: from.price_cents,
       collectorId: from.collector_id,
       orIgnore: true,

@@ -17,6 +17,7 @@ import { eventRange } from "./plans/event-end.js";
 import { priceLine } from "./event-pay.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
 import { privateMarker } from "./plans/private-event-ui.js";
+import { categoryChip } from "./plans/category-ui.js";
 import { repeatMarker } from "./plans/repeat-ui.js";
 import { eventPhoto, photoThumb } from "./plans/event-photo-ui.js";
 import { PRIVATE_COPY } from "./plans/private-event-copy.js";
@@ -147,6 +148,7 @@ export function planCard(plan) {
       }, [
         avatarStack(plan),
         el("h3", { text: plan.note }),
+        categoryChip(plan),
         el("p", { text: `${plan.whenLabel}${planTime(plan) ? ` · ${planTime(plan)}` : ""} · ${plan.creator.name}` }),
         planCirclesLine(plan),
         circleCountsLine(plan),
