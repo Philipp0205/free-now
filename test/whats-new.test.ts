@@ -698,7 +698,7 @@ test("the build label is hangry-v191 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is taco-moment, in plain words, and the ended-events-stay entry follows it", () => {
+test("the newest entry is taco-moment, in plain words, and the wrapped-2026 entry follows it", () => {
   const top = byId("2026-12-08-taco-moment");
   assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-taco-moment"), 0, "newest first");
   assert.equal(top.date, "2026-12-08");
@@ -709,7 +709,21 @@ test("the newest entry is taco-moment, in plain words, and the ended-events-stay
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /notification/);
   assert.match(top.bullets.join(" "), /whole group/);
-  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-ended-events-stay"), RAW.findIndex((e) => e.id === "2026-12-08-taco-moment") + 1, "the ended-events-stay entry follows it");
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-wrapped-2026"), RAW.findIndex((e) => e.id === "2026-12-08-taco-moment") + 1, "the wrapped-2026 entry follows it");
+});
+
+test("the wrapped-2026 entry is kept, in plain words, and the ended-events-stay entry follows it", () => {
+  const top = byId("2026-12-08-wrapped-2026");
+  assert.equal(top.date, "2026-12-08");
+  assert.equal(top.title, "Your Spontaco Wrapped 2026");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /year in a few cards/);
+  assert.match(top.bullets.join(" "), /circle awards/);
+  assert.match(top.bullets.join(" "), /kept for 90 days/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-ended-events-stay"), RAW.findIndex((e) => e.id === "2026-12-08-wrapped-2026") + 1, "the ended-events-stay entry follows it");
 });
 
 test("the ended-events-stay entry is kept, in plain words, and the buzzer-effects entry follows it", () => {
