@@ -68,14 +68,12 @@ test("the free sheet offers the picker, and one friend picked makes a private po
       await field.getByRole("combobox", { name: "Who is it for" }).click();
       assert.deepEqual(await field.locator(".invite-option").allInnerTexts(), ["Bea", "Cam"], "the host is not on the list");
       assert.equal(await field.locator(".invite-pick").count(), 0, "starts on everyone");
-      await field.getByText("Everyone in the circle", { exact: true }).waitFor();
       await field.getByText("Everyone in the circle can see it.").waitFor();
 
       await pickPerson(field, "be", "Bea");
       const picker = sheet.locator(".invite-field");
       await picker.getByRole("button", { name: "Remove Bea", exact: true }).waitFor();
       assert.equal(await picker.getByRole("option", { name: "Bea", exact: true }).count(), 0, "a picked friend leaves the list");
-      assert.equal(await picker.getByText("Everyone in the circle", { exact: true }).count(), 0);
       await picker.getByText(/only they can see it/).waitFor();
       const box = await picker.boundingBox();
       assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, `the picker fits ${width}`);

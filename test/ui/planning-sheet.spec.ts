@@ -135,7 +135,7 @@ test("Who is it for finds friends despite typos, adds chips, and keeps Enter fro
       const field = page.locator("form.sheet .invite-field");
       const box = field.getByRole("combobox", { name: "Who is it for" });
       await box.scrollIntoViewIfNeeded();
-      await field.getByText("Everyone in the circle", { exact: true }).waitFor();
+      await field.getByText("Everyone in the circle can see it.").waitFor();
       let posted = false;
       page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/api/plans")) posted = true; });
 
@@ -158,7 +158,7 @@ test("Who is it for finds friends despite typos, adds chips, and keeps Enter fro
       await box.click();
       await box.press("Backspace");
       assert.equal(await chips(page).count(), 0, "Backspace on an empty input removes the last chip");
-      await field.getByText("Everyone in the circle", { exact: true }).waitFor();
+      await field.getByText("Everyone in the circle can see it.").waitFor();
       await box.press("Escape");
       assert.equal(await box.getAttribute("aria-expanded"), "false");
     } finally {
