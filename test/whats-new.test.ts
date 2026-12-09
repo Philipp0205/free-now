@@ -676,9 +676,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v192 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v193 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v192");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v193");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
@@ -698,9 +698,20 @@ test("the build label is hangry-v192 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is alerts-polish, in plain words, and the taco-moment entry follows it", () => {
+test("the newest entry is planning-sheet, in plain words, and the alerts-polish entry follows it", () => {
+  const top = byId("2026-12-08-planning-sheet");
+  assert.equal(top.date, "2026-12-08");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /summary row/);
+  assert.match(top.bullets.join(" "), /Safari/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-alerts-polish"), RAW.findIndex((e) => e.id === "2026-12-08-planning-sheet") + 1, "the alerts-polish entry follows it");
+});
+
+test("the alerts-polish entry follows planning-sheet, in plain words, and the taco-moment entry follows it", () => {
   const top = byId("2026-12-08-alerts-polish");
-  assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-alerts-polish"), 0, "alerts-polish is newest");
   assert.equal(top.date, "2026-12-08");
   assert.ok(top.title.length <= 60);
   assert.equal(top.bullets.length, 2);
@@ -711,7 +722,7 @@ test("the newest entry is alerts-polish, in plain words, and the taco-moment ent
   assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-taco-moment"), RAW.findIndex((e) => e.id === "2026-12-08-alerts-polish") + 1, "the taco-moment entry follows it");
 });
 
-test("the taco-moment entry follows alerts-polish, in plain words, and the event-sheet-full entry follows it", () => {
+test("the taco-moment entry follows alerts-polish, in plain words, and the taco-levels entry follows it", () => {
   const top = byId("2026-12-08-taco-moment");
   assert.equal(top.date, "2026-12-08");
   assert.equal(top.title, "Taco moment: one group photo per plan");
@@ -775,7 +786,6 @@ test("the wrapped-2026 entry is kept, in plain words, and the ended-events-stay 
   const top = byId("2026-12-08-wrapped-2026");
   assert.equal(top.date, "2026-12-08");
   assert.equal(top.title, "Your Spontaco Wrapped 2026");
-  assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);

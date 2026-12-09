@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Locator, Page } from "playwright-core";
-import { openMoreOptions, openPlanSheet } from "./plan-sheet.js";
+import { openPlanSheet } from "./plan-sheet.js";
 import { UA as CHROME_UA, testEmail, useHangry } from "./harness.js";
 
 const hangry = useHangry();
@@ -43,7 +43,6 @@ test("a manual category sticks after a title edit and Auto resets it", { timeout
     await signIn(page, "Alex");
     await openPlanSheet(page);
     await page.locator("#sheet-note").fill("Meeting");
-    await openMoreOptions(page);
     await page.locator("#sheet-category").selectOption("games");
     await submitAdd(page);
     const card = cardOf(page, "Meeting");

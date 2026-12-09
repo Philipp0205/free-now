@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openMoreOptions, openPlanSheet } from "./plan-sheet.js";
+import { openPlanSheet } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -58,7 +58,6 @@ test("the end date input sits next to End time and fits every phone", { timeout:
       await openPlanSheet(page);
       const sheet = page.locator("form.sheet");
       await sheet.locator("#plan-date").fill("2026-12-04");
-      await openMoreOptions(page);
       const date = sheet.getByLabel("End date", { exact: true });
       await date.scrollIntoViewIfNeeded();
       assert.equal(await date.inputValue(), "2026-12-04", "defaults to the start date");
@@ -91,7 +90,6 @@ test("a plan made for Fri to Sun shows its range on the card, details and compac
     const sheet = page.locator("form.sheet");
     await sheet.locator("#sheet-note").fill("Cabin weekend");
     await sheet.locator("#plan-date").fill("2026-12-04");
-    await openMoreOptions(page);
     await sheet.getByLabel("End date", { exact: true }).fill("2026-12-06");
 
     // A timed plan on several days needs an end time.

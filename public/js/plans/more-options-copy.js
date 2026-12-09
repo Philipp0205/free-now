@@ -1,5 +1,4 @@
-/** Words for the "More options" row of the Plan and Free now sheets. */
+/** Words for the "More options" row of the Free now sheet. */
 export const MORE_OPTIONS_COPY = {
   label: "More options",
-  description: "Description",
 };

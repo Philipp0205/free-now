@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-08-planning-sheet",
+    "date": "2026-12-08",
+    "title": "A tidier Plan sheet",
+    "bullets": [
+      "Everything is on one screen now, with a summary row for the name, date and time.",
+      "Pick who a plan is for with a search box. Small typos still find your friends.",
+      "Fixed date and time fields that looked off in Safari."
+    ]
+  },
+  {
     "id": "2026-12-08-alerts-polish",
     "date": "2026-12-08",
     "title": "A steadier header and Mark all as read in Alerts",
