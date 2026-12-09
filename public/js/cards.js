@@ -8,7 +8,7 @@ import { clock, appTz, el, icon, remaining } from "./lib.js";
 import { arrivalDefault, arriveClock, avatarStack, replySummary, sendReply } from "./replies.js";
 import { avatar } from "./avatars.js";
 import { compactTitle, compactWhen, compactWho } from "./compact-home.js";
-import { addPlanToCalendar, cardActions, planOpen, remindCooling, remindFriends } from "./plan-share.js";
+import { addPlanToCalendar, cardActions, planOpen, remindCooling, remindFriends, shareMenuItem } from "./plan-share.js";
 import { calendarSavedState, readSaved } from "./calendar-saved.js";
 import { CALENDAR_ADD, CALENDAR_UPDATE } from "./calendar-copy.js";
 import { placeLine, planReplySummary, removedNote } from "./map-card.js";
@@ -305,6 +305,9 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
   const label = item.note || (kind === "plan" ? "plan" : "free post");
   const items = [];
   if (kind === "plan") {
+    // The map card keeps its own Share button.
+    const share = onMap ? null : shareMenuItem(kind, item);
+    if (share) items.push(share);
     if (canShareCircles(item)) {
       items.push({
         text: "Share with other circles",
@@ -388,7 +391,7 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
       text: row.text,
       onclick: (event) => {
         event.stopPropagation();
-        row.action();
+        row.action(event);
       },
     }))) : null,
   ]);
