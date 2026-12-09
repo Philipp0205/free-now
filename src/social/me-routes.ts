@@ -50,6 +50,7 @@ import { cleanLabel, parseId } from "../lib/validate.js";
 import { BUZZ_PRESSES, buzzCirclesFor, mePayload, requireCircle } from "./circles.js";
 import { humanCode } from "./code.js";
 import { StatusError, ownStatus, saveBusyHours, saveStatus } from "./status.js";
+import { awardTacoPoints } from "./taco.js";
 import { computeWrapped, parseWrappedYear } from "./wrapped.js";
 
 export async function handleMeRoutes(ctx: AuthedRouteContext): Promise<boolean> {
@@ -81,6 +82,9 @@ export async function handleMeRoutes(ctx: AuthedRouteContext): Promise<boolean> 
   }
 
   if (method === "GET" && pathname === "/api/me") {
+    // Count joins to events that just started before the payload reads the points.
+    const now = deps.now();
+    awardTacoPoints(deps.db, now, isoDate(now, deps.config.tz), me.id);
     sendJson(res, 200, mePayload(deps, req, me, requested, agent));
     return true;
   }

@@ -177,7 +177,6 @@ test("a plan made with a photo shows it on the card and the details sheet, and E
     await sheet.locator("#sheet-note").fill("Lantern night");
     await sheet.locator("#plan-date").fill(daysAhead(1));
     await sheet.locator("#plan-time").fill("19:00");
-    await openMoreOptions(page);
     await choosePhoto(page, "Add photo");
     await sheet.locator(".event-photo-preview img").waitFor();
     await shot(page, "plan-sheet-picked");
@@ -287,7 +286,6 @@ test("a photo picked just before Add plan or I'm free is still uploaded", { time
     await sheet.locator("#sheet-note").fill("Race plan");
     await sheet.locator("#plan-date").fill(daysAhead(1));
     await sheet.locator("#plan-time").fill("19:00");
-    await openMoreOptions(page);
     await choosePhoto(page, "Add photo");
     assert.equal(await sheet.locator("#event-photo-pick").textContent(), "Preparing…");
     await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
@@ -374,7 +372,6 @@ test("a plan made with a photo can be closed and reopened, with the photo openin
     await sheet.locator("#sheet-note").fill("Reopen plan");
     await sheet.locator("#plan-date").fill(daysAhead(1));
     await sheet.locator("#plan-time").fill("19:00");
-    await openMoreOptions(page);
     await choosePhoto(page, "Add photo");
     await sheet.locator(".event-photo-preview img").waitFor();
     await sheet.getByRole("button", { name: "Add plan", exact: true }).click();

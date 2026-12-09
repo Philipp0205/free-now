@@ -27,6 +27,7 @@ import {
   listPlanJoins,
   listSocialJoins,
   patchPlanDetails,
+  setPlanCategory,
   patchSocialDetails,
   planCircleForUser,
   planInCircle,
@@ -39,6 +40,7 @@ import {
   unlinkPlanCircle,
 } from "../db.js";
 import { HttpError } from "../lib/http.js";
+import { readCategory, type Category } from "./category.js";
 import { readPriceCents } from "../lib/payment-url.js";
 import { addDays, clockLabel, daysBetween, isoDate, shortDate } from "../lib/time.js";
 import { cleanDescription, cleanNote, cleanPlace, parseId, readCardColor, readClock, readPoint, readStart } from "../lib/validate.js";
@@ -400,6 +402,13 @@ function planEnd(
   return { endsAt: moved, endsOn: keptOn };
 }
 
+/** A sent category wins (null resets to auto). Otherwise an auto category follows the title and description. */
+function applyCategoryEdit(db: AppDeps["db"], plan: PlanRow, pick: Category | null | undefined, note: string, description: string | null): void {
+  if (pick !== undefined) return setPlanCategory(db, plan.id, pick, note, description);
+  const textChanged = note !== plan.note || (description || null) !== (plan.description || null);
+  if (plan.category_manual === 0 && (textChanged || plan.category == null)) setPlanCategory(db, plan.id, null, note, description);
+}
+
 export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body: Record<string, unknown>, requested: string | null = null) {
   const id = parseId(rawId);
   const circle = requireCircle(deps, user.id, requested);
@@ -429,6 +438,7 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
     ? cleanDescription(body.description)
     : (plan.description ?? "");
   const wantedCircles = body.circleIds === undefined ? null : readPlanCircles(deps, user, plan, body.circleIds);
+  const pick = readCategory(body);
   const savePayment = withColorEdit(readPaymentEdit(deps, user, "plan", plan, listPlanJoins(deps.db, plan.id), body), deps, plan.id, body);
   const span = planEnd(plan, body, { forDate, atTime }, now, deps.config.tz);
   const saveInvitees = readInviteeEdit(deps, user, "plan", plan, wantedCircles ?? listPlanCircleIds(deps.db, plan.id), body);
@@ -437,6 +447,7 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
     || note !== plan.note || place !== (plan.place ?? "")
     || (description || null) !== (plan.description || null);
   patchPlanDetails(deps.db, plan.id, note, place, lat, lng, atTime, forDate, description || null, contentChanged ? now : null, span.endsAt, span.endsOn);
+  applyCategoryEdit(deps.db, plan, pick, note, description || null);
   savePayment?.();
   saveInvitees?.();
   saveRecurrence?.();

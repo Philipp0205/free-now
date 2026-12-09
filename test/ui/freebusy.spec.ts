@@ -7,7 +7,7 @@ import type { CalendarNet, Transport } from "../../src/calendar/freebusy.js";
 import { addDays, isoDate, zonedDateTime } from "../../src/lib/time.js";
 import { untilText } from "../../public/js/freebusy.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet } from "./plan-sheet.js";
+import { openPlanDetails, openPlanSheet } from "./plan-sheet.js";
 import { SIZES, UA, openYouSection, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const TZ = "Europe/Berlin";
@@ -228,6 +228,7 @@ for (const [width, height] of SIZES) {
       await shot(page, "freebusy-plan-sheet", width);
 
       await sheet.getByRole("button", { name: "Plan for another day" }).click();
+      await openPlanDetails(page);
       await page.locator("#plan-date").waitFor();
       await page.locator("#plan-date").fill(nowParts().tomorrow);
       assert.equal(await page.locator(".busy-at").innerText(), "", "an untimed plan names nobody");

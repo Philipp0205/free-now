@@ -22,6 +22,7 @@ import { resolvePlanSpan, type EndSpec } from "../lib/end-time.js";
 import { anchorDayOf, type Recurrence } from "../lib/recurrence.js";
 import { recordEventLine, replyLogText } from "../chat/chat.js";
 import { HttpError, parseId, planPayload, requireCircle, type AppDeps } from "../app.js";
+import type { Category } from "./category.js";
 import { normalizeReply, readArriveAt, type Reply } from "./socials.js";
 import { ensureShareId, isOpenPlan } from "./plan-share.js";
 import { canSeeEvent, readInvitees, setInvitees, visibleEvents, visibleMembers } from "./visibility.js";
@@ -63,6 +64,7 @@ export async function publishPlan(
   invitees: unknown = undefined,
   recurrence: Recurrence | null = null,
   endsOn: string | null = null,
+  category: Category | null = null,
 ) {
   const circle = requireCircle(deps, user.id, requested);
   // Read first, so a bad list is a 400 before anything is saved.
@@ -95,6 +97,7 @@ export async function publishPlan(
     seriesId: recurrence ? crypto.randomUUID() : null,
     recurrence,
     seriesDay: recurrence ? anchorDayOf(forDate) : null,
+    category,
   });
   // Made now so the first Share tap needs no round trip. Old plans get one on first share.
   ensureShareId(deps.db, id);

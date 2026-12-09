@@ -13,7 +13,9 @@ import { resolveShareLink } from "./plan-share.js";
 import { showOnMap } from "./map-card.js";
 import { forgetAvatars } from "./avatars.js";
 import { forgetEventPhotos } from "./plans/event-photo.js";
+import { forgetMomentPhotos, momentIsOpen } from "./plans/moment-logic.js";
 import { forgetChatPhotos } from "./chat/photo-cache.js";
+import { noteTacoLevel } from "./taco/taco-ui.js";
 
 /**
  * Every refresh() is numbered when it starts. The 3s poll, a switch and an action can overlap, and their
@@ -37,7 +39,7 @@ const circleFocus = deepLinkParams.get("circle");
 export const calendarLanding = ["google", "google-error"].includes(deepLinkParams.get("calendar") || "") ? deepLinkParams.get("calendar") : "";
 if (circleFocus) rememberCircle(circleFocus);
 if (chatFocus) state.deepLink = { kind: "chat", id: chatFocus };
-else if (planFocus) state.deepLink = { kind: "plan", id: planFocus };
+else if (planFocus) state.deepLink = { kind: "plan", id: planFocus, moment: deepLinkParams.get("moment") === "1" };
 else if (socialFocus) state.deepLink = { kind: "social", id: socialFocus };
 // A launch from a notification goes where it points. What's new waits for the next normal open or a pull.
 if (state.deepLink) state.whatsNewChecked = true;
@@ -48,6 +50,7 @@ if (state.deepLink || circleFocus || calendarLanding) {
   url.searchParams.delete("plan");
   url.searchParams.delete("chat");
   url.searchParams.delete("circle");
+  url.searchParams.delete("moment");
   history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}` || "/");
 }
 const sharePath = location.pathname.match(/^\/p\/([A-Za-z0-9_-]+)\/?$/);
@@ -227,6 +230,7 @@ export async function refresh({ initial = false } = {}) {
   else if (state.tab === "map" && state.mapAllCircles) await refreshMapAll();
   state.notifications = notifications.notifications;
   state.me = me;
+  noteTacoLevel(me);
   applyAlertUnread(notifications.unreadByCircle);
   state.chatSummary = summary;
   if (state.chat) forgetOpenUnread(state.chat);
@@ -247,6 +251,7 @@ export async function refresh({ initial = false } = {}) {
     notifications: state.notifications.map((note) => [note.id, note.readAt]),
     members: state.me?.circle?.members ?? null,
     circles: state.me?.circles ?? null,
+    taco: state.me?.taco?.points ?? null,
     banner: state.banner?.id ?? null,
     chats: state.chatSummary,
     thread: state.chatThread?.messages?.map(threadMark) ?? null,
@@ -433,6 +438,7 @@ export function clearSession() {
   localStorage.removeItem(TOKEN_KEY);
   forgetAvatars();
   forgetEventPhotos();
+  forgetMomentPhotos();
   forgetChatPhotos();
   // What's new is per person. The next account on this phone starts from its own server value.
   localStorage.removeItem(SEEN_KEY);
@@ -495,6 +501,7 @@ function clearDeepLinkQuery() {
   if (!url.searchParams.has("social") && !url.searchParams.has("plan")) return;
   url.searchParams.delete("social");
   url.searchParams.delete("plan");
+  url.searchParams.delete("moment");
   const next = `${url.pathname}${url.search}${url.hash}` || "/";
   history.replaceState(history.state, "", next);
 }
@@ -511,13 +518,20 @@ function consumeDeepLink() {
     }
     return true;
   }
-  const { kind, id, share } = state.deepLink;
+  const { kind, id, share, moment } = state.deepLink;
   const list = kind === "plan" ? state.plans : state.socials;
   const item = list.find((entry) => entry.id === id);
   state.deepLink = null;
   clearDeepLinkQuery();
   if (!item) return false;
   state.joiningOnly = false;
+  if (moment && momentIsOpen(item)) {
+    // A Taco moment push lands on the plan's sheet, where the Snap photo button is.
+    state.tab = "home";
+    state.eventDetail = { kind, id: item.id, from: "" };
+    state.sheet = "event-detail";
+    return false;
+  }
   if (item.location) {
     showOnMap(kind, item.id);
     return true;
