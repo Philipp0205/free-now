@@ -32,10 +32,9 @@ function daysAhead(days: number): string {
 const addDay = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const weekdayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
 
-/** The first Monday of an "every 2 weeks on Monday" rule started on a day: weeks count from the week of that day. */
+/** The first Monday of an "every 2 weeks on Monday" rule started on a day: the nearest Monday on or after it. */
 function mondayOnOrAfter(iso: string): string {
-  const weekMonday = addDay(iso, -((weekdayOf(iso) + 6) % 7));
-  return weekMonday >= iso ? weekMonday : addDay(weekMonday, 14);
+  return addDay(iso, (8 - weekdayOf(iso)) % 7);
 }
 
 /** "31 Mar", with the year when it is not the year of `start`. */
