@@ -1,5 +1,6 @@
 import { readCompactHome } from "./compact-home.js";
 import { forgetSavedJoiningOnly } from "./plans/joining-filter.js";
+import { readHomeFilter } from "./plans/home-filter.js";
 import { emptyEnd } from "./plans/event-end.js";
 import { emptyPhotoDraft } from "./plans/event-photo-draft.js";
 import { emptyInvites } from "./plans/private-event.js";
@@ -39,6 +40,10 @@ export const state = {
   compactHome: readCompactHome(),
   /** Now and Events: true hides events the person is not joining. Never saved: every launch starts off. */
   joiningOnly: forgetSavedJoiningOnly(),
+  /** Now tab chip: "all", "joining", "repeating" or "past". Saved per device. See plans/home-filter.js. */
+  homeFilter: readHomeFilter(),
+  /** The Past chip's list: { status: "idle" | "loading" | "ready" | "failed", days }. */
+  homePast: { status: "idle", days: null },
   /** Events tab: "calendar" or "map". Same circle scope (mapAllCircles) for both. */
   eventsView: readEventsView(),
   /** First of the month the calendar shows, and the picked day. Set on first show. */

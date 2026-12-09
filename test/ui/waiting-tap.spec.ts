@@ -82,6 +82,8 @@ async function box(locator: Locator) {
 /** Taps a 3x3 grid across the who row; every tap opens details and none reaches the map. */
 async function tapGrid(page: Page, card: Locator, width: number) {
   const who = card.locator(".who-row");
+  // The chips row pushes the card down on short phones: centre the row so the fixed taps stay on screen.
+  await who.evaluate((node) => node.scrollIntoView({ block: "center" }));
   const copy = await box(card.locator(".card-copy"));
   const row = await box(who);
   assert.ok(row.height >= 44, `who row is ${row.height}px tall at w${width}`);

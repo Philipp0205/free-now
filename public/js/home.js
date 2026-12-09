@@ -4,9 +4,9 @@ import { render } from "./render.js";
 import { screenHeader } from "./circles.js";
 import { compactRow, planCard, socialCard } from "./cards.js";
 import { writeCompactHome } from "./compact-home.js";
-import { isJoining } from "./plans/joining-filter.js";
-import { JOINING_COPY } from "./plans/joining-filter-copy.js";
-import { joiningChip } from "./plans/joining-chip.js";
+import { filterHomeEvents } from "./plans/home-filter.js";
+import { HOME_FILTER_COPY } from "./plans/home-filter-copy.js";
+import { ensureHomePast, homeFilterChips } from "./plans/home-filter-ui.js";
 import { awayLine } from "./members.js";
 import { homeChatBanner } from "./alerts.js";
 import { chatChip } from "./chat.js";
@@ -55,30 +55,53 @@ export function home() {
   );
   const away = awayLine();
   if (away) parts.push(away);
-  const live = state.socials.filter((social) => isLiveSocial(social) || social.creator.id === state.me.user.id);
-  const later = state.socials.filter((social) => !isLiveSocial(social) && social.creator.id !== state.me.user.id);
-  const events = [
-    ...live.map((social) => ["social", social]),
-    ...later.map((social) => ["social", social]),
-    ...sortedPlans(state.plans).map((plan) => ["plan", plan]),
-  ];
-  if (events.length) parts.push(eventsSection(events));
+  parts.push(eventsSection(homeEvents()));
   parts.push(el("div", { class: "past-entry" }, [
     el("button", { class: "text-btn", type: "button", text: "Past events", onclick: () => { void openPast(); } }),
   ]));
   return el("div", {}, parts);
 }
 
-/** The tools row (Joining only, Cards / Compact) and the list, or the filter's empty note. */
+/** Upcoming events as [kind, item]: live and own free posts, later ones, then plans by day. */
+function homeEvents() {
+  const live = state.socials.filter((social) => isLiveSocial(social) || social.creator.id === state.me.user.id);
+  const later = state.socials.filter((social) => !isLiveSocial(social) && social.creator.id !== state.me.user.id);
+  return [
+    ...live.map((social) => ["social", social]),
+    ...later.map((social) => ["social", social]),
+    ...sortedPlans(state.plans).map((plan) => ["plan", plan]),
+  ];
+}
+
+/** The chips row and tools, then the list of the chosen chip, or its empty note. */
 function eventsSection(events) {
-  const shown = state.joiningOnly ? events.filter(([, item]) => isJoining(item, state.me.user.id)) : events;
-  const list = state.compactHome
+  ensureHomePast();
+  const past = state.homeFilter === "past";
+  const tools = [homeFilterChips(), past || !events.length ? null : listToggle()];
+  return el("div", { class: "section" }, [
+    el("div", { class: "list-tools" }, tools),
+    past ? homePastList() : upcomingList(filterHomeEvents(events, state.homeFilter, state.me.user.id)),
+  ]);
+}
+
+function upcomingList(shown) {
+  if (!shown.length) {
+    const text = HOME_FILTER_COPY.empty[state.homeFilter];
+    return text ? el("p", { class: "joining-empty", text }) : null;
+  }
+  return state.compactHome
     ? el("div", { class: "compact-list" }, shown.map(([kind, item]) => compactRow(kind, item)))
     : el("div", { class: "cards" }, shown.map(([kind, item]) => (kind === "plan" ? planCard(item) : socialCard(item))));
-  return el("div", { class: "section" }, [
-    el("div", { class: "list-tools" }, [joiningChip(), listToggle()]),
-    shown.length ? list : el("p", { class: "joining-empty", text: JOINING_COPY.homeEmpty }),
-  ]);
+}
+
+/** The Past chip: ended events newest first, same day groups and cards as the Past events screen. */
+function homePastList() {
+  const { status, days } = state.homePast;
+  if (status === "failed") return el("p", { class: "joining-empty", text: HOME_FILTER_COPY.pastFailed });
+  if (days == null) return skeletonList(4, "past-skel");
+  return days.length
+    ? el("div", { class: "past-list" }, days.map(pastDay))
+    : el("p", { class: "joining-empty", text: HOME_FILTER_COPY.empty.past });
 }
 
 function setCompactHome(on) {
