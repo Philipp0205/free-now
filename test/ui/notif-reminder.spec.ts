@@ -98,7 +98,7 @@ async function phone(setup: Setup = {}) {
   await context.addInitScript(setup.noPush ? NO_PUSH : FAKE_PUSH);
   const page = await context.newPage();
   await page.goto(hangry.baseUrl);
-  await page.getByRole("button", { name: "Share invite", exact: true }).waitFor();
+  await page.locator(".home-chips").waitFor();
   return { page, context, token: bea.token };
 }
 
@@ -170,11 +170,11 @@ test("Not now hides it, a reload keeps it hidden, and it returns after a week", 
     await banner(page).getByRole("button", { name: "Not now", exact: true }).click();
     await banner(page).waitFor({ state: "detached" });
     await page.reload();
-    await page.getByRole("button", { name: "Share invite", exact: true }).waitFor();
+    await page.locator(".home-chips").waitFor();
     await assertQuiet(page, "still hidden within 7 days");
     await page.evaluate((args) => localStorage.setItem(args.key, String(Date.now() - args.ago)), { key: KEY, ago: 6 * DAY });
     await page.reload();
-    await page.getByRole("button", { name: "Share invite", exact: true }).waitFor();
+    await page.locator(".home-chips").waitFor();
     await assertQuiet(page, "still hidden after 6 days");
     await page.evaluate((args) => localStorage.setItem(args.key, String(Date.now() - args.ago)), { key: KEY, ago: 8 * DAY });
     await page.reload();
@@ -205,7 +205,7 @@ test("Turn on runs the existing subscribe flow and the banner goes away", { time
     await openYouSection(page, "Notifications");
     await page.locator("button.notif-row").getByText("On", { exact: true }).waitFor();
     await page.reload();
-    await page.getByRole("button", { name: "Share invite", exact: true }).waitFor();
+    await page.locator(".home-chips").waitFor();
     await assertQuiet(page, "stays gone once on");
   } finally {
     await context.close();
@@ -222,7 +222,7 @@ test("turning notifications off in the sheet starts the snooze, so no banner on 
     await sheet.getByRole("button", { name: "Turn on notifications", exact: true }).waitFor();
     assert.ok(await page.evaluate((key) => localStorage.getItem(key), KEY), "the dismissal time is written");
     await page.reload();
-    await page.getByRole("button", { name: "Share invite", exact: true }).waitFor();
+    await page.locator(".home-chips").waitFor();
     await assertQuiet(page, "no banner right after turning off");
   } finally {
     await context.close();

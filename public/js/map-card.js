@@ -14,7 +14,7 @@ import { collectPins, mapCircleLine, mapEvents } from "./events.js";
 import { recentPlace, scheduleReverse, whereBag } from "./where.js";
 import { el, icon, paypalEntry, run, viewerTz, weroEntry } from "./lib.js";
 import { inReply, paintSummary } from "./composer.js";
-import { arriveClock, maybeLine, replySummary, whoRow, whoRowPeople } from "./replies.js";
+import { arriveClock, maybeLine, replySummary, whoRow, whoRowLine, whoRowPeople } from "./replies.js";
 import { cardActions } from "./plan-share.js";
 import { avatar } from "./avatars.js";
 import { tapClosedMenu } from "./nav.js";
@@ -109,17 +109,11 @@ export function planReplyLine(person) {
 }
 
 export function planReplySummary(plan) {
-  const people = whoRowPeople(plan.creator, plan.joined);
-  return whoRow("plan", plan, people.map((person) => guestLine(planReplyLine(person), person, "plan", plan)));
+  return whoRow("plan", plan, whoRowLine(whoRowPeople(plan.creator, plan.joined)));
 }
 
 function canRemoveGuest(event) {
   return Boolean(event?.creator) && (event.creator.id === state.me.user.id || adminOver(event));
-}
-
-export function guestLine(text, person, kind, event) {
-  /* Remove moved to the event detail sheet so cards stay clean. Spans: these sit inside the who-row button. */
-  return el("span", { class: "reply-line", text });
 }
 
 export function guestDetailRow(text, person, kind, event) {

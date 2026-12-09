@@ -6,6 +6,8 @@ import { addDays, clockLabel, isoDate } from "../lib/time.js";
 import { isInReply } from "./events.js";
 import { momentField } from "./moment.js";
 import { isPlanCancelled, isSocialCancelled } from "./over.js";
+import { planPayload, socialPayload } from "./payload.js";
+import { planEndTime } from "./recent.js";
 import { type PersonStatus, visibleStatuses } from "./status.js";
 import { visibleEvents } from "./visibility.js";
 
@@ -20,6 +22,8 @@ type PastEvent = {
   host: { id: string; name: string; color: string; avatarRev: number | null; status: PersonStatus | null; paymentUrl: string | null; weroEmail: string | null };
   people: Array<{ id: string; name: string; color: string; avatarRev: number | null; status: PersonStatus | null; paymentUrl: string | null; weroEmail: string | null; arriveAt: number | null }>;
   moment?: ReturnType<typeof momentField>["moment"];
+  /** The full card payload, the same shape home gets for an ended event, so the Past chip can draw real cards. */
+  item: object;
 };
 
 export function pastDays(deps: AppDeps, circleId: string, viewerId: string) {
@@ -44,6 +48,7 @@ export function pastDays(deps: AppDeps, circleId: string, viewerId: string) {
       people: listSocialJoins(deps.db, social.id)
         .filter((join) => isInReply(join.reply))
         .map((join) => ({ id: join.id, name: join.name, color: colorHex(join.id, join.color), avatarRev: join.avatar_rev || null, status: statuses.get(join.id) ?? null, paymentUrl: payments.get(join.id) ?? null, weroEmail: weroEmails.get(join.id) ?? null, arriveAt: join.arrive_at })),
+      item: { ...socialPayload(deps.db, social, viewerId, now), endTime: social.expires_at },
     });
   }
   for (const plan of visibleEvents(deps.db, "plan", listPastPlans(deps.db, circleId, today, now), viewerId)) {
@@ -64,6 +69,7 @@ export function pastDays(deps: AppDeps, circleId: string, viewerId: string) {
         .filter((join) => isInReply(join.reply))
         .map((join) => ({ id: join.id, name: join.name, color: colorHex(join.id, join.color), avatarRev: join.avatar_rev || null, status: statuses.get(join.id) ?? null, paymentUrl: payments.get(join.id) ?? null, weroEmail: weroEmails.get(join.id) ?? null, arriveAt: join.arrive_at })),
       ...momentField(deps.db, plan, viewerId, today, now),
+      item: { ...planPayload(deps.db, plan, today, viewerId, now), endTime: planEndTime(plan, deps.config.tz) },
     });
   }
   events.sort((a, b) => b.day.localeCompare(a.day) || b.at - a.at || b.id.localeCompare(a.id));

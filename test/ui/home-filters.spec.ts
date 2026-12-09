@@ -104,9 +104,15 @@ test("All is the default, Joining and Repeating filter the cards, Past lists end
     await chip(page, "Past").click();
     await page.locator(".section [aria-busy='true'] .ak-skeleton").first().waitFor();
     await shot(page, "past-loading-360");
-    const past = page.locator(".past-card", { hasText: "Old hike" });
+    const past = page.locator(".card", { hasText: "Old hike" });
     await past.waitFor();
-    assert.equal(await page.locator(".card").count(), 0, "no upcoming cards on Past");
+    assert.equal(await page.locator(".card").count(), 1, "only the ended card on Past");
+    assert.equal(await page.locator(".past-card").count(), 0, "no small past cards on the Past chip");
+    assert.equal(await page.locator(".past-day h2").first().textContent(), "Yesterday", "day heading stays");
+    assert.ok(await past.evaluate((node) => node.classList.contains("card-ended")), "muted ended look");
+    assert.equal(await past.locator(".ended-label").count(), 1);
+    assert.equal(await past.getByRole("button", { name: "I'm in", exact: true }).count(), 0, "no joining on an ended card");
+    assert.equal(await past.locator(".in-toggle").count(), 0);
     assert.equal(await past.locator(".chat-row").count(), 1, "the chat is reachable");
     assert.equal(await page.getByRole("button", { name: "Past events", exact: true }).count(), 1, "the Past events button stays");
     await shot(page, "past-360");
@@ -140,10 +146,10 @@ test("the choice is remembered across a reload, and a missing or unknown value f
     await expectCards(page, ["Weekly yoga"], ["Hana brunch"]);
 
     await chip(page, "Past").click();
-    await page.locator(".past-card", { hasText: "Old hike" }).waitFor();
+    await page.locator(".card", { hasText: "Old hike" }).waitFor();
     await page.reload();
     await dismissPaymentReminder(page, 500);
-    await page.locator(".past-card", { hasText: "Old hike" }).waitFor();
+    await page.locator(".card", { hasText: "Old hike" }).waitFor();
     assert.ok(await pressed(page, "Past"), "Past is loaded again after a reload");
 
     await page.evaluate((key) => localStorage.setItem(key, "bogus"), KEY);
@@ -241,6 +247,26 @@ test("All keeps the muted ended card and the poll card from main, and the other 
     await chip(page, "All").click();
     await poll.waitFor();
     await ended.first().waitFor();
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("Now has no Share invite button, and the Circle screen still has one", { timeout: 240_000 }, async () => {
+  const { hana } = await seed();
+  const page = await openAs(hana.token, 360);
+  try {
+    await chip(page, "All").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Share invite", exact: true }).count(), 0, "not on Now");
+    assert.equal(await page.locator(".invite-chip").count(), 0);
+    await page.locator(".tabbar").getByRole("button", { name: "Circle", exact: true }).click();
+    await page.getByRole("button", { name: "Share invite", exact: true }).waitFor();
+    fs.mkdirSync(path.resolve("test/ui/screenshots/home-polish"), { recursive: true });
+    await page.screenshot({ path: path.resolve("test/ui/screenshots/home-polish/circle-share-invite-360.png") });
+    await page.locator(".tabbar").getByRole("button", { name: "Now", exact: true }).click();
+    await chip(page, "All").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Share invite", exact: true }).count(), 0);
+    await page.screenshot({ path: path.resolve("test/ui/screenshots/home-polish/now-no-invite-360.png") });
   } finally {
     await page.context().close();
   }

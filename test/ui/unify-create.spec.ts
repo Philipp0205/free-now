@@ -86,7 +86,7 @@ test("Now has no section headings and no Plan button, Past events stays", { time
       assert.equal(await page.locator(".text-btn", { hasText: /^Plan$/ }).count(), 0);
       assert.equal(await page.getByRole("button", { name: "Nothing planned yet" }).count(), 0);
       await page.getByRole("button", { name: "Past events" }).waitFor();
-      await page.getByRole("button", { name: "Share invite" }).waitFor();
+      await page.locator(".home-chips").waitFor();
       await shot(page, `now-empty-${width}`);
       assert.deepEqual(errors, []);
     } finally {

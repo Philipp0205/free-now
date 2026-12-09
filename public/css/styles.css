@@ -640,6 +640,8 @@ html[data-ak-scheme="light"] .compact-row { --tint: 8%; --tint-social: 6%; }
 .who-row .icon:last-child { opacity: 0.55; }
 .who-row-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
 .who-row .reply-line { margin: 0; color: inherit; font-size: 14px; }
+/* One compact line, at most 2 lines high with an ellipsis as a safety net for long lists. */
+.who-row-copy .reply-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .plan-circles {
   margin: 2px 0 4px;
   color: color-mix(in srgb, var(--text) 70%, transparent);
@@ -1093,16 +1095,6 @@ img.avatar { object-fit: cover; display: block; flex: none; }
   font-size: 16px;
 }
 
-.invite-chip {
-  margin: 8px 22px 0;
-  border: 1px solid var(--hairline);
-  background: transparent;
-  color: var(--muted);
-  border-radius: 999px;
-  min-height: 44px;
-  padding: 6px 14px;
-  font-size: 14px;
-}
 .list-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 0 0 10px; }
 .list-tools .segment.home-list-toggle { margin: 0 0 0 auto; }
 .joining-chip {
@@ -1146,7 +1138,6 @@ img.avatar { object-fit: cover; display: block; flex: none; }
   html:not([data-ak-scheme="dark"]) .home-chip.on { background: #c2185b; border-color: #c2185b; }
 }
 html[data-ak-scheme="light"] .home-chip.on { background: #c2185b; border-color: #c2185b; }
-.invite-chip strong { color: var(--text); letter-spacing: 0.14em; font-weight: 700; }
 
 .install-pill {
   margin: 4px 16px 0;
@@ -2204,6 +2195,10 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .cal-skel { padding: 0 4px; }
 .past-day { padding: 0 20px; }
 .past-day h2 { margin: 18px 0 0; color: var(--muted); font-size: 13px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+/* On the Now screen the Past chip reuses the home card list, which brings its own side padding. */
+.section .past-day { padding: 0; }
+.section .past-day h2 { margin: 14px 0 8px 4px; }
+.section .past-day:first-child h2 { margin-top: 4px; }
 .past-card { padding: 14px 0; border-bottom: 1px solid var(--hairline); }
 .past-card h3 { margin: 0; font-size: 17px; }
 .past-card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
@@ -3604,6 +3599,33 @@ html[data-ak-scheme="light"] {
     transform: none;
   }
   .in-toggle.pop-on, .in-toggle.pop-off { animation: none; }
+}
+
+/* RSVP taco reactions (plans/rsvp-taco.js): a one-shot overlay on body at the pressed button. Only transform and opacity animate. */
+.rsvp-taco { position: fixed; z-index: 90; pointer-events: none; animation: rt-life 900ms linear forwards; }
+.rsvp-taco .rt-p { position: absolute; left: 50%; top: 50%; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); opacity: 0; pointer-events: none; will-change: transform, opacity; animation: rt-burst 800ms cubic-bezier(0.2, 0.8, 0.3, 1) var(--delay) both; }
+.rsvp-taco .rt-p svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.rsvp-taco .rt-sad { animation-name: rt-droop; animation-duration: 880ms; animation-timing-function: ease-in; }
+.rsvp-taco .rt-tear { animation-name: rt-fall; animation-duration: 700ms; animation-timing-function: ease-in; }
+@keyframes rt-life { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rt-burst {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(0.3); }
+  15% { opacity: 1; }
+  65% { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(1.1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.6); }
+}
+@keyframes rt-droop {
+  0% { opacity: 0; transform: translate(0, -34px) rotate(0deg) scale(0.6); }
+  20% { opacity: 1; transform: translate(0, -34px) rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: translate(0, calc(var(--dy) - 34px)) rotate(var(--rot)) scale(0.95); }
+}
+@keyframes rt-fall {
+  0% { opacity: 0; transform: translate(var(--dx), -24px) scale(0.5); }
+  20% { opacity: 1; transform: translate(var(--dx), -22px) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rsvp-taco, .rsvp-taco .rt-p { animation: none; }
 }
 
 /* app-kit native feel (html.ak-native) turns a press into an instant opacity dim with no transform.

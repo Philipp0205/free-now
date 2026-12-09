@@ -277,7 +277,8 @@ test("pick time keeps a one-tap I'm in and can set an arrival clock", { timeout:
     await page.reload();
     const hostLater = page.locator(".sheet button", { hasText: "Not now" });
     if (await hostLater.waitFor({ timeout: 1500 }).then(() => true).catch(() => false)) await hostLater.click();
-    await page.getByText(/Fritz is in, arriving /).waitFor();
+    // The card's who-row is one short line now, so the arrival time lives in the details only.
+    await page.locator(".who-row .reply-line", { hasText: "Fritz is in" }).waitFor();
     await page.screenshot({ path: shot("fix-arrive-host.png") });
   } finally {
     await page.context().close();

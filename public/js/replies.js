@@ -7,8 +7,9 @@ import { render } from "./render.js";
 import { openEventDetail } from "./event-sheets.js";
 import { appTz, clock, el, icon, run, scheduleErrorClear } from "./lib.js";
 import { inReply } from "./composer.js";
-import { guestLine } from "./map-card.js";
 import { avatar } from "./avatars.js";
+import { whoLine } from "./plans/who-line.js";
+import { playRsvpTaco } from "./plans/rsvp-taco.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
 import { CANT_COPY } from "./plans/cant-copy.js";
 
@@ -47,10 +48,15 @@ export function whoRowPeople(host, joined) {
   return [...crowd.listed, ...crowd.maybe];
 }
 
-/** Shown in the who-row: in, then maybe. Can't is only in the details. */
+/** Shown in the who-row: in, then maybe, as one compact line. Can't is only in the details. */
 export function replySummary(social) {
-  const people = whoRowPeople(social.creator, social.joined);
-  return whoRow("social", social, people.map((person) => guestLine(replyLine(person, social), person, "social", social)));
+  return whoRow("social", social, whoRowLine(whoRowPeople(social.creator, social.joined)));
+}
+
+/** The who-row's one .reply-line span for these people, or no line when nobody is in or maybe. */
+export function whoRowLine(people) {
+  const text = whoLine(people, state.me.user.id);
+  return text ? [el("span", { class: "reply-line", text })] : [];
 }
 
 /* Full-width "who's in" row: its own 44px+ tap target that opens the details, never the map. */
@@ -92,7 +98,7 @@ export function inToggle(kind, item, { locked = false } = {}) {
       if (inNow) {
         state.inPop = { key: `${kind}:${item.id}`, on: false, startedAt: 0, until: Date.now() + 10_000 };
         void leaveEvent(kind, item);
-      } else void joinIn(kind, item);
+      } else void joinIn(kind, item, node.getBoundingClientRect());
     },
   });
   if (pop) node.addEventListener("animationend", () => {
@@ -138,6 +144,7 @@ export function cantToggle(kind, item) {
     onclick: (event) => {
       event.stopPropagation();
       state.cardMenu = null;
+      if (!on) playRsvpTaco(event.currentTarget.getBoundingClientRect(), "declined");
       tick();
       if (on) void leaveEvent(kind, item);
       else void sendReply(kind, item, "declined");
@@ -182,7 +189,8 @@ export function tick() {
   }
 }
 
-function joinNow(kind, item) {
+function joinNow(kind, item, rect) {
+  playRsvpTaco(rect, "in");
   state.inPop = { key: `${kind}:${item.id}`, on: true, startedAt: 0, until: Date.now() + 10_000 };
   void sendReply(kind, item, "in");
 }
@@ -207,10 +215,10 @@ function hangoutDay(kind, item, now = Date.now()) {
  * I'm in, with a look at your own calendar first. Only for someone who connected one, and
  * only when that day has events. No events, or no answer, joins straight away.
  */
-async function joinIn(kind, item) {
+async function joinIn(kind, item, rect) {
   const day = hangoutDay(kind, item);
   if (!state.me?.user?.calendarConnected || !day) {
-    joinNow(kind, item);
+    joinNow(kind, item, rect);
     return;
   }
   const key = `${kind}:${item.id}`;
@@ -227,7 +235,7 @@ async function joinIn(kind, item) {
     state.calendarCheckBusy = "";
   }
   if (!events.length) {
-    joinNow(kind, item);
+    joinNow(kind, item, rect);
     return;
   }
   const span = hangoutWindow(kind, item);
@@ -242,7 +250,7 @@ async function joinIn(kind, item) {
     confirmLabel: "I'm in",
     confirmClass: "btn",
     extra: calendarCheckList(events, day, span),
-    action: async () => joinNow(kind, item),
+    action: async () => joinNow(kind, item, rect),
   };
   render();
 }

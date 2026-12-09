@@ -68,7 +68,7 @@ async function open(seeded: Seeded, size: readonly [number, number], opts: { clo
     localStorage.setItem("fn_install_later", String(Date.now()));
   }, { value: seeded.token, circle: seeded.circleId });
   await page.goto(hangry.baseUrl);
-  await page.getByRole("button", { name: "Share invite", exact: true }).waitFor();
+  await page.locator(".home-chips").waitFor();
   return page;
 }
 
@@ -186,7 +186,7 @@ test("dismissing the card hides it for good, and the Account row still opens Wra
     await entry(page).waitFor({ state: "detached" });
     assert.equal(await page.evaluate(() => localStorage.getItem("fn_wrapped_dismissed_2026")), "1");
     await page.reload();
-    await page.getByRole("button", { name: "Share invite", exact: true }).waitFor();
+    await page.locator(".home-chips").waitFor();
     await page.waitForTimeout(500);
     assert.equal(await entry(page).count(), 0, "still hidden after a reload");
     await openYouSection(page, "Account");
