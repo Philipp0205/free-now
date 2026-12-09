@@ -192,7 +192,10 @@ test("a Fri-Sun plan is on the home list and on Saturday in the calendar, and go
   clock = MONDAY;
   const later = await phone(360, 640, friend.token, circle.id);
   try {
-    assert.equal(await later.locator(".card-plan", { hasText: "Lake trip" }).count(), 0, "over after Sunday");
+    // Monday is within 48h of Sunday's end, so it stays on home, muted and marked Ended.
+    const lakeLater = later.locator(".card-plan", { hasText: "Lake trip" });
+    await lakeLater.locator(".ended-label").waitFor();
+    assert.equal(await lakeLater.evaluate((node) => node.classList.contains("card-ended")), true, "muted after Sunday");
     const past = (await call("GET", "/api/past", friend.token)).days.flatMap((day: { events: Array<{ note: string }> }) => day.events.map((event) => event.note));
     assert.deepEqual(past.sort(), ["Dinner run", "Lake trip"]);
   } finally {

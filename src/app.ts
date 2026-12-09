@@ -43,6 +43,7 @@ import { handleMomentPhoto, isMomentPhotoPath } from "./social/moment-photo.js";
 import { handleCircleRoutes } from "./social/circle-routes.js";
 import { handleAvatar, handleMeRoutes } from "./social/me-routes.js";
 import { handlePlanRoutes, handlePlanShareRoutes, handleSocialRoutes, serveSharePage } from "./social/routes.js";
+import { handleAvailabilityPollRoutes } from "./social/availability-poll-routes.js";
 
 export type AppDeps = {
   db: DatabaseSync;
@@ -274,6 +275,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse, deps:
   if (await handleCalendarMonthRoute(authed)) return;
   if (await handleSocialRoutes(authed)) return;
   if (await handlePlanRoutes(authed)) return;
+  if (await handleAvailabilityPollRoutes(authed)) return;
   if (await handleCalendarRoutes(authed)) return;
   if (await handlePlanShareRoutes(authed)) return;
   if (await handlePushRoutes(authed)) return;

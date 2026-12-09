@@ -108,9 +108,9 @@ test("ended hangouts stay in Past for 90 days, without a new push", async () => 
     const elsewhere = await api(port, "GET", "/api/past", { token: outsider.token });
     assert.deepEqual(elsewhere.days, []);
     const closed = await api(port, "GET", `/api/socials/${social.social.id}/chat`, { token: fritz.token });
-    assert.equal(closed.chat.closed, true);
-    const denied = await api(port, "POST", `/api/socials/${social.social.id}/chat`, { token: fritz.token, body: { text: "still?" }, status: 403 });
-    assert.equal(denied.error, "This chat is closed.");
+    assert.equal(closed.chat.closed, false);
+    const again = await api(port, "POST", `/api/socials/${social.social.id}/chat`, { token: fritz.token, body: { text: "still?" }, status: 201 });
+    assert.equal(again.chat.messages.at(-1).text, "still?");
 
     at(START + 2 * 24 * 60 * 60 * 1000);
     const later = await api(port, "POST", "/api/socials", { token: fritz.token, body: { note: "Walk" }, status: 201 });

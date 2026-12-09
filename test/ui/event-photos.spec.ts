@@ -138,11 +138,12 @@ test("a free post made with a photo shows it on the card, opens it large, and le
       await shot(page, "free-sheet-picked");
 
       await sheet.getByRole("button", { name: "I'm free", exact: true }).click();
-      const card = page.locator("[data-social]");
+      // Posts ended earlier in this loop stay on home for 48h, muted.
+      const card = page.locator("[data-social]:not(.card-ended)");
       await card.waitFor();
       const photo = card.locator(".event-photo");
       await photo.waitFor();
-      await loaded(page, "[data-social] .event-photo");
+      await loaded(page, "[data-social]:not(.card-ended) .event-photo");
       await shot(page, "social-card-photo");
 
       await photo.click();

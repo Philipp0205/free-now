@@ -430,6 +430,48 @@ test("iOS Safari: the Plan sheet centres date and time values, mutes an empty ti
   }
 });
 
+/** True when every pixel of a PNG matches its first pixel, so the strip is plain background. */
+async function isPlain(page: Page, png: Buffer): Promise<boolean> {
+  return page.evaluate(`(async () => {
+    const img = new Image();
+    img.src = "data:image/png;base64,${png.toString("base64")}";
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, img.width, img.height).data;
+    for (let i = 4; i < d.length; i += 4) {
+      if (Math.abs(d[i] - d[0]) + Math.abs(d[i + 1] - d[1]) + Math.abs(d[i + 2] - d[2]) > 12) return false;
+    }
+    return true;
+  })()`) as Promise<boolean>;
+}
+
+test("iOS Safari: scrolled Plan sheet content leaves a clear gap under the head help line", TAG, async () => {
+  const { host } = await seed();
+  const { context, page, errors } = await signedIn(host.token);
+  const dir = path.resolve("test/ui/screenshots/sheet-head-overlap");
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    await page.getByRole("button", { name: "Let friends know you're free now" }).click();
+    await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
+    await openPlanDetails(page);
+    for (const [name, at] of [["mid", 0.5], ["bottom", 1]] as const) {
+      await page.locator(".sheet-scroll").evaluate((node, f) => { node.scrollTop = (node.scrollHeight - node.clientHeight) * f; }, at);
+      await page.waitForTimeout(300);
+      const box = (await page.locator(".sheet-scroll").boundingBox())!;
+      const strip = await page.screenshot({ clip: { x: box.x + 24, y: box.y, width: box.width - 48, height: 10 } });
+      await page.screenshot({ path: path.join(dir, `webkit-plan-${name}.png`) });
+      assert.ok(await isPlain(page, strip), `no content ink in the 10px under the head at ${name}`);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
 test("iOS Safari: the event chat composer and the GIF search keep 16px fields", TAG, async () => {
   const { host } = await seed();
   const { context, page, errors } = await signedIn(host.token);

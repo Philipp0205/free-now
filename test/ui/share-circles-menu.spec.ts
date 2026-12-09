@@ -101,10 +101,10 @@ for (const [width, height] of SIZES) {
       const card = planCard(page, note);
       await card.waitFor();
 
-      // Menu: first item. The external Share link is not on the Now card, and not in ⋯.
+      // Menu: Share first, then Share with other circles. No Share button on the Now card.
       await openMenu(page, card);
       const texts = await menuTexts(page);
-      assert.equal(texts[0], "Share with other circles", JSON.stringify(texts));
+      assert.deepEqual(texts.slice(0, 2), ["Share", "Share with other circles"], JSON.stringify(texts));
       assert.equal(texts.includes("Share link"), false, JSON.stringify(texts));
       assert.equal(await card.locator(".card-share").count(), 0, "no Share button on the Now card");
       await fits(page, page.getByRole("menu"), "menu");

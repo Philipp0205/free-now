@@ -13,6 +13,7 @@ import {
   listMembers,
   listPlanRemindedUserIds,
   setPlanReply,
+  withTx,
   type PlanRow,
   type UserRow,
 } from "../db.js";
@@ -23,6 +24,7 @@ import { anchorDayOf, type Recurrence } from "../lib/recurrence.js";
 import { recordEventLine, replyLogText } from "../chat/chat.js";
 import { HttpError, parseId, planPayload, requireCircle, type AppDeps } from "../app.js";
 import type { Category } from "./category.js";
+import { checkPollForPlan, closePollForPlan } from "./availability-poll.js";
 import { normalizeReply, readArriveAt, type Reply } from "./socials.js";
 import { ensureShareId, isOpenPlan } from "./plan-share.js";
 import { canSeeEvent, readInvitees, setInvitees, visibleEvents, visibleMembers } from "./visibility.js";
@@ -65,12 +67,14 @@ export async function publishPlan(
   recurrence: Recurrence | null = null,
   endsOn: string | null = null,
   category: Category | null = null,
+  pollId: unknown = undefined,
 ) {
   const circle = requireCircle(deps, user.id, requested);
   // Read first, so a bad list is a 400 before anything is saved.
   const picked = readInvitees(deps.db, invitees, user.id, [circle.id]);
   const now = deps.now();
   const today = isoDate(now, deps.config.tz);
+  const closing = checkPollForPlan(deps.db, pollId, user.id, circle.id, today);
   // No date is the original request shape, which always meant tomorrow.
   const forDate = date == null ? addDays(today, 1) : readPlanDate(date, today);
   assertPlanClock(forDate, time, now, deps.config.tz);
@@ -79,29 +83,33 @@ export async function publishPlan(
     throw new HttpError(409, "too many plans");
   }
   const id = crypto.randomUUID();
-  insertPlan(deps.db, {
-    id,
-    circleId: circle.id,
-    creatorId: user.id,
-    note,
-    forDate,
-    createdAt: now,
-    lat: point?.lat ?? null,
-    lng: point?.lng ?? null,
-    place,
-    atTime: time,
-    description,
-    cardColor,
-    endsAt: span.endsAt,
-    endsOn: span.endsOn,
-    seriesId: recurrence ? crypto.randomUUID() : null,
-    recurrence,
-    seriesDay: recurrence ? anchorDayOf(forDate) : null,
-    category,
+  // One transaction, so a plan made from a poll and the poll closing happen together or not at all.
+  withTx(deps.db, () => {
+    insertPlan(deps.db, {
+      id,
+      circleId: circle.id,
+      creatorId: user.id,
+      note,
+      forDate,
+      createdAt: now,
+      lat: point?.lat ?? null,
+      lng: point?.lng ?? null,
+      place,
+      atTime: time,
+      description,
+      cardColor,
+      endsAt: span.endsAt,
+      endsOn: span.endsOn,
+      seriesId: recurrence ? crypto.randomUUID() : null,
+      recurrence,
+      seriesDay: recurrence ? anchorDayOf(forDate) : null,
+      category,
+    });
+    // Made now so the first Share tap needs no round trip. Old plans get one on first share.
+    ensureShareId(deps.db, id);
+    if (picked) setInvitees(deps.db, "plan", id, picked);
+    if (closing) closePollForPlan(deps.db, closing, id, now);
   });
-  // Made now so the first Share tap needs no round trip. Old plans get one on first share.
-  ensureShareId(deps.db, id);
-  if (picked) setInvitees(deps.db, "plan", id, picked);
   const plan = getPlan(deps.db, id);
   if (!plan) throw new HttpError(500, "plan missing");
   const recipients = visibleMembers(deps.db, "plan", plan, listMembers(deps.db, circle.id)).filter((member) => member.id !== user.id);

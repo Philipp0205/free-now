@@ -1633,7 +1633,7 @@ test("Past events lists an ended hangout without reply buttons", { timeout: 90_0
     await page.locator("article", { has: page.getByRole("heading", { name: "Coffee", exact: true }) }).getByRole("button", { name: /^More for / }).click();
     await page.getByRole("menuitem", { name: /End/ }).click();
     await page.getByRole("button", { name: "End", exact: true }).click();
-    await page.getByRole("heading", { name: "Coffee" }).waitFor({ state: "detached" });
+    await page.locator("article.card-ended", { hasText: "Coffee" }).waitFor();
     await page.getByRole("button", { name: "Past events" }).click();
     await page.getByRole("heading", { name: "Past events" }).waitFor();
     await page.getByRole("heading", { name: "Coffee" }).waitFor();
@@ -1643,8 +1643,8 @@ test("Past events lists an ended hangout without reply buttons", { timeout: 90_0
     assert.equal(await page.getByRole("button", { name: "I'm in" }).count(), 0);
     assert.equal(await page.getByRole("button", { name: /^More for / }).count(), 0);
     await page.locator(".past-card .chat-row").click();
-    await page.getByText("This chat is closed.").waitFor();
-    assert.equal(await page.locator("#chat-input").count(), 0);
+    await page.locator("#chat-input").waitFor();
+    assert.equal(await page.getByText("This chat is closed.").count(), 0);
     await page.getByRole("button", { name: "Back" }).click();
     await page.getByRole("heading", { name: "Past events" }).waitFor();
   } finally {

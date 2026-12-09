@@ -452,6 +452,21 @@ html[data-ak-scheme="light"] .compact-row { --tint: 8%; --tint-social: 6%; }
 .compact-more { margin-left: 4px; color: var(--row-sub); font-size: 12px; font-weight: 650; }
 .compact-maybe { margin-left: 6px; color: var(--row-sub); font-size: 12px; font-weight: 650; white-space: nowrap; }
 .compact-when { flex: 0 1 auto; min-width: 0; max-width: 40%; color: var(--row-sub); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An event that ended in the last 48h: dimmed and desaturated, in dark and light alike. */
+.card-ended, .compact-ended { filter: saturate(0.4); opacity: 0.78; }
+.ended-label {
+  align-self: flex-start;
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 
 .card {
   position: relative;
@@ -1325,6 +1340,20 @@ button.row {
 .moment-missed { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 .moment-chip { display: inline-block; align-self: flex-start; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: var(--fill); color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .compact-row .moment-chip { flex: none; margin: 0; }
+/* Availability poll: a neutral card on Now with one tappable row per day, and the ask sheet's date and time rows. */
+.ap-cards { margin: 0 0 14px; }
+.ap-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: var(--lift); color: var(--text); box-shadow: inset 0 0 0 1px var(--hairline); }
+.ap-kicker { margin: 0; color: var(--muted); font-size: 13px; font-weight: 650; }
+.ap-title { margin: 0; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.ap-hint { margin: 0; color: var(--muted); font-size: 14px; }
+.ap-option { display: flex; flex-direction: column; gap: 6px; }
+.ap-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--control); color: var(--text); font-size: 16px; font-weight: 650; text-align: left; box-shadow: inset 0 0 0 1px var(--hairline); }
+.ap-pick.on { background: var(--fill); color: var(--ink); box-shadow: none; }
+.ap-count { flex: none; font-size: 13px; font-weight: 600; opacity: 0.8; }
+.ap-voters { display: flex; align-items: center; gap: 8px; min-height: 22px; margin: 0; padding: 0 4px; color: var(--muted); font-size: 13px; }
+.ap-names { min-width: 0; overflow-wrap: anywhere; }
+.ap-plan { min-height: 44px; font-size: 15px; }
+.ap-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
 .compact-photo {
   flex: none;
   width: 28px;
@@ -2202,6 +2231,8 @@ form.sheet,
   flex: 1 1 auto;
   /* Room for the focus ring, which overflow would otherwise clip. */
   padding: 16px 6px 12px;
+  /* Scrolled content ends 12px under the head instead of touching its help line. */
+  clip-path: inset(12px 0 0 0);
 }
 .sheet-dock {
   position: sticky;

@@ -207,14 +207,15 @@ test("a poll needs a question and 2 to 6 non-blank options", async () => {
   });
 });
 
-test("a closed event chat takes no new poll", async () => {
+test("a cancelled event chat takes no new poll", async () => {
   await withChat(async ({ port }) => {
     const [alex, ada] = await circleOf(port, ["Alex", "Ada"]);
-    const social = await api(port, "POST", "/api/socials", { token: alex.token, body: { note: "Dinner" }, status: 201 });
-    const path = `/api/socials/${social.social.id}/chat`;
-    await api(port, "POST", `/api/socials/${social.social.id}/reply`, { token: ada.token, body: { reply: "in" }, status: 200 });
+    const plan = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Dinner" }, status: 201 });
+    const path = `/api/plans/${plan.plan.id}/chat`;
+    await api(port, "POST", `/api/plans/${plan.plan.id}/reply`, { token: ada.token, body: { reply: "in" }, status: 200 });
     await startPoll(port, alex, path);
-    await api(port, "DELETE", `/api/socials/${social.social.id}`, { token: alex.token, status: 204 });
+    // Ended before it started, so it never happened.
+    await api(port, "DELETE", `/api/plans/${plan.plan.id}`, { token: alex.token, status: 204 });
     const denied = await startPoll(port, ada, path, POLL, 403);
     assert.equal(denied.error, "This chat is closed.");
   });
