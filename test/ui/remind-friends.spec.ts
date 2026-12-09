@@ -156,7 +156,7 @@ for (const [width, height] of SIZES) {
       await friendPage.goto(hangry.baseUrl);
       await dismiss(friendPage);
       const card = friendPage.locator(".card-plan", { hasText: `Karaoke ${width}` });
-      await card.locator(".who-row", { hasText: "You're maybe" }).waitFor();
+      await card.locator(".who-row", { hasText: "Sami is in · You maybe" }).waitFor();
       await card.locator(".card-more").click();
       const rows = await friendPage.locator(".card-menu [role=menuitem]").evaluateAll((nodes) =>
         nodes.map((node) => ({ text: (node.textContent || "").trim(), on: node.classList.contains("on") })));
@@ -176,7 +176,7 @@ for (const [width, height] of SIZES) {
       await page.goto(hangry.baseUrl);
       await dismiss(page);
       const card = page.locator(".card-plan", { hasText: `Karaoke ${width}` });
-      await card.locator(".who-row", { hasText: "Finn is maybe" }).waitFor();
+      await card.locator(".who-row", { hasText: "Sami is in · Finn maybe" }).waitFor();
       await card.locator(".card-more").click();
       await page.getByRole("menuitem", { name: "Remind friends" }).click();
       await toast(page, "Reminded 1 friend");

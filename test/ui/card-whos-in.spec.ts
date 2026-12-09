@@ -91,7 +91,7 @@ test("a plan card counts who's in; maybe has its own line and list, and can't is
       const who = card.locator(".who-row");
       await who.locator(".reply-line", { hasText: "Alex is in" }).waitFor();
       const lines = await who.locator(".reply-line").allInnerTexts();
-      assert.deepEqual(lines, ["Alex is in", "Cy is maybe"], `who-row at w${width}`);
+      assert.deepEqual(lines, ["Alex is in · Cy maybe"], `who-row at w${width}`);
       assert.equal(await body(card).getByText(/Bea can't/).count(), 0, "no can't line on the card");
       assert.deepEqual(await faces(card), ["H", "A"], "host and in in the stack; maybe and Bea are not");
       await fitsWidth(page, card);

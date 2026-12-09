@@ -11,7 +11,6 @@ import { awayLine } from "./members.js";
 import { homeChatBanner } from "./alerts.js";
 import { chatChip } from "./chat.js";
 import { clock, el, isLiveSocial, mySocial, run, skeletonList } from "./lib.js";
-import { shareInvite } from "./plan-share.js";
 import { openSheet } from "./sheets.js";
 import { navigate } from "./native.js";
 import { tacoShell } from "./home/taco-shell.js";
@@ -45,14 +44,6 @@ export function home() {
             document.createTextNode("know you're free now"),
           ]),
     ]),
-  );
-  parts.push(
-    el("button", {
-      class: "invite-chip",
-      type: "button",
-      text: "Share invite",
-      onclick: () => shareInvite(),
-    }),
   );
   const away = awayLine();
   if (away) parts.push(away);
@@ -111,14 +102,23 @@ function upcomingList(shown, muted) {
     : el("div", { class: "cards" }, [...shown.map((row) => card(row)), ...muted.map((row) => card(row, { ended: true }))]);
 }
 
-/** The Past chip: ended events newest first, same day groups and cards as the Past events screen. */
+/** The Past chip: ended events newest first, grouped by day, as the same ended cards the other chips show. */
 function homePastList() {
   const { status, days } = state.homePast;
   if (status === "failed") return el("p", { class: "joining-empty", text: HOME_FILTER_COPY.pastFailed });
   if (days == null) return skeletonList(4, "past-skel");
   return days.length
-    ? el("div", { class: "past-list" }, days.map(pastDay))
+    ? el("div", { class: "past-list" }, days.map(pastCardsDay))
     : el("p", { class: "joining-empty", text: HOME_FILTER_COPY.empty.past });
+}
+
+/** One day heading with that day's ended cards. */
+function pastCardsDay(day) {
+  const card = (event) => (event.kind === "plan" ? planCard(event.item, { ended: true }) : socialCard(event.item, { ended: true }));
+  return el("section", { class: "past-day" }, [
+    el("h2", { text: day.label }),
+    el("div", { class: "cards" }, day.events.map(card)),
+  ]);
 }
 
 function setCompactHome(on) {

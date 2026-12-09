@@ -99,6 +99,16 @@ test("ended hangouts stay in Past for 90 days, without a new push", async () => 
     assert.equal(coffee.people.length, 1);
     assert.equal(coffee.people[0].name, "Fritz");
     assert.equal(typeof coffee.people[0].arriveAt, "number");
+    // The full card item rides along, built like the recently ended ones.
+    assert.equal(coffee.item.id, coffee.id);
+    assert.equal(coffee.item.note, "Coffee");
+    assert.equal(coffee.item.creator.name, "Alex");
+    assert.equal(typeof coffee.item.endTime, "number");
+    assert.equal(coffee.item.joined.some((join: { name: string }) => join.name === "Fritz"), true);
+    const lunchEvent = past.days.flatMap((day: { events: Array<{ note: string }> }) => day.events).find((event: { note: string }) => event.note === "Lunch");
+    assert.equal(lunchEvent.item.id, lunchEvent.id);
+    assert.equal(lunchEvent.item.forDate, "2026-06-01");
+    assert.equal(typeof lunchEvent.item.endTime, "number");
     const stored = db.prepare("SELECT lat, lng, place FROM socials WHERE id = ?").get(social.social.id) as { lat: number | null; lng: number | null; place: string };
     assert.equal(stored.lat, null);
     assert.equal(stored.lng, null);
