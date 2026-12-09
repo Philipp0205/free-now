@@ -80,7 +80,8 @@ test("the free sheet offers the picker, and one friend picked makes a private po
       await shot(page, "free-sheet-picked");
 
       await sheet.getByRole("button", { name: "I'm free", exact: true }).click();
-      const card = page.locator("[data-social]");
+      // Posts ended earlier in this loop stay on home for 48h, muted.
+      const card = page.locator("[data-social]:not(.card-ended)");
       await card.waitFor();
       await card.getByText("Private · with Bea").waitFor();
       await shot(page, "social-card-private");

@@ -17,6 +17,7 @@ import { navigate } from "./native.js";
 import { tacoShell } from "./home/taco-shell.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
 import { momentBlock } from "./plans/moment-ui.js";
+import { pollCards } from "./plans/availability-poll-ui.js";
 import { wrappedHomeCard } from "./wrapped/wrapped-ui.js";
 
 export function home() {
@@ -55,6 +56,7 @@ export function home() {
   );
   const away = awayLine();
   if (away) parts.push(away);
+  parts.push(pollCards());
   const live = state.socials.filter((social) => isLiveSocial(social) || social.creator.id === state.me.user.id);
   const later = state.socials.filter((social) => !isLiveSocial(social) && social.creator.id !== state.me.user.id);
   const events = [
@@ -62,22 +64,32 @@ export function home() {
     ...later.map((social) => ["social", social]),
     ...sortedPlans(state.plans).map((plan) => ["plan", plan]),
   ];
-  if (events.length) parts.push(eventsSection(events));
+  const ended = [
+    ...state.recentSocials.map((social) => ["social", social]),
+    ...state.recentPlans.map((plan) => ["plan", plan]),
+  ].sort((a, b) => b[1].endTime - a[1].endTime);
+  if (events.length || ended.length) parts.push(eventsSection(events, ended));
   parts.push(el("div", { class: "past-entry" }, [
     el("button", { class: "text-btn", type: "button", text: "Past events", onclick: () => { void openPast(); } }),
   ]));
   return el("div", {}, parts);
 }
 
-/** The tools row (Joining only, Cards / Compact) and the list, or the filter's empty note. */
-function eventsSection(events) {
-  const shown = state.joiningOnly ? events.filter(([, item]) => isJoining(item, state.me.user.id)) : events;
+/** The tools row (Joining only, Cards / Compact) and the list, then the recently ended events muted below. */
+function eventsSection(events, ended) {
+  const keep = (rows) => (state.joiningOnly ? rows.filter(([, item]) => isJoining(item, state.me.user.id)) : rows);
+  const shown = keep(events);
+  const past = keep(ended);
+  const card = ([kind, item], opts) => (kind === "plan" ? planCard(item, opts) : socialCard(item, opts));
   const list = state.compactHome
-    ? el("div", { class: "compact-list" }, shown.map(([kind, item]) => compactRow(kind, item)))
-    : el("div", { class: "cards" }, shown.map(([kind, item]) => (kind === "plan" ? planCard(item) : socialCard(item))));
+    ? el("div", { class: "compact-list" }, [
+        ...shown.map(([kind, item]) => compactRow(kind, item)),
+        ...past.map(([kind, item]) => compactRow(kind, item, { ended: true })),
+      ])
+    : el("div", { class: "cards" }, [...shown.map((row) => card(row)), ...past.map((row) => card(row, { ended: true }))]);
   return el("div", { class: "section" }, [
     el("div", { class: "list-tools" }, [joiningChip(), listToggle()]),
-    shown.length ? list : el("p", { class: "joining-empty", text: JOINING_COPY.homeEmpty }),
+    shown.length || past.length ? list : el("p", { class: "joining-empty", text: JOINING_COPY.homeEmpty }),
   ]);
 }
 

@@ -2,13 +2,14 @@ import { compactTone, planGradientClass } from "./card-grad.js";
 import { state } from "./state.js";
 import { render } from "./render.js";
 import { chatRow } from "./chat.js";
+import { ENDED_COPY } from "./chat/ended-copy.js";
 import { youAreAdmin } from "./members.js";
 import { canShareCircles, endManaged, mapsUrl, openAdminEdit, openArrivalPicker, openEventDetail, openShareCircles, planCirclesLine } from "./event-sheets.js";
 import { clock, appTz, el, icon, remaining } from "./lib.js";
 import { arrivalDefault, arriveClock, avatarStack, replySummary, sendReply } from "./replies.js";
 import { avatar } from "./avatars.js";
 import { compactTitle, compactWhen, compactWho } from "./compact-home.js";
-import { addPlanToCalendar, cardActions, planOpen, remindCooling, remindFriends } from "./plan-share.js";
+import { addPlanToCalendar, cardActions, planOpen, remindCooling, remindFriends, shareMenuItem } from "./plan-share.js";
 import { calendarSavedState, readSaved } from "./calendar-saved.js";
 import { CALENDAR_ADD, CALENDAR_UPDATE } from "./calendar-copy.js";
 import { placeLine, planReplySummary, removedNote } from "./map-card.js";
@@ -83,33 +84,47 @@ function planTime(plan) {
   return eventRange("plan", plan, Date.now(), appTz()) || plan.time || "";
 }
 
-export function socialCard(social) {
+/** A small "Ended" tag for a recently ended card. */
+function endedLabel() {
+  return el("span", { class: "ended-label", text: ENDED_COPY.label });
+}
+
+/** The when text of a recently ended social: its time range, else when it ran out. Never "0m left". */
+function socialEndedWhen(social) {
+  return eventRange("social", social, Date.now(), appTz()) || clock(social.expiresAt);
+}
+
+/** A social card. `ended`: it ended in the last 48h, so it is muted, has no replies or menu, and keeps its chat. */
+export function socialCard(social, { ended = false } = {}) {
   const mine = social.creator.id === state.me.user.id;
-  const upcoming = social.startsAt && social.startsAt > Date.now();
-  const happening = eventIsNow("social", social, Date.now(), appTz());
+  const upcoming = !ended && social.startsAt && social.startsAt > Date.now();
+  const happening = !ended && eventIsNow("social", social, Date.now(), appTz());
   const menuOpen = state.cardMenu === `social:${social.id}`;
+  const open = () => openEventDetail("social", social, ended ? "ended" : undefined);
   return el("article", {
     class: [
       state.focusSocial === social.id ? "card card-now focused" : upcoming ? "card card-now later" : "card card-now",
       happening ? "happening-now" : "",
+      ended ? "card-ended" : "",
       menuOpen ? "menu-open" : "",
     ].filter(Boolean).join(" "),
     "data-social": social.id,
     "data-happening-now": happening ? "1" : null,
   }, [
-    el("div", { class: "card-bg", onclick: () => openEventDetail("social", social) }),
-    cardOverflow("social", social),
+    el("div", { class: "card-bg", onclick: open }),
+    ended ? null : cardOverflow("social", social),
     el("div", { class: "card-copy" }, [
       el("div", {
         class: "card-body",
         role: "button",
         tabindex: "0",
         "aria-label": "Open details",
-        onclick: () => openEventDetail("social", social),
+        onclick: open,
       }, [
+        ended ? endedLabel() : null,
         avatarStack(social),
         el("h3", { text: social.note || (upcoming ? "Free later" : "Free now") }),
-        el("p", { text: `${social.creator.name} · ${socialWhen(social)}` }),
+        el("p", { text: `${social.creator.name} · ${ended ? socialEndedWhen(social) : socialWhen(social)}` }),
         privateMarker(social),
         replySummary(social),
         priceLine(social),
@@ -118,35 +133,39 @@ export function socialCard(social) {
       ]),
       eventPhoto("social", social),
       chatRow("social", social),
-      cardActions("social", social, { locked: mine, share: false }),
+      ended ? null : cardActions("social", social, { locked: mine, share: false }),
     ]),
   ]);
 }
 
-export function planCard(plan) {
+/** A plan card. `ended` works like it does for socialCard. */
+export function planCard(plan, { ended = false } = {}) {
   const mine = plan.creator.id === state.me.user.id;
   const menuOpen = state.cardMenu === `plan:${plan.id}`;
-  const happening = eventIsNow("plan", plan, Date.now(), appTz());
+  const happening = !ended && eventIsNow("plan", plan, Date.now(), appTz());
+  const open = () => openEventDetail("plan", plan, ended ? "ended" : undefined);
   return el("article", {
     class: [
       state.focusPlan === plan.id ? "card card-plan focused" : "card card-plan",
       `card-grad ${planGradientClass(plan)}`,
       happening ? "happening-now" : "",
+      ended ? "card-ended" : "",
       menuOpen ? "menu-open" : "",
     ].filter(Boolean).join(" "),
     "data-plan": plan.id,
     "data-happening-now": happening ? "1" : null,
   }, [
-    el("div", { class: "card-bg", onclick: () => openEventDetail("plan", plan) }),
-    cardOverflow("plan", plan),
+    el("div", { class: "card-bg", onclick: open }),
+    ended ? null : cardOverflow("plan", plan),
     el("div", { class: "card-copy" }, [
       el("div", {
         class: "card-body",
         role: "button",
         tabindex: "0",
         "aria-label": "Open details",
-        onclick: () => openEventDetail("plan", plan),
+        onclick: open,
       }, [
+        ended ? endedLabel() : null,
         avatarStack(plan),
         el("h3", { text: plan.note }),
         categoryChip(plan),
@@ -164,7 +183,7 @@ export function planCard(plan) {
       ]),
       eventPhoto("plan", plan),
       chatRow("plan", plan),
-      cardActions("plan", plan, { locked: mine, share: false }),
+      ended ? null : cardActions("plan", plan, { locked: mine, share: false }),
     ]),
   ]);
 }
@@ -175,19 +194,20 @@ export function planCard(plan) {
  * a row has no In button of its own. Only the name and the date
  * take the ellipsis, so a long name never pushes the row wider than the screen.
  */
-export function compactRow(kind, item) {
+export function compactRow(kind, item, { ended = false } = {}) {
   const now = Date.now();
   const title = compactTitle(kind, item, now);
-  const when = compactWhen(kind, item, now, appTz());
+  const base = compactWhen(kind, item, now, appTz());
+  const when = !ended ? base : ENDED_COPY.compactWhen(kind === "social" && base === "Now" ? socialEndedWhen(item) : base);
   const who = compactWho(item.creator, item.joined);
   const focused = kind === "plan" ? state.focusPlan === item.id : state.focusSocial === item.id;
-  const happening = eventIsNow(kind, item, now, appTz());
+  const happening = !ended && eventIsNow(kind, item, now, appTz());
   return el("button", {
-    class: ["compact-row", compactTone(kind, item.id, item.cardColor), focused ? "focused" : "", happening ? "happening-now" : ""].filter(Boolean).join(" "),
+    class: ["compact-row", compactTone(kind, item.id, item.cardColor), focused ? "focused" : "", happening ? "happening-now" : "", ended ? "compact-ended" : ""].filter(Boolean).join(" "),
     type: "button",
     [`data-${kind}`]: item.id,
     "data-happening-now": happening ? "1" : null,
-    onclick: () => openEventDetail(kind, item, "compact"),
+    onclick: () => openEventDetail(kind, item, ended ? "ended" : "compact"),
   }, [
     el("strong", { class: "compact-title", text: title }),
     photoThumb(kind, item),
@@ -305,6 +325,9 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
   const label = item.note || (kind === "plan" ? "plan" : "free post");
   const items = [];
   if (kind === "plan") {
+    // The map card keeps its own Share button.
+    const share = onMap ? null : shareMenuItem(kind, item);
+    if (share) items.push(share);
     if (canShareCircles(item)) {
       items.push({
         text: "Share with other circles",
@@ -388,7 +411,7 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
       text: row.text,
       onclick: (event) => {
         event.stopPropagation();
-        row.action();
+        row.action(event);
       },
     }))) : null,
   ]);
