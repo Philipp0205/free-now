@@ -9,6 +9,16 @@
     ]
   },
   {
+    "id": "2026-12-08-notification-tray",
+    "date": "2026-12-08",
+    "title": "Cleaner notifications, fewer repeats",
+    "bullets": [
+      "Notifications now clear from your phone when you open the app or tap them.",
+      "Repeats about the same plan or chat are folded together, and busy hours are capped.",
+      "Important news like changes, removals and reminders always comes through."
+    ]
+  },
+  {
     "id": "2026-12-08-event-sheet-full",
     "date": "2026-12-08",
     "title": "Event details open full screen",
