@@ -245,3 +245,24 @@ test("All keeps the muted ended card and the poll card from main, and the other 
     await page.context().close();
   }
 });
+
+test("Repeating shows a plan created with a JSON repeat rule", { timeout: 240_000 }, async () => {
+  const { hana } = await seed();
+  const date = daysAhead(2);
+  const run = (await call("POST", "/api/plans", hana.token, {
+    note: "Run club",
+    date,
+    time: "18:00",
+    recurrence: { freq: "weekly", interval: 2, byDay: [1, 4] },
+  })).plan;
+  const page = await openAs(hana.token, 360);
+  try {
+    const boot = (await call("GET", "/api/plans?all=1", hana.token)).plans?.find((p: { id: string }) => p.id === run.id);
+    if (boot) assert.equal(typeof boot.recurrence, "object", "the API sends the rule as an object");
+    await chip(page, "Repeating").click();
+    await expectCards(page, ["Run club", "Weekly yoga", "Monthly pottery"], ["Hana brunch", "One-off dinner"]);
+    await shot(page, "repeating-json-rule-360");
+  } finally {
+    await page.context().close();
+  }
+});

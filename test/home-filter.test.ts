@@ -12,7 +12,7 @@ function fakeStorage(initial: Record<string, string> = {}) {
 }
 
 const ME = "me";
-const plan = (id: string, creator: string, recurrence: string | null = null, reply?: string) => ({
+const plan = (id: string, creator: string, recurrence: unknown = null, reply?: string) => ({
   id,
   creator: { id: creator },
   recurrence,
@@ -60,4 +60,10 @@ test("writing an unknown chip saves all", () => {
   const store = fakeStorage();
   writeHomeFilter("nope", store);
   assert.equal(store.data.get(HOME_FILTER_KEY), "all");
+});
+
+test("Repeating keeps a plan whose recurrence is the JSON repeat rule object from #236", () => {
+  const rule = { freq: "weekly", interval: 2, start: "2026-12-14", byDay: [1, 4] };
+  const list: [string, ReturnType<typeof plan>][] = [["plan", plan("rule", "bea", rule)], ["plan", plan("plain", "bea")]];
+  assert.deepEqual(ids(filterHomeEvents(list, "repeating", ME)), ["rule"]);
 });

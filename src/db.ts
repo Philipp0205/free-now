@@ -628,6 +628,7 @@ export function openDb(dbPath: string): DatabaseSync {
   ensureColumn(db, "plans", "series_id", "series_id TEXT");
   ensureColumn(db, "plans", "recurrence", "recurrence TEXT");
   ensureColumn(db, "plans", "series_day", "series_day INTEGER");
+  migrateRecurrenceRules(db);
   ensureColumn(db, "plans", "category", "category TEXT");
   ensureColumn(db, "plans", "category_manual", "category_manual INTEGER NOT NULL DEFAULT 0");
   backfillCategories(db);
@@ -737,6 +738,18 @@ function ensurePlanReminders(db: DatabaseSync): void {
         GROUP BY n.ref_id, n.user_id;
     `);
   });
+}
+
+/** Turns the old repeat tokens (weekly, biweekly, monthly) into JSON rules anchored on the plan's date. Safe to rerun. */
+export function migrateRecurrenceRules(db: DatabaseSync): void {
+  db.exec(`
+    UPDATE plans SET recurrence = json_object('freq', 'weekly', 'interval', CASE recurrence WHEN 'biweekly' THEN 2 ELSE 1 END,
+      'byDay', json_array(CAST(strftime('%w', for_date) AS INTEGER)), 'start', for_date)
+      WHERE recurrence IN ('weekly', 'biweekly');
+    UPDATE plans SET recurrence = json_object('freq', 'monthly', 'interval', 1,
+      'monthDay', COALESCE(series_day, CAST(strftime('%d', for_date) AS INTEGER)), 'start', for_date)
+      WHERE recurrence = 'monthly';
+  `);
 }
 
 /**
@@ -1770,22 +1783,18 @@ export function insertPlan(
     endsOn?: string | null;
     seriesId?: string | null;
     recurrence?: string | null;
-    seriesDay?: number | null;
     /** Host-picked category. Without it the category is classified from the text. */
     category?: Category | null;
     /** Keep a copied category as picked. Only read with category. */
     categoryManual?: boolean;
     priceCents?: number | null;
     collectorId?: string | null;
-    /** Skip quietly when (series_id, for_date) already exists. Returns false then. */
-    orIgnore?: boolean;
   },
 ): boolean {
   const res = db.prepare(
     `INSERT INTO plans (id, circle_id, creator_id, note, for_date, created_at, lat, lng, place, at_time, description, card_color, ends_at,
-                        series_id, recurrence, series_day, price_cents, collector_id, ends_on, category, category_manual)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ${plan.orIgnore ? "ON CONFLICT (series_id, for_date) WHERE series_id IS NOT NULL DO NOTHING" : ""}`,
+                        series_id, recurrence, price_cents, collector_id, ends_on, category, category_manual)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     plan.id,
     plan.circleId,
@@ -1802,7 +1811,6 @@ export function insertPlan(
     plan.endsAt ?? null,
     plan.seriesId ?? null,
     plan.recurrence ?? null,
-    plan.seriesDay ?? null,
     plan.priceCents ?? null,
     plan.collectorId ?? null,
     plan.endsOn ?? null,
@@ -2150,11 +2158,24 @@ export function patchPlanDetails(
   ).run(note, place, lat, lng, atTime, forDate, description, updatedAt, endsAt, endsOn, id);
 }
 
-/** Sets or clears the repeat rule. A series id is made on first use and kept when the rule is cleared. */
-export function setPlanRecurrence(db: DatabaseSync, id: string, recurrence: string | null, seriesDay: number | null): void {
+/** Sets or clears the repeat rule (JSON text). A series id is made on first use and kept when the rule is cleared. */
+export function setPlanRecurrence(db: DatabaseSync, id: string, recurrence: string | null): void {
   db.prepare(
-    "UPDATE plans SET recurrence = ?, series_day = ?, series_id = CASE WHEN ? IS NULL THEN series_id ELSE COALESCE(series_id, ?) END WHERE id = ?",
-  ).run(recurrence, recurrence ? seriesDay : null, recurrence, crypto.randomUUID(), id);
+    "UPDATE plans SET recurrence = ?, series_day = NULL, series_id = CASE WHEN ? IS NULL THEN series_id ELSE COALESCE(series_id, ?) END WHERE id = ?",
+  ).run(recurrence, recurrence, crypto.randomUUID(), id);
+}
+
+/** Moves a repeating plan to its next occurrence, keeping the row. The chat, joins and the rest stay with it. */
+export function movePlanForward(
+  db: DatabaseSync,
+  id: string,
+  forDate: string,
+  endsOn: string | null,
+  endsAt: number | null,
+): void {
+  db.prepare("UPDATE plans SET for_date = ?, ends_on = ?, ends_at = ?, ended_at = NULL WHERE id = ?").run(forDate, endsOn, endsAt, id);
+  // The Taco moment is picked once per plan, so the next occurrence gets a fresh one.
+  db.prepare("DELETE FROM plan_moments WHERE plan_id = ?").run(id);
 }
 
 /** Plans whose repeat rule is on, ordered so older ones go first. The caller decides which are done. */
@@ -2165,7 +2186,7 @@ export function listRepeatingPlans(db: DatabaseSync): PlanRow[] {
   );
 }
 
-/** Stops a plan's repeat after its next one exists, and lets its pin go like any past plan. */
+/** Stops a plan's repeat and lets its pin go like any past plan. */
 export function retirePlanRecurrence(db: DatabaseSync, id: string): void {
   db.prepare("UPDATE plans SET recurrence = NULL, series_day = NULL, lat = NULL, lng = NULL WHERE id = ?").run(id);
 }

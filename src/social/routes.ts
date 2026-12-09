@@ -54,7 +54,7 @@ import { ensureShareId, isOpenPlan, openSharedPlan, shareHtml, shareMeta } from 
 import { PLAN_DAYS_AHEAD, joinPlan, publishPlan, remindPlan, replyPlan } from "./plans.js";
 import { readCategory } from "./category.js";
 import { recentlyEndedPlans, recentlyEndedSocials } from "./recent.js";
-import { readRecurrence, rejectSocialRecurrence } from "../lib/recurrence.js";
+import { rejectSocialRecurrence } from "../lib/recurrence.js";
 import { publishSocial, replySocial } from "./socials.js";
 import { canSeeEvent, visibleEvents } from "./visibility.js";
 
@@ -187,7 +187,7 @@ export async function handlePlanRoutes(ctx: AuthedRouteContext): Promise<boolean
     const time = Object.prototype.hasOwnProperty.call(body, "time") ? readClock(body.time) : null;
     const description = cleanDescription(body.description);
     const cardColor = readCardColor(body.cardColor);
-    const recurrence = readRecurrence(body.recurrence) ?? null;
+    const recurrence = body.recurrence;
     const category = readCategory(body) ?? null;
     sendJson(res, 201, { plan: await publishPlan(deps, me, note, place, readPoint(body), time, requested, body.date, description, cardColor, readEnd(body), body.invitees, recurrence, readEndsOn(body) ?? null, category, body.pollId) });
     return true;

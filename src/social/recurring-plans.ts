@@ -1,13 +1,10 @@
-import crypto from "node:crypto";
 import {
-  bumpEventPhotoRev,
   getCircleById,
   getPlan,
-  insertPlan,
-  linkPlanCircle,
   listMembers,
   listPlanCircleIds,
   listRepeatingPlans,
+  movePlanForward,
   retirePlanRecurrence,
   seriesDateTaken,
   setPlanRecurrence,
@@ -16,16 +13,13 @@ import {
   type UserRow,
 } from "../db.js";
 import { HttpError } from "../lib/http.js";
-import type { Category } from "./category.js";
-import { copyEventMutes } from "../chat/chat.js";
-import { readEventPhoto, removeEventPhoto, writeEventPhoto } from "../lib/event-photo.js";
-import { anchorDayOf, isRecurrence, nextEndsAt, nextOccurrenceDate, readRecurrence, type Recurrence } from "../lib/recurrence.js";
+import { reopenEventChat } from "../chat/chat.js";
+import { anchorRule, nextEndsAt, nextOccurrence, parseStoredRule, readRecurrence, type RepeatRule } from "../lib/recurrence.js";
 import { addDays, daysBetween, isoDate } from "../lib/time.js";
 import { notifyUsers } from "../push/notify.js";
 import type { AppDeps } from "../app.js";
-import { ensureShareId } from "./plan-share.js";
 import { newPlanNotice } from "./plans.js";
-import { inviteeIds, setInvitees, visibleMembers } from "./visibility.js";
+import { visibleMembers } from "./visibility.js";
 
 type Deps = Pick<AppDeps, "db" | "push" | "config" | "now">;
 
@@ -38,80 +32,25 @@ export function isPlanDone(plan: PlanRow, today: string, now: number): boolean {
 
 type Slot = { date: string; endsAt: number | null; endsOn: string | null };
 
-/** The first later day that is not past yet, with its end. Null if none turns up within a sane number of steps. */
-function nextSlot(plan: PlanRow, rule: Recurrence, tz: string, now: number, today: string): Slot | null {
-  const anchor = plan.series_day ?? anchorDayOf(plan.for_date);
+/**
+ * The first later occurrence that is not past yet, with its end. Null when the rule is used up. A day an old
+ * row of the same series already holds (the unique index) is skipped.
+ */
+function nextSlot(deps: Deps, plan: PlanRow, rule: RepeatRule, now: number, today: string): Slot | null {
   const span = plan.ends_on ? daysBetween(plan.for_date, plan.ends_on) : 0;
-  let date = plan.for_date;
-  for (let step = 0; step < 400; step += 1) {
-    date = nextOccurrenceDate(date, rule, anchor);
+  let date = nextOccurrence(rule, plan.for_date);
+  for (let step = 0; date && step < 400; step += 1, date = nextOccurrence(rule, date)) {
     const endsOn = span ? addDays(date, span) : null;
     if ((endsOn ?? date) < today) continue;
-    const endsAt = nextEndsAt(plan.ends_at, plan.for_date, date, plan.at_time, tz);
+    if (plan.series_id && seriesDateTaken(deps.db, plan.series_id, plan.id, date)) continue;
+    const endsAt = nextEndsAt(plan.ends_at, plan.for_date, date, plan.at_time, deps.config.tz);
     if (endsAt == null || endsAt > now) return { date, endsAt, endsOn };
   }
   return null;
 }
 
-/** Copies the people, circles, price and share link onto the new row. Runs inside the insert transaction. */
-function copyAround(deps: Deps, from: PlanRow, to: string, now: number): void {
-  ensureShareId(deps.db, to);
-  for (const circleId of listPlanCircleIds(deps.db, from.id)) linkPlanCircle(deps.db, to, circleId, now);
-  const invited = inviteeIds(deps.db, "plan", from.id);
-  if (invited) setInvitees(deps.db, "plan", to, [...invited]);
-}
-
-/** Makes the next occurrence and retires the old rule in one transaction. Returns the new id, or null when nothing was inserted. */
-function insertNext(deps: Deps, from: PlanRow, rule: Recurrence, slot: Slot, now: number): string | null {
-  const id = crypto.randomUUID();
-  let made = false;
-  withTx(deps.db, () => {
-    made = insertPlan(deps.db, {
-      id,
-      circleId: from.circle_id,
-      creatorId: from.creator_id,
-      note: from.note,
-      forDate: slot.date,
-      createdAt: now,
-      lat: from.lat,
-      lng: from.lng,
-      place: from.place,
-      atTime: from.at_time,
-      description: from.description,
-      cardColor: from.card_color,
-      endsAt: slot.endsAt,
-      endsOn: slot.endsOn,
-      seriesId: from.series_id,
-      recurrence: rule,
-      seriesDay: from.series_day ?? anchorDayOf(from.for_date),
-      category: from.category as Category | null,
-      categoryManual: from.category_manual === 1,
-      priceCents: from.price_cents,
-      collectorId: from.collector_id,
-      orIgnore: true,
-    });
-    if (made) copyAround(deps, from, id, now);
-    retirePlanRecurrence(deps.db, from.id);
-  });
-  return made ? id : null;
-}
-
-/** Gives the new plan its own copy of the cover photo. A failed copy leaves no photo, never a shared file. */
-async function copyPhoto(deps: Deps, from: PlanRow, toId: string): Promise<void> {
-  if (!from.photo_rev) return;
-  const dir = deps.config.eventPhotosDir;
-  try {
-    const file = await readEventPhoto(dir, "plan", from.id);
-    if (!file) return;
-    await writeEventPhoto(dir, "plan", toId, file.data);
-    bumpEventPhotoRev(deps.db, "plan", toId, deps.now());
-  } catch {
-    await removeEventPhoto(dir, "plan", toId).catch(() => {});
-  }
-}
-
-/** One push per person for the new plan, host left out, the same text as a plan made by hand. */
-async function pushNew(deps: Deps, plan: PlanRow, now: number, today: string): Promise<void> {
+/** One push per person for the next occurrence, host left out, the same text as a plan made by hand. */
+async function pushNext(deps: Deps, plan: PlanRow, now: number, today: string): Promise<void> {
   const told = new Set<string>([plan.creator_id]);
   for (const circleId of listPlanCircleIds(deps.db, plan.id)) {
     const circle = getCircleById(deps.db, circleId);
@@ -123,27 +62,30 @@ async function pushNew(deps: Deps, plan: PlanRow, now: number, today: string): P
   }
 }
 
-/** Handles one finished repeating plan. A host who left the circle ends the series quietly. */
-async function materializeOne(deps: Deps, plan: PlanRow, now: number, today: string): Promise<void> {
-  const rule = plan.recurrence;
+/**
+ * Handles one finished repeating plan: the same row moves to its next day, and its chat opens again.
+ * A used-up rule, or a host who left the circle, ends the series quietly.
+ */
+async function rollOne(deps: Deps, plan: PlanRow, now: number, today: string): Promise<void> {
+  const rule = parseStoredRule(plan.recurrence);
   const hostIn = listMembers(deps.db, plan.circle_id).some((member) => member.id === plan.creator_id);
-  const slot = isRecurrence(rule) && hostIn ? nextSlot(plan, rule, deps.config.tz, now, today) : null;
-  if (!isRecurrence(rule) || !slot) {
+  const slot = rule && hostIn ? nextSlot(deps, plan, rule, now, today) : null;
+  if (!slot) {
     retirePlanRecurrence(deps.db, plan.id);
     return;
   }
-  const id = insertNext(deps, plan, rule, slot, now);
-  if (!id) return;
-  await copyPhoto(deps, plan, id);
-  const fresh = getPlan(deps.db, id);
-  if (!fresh) return;
-  copyEventMutes(deps.db, plan, fresh, now);
-  await pushNew(deps, fresh, now, today);
+  withTx(deps.db, () => {
+    movePlanForward(deps.db, plan.id, slot.date, slot.endsOn, slot.endsAt);
+    reopenEventChat(deps.db, plan.circle_id, "plan", plan.id);
+  });
+  const fresh = getPlan(deps.db, plan.id);
+  if (fresh) await pushNext(deps, fresh, now, today);
 }
 
 /**
- * Reads the repeat rule from a plan edit. Host only. Validates now and returns the write to run later, so a 400 or 403
- * happens before anything else is saved. Null means nothing to do. Never touches other occurrences.
+ * Reads the repeat rule from a plan edit. Host only. Validates now and returns the date the plan lands on
+ * plus the write to run later, so a 400 or 403 happens before anything else is saved. A moved day
+ * re-anchors the rule, and the date snaps forward to the rule's first day.
  */
 export function readRecurrenceEdit(
   deps: Deps,
@@ -151,23 +93,22 @@ export function readRecurrenceEdit(
   plan: PlanRow,
   body: Record<string, unknown>,
   forDate: string,
-): (() => void) | null {
-  const wanted = readRecurrence(body.recurrence);
-  const dateMoved = forDate !== plan.for_date;
+): { forDate: string; save: (() => void) | null } {
+  const wanted = readRecurrence(body.recurrence, forDate);
   if (wanted !== undefined && user.id !== plan.creator_id) throw new HttpError(403, "Only the host can change how it repeats.");
-  if (plan.series_id && dateMoved && seriesDateTaken(deps.db, plan.series_id, plan.id, forDate)) {
+  if (wanted === null) return { forDate, save: () => setPlanRecurrence(deps.db, plan.id, null) };
+  const base = wanted ?? (forDate !== plan.for_date ? parseStoredRule(plan.recurrence) : null);
+  if (!base) return { forDate, save: null };
+  const anchored = anchorRule(base, forDate);
+  if (plan.series_id && anchored.date !== plan.for_date && seriesDateTaken(deps.db, plan.series_id, plan.id, anchored.date)) {
     throw new HttpError(409, "This plan already repeats on that day.");
   }
-  const next = wanted === undefined ? plan.recurrence : wanted;
-  // A moved day re-anchors a monthly series. Otherwise only an explicit change writes anything.
-  if (wanted === undefined && !(dateMoved && next)) return null;
-  const rule = isRecurrence(next) ? next : null;
-  return () => setPlanRecurrence(deps.db, plan.id, rule, anchorDayOf(forDate));
+  return { forDate: anchored.date, save: () => setPlanRecurrence(deps.db, plan.id, JSON.stringify(anchored.rule)) };
 }
 
 /**
- * Makes the next occurrence of every repeating plan that is done, once. Safe to run again: the unique
- * (series, day) index stops a second row and a rerun sends no second push. `onlyId` limits it to one plan.
+ * Moves every repeating plan that is done to its next day, once. Safe to run again: a moved plan is no
+ * longer done, so a rerun changes nothing and sends no second push. `onlyId` limits it to one plan.
  */
 export async function materializeRecurringPlans(deps: Deps, onlyId?: string): Promise<void> {
   const now = deps.now();
@@ -176,7 +117,7 @@ export async function materializeRecurringPlans(deps: Deps, onlyId?: string): Pr
     if (onlyId && plan.id !== onlyId) continue;
     if (!isPlanDone(plan, today, now)) continue;
     try {
-      await materializeOne(deps, plan, now, today);
+      await rollOne(deps, plan, now, today);
     } catch (error) {
       console.error("recurring plan failed", error instanceof Error ? error.name : "unknown");
     }

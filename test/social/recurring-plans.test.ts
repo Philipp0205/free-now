@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { loadConfig } from "../../src/config.js";
-import { addMonths, nextEndsAt, nextOccurrenceDate, readRecurrence } from "../../src/lib/recurrence.js";
 import { clockLabel, zonedDateTime } from "../../src/lib/time.js";
 import type { PushPayload, PushSender } from "../../src/push/push.js";
 import { materializeRecurringPlans } from "../../src/social/recurring-plans.js";
@@ -17,7 +16,7 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 
 const config = loadConfig({ PORT: "3000", DB_PATH: ":memory:", APP_TZ: TZ });
 const to = (person: Person) => `https://push.example/${person.user.id}`;
 
-type PlanRow = { id: string; for_date: string; at_time: string | null; ends_at: number | null; recurrence: string | null; series_id: string | null; series_day: number | null; photo_rev: number | null; lat: number | null };
+type PlanRow = { id: string; for_date: string; at_time: string | null; ends_at: number | null; ended_at: number | null; recurrence: string | null; series_id: string | null; photo_rev: number | null; lat: number | null };
 
 /** Alex hosts. Bea, Cam and Dan share his circle. Olli has his own. Everyone in Friends has a push endpoint. */
 async function seed(port: number) {
@@ -35,12 +34,13 @@ async function seed(port: number) {
   return { alex, bea, cam, olli, circle };
 }
 
+/** 2026-06-03 is a Wednesday. A weekly token repeats on Wednesdays. */
 function makePlan(ctx: AppCtx, host: Person, circleId: string, body: Record<string, unknown> = {}) {
   const plan = { note: "Supper", place: "Hall", date: "2026-06-03", time: "18:00", durationMin: 120, ...body };
   return api(ctx, "POST", `/api/plans?circle=${circleId}`, { token: host.token, body: plan });
 }
 
-/** Moves both clocks and runs the sweep once. Returns the endpoints of the pushes it sent. */
+/** Moves both clocks and runs the rollover once. Returns the endpoints of the pushes it sent. */
 async function sweepAt(ctx: AppCtx, ms: number): Promise<string[]> {
   ctx.at(ms);
   const sent: string[] = [];
@@ -53,125 +53,167 @@ async function sweepAt(ctx: AppCtx, ms: number): Promise<string[]> {
   return sent.sort();
 }
 
-function rows(ctx: AppCtx, seriesId: string): PlanRow[] {
-  return ctx.db.prepare("SELECT id, for_date, at_time, ends_at, recurrence, series_id, series_day, photo_rev, lat FROM plans WHERE series_id = ? ORDER BY for_date").all(seriesId) as PlanRow[];
+function row(ctx: AppCtx, id: string): PlanRow {
+  return ctx.db.prepare("SELECT id, for_date, at_time, ends_at, ended_at, recurrence, series_id, photo_rev, lat FROM plans WHERE id = ?").get(id) as PlanRow;
 }
 
-function seriesOf(ctx: AppCtx, planId: string): string {
-  return (ctx.db.prepare("SELECT series_id FROM plans WHERE id = ?").get(planId) as { series_id: string }).series_id;
-}
+const planCount = (ctx: AppCtx) => Number((ctx.db.prepare("SELECT COUNT(*) AS n FROM plans").get() as { n: number }).n);
+
+const chatUrl = (circleId: string, planId: string) => `/api/plans/${planId}/chat?circle=${circleId}`;
 
 /** After the 3 June plan has ended (21:00 in Berlin). */
 const AFTER = Date.parse("2026-06-03T19:00:00Z");
 
-test("date math: weekly, biweekly, monthly clamp, leap year", () => {
-  assert.equal(nextOccurrenceDate("2026-06-03", "weekly"), "2026-06-10");
-  assert.equal(nextOccurrenceDate("2026-12-28", "weekly"), "2027-01-04");
-  assert.equal(nextOccurrenceDate("2026-06-03", "biweekly"), "2026-06-17");
-  assert.equal(nextOccurrenceDate("2026-06-03", "monthly"), "2026-07-03");
-  assert.equal(addMonths("2026-01-31", 1), "2026-02-28");
-  assert.equal(addMonths("2028-01-31", 1), "2028-02-29");
-  assert.equal(addMonths("2026-12-15", 1), "2027-01-15");
-  // The anchor day stops a clamp from drifting: 31 Jan, 28 Feb, 31 Mar.
-  const feb = nextOccurrenceDate("2026-01-31", "monthly", 31);
-  assert.equal(feb, "2026-02-28");
-  assert.equal(nextOccurrenceDate(feb, "monthly", 31), "2026-03-31");
+test("create takes a rule object or a legacy token and returns the rule", async () => {
+  await withApp(async (ctx) => {
+    const { alex, circle } = await seed(ctx.port);
+    const rule = { freq: "weekly", interval: 2, start: "2026-06-03", byDay: [4, 1], until: "2026-09-01" };
+    const made = (await makePlan(ctx, alex, circle.id, { recurrence: rule })).json.plan;
+    assert.deepEqual(made.recurrence, { freq: "weekly", interval: 2, start: "2026-06-04", byDay: [1, 4], until: "2026-09-01" });
+    assert.equal(made.forDate, "2026-06-04", "Wednesday snaps forward to the first Thursday");
+
+    const legacy = (await makePlan(ctx, alex, circle.id, { recurrence: "biweekly", note: "Run" })).json.plan;
+    assert.deepEqual(legacy.recurrence, { freq: "weekly", interval: 2, start: "2026-06-03", byDay: [3] });
+    assert.equal(legacy.forDate, "2026-06-03");
+
+    const plain = (await makePlan(ctx, alex, circle.id, { note: "Once", recurrence: "never" })).json.plan;
+    assert.equal(plain.recurrence, null);
+  }, { tz: TZ });
 });
 
-test("date math: the end keeps its local clock across a DST change", () => {
-  const spring = nextEndsAt(zonedDateTime("2026-03-22", "17:00", TZ), "2026-03-22", "2026-03-29", "15:00", TZ);
-  assert.equal(clockLabel(spring as number, TZ), "17:00");
-  assert.equal(spring, zonedDateTime("2026-03-29", "17:00", TZ));
-  const autumn = nextEndsAt(zonedDateTime("2026-10-18", "17:00", TZ), "2026-10-18", "2026-10-25", "15:00", TZ);
-  assert.equal(clockLabel(autumn as number, TZ), "17:00");
-  assert.equal(nextEndsAt(null, "2026-10-18", "2026-10-25", "15:00", TZ), null);
+test("create snaps the date to the rule: Wednesday with a Monday rule lands on Monday", async () => {
+  await withApp(async (ctx) => {
+    const { alex, circle } = await seed(ctx.port);
+    const made = (await makePlan(ctx, alex, circle.id, { recurrence: { freq: "weekly", interval: 1, byDay: [1] } })).json.plan;
+    assert.equal(made.forDate, "2026-06-08");
+    assert.equal(made.recurrence.start, "2026-06-08");
+    assert.equal(row(ctx, made.id).ends_at, zonedDateTime("2026-06-08", "20:00", TZ));
+  }, { tz: TZ });
 });
 
-test("repeat tokens: weekly, biweekly, monthly, never and null. Anything else is a 400", () => {
-  assert.equal(readRecurrence(undefined), undefined);
-  assert.equal(readRecurrence(null), null);
-  assert.equal(readRecurrence("never"), null);
-  assert.equal(readRecurrence("weekly"), "weekly");
-  assert.throws(() => readRecurrence("daily"), /Repeats must be/);
-  assert.throws(() => readRecurrence(7), /Repeats must be/);
+test("invalid rules are a 400, on create and on edit", async () => {
+  await withApp(async (ctx) => {
+    const { alex, circle } = await seed(ctx.port);
+    const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
+    const bad: unknown[] = [
+      "daily", 7, { freq: "daily", interval: 0 }, { freq: "weekly", interval: 1, byDay: [] },
+      { freq: "monthly", interval: 1, nth: 5, weekday: 1 }, { freq: "daily", interval: 1, until: "2026-06-01", count: 2 },
+      { freq: "daily", interval: 1, until: "2026-06-01" },
+    ];
+    for (const recurrence of bad) {
+      assert.equal((await makePlan(ctx, alex, circle.id, { note: "Nope", recurrence })).status, 400, JSON.stringify(recurrence));
+      const edit = await api(ctx, "PATCH", `/api/plans/${made.id}?circle=${circle.id}`, { token: alex.token, body: { recurrence } });
+      assert.equal(edit.status, 400, JSON.stringify(recurrence));
+    }
+    assert.equal(planCount(ctx), 1);
+  }, { tz: TZ });
 });
 
-test("a weekly plan gets its next one once it ends, with the same fields", async () => {
+test("a weekly plan moves to its next day once it ends, on the same row", async () => {
   await withApp(async (ctx) => {
     const { alex, bea, cam, circle } = await seed(ctx.port);
     const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly", description: "Bring snacks", cardColor: 4, lat: 52.5, lng: 13.4 })).json.plan;
-    assert.equal(made.recurrence, "weekly");
-    const seriesId = seriesOf(ctx, made.id);
 
     assert.deepEqual(await sweepAt(ctx, Date.parse("2026-06-03T15:00:00Z")), [], "not over yet, nothing happens");
-    assert.equal(rows(ctx, seriesId).length, 1);
+    assert.equal(row(ctx, made.id).for_date, "2026-06-03");
 
+    ctx.db.prepare("INSERT INTO plan_moments (plan_id, moment_at, notified_at) VALUES (?, ?, ?)").run(made.id, AFTER - 1, AFTER - 1);
     assert.deepEqual(await sweepAt(ctx, AFTER), [to(bea), to(cam)].sort(), "friends hear about it, the host does not");
-    const [first, next] = rows(ctx, seriesId);
-    assert.equal(rows(ctx, seriesId).length, 2);
-    assert.equal(first.recurrence, null, "the old one stops carrying the rule");
+    assert.equal(ctx.db.prepare("SELECT 1 FROM plan_moments WHERE plan_id = ?").get(made.id), undefined, "the next occurrence gets its own Taco moment");
+    const next = row(ctx, made.id);
+    assert.equal(planCount(ctx), 1, "no new row");
     assert.equal(next.for_date, "2026-06-10");
-    assert.equal(next.recurrence, "weekly");
     assert.equal(next.at_time, "18:00");
     assert.equal(next.ends_at, zonedDateTime("2026-06-10", "20:00", TZ));
-    assert.notEqual(next.id, made.id);
+    assert.equal(next.lat, 52.5, "the pin stays");
 
     const list = (await api(ctx, "GET", `/api/plans?circle=${circle.id}`, { token: bea.token, status: 200 })).json.plans as Array<Record<string, any>>;
-    const copy = list.find((plan) => plan.id === next.id);
-    assert.ok(copy, "Bea sees the new plan");
-    assert.equal(copy.note, "Supper");
-    assert.equal(copy.description, "Bring snacks");
-    assert.equal(copy.cardColor, 4);
-    assert.equal(copy.recurrence, "weekly");
-    assert.deepEqual(copy.joined, []);
-    assert.ok(copy.shareId && copy.shareId !== made.shareId, "its own share link");
+    assert.equal(list.length, 1);
+    assert.equal(list[0].id, made.id);
+    assert.equal(list[0].description, "Bring snacks");
+    assert.equal(list[0].shareId, made.shareId, "same share link");
+    assert.equal(list[0].recurrence.freq, "weekly");
   }, { tz: TZ });
 });
 
-test("a second sweep makes no second row and sends no second push", async () => {
+test("one row, one chat: messages and joins stay and the chat is writable again", async () => {
+  await withApp(async (ctx) => {
+    const { alex, bea, cam, circle } = await seed(ctx.port);
+    const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
+    await api(ctx, "POST", chatUrl(circle.id, made.id), { token: bea.token, body: { text: "I bring cake" }, status: 201 });
+    await api(ctx, "POST", `/api/plans/${made.id}/join?circle=${circle.id}`, { token: bea.token, status: 200 });
+    await api(ctx, "POST", `/api/plans/${made.id}/reply?circle=${circle.id}`, { token: cam.token, body: { reply: "maybe" }, status: 200 });
+    const chatId = (await api(ctx, "GET", chatUrl(circle.id, made.id), { token: bea.token, status: 200 })).json.chat.id;
+
+    await api(ctx, "DELETE", `/api/plans/${made.id}?circle=${circle.id}`, { token: alex.token, status: 204 });
+    const after = (await api(ctx, "GET", chatUrl(circle.id, made.id), { token: bea.token, status: 200 })).json.chat;
+    assert.equal(after.id, chatId);
+    assert.equal(after.closed, false, "the chat is open again");
+    assert.ok(after.messages.some((message: { text: string }) => message.text === "I bring cake"));
+    await api(ctx, "POST", chatUrl(circle.id, made.id), { token: cam.token, body: { text: "See you Wednesday" }, status: 201 });
+
+    assert.equal(row(ctx, made.id).ended_at, null);
+    const joins = ctx.db.prepare("SELECT COUNT(*) AS n FROM plan_joins WHERE plan_id = ?").get(made.id) as { n: number };
+    assert.equal(Number(joins.n), 2, "attendees stay on the plan");
+    const chats = ctx.db.prepare("SELECT COUNT(*) AS n FROM chats WHERE kind = 'plan'").get() as { n: number };
+    assert.equal(Number(chats.n), 1);
+  }, { tz: TZ });
+});
+
+test("a second sweep changes nothing and sends no second push", async () => {
   await withApp(async (ctx) => {
     const { alex, circle } = await seed(ctx.port);
     const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
-    const seriesId = seriesOf(ctx, made.id);
     assert.equal((await sweepAt(ctx, AFTER)).length, 2);
     assert.deepEqual(await sweepAt(ctx, AFTER + 60_000), []);
-    assert.equal(rows(ctx, seriesId).length, 2);
-    const plans = ctx.db.prepare("SELECT COUNT(*) AS n FROM plans").get() as { n: number };
-    assert.equal(Number(plans.n), 2);
+    assert.equal(row(ctx, made.id).for_date, "2026-06-10");
+    assert.equal(planCount(ctx), 1);
   }, { tz: TZ });
 });
 
-test("biweekly and monthly pick the right day", async () => {
+test("the rule stops after count and after until", async () => {
   await withApp(async (ctx) => {
     const { alex, circle } = await seed(ctx.port);
-    const two = (await makePlan(ctx, alex, circle.id, { recurrence: "biweekly" })).json.plan;
-    const month = (await makePlan(ctx, alex, circle.id, { recurrence: "monthly", note: "Brunch" })).json.plan;
+    const counted = (await makePlan(ctx, alex, circle.id, { note: "Counted", recurrence: { freq: "daily", interval: 7, count: 2 } })).json.plan;
+    const untilled = (await makePlan(ctx, alex, circle.id, { note: "Until", recurrence: { freq: "weekly", interval: 1, byDay: [3], until: "2026-06-10" } })).json.plan;
     await sweepAt(ctx, AFTER);
-    assert.deepEqual(rows(ctx, seriesOf(ctx, two.id)).map((row) => row.for_date), ["2026-06-03", "2026-06-17"]);
-    assert.deepEqual(rows(ctx, seriesOf(ctx, month.id)).map((row) => row.for_date), ["2026-06-03", "2026-07-03"]);
+    assert.equal(row(ctx, counted.id).for_date, "2026-06-10");
+    assert.equal(row(ctx, untilled.id).for_date, "2026-06-10");
+    await sweepAt(ctx, Date.parse("2026-06-10T19:00:00Z"));
+    for (const plan of [counted, untilled]) {
+      const done = row(ctx, plan.id);
+      assert.equal(done.for_date, "2026-06-10", "no further move");
+      assert.equal(done.recurrence, null, "the rule is cleared");
+      assert.equal(done.lat, null);
+    }
+    assert.equal(planCount(ctx), 2);
   }, { tz: TZ });
 });
 
-test("ending a repeating plan by hand makes the next one right away", async () => {
-  await withApp(async (ctx) => {
-    const { alex, circle } = await seed(ctx.port);
-    const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
-    await api(ctx, "DELETE", `/api/plans/${made.id}?circle=${circle.id}`, { token: alex.token, status: 204 });
-    assert.deepEqual(rows(ctx, seriesOf(ctx, made.id)).map((row) => row.for_date), ["2026-06-03", "2026-06-10"]);
-    assert.equal(ctx.sent.filter((item) => item.tag.startsWith("plan:")).length >= 2, true, "creating it and its next one both pushed");
-  }, { tz: TZ });
-});
-
-test("a host who is behind a missed sweep skips to the next day still ahead", async () => {
+test("a host behind a missed sweep skips to the next day still ahead", async () => {
   await withApp(async (ctx) => {
     const { alex, circle } = await seed(ctx.port);
     const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
     await sweepAt(ctx, Date.parse("2026-06-20T10:00:00Z"));
-    assert.deepEqual(rows(ctx, seriesOf(ctx, made.id)).map((row) => row.for_date), ["2026-06-03", "2026-06-24"]);
+    assert.equal(row(ctx, made.id).for_date, "2026-06-24");
   }, { tz: TZ });
 });
 
-test("Stop repeating: only the host, and no next one after it ends", async () => {
+test("an old row of the series on the next day is skipped", async () => {
+  await withApp(async (ctx) => {
+    const { alex, circle } = await seed(ctx.port);
+    const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
+    const seriesId = row(ctx, made.id).series_id;
+    ctx.db.prepare(
+      "INSERT INTO plans (id, circle_id, creator_id, note, for_date, created_at, series_id) SELECT 'old', circle_id, creator_id, note, '2026-06-10', created_at, series_id FROM plans WHERE id = ?",
+    ).run(made.id);
+    assert.equal(row(ctx, "old").series_id, seriesId);
+    await sweepAt(ctx, AFTER);
+    assert.equal(row(ctx, made.id).for_date, "2026-06-17");
+  }, { tz: TZ });
+});
+
+test("Stop repeating: only the host, and nothing moves after it ends", async () => {
   await withApp(async (ctx) => {
     const { alex, bea, olli, circle } = await seed(ctx.port);
     const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
@@ -179,8 +221,9 @@ test("Stop repeating: only the host, and no next one after it ends", async () =>
       api(ctx, "PATCH", `/api/plans/${made.id}?circle=${circle.id}`, { token: person.token, body: { recurrence } });
 
     assert.equal((await patch(bea, null)).status, 403, "a friend cannot stop it");
+    assert.equal((await patch(bea, { freq: "daily", interval: 1 })).status, 403, "or change it");
     assert.notEqual((await patch(olli, null)).status, 200, "an outsider cannot either");
-    assert.equal(rows(ctx, seriesOf(ctx, made.id))[0].recurrence, "weekly");
+    assert.notEqual(row(ctx, made.id).recurrence, null);
 
     const stopped = await patch(alex, null);
     assert.equal(stopped.status, 200);
@@ -188,22 +231,38 @@ test("Stop repeating: only the host, and no next one after it ends", async () =>
     assert.equal((await patch(alex, "never")).status, 200, "never means the same");
 
     assert.deepEqual(await sweepAt(ctx, AFTER), []);
-    assert.equal(rows(ctx, seriesOf(ctx, made.id)).length, 1);
+    assert.equal(row(ctx, made.id).for_date, "2026-06-03");
   }, { tz: TZ });
 });
 
-test("changing the rule updates the current plan only, and a bad token is a 400", async () => {
+test("a host edit changes the rule, and moving the date re-anchors it", async () => {
   await withApp(async (ctx) => {
     const { alex, circle } = await seed(ctx.port);
     const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
-    const patch = (recurrence: unknown) =>
-      api(ctx, "PATCH", `/api/plans/${made.id}?circle=${circle.id}`, { token: alex.token, body: { recurrence } });
-    assert.equal((await patch("daily")).status, 400);
-    assert.equal((await patch("monthly")).json.plan.recurrence, "monthly");
+    const patch = (body: Record<string, unknown>) =>
+      api(ctx, "PATCH", `/api/plans/${made.id}?circle=${circle.id}`, { token: alex.token, body, status: 200 });
+    const monthly = (await patch({ recurrence: { freq: "monthly", interval: 1, nth: 2, weekday: 1 } })).json.plan;
+    assert.equal(monthly.forDate, "2026-06-08");
+    assert.equal(monthly.recurrence.start, "2026-06-08");
+    const moved = (await patch({ date: "2026-06-20" })).json.plan;
+    assert.equal(moved.forDate, "2026-07-13", "re-anchored on the 20th, the next 2nd Monday is in July");
+    assert.equal(moved.recurrence.start, "2026-07-13");
+    const day = (await patch({ recurrence: { freq: "monthly", interval: 1, monthDay: 31 } })).json.plan;
+    assert.equal(day.forDate, "2026-07-31");
+    assert.equal((await patch({ date: "2026-08-02" })).json.plan.forDate, "2026-08-31", "keeps its day of the month");
+  }, { tz: TZ });
+});
+
+test("repeating plans sort among the others by date", async () => {
+  await withApp(async (ctx) => {
+    const { alex, bea, circle } = await seed(ctx.port);
+    const repeating = (await makePlan(ctx, alex, circle.id, { note: "Weekly", recurrence: "weekly" })).json.plan;
+    await makePlan(ctx, alex, circle.id, { note: "Early", date: "2026-06-06" });
+    await makePlan(ctx, alex, circle.id, { note: "Late", date: "2026-06-12" });
     await sweepAt(ctx, AFTER);
-    assert.deepEqual(rows(ctx, seriesOf(ctx, made.id)).map((row) => row.for_date), ["2026-06-03", "2026-07-03"]);
-    const bad = await api(ctx, "POST", `/api/plans?circle=${circle.id}`, { token: alex.token, body: { note: "Nope", recurrence: "daily" } });
-    assert.equal(bad.status, 400);
+    const list = (await api(ctx, "GET", `/api/plans?circle=${circle.id}`, { token: bea.token, status: 200 })).json.plans as Array<{ id: string; note: string }>;
+    assert.deepEqual(list.map((plan) => plan.note), ["Early", "Weekly", "Late"]);
+    assert.equal(list[1].id, repeating.id);
   }, { tz: TZ });
 });
 
@@ -212,32 +271,16 @@ test("a private plan keeps its guest list, and hidden friends get nothing", asyn
     const { alex, bea, cam, circle } = await seed(ctx.port);
     const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly", invitees: [bea.user.id] })).json.plan;
     assert.deepEqual(await sweepAt(ctx, AFTER), [to(bea)], "only Bea is told");
-    const next = rows(ctx, seriesOf(ctx, made.id))[1];
     const join = (person: Person, id: string) => api(ctx, "POST", `/api/plans/${id}/join?circle=${circle.id}`, { token: person.token });
-    assert.equal((await join(cam, next.id)).status, 404, "Cam sees the same 404 as a missing plan");
+    assert.equal((await join(cam, made.id)).status, 404, "Cam sees the same 404 as a missing plan");
     assert.equal((await join(cam, UNKNOWN)).status, 404);
-    assert.equal((await join(bea, next.id)).status, 200);
+    assert.equal((await join(bea, made.id)).status, 200);
     const camList = (await api(ctx, "GET", `/api/plans?circle=${circle.id}`, { token: cam.token, status: 200 })).json.plans;
     assert.deepEqual(camList, []);
   }, { tz: TZ });
 });
 
-test("who joined or replied does not carry over", async () => {
-  await withApp(async (ctx) => {
-    const { alex, bea, cam, circle } = await seed(ctx.port);
-    const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
-    await api(ctx, "POST", `/api/plans/${made.id}/join?circle=${circle.id}`, { token: bea.token, status: 200 });
-    await api(ctx, "POST", `/api/plans/${made.id}/reply?circle=${circle.id}`, { token: cam.token, body: { reply: "maybe" }, status: 200 });
-    await sweepAt(ctx, AFTER);
-    const next = rows(ctx, seriesOf(ctx, made.id))[1];
-    const joins = ctx.db.prepare("SELECT COUNT(*) AS n FROM plan_joins WHERE plan_id = ?").get(next.id) as { n: number };
-    assert.equal(Number(joins.n), 0);
-    const paid = ctx.db.prepare("SELECT COUNT(*) AS n FROM event_payments WHERE event_id = ?").get(next.id) as { n: number };
-    assert.equal(Number(paid.n), 0);
-  }, { tz: TZ });
-});
-
-test("the cover photo is copied to its own file", async () => {
+test("the cover photo stays with the plan", async () => {
   await withApp(async (ctx) => {
     const { alex, circle } = await seed(ctx.port);
     const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
@@ -247,26 +290,11 @@ test("the cover photo is copied to its own file", async () => {
       body: new Uint8Array(JPEG),
     });
     assert.equal(put.status, 200);
+    const rev = row(ctx, made.id).photo_rev;
     await sweepAt(ctx, AFTER);
-    const next = rows(ctx, seriesOf(ctx, made.id))[1];
-    assert.ok(next.photo_rev, "the new plan has a photo revision");
-    const dir = config.eventPhotosDir;
-    const oldFile = path.join(dir, `plan-${made.id}.jpg`);
-    const newFile = path.join(dir, `plan-${next.id}.jpg`);
-    assert.ok(fs.existsSync(oldFile), "the old file stays");
-    assert.deepEqual(fs.readFileSync(newFile), JPEG);
-    assert.notEqual(oldFile, newFile);
-  }, { tz: TZ });
-});
-
-test("the pin is kept for the next one and the old one lets go of it", async () => {
-  await withApp(async (ctx) => {
-    const { alex, circle } = await seed(ctx.port);
-    const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly", lat: 52.5, lng: 13.4 })).json.plan;
-    await sweepAt(ctx, AFTER);
-    const [first, next] = rows(ctx, seriesOf(ctx, made.id));
-    assert.equal(first.lat, null);
-    assert.equal(next.lat, 52.5);
+    assert.ok(rev);
+    assert.equal(row(ctx, made.id).photo_rev, rev);
+    assert.deepEqual(fs.readFileSync(path.join(config.eventPhotosDir, `plan-${made.id}.jpg`)), JPEG);
   }, { tz: TZ });
 });
 
@@ -290,9 +318,21 @@ test("a repeat across a DST change keeps the local end time", async () => {
     ctx.at(Date.parse("2026-03-20T10:00:00Z"));
     const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly", date: "2026-03-22", time: "15:00", durationMin: 120 })).json.plan;
     await sweepAt(ctx, Date.parse("2026-03-22T20:00:00Z"));
-    const next = rows(ctx, seriesOf(ctx, made.id))[1];
+    const next = row(ctx, made.id);
     assert.equal(next.for_date, "2026-03-29");
     assert.equal(clockLabel(next.ends_at as number, TZ), "17:00");
     assert.equal(next.ends_at, zonedDateTime("2026-03-29", "17:00", TZ));
+  }, { tz: TZ });
+});
+
+test("a rolled-over repeating plan is not also listed as recently ended", async () => {
+  await withApp(async (ctx) => {
+    const { alex, bea, circle } = await seed(ctx.port);
+    const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
+    await sweepAt(ctx, AFTER);
+    assert.equal(row(ctx, made.id).for_date, "2026-06-10");
+    const body = (await api(ctx, "GET", `/api/plans?circle=${circle.id}`, { token: bea.token, status: 200 })).json;
+    assert.deepEqual(body.plans.map((plan: { id: string }) => plan.id), [made.id]);
+    assert.deepEqual(body.recentlyEnded, [], "the moved plan is live again, not recently ended");
   }, { tz: TZ });
 });

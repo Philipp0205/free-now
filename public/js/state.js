@@ -4,6 +4,7 @@ import { readHomeFilter } from "./plans/home-filter.js";
 import { emptyEnd } from "./plans/event-end.js";
 import { emptyPhotoDraft } from "./plans/event-photo-draft.js";
 import { emptyInvites } from "./plans/private-event.js";
+import { emptyRepeat } from "./plans/repeat-rule.js";
 
 export const TOKEN_KEY = "fn_token";
 export const CIRCLE_KEY = "fn_circle";
@@ -109,8 +110,8 @@ export const state = {
   endDraft: emptyEnd(),
   /** The friends picked in the create sheet. Empty means everyone. See plans/private-event.js. */
   inviteDraft: emptyInvites(),
-  /** How the plan being created repeats: "never", "weekly", "biweekly" or "monthly". See plans/repeat-copy.js. */
-  repeatDraft: "never",
+  /** How the plan being created repeats: a draft from plans/repeat-rule.js (kind, rule, open, panel). */
+  repeatDraft: emptyRepeat(),
   /** The cover photo picked in the create sheet. See plans/event-photo-draft.js. */
   photoDraft: emptyPhotoDraft(),
   /** Whether the More options row of the Plan and Free now sheets is open. Reset in openSheet. */

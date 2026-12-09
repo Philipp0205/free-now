@@ -894,6 +894,19 @@ a.btn.pay-paypal { display: flex; align-items: center; justify-content: center; 
 .detail-category { margin: 8px 0 0; }
 .card-copy .private-line, .card-copy .repeat-line { color: color-mix(in srgb, var(--text) 78%, transparent); }
 .repeat-edit .btn { margin-top: 8px; }
+.repeat-summary { margin: 6px 0 0; font-size: 13px; font-weight: 650; color: var(--muted); overflow-wrap: anywhere; }
+.repeat-panel { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 12px; border-radius: 16px; background: var(--control); }
+.repeat-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.repeat-row > .sheet-label { margin: 0; }
+.repeat-row > select.sheet-control { flex: 1 1 120px; min-width: 0; width: auto; }
+.repeat-row > input.sheet-control { flex: 1 1 120px; min-width: 0; width: auto; }
+.repeat-row > input.repeat-number { flex: 0 0 76px; }
+.repeat-days { display: flex; gap: 4px; }
+.repeat-days .chip { flex: 1 1 0; min-width: 0; padding: 0; font-size: 13px; background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
+.repeat-days .chip.on { box-shadow: none; background: var(--ak-btn-fill); }
+.repeat-actions { display: flex; gap: 8px; }
+.repeat-actions .btn { flex: 1 1 0; margin-top: 0; }
+.repeat-error { margin: 0; font-size: 13px; font-weight: 650; color: var(--danger); }
 .invite-field .help { margin: 6px 0 0; }
 /* Who is it for: picked friends as chips, a search box, and a list that opens in the flow of the sheet. */
 .invite-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
