@@ -32,6 +32,9 @@ export const state = {
   me: null,
   socials: [],
   plans: [],
+  /** Events that ended in the last 48h. Only home() reads these, so the map, calendar and orb never see them. */
+  recentSocials: [],
+  recentPlans: [],
   /** Map scope: true shows every circle's places, false only the selected circle. */
   mapAllCircles: localStorage.getItem(MAP_ALL_KEY) === "1",
   mapSocials: [],
@@ -91,6 +94,12 @@ export const state = {
   planDraft: { description: "" },
   planDay: "tomorrow",
   planDate: "",
+  /** The availability poll the plan sheet was opened from. Sent as pollId when the plan is saved. See plans/availability-poll-ui.js. */
+  planPollId: "",
+  /** Open availability polls of the circle on screen, from GET /api/plans. */
+  availabilityPolls: [],
+  /** The ask sheet's draft: { title, options: [{ date, time }] }. Null when closed. */
+  pollDraft: null,
   planWhere: emptyWhereSession(),
   /** The end time picked in the create sheet. See plans/event-end.js. */
   endDraft: emptyEnd(),

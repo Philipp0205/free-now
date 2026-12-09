@@ -7,7 +7,7 @@ import { flushChatNotices } from "../../src/chat/chat.js";
 import { api, START, withApp, testEmail } from "../http.js";
 
 const ADMIN = "a".repeat(32);
-const CIRCLE_ID_TABLES = ["buzz_circles", "calendar_share", "chats", "circle_removals", "feedback", "memberships", "notifications", "plan_circles", "plans", "push_deliveries", "socials"];
+const CIRCLE_ID_TABLES = ["availability_polls", "buzz_circles", "calendar_share", "chats", "circle_removals", "feedback", "memberships", "notifications", "plan_circles", "plans", "push_deliveries", "socials"];
 
 test("deleting a circle leaves no orphan rows", async () => {
   const logs: string[] = [];
@@ -93,6 +93,8 @@ test("deleting a circle leaves no orphan rows", async () => {
         assert.equal(count(db, `SELECT COUNT(*) AS n FROM ${table} WHERE circle_id = ?`, friends.circle.id), 0, table);
       }
       assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+      assert.equal(count(db, "SELECT COUNT(*) AS n FROM availability_poll_options"), 0);
+      assert.equal(count(db, "SELECT COUNT(*) AS n FROM availability_poll_votes"), 0);
       assert.equal(count(db, "SELECT COUNT(*) AS n FROM users"), people);
       assert.equal(count(db, "SELECT COUNT(*) AS n FROM push_subs"), subs);
       assert.equal(count(db, "SELECT COUNT(*) AS n FROM sessions"), sessions);
@@ -435,6 +437,10 @@ async function seedCircle(port: number, db: DatabaseSync) {
     `INSERT INTO plan_joins (plan_id, user_id, joined_at, reply, arrive_at, blocked, removed_by)
      VALUES (?, ?, ?, 'removed', NULL, 1, 'Alex')`,
   ).run(dinner.plan.id, cam.user.id, START);
+  // An open availability poll with a vote, to prove it leaves with the circle.
+  db.prepare("INSERT INTO availability_polls (id, circle_id, creator_id, title, created_at) VALUES (?, ?, ?, '', ?)").run("poll-1", friends.circle.id, alex.user.id, START);
+  db.prepare("INSERT INTO availability_poll_options (id, poll_id, for_date, at_time, position) VALUES (1, 'poll-1', '2026-06-03', NULL, 0)").run();
+  db.prepare("INSERT INTO availability_poll_votes (option_id, user_id, created_at) VALUES (1, ?, ?)").run(bea.user.id, START);
 
   await api(port, "POST", "/api/circles/chat", { token: bea.token, body: { text: "hello" }, status: 201 });
   const thread = await api(port, "GET", "/api/circles/chat", { token: alex.token });

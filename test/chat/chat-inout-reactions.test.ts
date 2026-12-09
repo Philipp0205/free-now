@@ -167,14 +167,14 @@ test("system lines take reactions only: no reply, edit or delete, and the Goblin
   });
 });
 
-test("a closed event chat still takes reactions on an in line, like any other message", async () => {
+test("an ended event chat still takes reactions on an in line, like any other message", async () => {
   await withChat(async ({ port, advance }) => {
     const [alex, ada] = await circleOf(port, ["Alex", "Ada"]);
     const path = await eventWithReply(port, "plans", alex, ada, "in");
     const line = systemLine(await lines(port, alex, path), "Ada is in");
     advance(3 * 24 * 60 * 60 * 1000);
-    const closed = await api(port, "GET", path, { token: ada.token });
-    assert.equal(closed.chat.closed, true);
+    const ended = await api(port, "GET", path, { token: ada.token });
+    assert.equal(ended.chat.closed, false);
     const done = await react(port, alex, line.id, "❤️");
     assert.deepEqual(done.reactions, [{ emoji: "❤️", count: 1, mine: true, names: ["Alex"] }]);
     assert.deepEqual(systemLine(await lines(port, ada, path), "Ada is in").reactions, [{ emoji: "❤️", count: 1, mine: false, names: ["Alex"] }]);

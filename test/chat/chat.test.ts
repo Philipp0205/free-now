@@ -188,10 +188,10 @@ test("circle members can chat on an event, and a removed person cannot post", as
 
     await api(port, "DELETE", `/api/socials/${social.social.id}`, { token: alex.token, status: 204 });
     const closed = await api(port, "GET", `/api/socials/${social.social.id}/chat`, { token: sam.token });
-    assert.equal(closed.chat.closed, true);
+    assert.equal(closed.chat.closed, false);
     assert.equal(closed.chat.messages.some((message: { text: string }) => message.text === "On my way"), false);
-    const denied = await api(port, "POST", `/api/socials/${social.social.id}/chat`, { token: sam.token, body: { text: "too late" }, status: 403 });
-    assert.equal(denied.error, "This chat is closed.");
+    const later = await api(port, "POST", `/api/socials/${social.social.id}/chat`, { token: sam.token, body: { text: "too late?" }, status: 201 });
+    assert.equal(later.chat.messages.at(-1).text, "too late?");
 
     const plan = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Dinner" }, status: 201 });
     await api(port, "POST", `/api/plans/${plan.plan.id}/reply`, { token: sam.token, body: { reply: "can't" }, status: 200 });

@@ -20,9 +20,8 @@ import { fileGripe, gripeText, GOBLIN_COLOR, GOBLIN_NAME, type GoblinAsk } from 
 import { cleanPoll, pollBody, pollsFor, pollText, readPollBody, type PollSummary } from "./poll.js";
 import { notifyUsers } from "../push/notify.js";
 import type { PushSender } from "../push/push.js";
-import { isoDate } from "../lib/time.js";
 import { canSeeEventId, inviteeIds } from "../social/visibility.js";
-import { isRemoved } from "../social/over.js";
+import { isPlanCancelled, isRemoved, isSocialCancelled } from "../social/over.js";
 
 export class ChatError extends Error {
   constructor(
@@ -702,12 +701,6 @@ export function recordEventLine(
   ).run(crypto.randomUUID(), chat.id, input.actorId, input.text, input.now);
 }
 
-export function closeEventChat(db: DatabaseSync, circleId: string, kind: "social" | "plan", refId: string, now: number): void {
-  db.prepare(
-    "UPDATE chats SET closed_at = ? WHERE circle_id = ? AND kind = ? AND ref_id = ? AND closed_at IS NULL",
-  ).run(now, circleId, kind, refId);
-}
-
 /** `skip`: people already pinged for this message (a mention), so they do not hear it twice. */
 export function scheduleChatNotice(deps: ChatDeps, chatId: string, senderId: string, senderName: string, preview: string, skip: Set<string> = new Set()): void {
   const chat = one<ChatRow>(deps.db, "SELECT * FROM chats WHERE id = ?", chatId);
@@ -1029,12 +1022,8 @@ function openThread(deps: ChatDeps, userId: string, circleId: string, kind: "cir
   const looked = lookEvent(deps, circleId, userId, kind, refId, now);
   if (looked.missing) throw new ChatError(404, "chat not found");
   const chat = ensureChat(deps.db, circleId, kind, refId, looked.hostId, looked.title, now);
-  let closed = chat.closed_at != null || looked.closed;
-  if (looked.closed && chat.closed_at == null) {
-    deps.db.prepare("UPDATE chats SET closed_at = ? WHERE id = ?").run(now, chat.id);
-    chat.closed_at = now;
-    closed = true;
-  }
+  // Closed only when the event was cancelled or deleted. An event that merely ended keeps its chat open, whatever closed_at says.
+  const closed = looked.closed;
   if (writing && closed) throw new ChatError(403, "This chat is closed.");
   if (writing && looked.blocked) throw new ChatError(403, `${looked.removedBy?.trim() || "Someone"} removed you from this.`);
   return { chat, title: looked.title || chat.title || "Chat", closed, blocked: looked.blocked };
@@ -1055,7 +1044,7 @@ function lookEvent(deps: ChatDeps, circleId: string, userId: string, kind: strin
     }
     return {
       missing: false,
-      closed: social.expires_at <= now,
+      closed: isSocialCancelled(social, now),
       blocked: Boolean(socialReply?.blocked),
       removedBy: socialReply?.removed_by ?? null,
       title: social.note.trim() || "Free now",
@@ -1069,10 +1058,9 @@ function lookEvent(deps: ChatDeps, circleId: string, userId: string, kind: strin
       const prior = getPlanReply(deps.db, refId, userId);
       return { missing: false, closed: true, blocked: Boolean(prior?.blocked), removedBy: prior?.removed_by ?? null, title: existing.title, hostId: existing.host_id };
   }
-  const today = isoDate(now, deps.config.tz);
   return {
     missing: false,
-    closed: (plan.ends_on ?? plan.for_date) < today || (plan.ends_at != null && plan.ends_at <= now),
+    closed: isPlanCancelled(plan, deps.config.tz),
     blocked: Boolean(getPlanReply(deps.db, plan.id, userId)?.blocked),
     removedBy: getPlanReply(deps.db, plan.id, userId)?.removed_by ?? null,
     title: plan.note.trim() || "Plan",

@@ -277,6 +277,33 @@ CREATE TABLE IF NOT EXISTS plan_moment_photos (
 );
 CREATE INDEX IF NOT EXISTS idx_plan_moment_photos_plan ON plan_moment_photos(plan_id);
 
+CREATE TABLE IF NOT EXISTS availability_polls (
+  id TEXT PRIMARY KEY,
+  circle_id TEXT NOT NULL REFERENCES circles(id) ON DELETE CASCADE,
+  creator_id TEXT NOT NULL REFERENCES users(id),
+  title TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  closed_at INTEGER,
+  plan_id TEXT REFERENCES plans(id) ON DELETE SET NULL
+);
+CREATE INDEX IF NOT EXISTS idx_availability_polls_circle ON availability_polls(circle_id);
+
+CREATE TABLE IF NOT EXISTS availability_poll_options (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  poll_id TEXT NOT NULL REFERENCES availability_polls(id) ON DELETE CASCADE,
+  for_date TEXT NOT NULL,
+  at_time TEXT,
+  position INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_availability_poll_options_poll ON availability_poll_options(poll_id);
+
+CREATE TABLE IF NOT EXISTS availability_poll_votes (
+  option_id INTEGER NOT NULL REFERENCES availability_poll_options(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (option_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS push_subs (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),
@@ -1396,6 +1423,12 @@ function endMemberEvents(db: DatabaseSync, circleId: string, userId: string): vo
   db.prepare(
     "DELETE FROM plan_joins WHERE user_id = ? AND plan_id IN (SELECT id FROM plans WHERE circle_id = ?)",
   ).run(userId, circleId);
+  // Their availability polls and their votes in this circle leave with them.
+  db.prepare("DELETE FROM availability_polls WHERE circle_id = ? AND creator_id = ?").run(circleId, userId);
+  db.prepare(
+    `DELETE FROM availability_poll_votes WHERE user_id = ? AND option_id IN (
+       SELECT o.id FROM availability_poll_options o JOIN availability_polls p ON p.id = o.poll_id WHERE p.circle_id = ?)`,
+  ).run(userId, circleId);
 }
 
 export function removalBlocksJoin(db: DatabaseSync, circleId: string, userId: string, inviteCode: string): boolean {
@@ -1444,7 +1477,8 @@ export type CircleDeleteResult = {
  * Tables that reference circle_id:
  * memberships, socials, plans, plan_circles, notifications, circle_removals, chats, push_deliveries,
  * calendar_share (not counted; it also goes with its membership by ON DELETE CASCADE),
- * buzz_circles (not counted; goes with the circle by ON DELETE CASCADE).
+ * buzz_circles (not counted; goes with the circle by ON DELETE CASCADE),
+ * availability_polls (not counted; deleted with the circle, and its options and votes go with each poll by ON DELETE CASCADE).
  * plan_circles also loses every link of a plan whose home is this circle.
  * feedback is the exception: its rows stay and circle_id is set to NULL.
  *
@@ -1465,6 +1499,7 @@ export function deleteCircle(db: DatabaseSync, circleId: string): CircleDeleteRe
     // Feedback outlives the circle it was sent from. Not counted below.
     db.prepare("UPDATE feedback SET circle_id = NULL WHERE circle_id = ?").run(circleId);
     db.prepare("DELETE FROM calendar_share WHERE circle_id = ?").run(circleId);
+    db.prepare("DELETE FROM availability_polls WHERE circle_id = ?").run(circleId);
     const counts: CircleDeleteCounts = {
       messages: removed(db, `DELETE FROM messages WHERE ${inChats}`, circleId),
       chat_reads: removed(db, `DELETE FROM chat_reads WHERE ${inChats}`, circleId),
@@ -2050,6 +2085,30 @@ export function listPastPlans(db: DatabaseSync, circleId: string, today: string,
     circleId,
     today,
     now ?? 0,
+  );
+}
+
+/** Plans linked to a circle that are over and whose last day is on or after `fromDate`. The caller trims by the exact end time. */
+export function listPlansOverSince(db: DatabaseSync, circleId: string, fromDate: string, today: string, now: number): PlanRow[] {
+  return all<PlanRow>(
+    db,
+    `${PLAN_SELECT} WHERE ${IN_CIRCLE} AND ${LAST_DAY} >= ? AND (${LAST_DAY} < ? OR p.ended_at IS NOT NULL OR (p.ends_at IS NOT NULL AND p.ends_at <= ?))
+     ORDER BY p.for_date DESC, p.created_at DESC`,
+    circleId,
+    fromDate,
+    today,
+    now,
+  );
+}
+
+/** Socials in a circle that expired at or after `sinceMs`. The caller drops the cancelled ones. */
+export function listSocialsExpiredSince(db: DatabaseSync, circleId: string, sinceMs: number, now: number): SocialRow[] {
+  return all<SocialRow>(
+    db,
+    `${SOCIAL_SELECT} WHERE s.circle_id = ? AND s.expires_at <= ? AND s.expires_at > ? ORDER BY s.expires_at DESC`,
+    circleId,
+    now,
+    sinceMs,
   );
 }
 

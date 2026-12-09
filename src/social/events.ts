@@ -1,5 +1,5 @@
 import type { AppDeps } from "../app.js";
-import { closeEventChat, muteEvent, recordEventLine } from "../chat/chat.js";
+import { muteEvent, recordEventLine } from "../chat/chat.js";
 import {
   type CircleRow,
   type EventKind,
@@ -207,7 +207,6 @@ export async function endSocial(deps: AppDeps, user: UserRow, rawId: string, req
   const social = getSocial(deps.db, id);
   if (!social || social.circle_id !== circle.id || !canSeeEvent(deps.db, "social", social, user.id)) throw new HttpError(404, "social not found");
   assertEventHost(deps, user, circle.id, social.creator_id);
-  closeEventChat(deps.db, circle.id, "social", social.id, deps.now());
   if (!finishSocial(deps.db, social.id, deps.now())) throw new HttpError(404, "social not found");
   const notices = [];
   if (social.creator_id !== user.id) {
@@ -361,7 +360,6 @@ export async function endPlan(deps: AppDeps, user: UserRow, rawId: string, reque
   const plan = getPlan(deps.db, id);
   if (!plan || !planInCircle(deps.db, plan.id, circle.id) || !canSeeEvent(deps.db, "plan", plan, user.id)) throw new HttpError(404, "plan not found");
   assertEventHost(deps, user, plan.circle_id, plan.creator_id);
-  closeEventChat(deps.db, plan.circle_id, "plan", plan.id, deps.now());
   if (!finishPlan(deps.db, plan.id, deps.now())) throw new HttpError(404, "plan not found");
   const notices = [];
   if (plan.creator_id !== user.id) notices.push(endedNotice(plan.creator_id, `${user.name} ended ${plan.note}`, "plan", plan.id));

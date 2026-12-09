@@ -99,7 +99,8 @@ test("an admin ends someone else's free post from the details sheet, and a membe
     await details.getByRole("button", { name: "End", exact: true }).click();
     await admin.locator(".sheet-confirm").getByRole("button", { name: "End", exact: true }).click();
     await details.waitFor({ state: "detached" });
-    await card.waitFor({ state: "detached" });
+    // An ended free post stays on home for 48h, muted and marked Ended.
+    await admin.locator(".card-now.card-ended", { hasText: "Quick coffee" }).locator(".ended-label").waitFor();
     await admin.screenshot({ path: shot("admin-details-social-ended-w360.png") });
   } finally {
     await admin.context().close();
@@ -107,7 +108,8 @@ test("an admin ends someone else's free post from the details sheet, and a membe
 
   const member = await phone(360, 640, sam.token);
   try {
-    assert.equal(await member.locator(".card-now", { hasText: "Quick coffee" }).count(), 0);
+    // The ended free post stays on home for 48h, muted and marked Ended.
+    await member.locator(".card-now.card-ended", { hasText: "Quick coffee" }).locator(".ended-label").waitFor();
     const card = member.locator(".card-plan", { hasText: "Rooftop drinks" });
     await card.waitFor();
     await card.getByRole("button", { name: "Open details" }).click();

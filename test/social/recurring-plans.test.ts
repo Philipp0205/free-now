@@ -324,3 +324,15 @@ test("a repeat across a DST change keeps the local end time", async () => {
     assert.equal(next.ends_at, zonedDateTime("2026-03-29", "17:00", TZ));
   }, { tz: TZ });
 });
+
+test("a rolled-over repeating plan is not also listed as recently ended", async () => {
+  await withApp(async (ctx) => {
+    const { alex, bea, circle } = await seed(ctx.port);
+    const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
+    await sweepAt(ctx, AFTER);
+    assert.equal(row(ctx, made.id).for_date, "2026-06-10");
+    const body = (await api(ctx, "GET", `/api/plans?circle=${circle.id}`, { token: bea.token, status: 200 })).json;
+    assert.deepEqual(body.plans.map((plan: { id: string }) => plan.id), [made.id]);
+    assert.deepEqual(body.recentlyEnded, [], "the moved plan is live again, not recently ended");
+  }, { tz: TZ });
+});
