@@ -220,19 +220,52 @@ test("an attendee uploads, the other attendee sees and fetches it", async () => 
   });
 });
 
-test("people who are not In get 403, outsiders 404, and no moment field", async () => {
+test("people who are not In cannot upload, outsiders get 404, and attendees see canSnap", async () => {
   await withApp(async (ctx) => {
     const { plan, alex, cam, olli, circle } = await seed(ctx);
     setMoment(ctx, plan.id, START - MINUTE);
+    assert.equal((await listed(ctx, alex, circle.id, plan.id)).moment.canSnap, true);
+    assert.equal("moment" in (await listed(ctx, cam, circle.id, plan.id)), false, "open: a non-attendee sees nothing");
+    assert.equal((await upload(ctx, plan.id, cam.token, JPEG)).status, 403);
     const { id } = (await (await upload(ctx, plan.id, alex.token, JPEG)).json()) as { id: string };
     assert.equal((await upload(ctx, plan.id, cam.token, JPEG)).status, 403);
-    assert.equal((await fetchPhoto(ctx, plan.id, id, cam.token)).status, 403);
-    assert.equal("moment" in (await listed(ctx, cam, circle.id, plan.id)), false);
     assert.equal((await upload(ctx, plan.id, olli.token, JPEG)).status, 404);
     assert.equal((await fetchPhoto(ctx, plan.id, id, olli.token)).status, 404);
     assert.equal((await upload(ctx, "00000000-0000-4000-8000-000000000000", alex.token, JPEG)).status, 404);
     assert.equal((await upload(ctx, plan.id, null, JPEG)).status, 401);
     assert.equal((await fetchPhoto(ctx, plan.id, "nope", alex.token)).status, 404);
+  });
+});
+
+test("a circle member who is not In sees the finished moment and its photo, an outsider sees nothing", async () => {
+  await withApp(async (ctx) => {
+    const { plan, alex, cam, olli, circle } = await seed(ctx);
+    setMoment(ctx, plan.id, START - MINUTE);
+    const { id } = (await (await upload(ctx, plan.id, alex.token, JPEG)).json()) as { id: string };
+    const row = (await listed(ctx, cam, circle.id, plan.id)).moment;
+    assert.equal(row.state, "done");
+    assert.equal(row.canSnap, false);
+    assert.deepEqual(row.photos.map((photo: any) => photo.id), [id]);
+    const got = await fetchPhoto(ctx, plan.id, id, cam.token);
+    assert.equal(got.status, 200);
+    assert.deepEqual(Buffer.from(await got.arrayBuffer()), JPEG);
+    assert.equal((await fetchPhoto(ctx, plan.id, id, olli.token)).status, 404);
+    const planBody = (await api(ctx, "GET", `/api/plans/${plan.id}`, { token: olli.token })).json;
+    assert.equal(JSON.stringify(planBody).includes(id), false, "an outsider never gets the photo id");
+    assert.equal(JSON.stringify(row).includes(String(START - MINUTE)), false, "moment_at is never sent");
+  });
+});
+
+test("a private plan gives nothing to a circle member who is not invited", async () => {
+  await withApp(async (ctx) => {
+    const { plan, alex, bea, cam, circle } = await seed(ctx);
+    await api(ctx, "PATCH", `/api/plans/${plan.id}?circle=${circle.id}`, { token: alex.token, body: { invitees: [bea.user.id] }, status: 200 });
+    setMoment(ctx, plan.id, START - MINUTE);
+    const { id } = (await (await upload(ctx, plan.id, alex.token, JPEG)).json()) as { id: string };
+    assert.equal((await fetchPhoto(ctx, plan.id, id, cam.token)).status, 404);
+    assert.equal((await upload(ctx, plan.id, cam.token, JPEG)).status, 404);
+    assert.equal((await fetchPhoto(ctx, plan.id, id, bea.token)).status, 200);
+    assert.equal((await listed(ctx, cam, circle.id, plan.id)), undefined);
   });
 });
 
@@ -259,17 +292,23 @@ test("a photo is refused while pending, after the end, and for a bad body", asyn
   });
 });
 
-test("Past events carry the moment for attendees only, so a missed or done moment shows after the plan", async () => {
+test("Past events carry the finished moment for everyone who sees the plan, and none for outsiders", async () => {
   await withApp(async (ctx) => {
-    const { plan, bea, cam } = await seed(ctx);
+    const { plan, alex, bea, cam, olli } = await seed(ctx);
     setMoment(ctx, plan.id, START - MINUTE, START - MINUTE);
     ctx.at(START + 24 * HOUR);
-    type PastBody = { days: Array<{ events: Array<{ id: string; moment?: { state: string } }> }> };
+    type PastBody = { days: Array<{ events: Array<{ id: string; moment?: { state: string; canSnap: boolean; photos: unknown[] } }> }> };
     const pastEvent = async (token: string) =>
       ((await api(ctx, "GET", "/api/past", { token, status: 200 })).json as PastBody).days.flatMap((day) => day.events).find((event) => event.id === plan.id);
     assert.equal((await pastEvent(bea.token))?.moment?.state, "missed");
+    assert.equal((await pastEvent(bea.token))?.moment?.canSnap, true);
     const forCam = await pastEvent(cam.token);
-    assert.ok(forCam, "Cam still sees the past plan");
-    assert.equal(forCam.moment, undefined, "but not its moment");
+    assert.equal(forCam?.moment?.state, "missed", "Cam sees the result");
+    assert.equal(forCam?.moment?.canSnap, false);
+    assert.equal(await pastEvent(olli.token), undefined);
+    ctx.db.prepare("INSERT INTO plan_moment_photos (id, plan_id, user_id, created_at) VALUES ('p9', ?, ?, ?)").run(plan.id, alex.user.id, START);
+    const done = (await pastEvent(cam.token))?.moment;
+    assert.equal(done?.state, "done");
+    assert.equal(done?.photos.length, 1);
   });
 });

@@ -207,3 +207,60 @@ test("a banner in light, and the missed marker after a plan ended with no photo"
     await page.context().close();
   }
 });
+
+test("a circle member who is not In sees the photo and the missed marker, never the banner or Add another", { timeout: 180_000 }, async () => {
+  const { alex, bea, circle } = await seed();
+  const cam = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Cam", code: circle.inviteCode });
+  hangry.confirmEmails();
+  const open = await ongoingPlan(circle.id, alex, bea, "Games");
+  hangry.db.prepare("INSERT INTO plan_moments (plan_id, moment_at) VALUES (?, ?)").run(open, NOW - MINUTE);
+  const over = await ongoingPlan(circle.id, alex, bea, "Brunch");
+  hangry.db.prepare("UPDATE plans SET at_time = '08:00', ended_at = ? WHERE id = ?").run(NOW - 60 * MINUTE, over);
+  hangry.db.prepare("INSERT INTO plan_moments (plan_id, moment_at, notified_at) VALUES (?, ?, ?)").run(over, NOW - 120 * MINUTE, NOW - 120 * MINUTE);
+
+  for (const scheme of ["dark", "light"] as const) {
+    const page = await phone(cam.token, circle.id, scheme);
+    try {
+      const card = page.locator(`article[data-plan="${open}"]`);
+      await card.waitFor();
+      assert.equal(await page.locator(".moment-chip").count(), 0, "no chip while the moment is open");
+      await card.locator(".card-body").click();
+      const sheet = page.locator(".sheet[aria-label='Details']");
+      await sheet.waitFor();
+      await page.waitForTimeout(300);
+      assert.equal(await sheet.locator(".moment-banner").count(), 0, "no banner");
+      if (scheme === "dark") {
+        const posted = await fetch(`${hangry.baseUrl}/api/plans/${open}/moment/photos`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${bea.token}`, "content-type": "image/png" },
+          body: new Uint8Array(FILE.buffer),
+        });
+        assert.equal(posted.status, 201);
+      }
+      await sheet.locator(".sheet-close").click();
+      await sheet.waitFor({ state: "detached" });
+      await page.reload();
+      await page.getByRole("heading", { name: "Now", exact: true, level: 1 }).waitFor();
+      await dismissPaymentReminder(page);
+      await page.locator(`article[data-plan="${open}"] .card-body`).click();
+      await sheet.locator(".moment-big").waitFor();
+      await loaded(page, ".moment-big");
+      assert.equal(await sheet.locator("#moment-another").count(), 0, "no Add another");
+      assert.equal(await sheet.locator(".moment-banner").count(), 0);
+      await shot(page, `non-attendee-done-${scheme}`);
+      await sheet.locator(".sheet-close").click();
+      await sheet.waitFor({ state: "detached" });
+
+      await page.locator(".tabbar").getByRole("button", { name: "Events", exact: true }).click();
+      await page.locator(".cal-grid").waitFor({ timeout: 10_000 });
+      await page.locator(`.cal-cell[data-day="${DAY}"]`).click();
+      await page.locator(".cal-day .cal-event.ended", { hasText: "Brunch" }).click();
+      const marker = sheet.locator(".moment-missed");
+      await marker.waitFor();
+      assert.equal((await marker.textContent())?.trim(), "Taco moment missed");
+      await shot(page, `non-attendee-missed-${scheme}`);
+    } finally {
+      await page.context().close();
+    }
+  }
+});

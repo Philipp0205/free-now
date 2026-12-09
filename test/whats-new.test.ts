@@ -709,6 +709,7 @@ test("the newest entry is taco-moment, in plain words, and the event-sheet-full 
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /notification/);
   assert.match(top.bullets.join(" "), /whole group/);
+  assert.match(top.bullets.join(" "), /Anyone who can see the plan can see it/);
   assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-event-sheet-full"), RAW.findIndex((e) => e.id === "2026-12-08-taco-moment") + 1, "the event-sheet-full entry follows it");
 });
 

@@ -4,6 +4,7 @@ import { type PlanRow, getCircleById, getPlan, listPlanJoins } from "../db.js";
 import { isoDate, zonedDateTime } from "../lib/time.js";
 import { notifyUsers } from "../push/notify.js";
 import type { PushSender } from "../push/push.js";
+import { canViewEventPhoto } from "./event-photo-access.js";
 import { MOMENT_PUSH_BODY, MOMENT_PUSH_TITLE } from "./moment-copy.js";
 import { isPlanCancelled, isPlanOver, isPlanOverOn } from "./over.js";
 
@@ -74,11 +75,16 @@ export function planMomentState(db: DatabaseSync, plan: PlanRow, now: number, ov
   return momentState({ momentAt: getMomentRow(db, plan.id)?.moment_at ?? null, photos: photos.n, over, now, endedAt: plan.ended_at });
 }
 
-/** The plan payload's `moment` field. Only attendees get it, so nobody else learns a moment exists. */
+/**
+ * The plan payload's `moment` field. Attendees get every state and canSnap true. Other people who can see the plan
+ * get only the result (done or missed) with canSnap false, so nothing hints at a coming moment.
+ */
 export function momentField(db: DatabaseSync, plan: PlanRow, viewerId: string | null, today: string, now: number) {
-  if (!viewerId || !momentAttendeeIds(db, plan).includes(viewerId)) return {};
+  if (!viewerId || !canViewEventPhoto(db, "plan", plan, viewerId)) return {};
+  const canSnap = momentAttendeeIds(db, plan).includes(viewerId);
   const state = planMomentState(db, plan, now, isPlanOverOn(plan, now, today));
-  return { moment: { state, photos: listMomentPhotos(db, plan.id) } };
+  if (!canSnap && state !== "done" && state !== "missed") return {};
+  return { moment: { state, photos: listMomentPhotos(db, plan.id), canSnap } };
 }
 
 /** Records a photo row and returns its id. Call before writing the file, so a sweep never sees a file without a row. */

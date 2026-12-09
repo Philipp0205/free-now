@@ -6,18 +6,19 @@ const photoUrls = new Map();
 
 /** True while the group photo is still wanted: the moment has fired and nobody has posted yet. */
 export function momentIsOpen(item) {
-  return item?.moment?.state === "open";
+  return item?.moment?.state === "open" && item.moment.canSnap === true;
 }
 
-/** What the sheet shows: "open" (banner), "done" (the photos), "missed" (a muted marker) or "" for nothing. */
+/** What the sheet shows: "open" (banner, snappers only), "done" (the photos), "missed" (a muted marker) or "" for nothing. */
 export function momentPart(item) {
   const part = item?.moment?.state;
-  return part === "open" || part === "done" || part === "missed" ? part : "";
+  if (part === "open") return momentIsOpen(item) ? "open" : "";
+  return part === "done" || part === "missed" ? part : "";
 }
 
-/** Extras are welcome while the event is on, once the first photo is in. */
+/** Extras are welcome while the event is on, once the first photo is in, for people who are In. */
 export function canAddAnother(item, over) {
-  return item?.moment?.state === "done" && !over;
+  return item?.moment?.state === "done" && item.moment.canSnap === true && !over;
 }
 
 function photoPath(planId, photoId) {

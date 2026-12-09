@@ -35,15 +35,21 @@ export async function sweepOrphanMomentPhotos(db: DatabaseSync, dir: string): Pr
   }
 }
 
-/** The plan for an attendee. 404 when it is missing or hidden from the caller, 403 when they are not In. */
-function findPlanForAttendee(deps: AppDeps, planId: string, me: UserRow): PlanRow {
+/** The plan for a viewer. 404 when it is missing or hidden from the caller. */
+function findVisiblePlan(deps: AppDeps, planId: string, me: UserRow): PlanRow {
   const plan = getPlan(deps.db, planId);
   if (!plan || !canViewEventPhoto(deps.db, "plan", plan, me.id)) throw new HttpError(404, "not found");
+  return plan;
+}
+
+/** The plan for an attendee. 404 when it is hidden from the caller, 403 when they are not In. */
+function findPlanForAttendee(deps: AppDeps, planId: string, me: UserRow): PlanRow {
+  const plan = findVisiblePlan(deps, planId, me);
   if (!momentAttendeeIds(deps.db, plan).includes(me.id)) throw new HttpError(403, MOMENT_ATTENDEES_ONLY);
   return plan;
 }
 
-/** Upload a Taco moment photo, or serve one to an attendee. Read before the JSON body parser, like avatars. */
+/** Upload a Taco moment photo, or serve one to anyone who can see the plan. Read before the JSON body parser, like avatars. */
 export async function handleMomentPhoto(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -86,7 +92,7 @@ async function storePhoto(req: http.IncomingMessage, res: http.ServerResponse, d
 }
 
 async function servePhoto(res: http.ServerResponse, deps: AppDeps, method: string, me: UserRow, planId: string, photoId: string): Promise<void> {
-  const plan = findPlanForAttendee(deps, planId, me);
+  const plan = findVisiblePlan(deps, planId, me);
   const row = deps.db.prepare("SELECT id FROM plan_moment_photos WHERE id = ? AND plan_id = ?").get(photoId, plan.id);
   const file = row ? await readEventPhoto(deps.config.eventPhotosDir, "moment", photoId) : null;
   if (!file) throw new HttpError(404, "not found");
