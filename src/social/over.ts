@@ -7,8 +7,13 @@ type SocialTimes = Pick<SocialRow, "expires_at" | "starts_at">;
 
 /** Over: the host ended it, its last day is before today, or its end time has passed. A multi-day plan still on today is not over. */
 export function isPlanOver(plan: PlanTimes, now: number, tz: string): boolean {
+  return isPlanOverOn(plan, now, isoDate(now, tz));
+}
+
+/** Same as isPlanOver, for a caller that already has today's date in the app zone. */
+export function isPlanOverOn(plan: PlanTimes, now: number, today: string): boolean {
   if (plan.ended_at != null) return true;
-  if ((plan.ends_on ?? plan.for_date) < isoDate(now, tz)) return true;
+  if ((plan.ends_on ?? plan.for_date) < today) return true;
   return plan.ends_at != null && plan.ends_at <= now;
 }
 
@@ -49,7 +54,7 @@ export function isRemoved(db: DatabaseSync, kind: "plan" | "social", id: string,
 }
 
 /** Alert kinds whose ref_id is an event id. The "ended" and "removed" notices are not here: they stay. */
-const EVENT_ALERT_KINDS = new Set(["social", "reply", "social-start", "plan", "plan-reply", "plan-change", "plan-remind", "join", "arrived"]);
+const EVENT_ALERT_KINDS = new Set(["social", "reply", "social-start", "plan", "plan-reply", "plan-change", "plan-remind", "plan-moment", "join", "arrived"]);
 
 /** Keeps an alert unless its event is over or gone. A chat alert of an event that merely ended stays. */
 export function alertKeeper(db: DatabaseSync, now: number, tz: string): (row: { kind: string; ref_id: string | null }) => boolean {

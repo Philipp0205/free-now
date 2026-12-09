@@ -14,6 +14,7 @@ import { noteReminderClosed, paymentReminderSheet } from "./payment-reminder-ui.
 import { endFromItem } from "./plans/event-end.js";
 import { emptyInvites, invitePeople, invitesFromItem } from "./plans/private-event.js";
 import { inviteField } from "./plans/private-event-ui.js";
+import { categoryField } from "./plans/category-ui.js";
 import { draftHasPhoto, releaseDraft, resetPhotoDraft } from "./plans/event-photo-draft.js";
 import { photoField } from "./plans/event-photo-ui.js";
 import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
@@ -123,6 +124,7 @@ function foldedValues(planning) {
   const mine = planning ? null : mySocial();
   return {
     description: planning ? state.planDraft.description : "",
+    category: planning ? state.planDraft.category : "",
     hasPhoto: draftHasPhoto(state.photoDraft, mine),
     end: state.endDraft,
     repeat: planning ? state.repeatDraft : "never",
@@ -137,6 +139,7 @@ function foldedOptions(planning) {
   const values = foldedValues(planning);
   return moreOptions([
     planning ? descriptionField(state.planDraft, "sheet-description") : null,
+    planning ? categoryField(state.planDraft, "sheet-category") : null,
     photoField(state.photoDraft, mine, planning ? "plan" : "social"),
     endBlock(planning),
     planning ? repeatBlock() : null,

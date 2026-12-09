@@ -17,8 +17,10 @@ import { eventRange } from "./plans/event-end.js";
 import { priceLine } from "./event-pay.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
 import { privateMarker } from "./plans/private-event-ui.js";
+import { categoryChip } from "./plans/category-ui.js";
 import { repeatMarker } from "./plans/repeat-ui.js";
 import { eventPhoto, photoThumb } from "./plans/event-photo-ui.js";
+import { momentChip } from "./plans/moment-ui.js";
 import { PRIVATE_COPY } from "./plans/private-event-copy.js";
 import { muteRow } from "./plans/mute-event.js";
 import { circleCountsLine } from "./plans/circle-counts.js";
@@ -147,11 +149,13 @@ export function planCard(plan) {
       }, [
         avatarStack(plan),
         el("h3", { text: plan.note }),
+        categoryChip(plan),
         el("p", { text: `${plan.whenLabel}${planTime(plan) ? ` · ${planTime(plan)}` : ""} · ${plan.creator.name}` }),
         planCirclesLine(plan),
         circleCountsLine(plan),
         repeatMarker(plan),
         privateMarker(plan),
+        momentChip(plan),
         planDescription(plan),
         planReplySummary(plan),
         priceLine(plan),
@@ -188,6 +192,7 @@ export function compactRow(kind, item) {
     el("strong", { class: "compact-title", text: title }),
     photoThumb(kind, item),
     item.private ? el("span", { class: "compact-private", text: PRIVATE_COPY.marker }) : null,
+    kind === "plan" ? momentChip(item) : null,
     el("span", { class: "compact-who" }, [
       el("span", { class: "compact-faces", "aria-hidden": "true" }, [
         ...who.shown.map((person) => avatar(person, 22)),
