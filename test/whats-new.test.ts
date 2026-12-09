@@ -698,18 +698,31 @@ test("the build label is hangry-v203 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is taco-noto, in plain words, and the repeat-picker entry follows it", () => {
+test("the newest entry is taco-noto, in plain words, and the home-filters entry follows it", () => {
   const top = byId("2026-12-09-taco-noto");
   assert.equal(RAW[0].id, top.id);
   assert.equal(top.title, "The taco got a new look");
   assert.equal(top.bullets.length, 2);
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
-  assert.equal(RAW.findIndex((e) => e.id === "2026-12-09-repeat-picker"), RAW.findIndex((e) => e.id === top.id) + 1);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-09-home-filters"), RAW.findIndex((e) => e.id === top.id) + 1);
 });
 
-test("the repeat-picker entry is in plain words, and the taco-mascot entry follows it", () => {
+test("the home-filters entry follows taco-noto, in plain words, and the repeat-picker entry follows it", () => {
+  const top = byId("2026-12-09-home-filters");
+  assert.ok(RAW.findIndex((e) => e.id === top.id) > 0);
+  assert.equal(top.date, "2026-12-09");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /Repeating/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-09-repeat-picker"), RAW.findIndex((e) => e.id === top.id) + 1, "the repeat-picker entry follows it");
+});
+
+test("the repeat-picker entry follows home-filters, in plain words, and the taco-mascot entry follows it", () => {
   const top = byId("2026-12-09-repeat-picker");
+  assert.ok(RAW.findIndex((e) => e.id === top.id) > 0);
   assert.equal(top.date, "2026-12-09");
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);

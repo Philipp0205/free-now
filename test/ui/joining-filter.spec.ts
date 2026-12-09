@@ -77,7 +77,11 @@ async function openAs(token: string, width: number, height: number, scheme: "dar
   return page;
 }
 
+/** The Events tab chip. The Now chips live in .home-chips and never use this name. */
 const chip = (page: Page) => page.getByRole("button", { name: "Joining only", exact: true });
+const homeChip = (page: Page, name: string) => page.locator(".home-chips").getByRole("button", { name, exact: true });
+const HOME_KEY = "fn_home_filter";
+const saved = (page: Page) => page.evaluate((key) => localStorage.getItem(key), HOME_KEY);
 
 async function expectHome(page: Page, shown: string[], gone: string[], tag: string) {
   for (const name of shown) await page.locator(".card", { hasText: name }).first().waitFor();
@@ -95,7 +99,7 @@ async function expectRows(page: Page, shown: string[], gone: string[], tag: stri
   for (const name of gone) assert.equal(await page.locator(".cal-event", { hasText: name }).count(), 0, `${tag}: ${name} hidden`);
 }
 
-test("Now: the chip is off by default, filters on tap, is off again after a reload and turns off again", { timeout: 300_000 }, async () => {
+test("Now: the Joining chip filters on tap and is remembered, and Joining only is not on Now", { timeout: 300_000 }, async () => {
   const { hana } = await seed();
   const errors: string[] = [];
   for (const [width, height] of SIZES) {
@@ -104,32 +108,29 @@ test("Now: the chip is off by default, filters on tap, is off again after a relo
     page.on("pageerror", (error) => errors.push(error.message));
     try {
       await expectHome(page, [...KEPT, ...HIDDEN], [], tag);
-      await chip(page).waitFor();
-      assert.equal(await chip(page).getAttribute("aria-pressed"), "false");
-      const box = await chip(page).boundingBox();
+      assert.equal(await chip(page).count(), 0, `${tag}: no Joining only chip on Now`);
+      assert.equal(await homeChip(page, "All").getAttribute("aria-pressed"), "true");
+      assert.equal(await homeChip(page, "Joining").getAttribute("aria-pressed"), "false");
+      const box = await homeChip(page, "Joining").boundingBox();
       assert.ok(box && box.height >= 32, `${tag}: the chip is tappable`);
-      assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null);
+      assert.equal(await saved(page), null);
       await shot(page, `home-off-${tag}`);
 
-      await chip(page).click();
-      assert.equal(await chip(page).getAttribute("aria-pressed"), "true");
+      await homeChip(page, "Joining").click();
+      assert.equal(await homeChip(page, "Joining").getAttribute("aria-pressed"), "true");
       await expectHome(page, KEPT, HIDDEN, tag);
-      assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null, `${tag}: nothing is saved`);
+      assert.equal(await saved(page), "joining");
       await shot(page, `home-on-${tag}`);
 
       await page.reload();
-      await chip(page).waitFor();
+      await homeChip(page, "Joining").waitFor();
       await dismissPaymentReminder(page, 500);
-      assert.equal(await chip(page).getAttribute("aria-pressed"), "false", `${tag}: off again after reload`);
-      await expectHome(page, [...KEPT, ...HIDDEN], [], `${tag} reloaded`);
-      await page.locator(".card", { hasText: "Quiet plan" }).first().waitFor();
+      assert.equal(await homeChip(page, "Joining").getAttribute("aria-pressed"), "true", `${tag}: still on after reload`);
+      await expectHome(page, KEPT, HIDDEN, `${tag} reloaded`);
 
-      await chip(page).click();
-      assert.equal(await chip(page).getAttribute("aria-pressed"), "true");
-      await chip(page).click();
-      assert.equal(await chip(page).getAttribute("aria-pressed"), "false");
-      await expectHome(page, [...KEPT, ...HIDDEN], [], `${tag} off`);
-      assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null);
+      await homeChip(page, "All").click();
+      await expectHome(page, [...KEPT, ...HIDDEN], [], `${tag} all`);
+      assert.equal(await saved(page), "all");
     } finally {
       await page.context().close();
     }
@@ -137,7 +138,7 @@ test("Now: the chip is off by default, filters on tap, is off again after a relo
   assert.deepEqual(errors, []);
 });
 
-test("Events: Calendar and Map show the chip, the day list follows it, and the choice is shared with Now", { timeout: 300_000 }, async () => {
+test("Events: Calendar and Map show the chip, the day list follows it, and Now keeps its own choice", { timeout: 300_000 }, async () => {
   const { hana, date } = await seed();
   for (const [width, height] of SIZES) {
     const tag = `${width}x${height}`;
@@ -153,15 +154,16 @@ test("Events: Calendar and Map show the chip, the day list follows it, and the c
       assert.match(await page.locator(`.cal-cell[data-day="${date}"]`).getAttribute("aria-label") || "", /3 events/, `${tag}: the cell matches`);
       await shot(page, `calendar-on-${tag}`);
 
-      // Same flag on the map view and back on Now.
+      // Same flag on the map view; Now keeps its own chip and shows everything.
       await page.getByRole("button", { name: "Map", exact: true }).click();
       await chip(page).waitFor();
       assert.equal(await chip(page).getAttribute("aria-pressed"), "true", `${tag}: shared with the map view`);
       await shot(page, `map-on-${tag}`);
       await page.getByRole("button", { name: "Calendar", exact: true }).click();
       await page.locator(".tabbar").getByRole("button", { name: "Now", exact: true }).click();
-      assert.equal(await chip(page).getAttribute("aria-pressed"), "true", `${tag}: shared with Now`);
-      await expectHome(page, KEPT, HIDDEN, tag);
+      assert.equal(await homeChip(page, "All").getAttribute("aria-pressed"), "true", `${tag}: Now is on All`);
+      await expectHome(page, [...KEPT, ...HIDDEN], [], tag);
+      assert.equal(await saved(page), null, `${tag}: Events never saves a home chip`);
 
       await page.reload();
       await dismissPaymentReminder(page, 500);
@@ -179,20 +181,21 @@ test("Events: Calendar and Map show the chip, the day list follows it, and the c
   }
 });
 
-test("a filter that hides everything keeps the chip and says why, on Now and on Events", { timeout: 300_000 }, async () => {
+test("a filter that hides everything keeps the chips and says why, on Now and on Events", { timeout: 300_000 }, async () => {
   const { cy, date } = await seed();
   for (const [width, height] of SIZES) {
     const tag = `${width}x${height}`;
     const page = await openAs(cy.token, width, height);
     try {
       await page.locator(".card", { hasText: "Quiet plan" }).first().waitFor();
-      await chip(page).click();
-      await page.getByText("Nothing you're joining. Turn off Joining only to see the rest.", { exact: true }).waitFor();
+      await homeChip(page, "Joining").click();
+      await page.getByText("Nothing you're joining yet. Tap In on an event and it shows up here.", { exact: true }).waitFor();
       assert.equal(await page.locator(".card").count(), 0, `${tag}: no cards`);
-      assert.equal(await chip(page).getAttribute("aria-pressed"), "true", `${tag}: the chip stays`);
+      assert.equal(await homeChip(page, "Joining").getAttribute("aria-pressed"), "true", `${tag}: the chip stays`);
       await shot(page, `home-empty-${tag}`);
 
       await openCalendarDay(page, date);
+      await chip(page).click();
       await page.getByRole("heading", { name: "Nothing you're joining this month." }).waitFor();
       await chip(page).waitFor();
       assert.equal(await page.getByText("Nothing planned this month.").count(), 0);
@@ -207,37 +210,40 @@ test("a filter that hides everything keeps the chip and says why, on Now and on 
 });
 
 test("a legacy saved fn_joining_only=1 is ignored and removed on launch", { timeout: 120_000 }, async () => {
-  const { hana } = await seed();
+  const { hana, date } = await seed();
   const page = await openAs(hana.token, 390, 844, "dark", "1");
   try {
     await page.locator(".card", { hasText: "Quiet plan" }).first().waitFor();
-    assert.equal(await chip(page).getAttribute("aria-pressed"), "false");
+    assert.equal(await homeChip(page, "All").getAttribute("aria-pressed"), "true");
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null, "the old key is gone");
     await expectHome(page, [...KEPT, ...HIDDEN], [], "legacy");
+    await openCalendarDay(page, date);
+    assert.equal(await chip(page).getAttribute("aria-pressed"), "false", "Events starts off");
     await shot(page, "legacy-key-off");
   } finally {
     await page.context().close();
   }
 });
 
-test("opening an event from a push link or from the bell turns the filter off and shows it", { timeout: 120_000 }, async () => {
+test("opening an event from a push link or from the bell switches Now to All and shows it", { timeout: 120_000 }, async () => {
   const { hana, quietId, circleId } = await seed();
   const page = await openAs(hana.token, 390, 844);
   const quiet = () => page.locator(".card", { hasText: "Quiet plan" }).first();
   try {
     // A push tap: client.navigate(url) is a full load of this url.
-    await chip(page).click();
-    assert.equal(await chip(page).getAttribute("aria-pressed"), "true");
+    await homeChip(page, "Joining").click();
+    assert.equal(await homeChip(page, "Joining").getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator(".card", { hasText: "Quiet plan" }).count(), 0);
     await page.goto(`${hangry.baseUrl}/?plan=${quietId}&circle=${circleId}`);
-    await chip(page).waitFor();
+    await homeChip(page, "All").waitFor();
     await dismissPaymentReminder(page, 500);
     await quiet().waitFor();
-    assert.equal(await chip(page).getAttribute("aria-pressed"), "false");
+    assert.equal(await homeChip(page, "All").getAttribute("aria-pressed"), "true");
+    assert.equal(await saved(page), "all");
     await shot(page, "push-link-opens-event");
 
-    // The in-app bell: the filter stays on in a live page until the alert is tapped.
-    await chip(page).click();
+    // The in-app bell: the chip stays on in a live page until the alert is tapped.
+    await homeChip(page, "Joining").click();
     assert.equal(await page.locator(".card", { hasText: "Quiet plan" }).count(), 0);
     await page.locator('.screen-head button.icon-btn[aria-label^="Alerts"]').click();
     const alert = page.locator(".alert-card", { hasText: "Quiet plan" }).first();
@@ -245,9 +251,11 @@ test("opening an event from a push link or from the bell turns the filter off an
     await shot(page, "bell-before-tap");
     await alert.click();
     await quiet().waitFor();
-    assert.equal(await chip(page).getAttribute("aria-pressed"), "false");
+    assert.equal(await homeChip(page, "All").getAttribute("aria-pressed"), "true");
+    assert.equal(await saved(page), "all");
     await shot(page, "bell-opens-event");
   } finally {
     await page.context().close();
   }
 });
+
