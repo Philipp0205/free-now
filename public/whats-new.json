@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-09-taco-noto",
+    "date": "2026-12-09",
+    "title": "The taco got a new look",
+    "bullets": [
+      "The taco on the Now button now has a cute face and a little waving arm.",
+      "It still naps when you are busy and wakes up when you go free."
+    ]
+  },
+  {
     "id": "2026-12-09-repeat-picker",
     "date": "2026-12-09",
     "title": "A better way to repeat plans",

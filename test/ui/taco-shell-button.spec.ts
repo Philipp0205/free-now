@@ -7,7 +7,7 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
-const SHOT_DIR = path.resolve("test/ui/screenshots/taco-mascot/");
+const SHOT_DIR = path.resolve("test/ui/screenshots/taco-noto/");
 const NAME = "Let friends know you're free now";
 const PARTS = [".t-body", ".t-arm", ".t-z", ".t-sparkle", ".t-art"];
 
@@ -76,6 +76,9 @@ test("idle: the taco sleeps with closed eyes, breathing and three z marks", { ti
     const button = page.getByRole("button", { name: NAME });
     assert.ok((await button.getAttribute("class"))!.split(" ").includes("taco-shell"));
     assert.equal(await page.locator(".orb.taco-shell > svg[aria-hidden='true'] .t-body .t-front").count(), 1);
+    for (const hook of [".t-front", ".t-arm", ".t-face"]) assert.equal(await page.locator(`.orb.taco-shell ${hook}`).count(), 1, hook);
+    assert.equal(await page.locator(".orb.taco-shell .t-sparkle").count(), 3);
+    assert.equal(await page.locator(".orb.taco-shell .t-face .t-eyes-closed").count(), 1);
     const box = (await button.boundingBox())!;
     assert.ok(box.width >= 124 && box.height >= 124, `box ${box.width}x${box.height}`);
     assert.equal(await css(page, ".t-eyes-closed", "opacity"), "1");
