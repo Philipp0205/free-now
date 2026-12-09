@@ -698,7 +698,7 @@ test("the build label is hangry-v198 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is availability-poll, in plain words, and the taco-shell-button entry follows it", () => {
+test("the newest entry is availability-poll, in plain words, and the card-share-menu entry follows it", () => {
   const top = byId("2026-12-09-availability-poll");
   assert.equal(RAW[0].id, top.id);
   assert.equal(top.date, "2026-12-09");
@@ -708,10 +708,32 @@ test("the newest entry is availability-poll, in plain words, and the taco-shell-
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.match(top.bullets.join(" "), /Make it a plan/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-09-card-share-menu"), RAW.findIndex((e) => e.id === top.id) + 1, "the card-share-menu entry follows it");
+});
+
+test("the card-share-menu entry follows availability-poll, in plain words, and the plan-sheet-head-gap entry follows it", () => {
+  const top = byId("2026-12-09-card-share-menu");
+  assert.equal(top.date, "2026-12-09");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /menu/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-09-plan-sheet-head-gap"), RAW.findIndex((e) => e.id === top.id) + 1, "the plan-sheet-head-gap entry follows it");
+});
+
+test("the plan-sheet-head-gap entry follows card-share-menu, in plain words, and the taco-shell-button entry follows it", () => {
+  const top = byId("2026-12-09-plan-sheet-head-gap");
+  assert.equal(top.date, "2026-12-09");
+  assert.ok(top.title.length <= 60);
+  assert.equal(top.bullets.length, 2);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /help line/);
   assert.equal(RAW.findIndex((e) => e.id === "2026-12-08-taco-shell-button"), RAW.findIndex((e) => e.id === top.id) + 1, "the taco-shell-button entry follows it");
 });
 
-test("the taco-shell-button entry follows availability-poll, in plain words, and the planning-sheet entry follows it", () => {
+test("the taco-shell-button entry follows plan-sheet-head-gap, in plain words, and the planning-sheet entry follows it", () => {
   const top = byId("2026-12-08-taco-shell-button");
   assert.equal(top.date, "2026-12-08");
   assert.ok(top.title.length <= 60);

@@ -476,14 +476,14 @@ test("who sees it: a member does; a free post, a stale past plan and a removed g
     await page.keyboard.press("Escape");
     await social.waitFor({ state: "detached" });
 
-    // Back on the cards, none of them has Share and the ⋯ menu has no Share link.
+    // Back on the cards, none has a Share button; the ⋯ menu of an open plan has Share.
     await page.getByRole("group", { name: "Event list" }).getByRole("button", { name: "Cards" }).click();
     await planCard(page, "Open plan").waitFor();
     assert.equal(await page.locator(".card .card-share").count(), 0);
 
     await planCard(page, "Open plan").locator(".card-more").click();
     const texts = await page.getByRole("menu").getByRole("menuitem").allInnerTexts();
-    assert.equal(texts.includes("Share link"), false, JSON.stringify(texts));
+    assert.equal(texts[0], "Share", JSON.stringify(texts));
     assert.ok(texts.includes("Remind friends"), JSON.stringify(texts));
     assert.deepEqual(member.errors, []);
   } finally {
@@ -503,7 +503,7 @@ test("a host in two circles keeps Share with other circles in ⋯, and the Now c
     assert.equal(await card.locator(".card-share").count(), 0, "no Share on the Now card");
     await card.locator(".card-more").click();
     const texts = await page.getByRole("menu").getByRole("menuitem").allInnerTexts();
-    assert.equal(texts[0], "Share with other circles", JSON.stringify(texts));
+    assert.deepEqual(texts.slice(0, 2), ["Share", "Share with other circles"], JSON.stringify(texts));
     assert.equal(texts.includes("Share link"), false, JSON.stringify(texts));
     await page.getByRole("menuitem", { name: "Share with other circles" }).click();
     await page.getByRole("dialog", { name: "Share with other circles" }).waitFor();

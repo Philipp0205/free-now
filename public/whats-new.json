@@ -10,6 +10,24 @@
     ]
   },
   {
+    "id": "2026-12-09-card-share-menu",
+    "date": "2026-12-09",
+    "title": "Share lives in the card menu",
+    "bullets": [
+      "Sharing a plan now lives in the card's ⋯ menu on Now.",
+      "The card on Now stays tidy, and the details and the map card keep their Share button."
+    ]
+  },
+  {
+    "id": "2026-12-09-plan-sheet-head-gap",
+    "date": "2026-12-09",
+    "title": "A clearer top edge on the Plan sheet",
+    "bullets": [
+      "Scrolling the Plan sheet no longer leaves cut-off controls touching the help line.",
+      "Content now slides under the header with a small clear gap."
+    ]
+  },
+  {
     "id": "2026-12-08-taco-shell-button",
     "date": "2026-12-08",
     "title": "A taco shell button on Now",

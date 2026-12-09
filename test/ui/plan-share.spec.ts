@@ -229,7 +229,7 @@ test("the host stops sharing in Edit; the old link no longer works and Share mak
     await card.getByRole("button", { name: /^More for / }).click();
     const menu = friendPage.getByRole("menu");
     assert.equal(await menu.getByRole("menuitem", { name: "Can't make it" }).count(), 0);
-    assert.equal(await menu.getByRole("menuitem", { name: "Share link" }).count(), 0, "Share is not in the menu");
+    assert.equal(await menu.getByRole("menuitem", { name: "Share", exact: true }).count(), 1, "Share is in the menu");
     for (const name of ["Edit", "End plan", "Stop sharing"]) {
       assert.equal(await menu.getByRole("menuitem", { name, exact: true }).count(), 0, `friend should not see ${name}`);
     }
