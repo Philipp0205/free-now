@@ -22,7 +22,8 @@ import { MAYBE_COPY } from "./plans/maybe-copy.js";
 import { circleCountsLine } from "./plans/circle-counts.js";
 import { endFromItem, endError, endPayload, eventRange } from "./plans/event-end.js";
 import { endField } from "./plans/event-end-ui.js";
-import { REPEAT_COPY, repeatToken } from "./plans/repeat-copy.js";
+import { REPEAT_COPY } from "./plans/repeat-copy.js";
+import { emptyRepeat, repeatFromRule, repeatRule, sameRule } from "./plans/repeat-rule.js";
 import { repeatField, repeatMarker, stopRepeatButton } from "./plans/repeat-ui.js";
 import { invitePeople, invitesFromItem, inviteBody } from "./plans/private-event.js";
 import { inviteField, privateMarker } from "./plans/private-event-ui.js";
@@ -260,8 +261,8 @@ export function openAdminEdit(kind, item) {
     date: item.forDate || "",
     shared: kind === "plan" && Boolean(item.shareId) && item.creator?.id === state.me.user.id,
     invites: invitesFromItem(item),
-    repeat: item.recurrence || "never",
-    repeatWas: item.recurrence || "never",
+    repeat: repeatFromRule(item.recurrence, item.forDate),
+    repeatWas: item.recurrence || null,
     photo: emptyPhotoDraft(),
     ...paymentEditState(item),
     ...session,
@@ -434,12 +435,13 @@ export function planCirclesLine(plan) {
   return el("p", { class: "plan-circles", text: plan.circles.map((circle) => circle.name).join(" + ") });
 }
 
-/** The Repeats select and, when the plan already repeats, a Stop repeating button. Plans and their host only. */
+/** The Repeats picker and, when the plan already repeats, a Stop repeating button. Plans and their host only. */
 function repeatEditField(edit, item) {
   if (edit.kind !== "plan" || !item || item.creator?.id !== state.me.user.id) return null;
+  const date = editStartDay(edit) || item.forDate;
   return el("div", { class: "sheet-group repeat-edit" }, [
-    repeatField(edit.repeat, (value) => { edit.repeat = value; }, "admin-repeat"),
-    edit.repeatWas !== "never" ? stopRepeatButton(() => { void stopRepeating(edit); }) : null,
+    repeatField(edit.repeat, date, render, "admin-repeat"),
+    edit.repeatWas ? stopRepeatButton(() => { void stopRepeating(edit); }) : null,
   ]);
 }
 
@@ -447,8 +449,8 @@ function repeatEditField(edit, item) {
 async function stopRepeating(edit) {
   await run(async () => {
     await api(`/api/plans/${edit.id}`, { method: "PATCH", body: { recurrence: null } });
-    edit.repeat = "never";
-    edit.repeatWas = "never";
+    edit.repeat = emptyRepeat();
+    edit.repeatWas = null;
     await refresh({ initial: true });
     state.error = REPEAT_COPY.stopped;
     render();
@@ -515,8 +517,9 @@ async function saveAdminEdit(event) {
     const whenBefore = planWhenWhere(paymentItem);
     // Only the host may change who it is for; the server refuses anyone else.
     if (paymentItem?.creator?.id === state.me.user.id) body.invitees = inviteBody(edit.invites);
-    if (edit.kind === "plan" && paymentItem?.creator?.id === state.me.user.id && edit.repeat !== edit.repeatWas) {
-      body.recurrence = repeatToken(edit.repeat);
+    const wanted = repeatRule(edit.repeat, date);
+    if (edit.kind === "plan" && paymentItem?.creator?.id === state.me.user.id && !sameRule(wanted, edit.repeatWas)) {
+      body.recurrence = wanted;
     }
     if (paymentItem) Object.assign(body, paymentBody(edit, paymentItem));
     await api(`/api/${edit.kind}s/${edit.id}`, { method: "PATCH", body });

@@ -429,7 +429,9 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
   }
   let atTime = plan.at_time;
   if (Object.prototype.hasOwnProperty.call(body, "time")) atTime = readClock(body.time);
-  const forDate = body.date == null || body.date === plan.for_date ? plan.for_date : readPlanDate(body.date, today);
+  const askedDate = body.date == null || body.date === plan.for_date ? plan.for_date : readPlanDate(body.date, today);
+  const recurrence = readRecurrenceEdit(deps, user, plan, body, askedDate);
+  const forDate = recurrence.forDate;
   const dateChanged = forDate !== plan.for_date;
   const timeChanged = atTime !== plan.at_time;
   if (dateChanged || timeChanged) assertPlanClock(forDate, atTime, now, deps.config.tz);
@@ -442,7 +444,6 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
   const savePayment = withColorEdit(readPaymentEdit(deps, user, "plan", plan, listPlanJoins(deps.db, plan.id), body), deps, plan.id, body);
   const span = planEnd(plan, body, { forDate, atTime }, now, deps.config.tz);
   const saveInvitees = readInviteeEdit(deps, user, "plan", plan, wantedCircles ?? listPlanCircleIds(deps.db, plan.id), body);
-  const saveRecurrence = readRecurrenceEdit(deps, user, plan, body, forDate);
   const contentChanged = dateChanged || timeChanged || span.endsAt !== plan.ends_at || span.endsOn !== plan.ends_on
     || note !== plan.note || place !== (plan.place ?? "")
     || (description || null) !== (plan.description || null);
@@ -450,7 +451,7 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
   applyCategoryEdit(deps.db, plan, pick, note, description || null);
   savePayment?.();
   saveInvitees?.();
-  saveRecurrence?.();
+  recurrence.save?.();
   // Unlinked circles go first, so a move in the same save does not ping them.
   const kept = wantedCircles ? unlinkDropped(deps, plan.id, wantedCircles) : [];
   // Only a move (day, time, or place) pings people. Note or description edits stay quiet.

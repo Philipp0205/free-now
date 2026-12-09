@@ -9,7 +9,7 @@ import { wherePayload } from "./where.js";
 import { sharedPoint } from "./map-card.js";
 import { emptyEnd, endError, endPayload } from "./plans/event-end.js";
 import { endField } from "./plans/event-end-ui.js";
-import { repeatToken } from "./plans/repeat-copy.js";
+import { repeatRule, emptyRepeat } from "./plans/repeat-rule.js";
 import { repeatField } from "./plans/repeat-ui.js";
 import { emptyInvites, inviteBody } from "./plans/private-event.js";
 import { savePhotoDraft } from "./plans/event-photo.js";
@@ -359,9 +359,9 @@ export function endBlock(planning = false) {
   return endField(state.endDraft, "free-end", startDay);
 }
 
-/** The "Repeats" select for the plan composer. */
+/** The "Repeats" picker for the plan composer. Its presets follow the chosen date. */
 export function repeatBlock() {
-  return repeatField(state.repeatDraft, (value) => { state.repeatDraft = value; });
+  return repeatField(state.repeatDraft, chosenPlanDay() || planDayRange(Date.now(), appTz()).today, render);
 }
 
 /** The body fields for the end, or null (with the error shown) when the pick cannot work. `start` is "HH:MM" or "". */
@@ -428,11 +428,11 @@ export async function onCreatePlan(event) {
   if (locationNote) render();
   await run(async () => {
     const description = document.getElementById("sheet-description")?.value ?? state.planDraft.description;
-    const data = await api("/api/plans", { method: "POST", body: { note: state.noteDraft, place, lat, lng, precise, time, date, description, category: categoryBody(state.planDraft), ...end, invitees: inviteBody(state.inviteDraft), recurrence: repeatToken(state.repeatDraft) } });
+    const data = await api("/api/plans", { method: "POST", body: { note: state.noteDraft, place, lat, lng, precise, time, date, description, category: categoryBody(state.planDraft), ...end, invitees: inviteBody(state.inviteDraft), recurrence: repeatRule(state.repeatDraft, date) } });
     const photoNote = await savePhotoDraft("plan", data?.plan?.id, state.photoDraft);
     state.sheet = null;
     state.inviteDraft = emptyInvites();
-    state.repeatDraft = "never";
+    state.repeatDraft = emptyRepeat();
     state.placeDraft = "";
     state.planTime = "";
     state.endDraft = emptyEnd();

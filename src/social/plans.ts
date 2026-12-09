@@ -19,7 +19,7 @@ import {
 import { audiencePlace, eventTitle, notifyUsers, planRemindTitle, planReplyBody, replyPushBody, type Notice } from "../push/notify.js";
 import { addDays, clockLabel, isCalendarDate, isoDate, noticeDay, zonedDateTime } from "../lib/time.js";
 import { resolvePlanSpan, type EndSpec } from "../lib/end-time.js";
-import { anchorDayOf, type Recurrence } from "../lib/recurrence.js";
+import { anchorRule, readRecurrence } from "../lib/recurrence.js";
 import { recordEventLine, replyLogText } from "../chat/chat.js";
 import { HttpError, parseId, planPayload, requireCircle, type AppDeps } from "../app.js";
 import type { Category } from "./category.js";
@@ -62,7 +62,7 @@ export async function publishPlan(
   cardColor: number | null = null,
   end: EndSpec | undefined = undefined,
   invitees: unknown = undefined,
-  recurrence: Recurrence | null = null,
+  recurrence: unknown = null,
   endsOn: string | null = null,
   category: Category | null = null,
 ) {
@@ -72,7 +72,12 @@ export async function publishPlan(
   const now = deps.now();
   const today = isoDate(now, deps.config.tz);
   // No date is the original request shape, which always meant tomorrow.
-  const forDate = date == null ? addDays(today, 1) : readPlanDate(date, today);
+  const chosen = date == null ? addDays(today, 1) : readPlanDate(date, today);
+  // A repeating plan snaps forward to the rule's first day.
+  const asked = readRecurrence(recurrence, chosen);
+  const anchored = asked ? anchorRule(asked, chosen) : null;
+  const forDate = anchored?.date ?? chosen;
+  const rule = anchored?.rule ?? null;
   assertPlanClock(forDate, time, now, deps.config.tz);
   const span = resolvePlanSpan(end, endsOn, forDate, time, now, deps.config.tz);
   if (countVisibleUpcoming(deps, circle.id, user.id, today, now) >= 30) {
@@ -94,9 +99,8 @@ export async function publishPlan(
     cardColor,
     endsAt: span.endsAt,
     endsOn: span.endsOn,
-    seriesId: recurrence ? crypto.randomUUID() : null,
-    recurrence,
-    seriesDay: recurrence ? anchorDayOf(forDate) : null,
+    seriesId: rule ? crypto.randomUUID() : null,
+    recurrence: rule ? JSON.stringify(rule) : null,
     category,
   });
   // Made now so the first Share tap needs no round trip. Old plans get one on first share.

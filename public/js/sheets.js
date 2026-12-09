@@ -14,6 +14,7 @@ import { noteReminderClosed, paymentReminderSheet } from "./payment-reminder-ui.
 import { endFromItem } from "./plans/event-end.js";
 import { emptyInvites, invitePeople, invitesFromItem } from "./plans/private-event.js";
 import { inviteField } from "./plans/private-event-ui.js";
+import { emptyRepeat } from "./plans/repeat-rule.js";
 import { categoryField } from "./plans/category-ui.js";
 import { draftHasPhoto, releaseDraft, resetPhotoDraft } from "./plans/event-photo-draft.js";
 import { photoField } from "./plans/event-photo-ui.js";
@@ -188,7 +189,7 @@ export function openSheet(name, { planDate = "" } = {}) {
     state.planTime = "";
     state.endDraft = endFromItem(name === "free" ? mySocial() : null, appTz());
     state.inviteDraft = name === "free" ? invitesFromItem(mySocial()) : emptyInvites();
-    state.repeatDraft = "never";
+    state.repeatDraft = emptyRepeat();
     state.planDraft = { description: "" };
     state.photoDraft = resetPhotoDraft(state.photoDraft);
     state.planDay = "pick";

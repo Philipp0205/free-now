@@ -182,6 +182,7 @@ test("saving creates a plan with the note, date, time, end, description, repeat 
       await page.locator("#free-end-time").fill("21:00");
       await page.locator("#sheet-description").fill("Bring a jacket");
       await page.locator("#plan-repeat").selectOption("weekly");
+      assert.match(await page.locator("#plan-repeat").locator("option:checked").innerText(), /^Weekly on /);
       const field = page.locator("form.sheet .invite-field");
       await pickPerson(field, "camile", "Camille");
       await pickPerson(field, "dnaiel", "Daniel");
@@ -194,7 +195,7 @@ test("saving creates a plan with the note, date, time, end, description, repeat 
       assert.equal(plan.time, "19:00");
       assert.equal(plan.endsAt, Date.parse(`${day}T21:00:00Z`));
       assert.equal(plan.description, "Bring a jacket");
-      assert.equal(plan.recurrence, "weekly");
+      assert.deepEqual(plan.recurrence, { freq: "weekly", interval: 1, start: day, byDay: [new Date(`${day}T00:00:00Z`).getUTCDay()] });
       assert.deepEqual(plan.invitees.map((person: { name: string }) => person.name).sort(), ["Camille", "Daniel", "Hana"]);
     } finally {
       await page.context().close();
