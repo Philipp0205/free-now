@@ -920,6 +920,8 @@ a.btn.pay-paypal { display: flex; align-items: center; justify-content: center; 
   font-size: 15px;
 }
 .text-btn.danger { color: var(--danger); }
+.mark-all-row { display: flex; justify-content: flex-end; padding: 0 20px; }
+.mark-all-row .text-btn:disabled { opacity: 0.45; }
 a.text-btn, a.action { display: inline-flex; align-items: center; text-decoration: none; }
 .wero-entry { display: flex; align-items: center; gap: 6px; flex: 1 0 100%; min-width: 0; font-size: 13px; }
 .member-row:has(.wero-entry), .guest-row:has(.wero-entry) { flex-wrap: wrap; }

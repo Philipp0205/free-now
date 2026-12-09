@@ -20,7 +20,7 @@ import { wrappedHomeCard } from "./wrapped/wrapped-ui.js";
 
 export function home() {
   const mine = mySocial();
-  const parts = [homeChatBanner(), pushReminderBanner(), wrappedHomeCard(), screenHeader("Now")];
+  const parts = [homeChatBanner(), pushReminderBanner(), screenHeader("Now"), wrappedHomeCard()];
   parts.push(
     el("div", { class: "now-row" }, [
       el("button", {
