@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-09-availability-poll",
+    "date": "2026-12-09",
+    "title": "Ask when people are free",
+    "bullets": [
+      "Not sure when to meet? Tap Ask when people are free in the Free now sheet and offer a few days.",
+      "Friends tap the days that work for them and everyone sees the votes.",
+      "Tap Make it a plan on a day and the poll closes once the plan is made."
+    ]
+  },
+  {
     "id": "2026-12-08-taco-shell-button",
     "date": "2026-12-08",
     "title": "A taco shell button on Now",
