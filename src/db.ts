@@ -2045,6 +2045,30 @@ export function listPastPlans(db: DatabaseSync, circleId: string, today: string,
   );
 }
 
+/** Plans linked to a circle that are over and whose last day is on or after `fromDate`. The caller trims by the exact end time. */
+export function listPlansOverSince(db: DatabaseSync, circleId: string, fromDate: string, today: string, now: number): PlanRow[] {
+  return all<PlanRow>(
+    db,
+    `${PLAN_SELECT} WHERE ${IN_CIRCLE} AND ${LAST_DAY} >= ? AND (${LAST_DAY} < ? OR p.ended_at IS NOT NULL OR (p.ends_at IS NOT NULL AND p.ends_at <= ?))
+     ORDER BY p.for_date DESC, p.created_at DESC`,
+    circleId,
+    fromDate,
+    today,
+    now,
+  );
+}
+
+/** Socials in a circle that expired at or after `sinceMs`. The caller drops the cancelled ones. */
+export function listSocialsExpiredSince(db: DatabaseSync, circleId: string, sinceMs: number, now: number): SocialRow[] {
+  return all<SocialRow>(
+    db,
+    `${SOCIAL_SELECT} WHERE s.circle_id = ? AND s.expires_at <= ? AND s.expires_at > ? ORDER BY s.expires_at DESC`,
+    circleId,
+    now,
+    sinceMs,
+  );
+}
+
 /** Sets or resets a plan category. A pick is kept as manual, null reclassifies from the text. */
 export function setPlanCategory(db: DatabaseSync, id: string, pick: Category | null, note: string, description: string | null): void {
   const category = pick ?? classifyCategory(note, description);

@@ -452,6 +452,21 @@ html[data-ak-scheme="light"] .compact-row { --tint: 8%; --tint-social: 6%; }
 .compact-more { margin-left: 4px; color: var(--row-sub); font-size: 12px; font-weight: 650; }
 .compact-maybe { margin-left: 6px; color: var(--row-sub); font-size: 12px; font-weight: 650; white-space: nowrap; }
 .compact-when { flex: 0 1 auto; min-width: 0; max-width: 40%; color: var(--row-sub); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An event that ended in the last 48h: dimmed and desaturated, in dark and light alike. */
+.card-ended, .compact-ended { filter: saturate(0.4); opacity: 0.78; }
+.ended-label {
+  align-self: flex-start;
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 
 .card {
   position: relative;

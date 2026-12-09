@@ -226,6 +226,8 @@ export async function refresh({ initial = false } = {}) {
   state.socials = socials.socials;
   noteBuzz();
   state.plans = plans.plans;
+  state.recentSocials = socials.recentlyEnded || [];
+  state.recentPlans = plans.recentlyEnded || [];
   if (state.tab === "map" && state.eventsView === "calendar") await loadCalendar({ force: true });
   else if (state.tab === "map" && state.mapAllCircles) await refreshMapAll();
   state.notifications = notifications.notifications;
@@ -246,6 +248,7 @@ export async function refresh({ initial = false } = {}) {
   const signature = JSON.stringify({
     socials: state.socials,
     plans: state.plans,
+    recent: [state.recentSocials, state.recentPlans],
     mapAll: state.mapAllCircles ? [state.mapSocials, state.mapPlans] : null,
     calendar: state.eventsView === "calendar" ? [state.calendarKey, state.calendarSocials, state.calendarPlans] : null,
     notifications: state.notifications.map((note) => [note.id, note.readAt]),
@@ -318,6 +321,8 @@ async function releaseMissingCircle() {
   adoptCircle(me);
   state.socials = [];
   state.plans = [];
+  state.recentSocials = [];
+  state.recentPlans = [];
   forgetMapAll();
   state.notifications = [];
   state.chat = null;
@@ -454,6 +459,8 @@ export function clearSession() {
   state.me = null;
   state.socials = [];
   state.plans = [];
+  state.recentSocials = [];
+  state.recentPlans = [];
   forgetMapAll();
   state.notifications = [];
   state.bootstrappedNotifs = false;

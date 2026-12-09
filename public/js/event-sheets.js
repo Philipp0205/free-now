@@ -53,8 +53,8 @@ function eventDetailItem() {
 /** An event by id from Home, then the map, then the calendar month. */
 function findEvent(kind, id) {
   const lists = kind === "plan"
-    ? [state.plans, mapEvents().plans, state.calendarPlans]
-    : [state.socials, mapEvents().socials, state.calendarSocials];
+    ? [state.plans, mapEvents().plans, state.calendarPlans, state.recentPlans]
+    : [state.socials, mapEvents().socials, state.calendarSocials, state.recentSocials];
   for (const list of lists) {
     const found = list.find((row) => row.id === id);
     if (found) return found;
@@ -115,7 +115,7 @@ export function eventDetailSheet() {
   const kind = detail.kind;
   const title = item.note || (kind === "plan" ? "Plan" : "Free now");
   const calendar = detail.from === "calendar";
-  const over = (calendar || detail.from === "bills") && (kind === "plan" ? calPlanOver(item) : calSocialOver(item));
+  const over = detail.from === "ended" || ((calendar || detail.from === "bills") && (kind === "plan" ? calPlanOver(item) : calSocialOver(item)));
   const mine = item.creator?.id === state.me.user.id;
   const when = detailWhen(kind, item, over);
   const crowd = cardCrowd(item.creator, item.joined);
@@ -145,7 +145,7 @@ export function eventDetailSheet() {
         item.payment ? el("p", { class: "detail-price", text: `${euro(item.payment.amount)} per person · ${item.payment.collector.name} collects` }) : null,
         deliveryLine(kind, item),
         over ? null : liveToggle(kind, item),
-        detailActions(kind, item, { calendar, compact: detail.from === "compact", over, mine, bills: detail.from === "bills" }),
+        detailActions(kind, item, { calendar, compact: detail.from === "compact" || detail.from === "ended", over, mine, bills: detail.from === "bills" }),
         el("h3", { class: "members-title", text: "Who's in" }),
         kind === "plan" ? circleCountsLine(item) : null,
         el("div", { class: "list" }, crowd.people.map((person) => personRow(
