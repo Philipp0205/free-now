@@ -27,7 +27,7 @@ async function phone(token: string, width: number, height: number) {
 }
 
 const circleTab = (page: Page) => page.locator("nav.tabbar").getByRole("button", { name: "Circle", exact: true }).click();
-const settle = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
+const settle = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((animation) => animation.finished.catch(() => {}))));
 const shot = (page: Page, name: string, width: number, height: number) =>
   page.screenshot({ path: path.join(SHOT_DIR, `${name}-${width}x${height}.png`) });
 
