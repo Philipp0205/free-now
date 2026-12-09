@@ -9,6 +9,7 @@ import { considerReminders, noteInviteJoin, reportDisplay } from "./push-install
 import { scheduleErrorClear } from "./lib.js";
 import { checkForUpdate, initAppUpdates } from "./app-update.js";
 import { requestReminder, stepReminder } from "./payment-reminder-ui.js";
+import { startTrayCleanup } from "./notifications/tray.js";
 
 /** The build label. Sent with feedback so a report names the build it came from. */
 export const APP_VERSION = "hangry-v193";
@@ -19,6 +20,9 @@ window.AppKit?.themeColor?.start({ media: ["(max-width: 719px)"] });
 
 // Registers the worker, and reloads into a new build when one takes over and nothing unsent would be lost.
 initAppUpdates(() => state);
+
+// Delivered notifications and the badge are cleared whenever the app is open in front.
+startTrayCleanup();
 
 boot();
 setInterval(() => {

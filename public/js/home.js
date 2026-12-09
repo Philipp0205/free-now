@@ -15,11 +15,12 @@ import { shareInvite } from "./plan-share.js";
 import { openSheet } from "./sheets.js";
 import { navigate } from "./native.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
+import { momentBlock } from "./plans/moment-ui.js";
 import { wrappedHomeCard } from "./wrapped/wrapped-ui.js";
 
 export function home() {
   const mine = mySocial();
-  const parts = [homeChatBanner(), pushReminderBanner(), wrappedHomeCard(), screenHeader("Now")];
+  const parts = [homeChatBanner(), pushReminderBanner(), screenHeader("Now"), wrappedHomeCard()];
   parts.push(
     el("div", { class: "now-row" }, [
       el("button", {
@@ -159,6 +160,7 @@ function pastCard(event) {
     el("h3", { text: event.note || (event.kind === "plan" ? "Plan" : "Free now") }),
     el("p", { text: bits.join(" · ") }),
     people.length ? el("p", { text: people.join(" · ") }) : null,
+    event.kind === "plan" ? momentBlock(event, true) : null,
     chatChip(event.kind, event.id),
   ]);
 }

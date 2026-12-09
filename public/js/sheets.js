@@ -14,6 +14,7 @@ import { noteReminderClosed, paymentReminderSheet } from "./payment-reminder-ui.
 import { endFromItem } from "./plans/event-end.js";
 import { emptyInvites, invitePeople, invitesFromItem } from "./plans/private-event.js";
 import { inviteField } from "./plans/private-event-ui.js";
+import { categoryField } from "./plans/category-ui.js";
 import { draftHasPhoto, releaseDraft, resetPhotoDraft } from "./plans/event-photo-draft.js";
 import { photoField } from "./plans/event-photo-ui.js";
 import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
@@ -129,6 +130,7 @@ function planFields() {
     whereBlock(state.planWhere),
     shareToggle("Use my location"),
     descriptionField(state.planDraft, "sheet-description"),
+    categoryField(state.planDraft, "sheet-category"),
     photoField(state.photoDraft, null, "plan"),
     repeatBlock(),
     inviteField(state.inviteDraft, people),
