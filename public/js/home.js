@@ -17,6 +17,7 @@ import { navigate } from "./native.js";
 import { tacoShell } from "./home/taco-shell.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
 import { momentBlock } from "./plans/moment-ui.js";
+import { pollCards } from "./plans/availability-poll-ui.js";
 import { wrappedHomeCard } from "./wrapped/wrapped-ui.js";
 
 export function home() {
@@ -55,7 +56,8 @@ export function home() {
   );
   const away = awayLine();
   if (away) parts.push(away);
-  parts.push(eventsSection(homeEvents()));
+  if (state.homeFilter === "all") parts.push(pollCards());
+  parts.push(eventsSection(homeEvents(), endedEvents()));
   parts.push(el("div", { class: "past-entry" }, [
     el("button", { class: "text-btn", type: "button", text: "Past events", onclick: () => { void openPast(); } }),
   ]));
@@ -73,25 +75,40 @@ function homeEvents() {
   ];
 }
 
+/** Events that ended in the last 48h as [kind, item], newest end first. They show muted below the live ones. */
+function endedEvents() {
+  return [
+    ...state.recentSocials.map((social) => ["social", social]),
+    ...state.recentPlans.map((plan) => ["plan", plan]),
+  ].sort((a, b) => b[1].endTime - a[1].endTime);
+}
+
 /** The chips row and tools, then the list of the chosen chip, or its empty note. */
-function eventsSection(events) {
+function eventsSection(events, ended) {
   ensureHomePast();
   const past = state.homeFilter === "past";
-  const tools = [homeFilterChips(), past || !events.length ? null : listToggle()];
+  const userId = state.me.user.id;
+  const shown = past ? [] : filterHomeEvents(events, state.homeFilter, userId);
+  const muted = past ? [] : filterHomeEvents(ended, state.homeFilter, userId);
+  const tools = [homeFilterChips(), past || !(events.length || ended.length) ? null : listToggle()];
   return el("div", { class: "section" }, [
     el("div", { class: "list-tools" }, tools),
-    past ? homePastList() : upcomingList(filterHomeEvents(events, state.homeFilter, state.me.user.id)),
+    past ? homePastList() : upcomingList(shown, muted),
   ]);
 }
 
-function upcomingList(shown) {
-  if (!shown.length) {
+function upcomingList(shown, muted) {
+  if (!shown.length && !muted.length) {
     const text = HOME_FILTER_COPY.empty[state.homeFilter];
     return text ? el("p", { class: "joining-empty", text }) : null;
   }
+  const card = ([kind, item], opts) => (kind === "plan" ? planCard(item, opts) : socialCard(item, opts));
   return state.compactHome
-    ? el("div", { class: "compact-list" }, shown.map(([kind, item]) => compactRow(kind, item)))
-    : el("div", { class: "cards" }, shown.map(([kind, item]) => (kind === "plan" ? planCard(item) : socialCard(item))));
+    ? el("div", { class: "compact-list" }, [
+        ...shown.map(([kind, item]) => compactRow(kind, item)),
+        ...muted.map(([kind, item]) => compactRow(kind, item, { ended: true })),
+      ])
+    : el("div", { class: "cards" }, [...shown.map((row) => card(row)), ...muted.map((row) => card(row, { ended: true }))]);
 }
 
 /** The Past chip: ended events newest first, same day groups and cards as the Past events screen. */

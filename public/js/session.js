@@ -151,6 +151,7 @@ export function friendlyMessage(raw, status) {
   if (lower.includes("feedback")) return `Write 1–${FEEDBACK_MAX} characters.`;
   if (lower.includes("must be 1")) return "Use 1–24 characters for your name.";
   if (lower.includes("plan has ended")) return "That plan has ended.";
+  if (lower.includes("poll is closed")) return text;
   if (lower.includes("post has ended") || lower.includes("hangout has ended")) return "That post has ended.";
   if (status === 410 || lower.includes("expired")) return "This invite has expired. Ask for a new link.";
   if (lower.includes("invite")) return "This invite isn't valid. Ask for a new link.";
@@ -227,6 +228,9 @@ export async function refresh({ initial = false } = {}) {
   state.socials = socials.socials;
   noteBuzz();
   state.plans = plans.plans;
+  state.recentSocials = socials.recentlyEnded || [];
+  state.recentPlans = plans.recentlyEnded || [];
+  state.availabilityPolls = plans.availabilityPolls || [];
   if (state.tab === "map" && state.eventsView === "calendar") await loadCalendar({ force: true });
   else if (state.tab === "map" && state.mapAllCircles) await refreshMapAll();
   state.notifications = notifications.notifications;
@@ -247,6 +251,8 @@ export async function refresh({ initial = false } = {}) {
   const signature = JSON.stringify({
     socials: state.socials,
     plans: state.plans,
+    recent: [state.recentSocials, state.recentPlans],
+    polls: state.availabilityPolls,
     mapAll: state.mapAllCircles ? [state.mapSocials, state.mapPlans] : null,
     calendar: state.eventsView === "calendar" ? [state.calendarKey, state.calendarSocials, state.calendarPlans] : null,
     notifications: state.notifications.map((note) => [note.id, note.readAt]),
@@ -319,6 +325,9 @@ async function releaseMissingCircle() {
   adoptCircle(me);
   state.socials = [];
   state.plans = [];
+  state.recentSocials = [];
+  state.recentPlans = [];
+  state.availabilityPolls = [];
   forgetMapAll();
   state.notifications = [];
   state.chat = null;
@@ -456,6 +465,9 @@ export function clearSession() {
   state.me = null;
   state.socials = [];
   state.plans = [];
+  state.recentSocials = [];
+  state.recentPlans = [];
+  state.availabilityPolls = [];
   forgetMapAll();
   state.notifications = [];
   state.bootstrappedNotifs = false;

@@ -452,6 +452,21 @@ html[data-ak-scheme="light"] .compact-row { --tint: 8%; --tint-social: 6%; }
 .compact-more { margin-left: 4px; color: var(--row-sub); font-size: 12px; font-weight: 650; }
 .compact-maybe { margin-left: 6px; color: var(--row-sub); font-size: 12px; font-weight: 650; white-space: nowrap; }
 .compact-when { flex: 0 1 auto; min-width: 0; max-width: 40%; color: var(--row-sub); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* An event that ended in the last 48h: dimmed and desaturated, in dark and light alike. */
+.card-ended, .compact-ended { filter: saturate(0.4); opacity: 0.78; }
+.ended-label {
+  align-self: flex-start;
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 
 .card {
   position: relative;
@@ -1352,6 +1367,20 @@ button.row {
 .moment-missed { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 .moment-chip { display: inline-block; align-self: flex-start; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: var(--fill); color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .compact-row .moment-chip { flex: none; margin: 0; }
+/* Availability poll: a neutral card on Now with one tappable row per day, and the ask sheet's date and time rows. */
+.ap-cards { margin: 0 0 14px; }
+.ap-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: var(--lift); color: var(--text); box-shadow: inset 0 0 0 1px var(--hairline); }
+.ap-kicker { margin: 0; color: var(--muted); font-size: 13px; font-weight: 650; }
+.ap-title { margin: 0; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.ap-hint { margin: 0; color: var(--muted); font-size: 14px; }
+.ap-option { display: flex; flex-direction: column; gap: 6px; }
+.ap-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--control); color: var(--text); font-size: 16px; font-weight: 650; text-align: left; box-shadow: inset 0 0 0 1px var(--hairline); }
+.ap-pick.on { background: var(--fill); color: var(--ink); box-shadow: none; }
+.ap-count { flex: none; font-size: 13px; font-weight: 600; opacity: 0.8; }
+.ap-voters { display: flex; align-items: center; gap: 8px; min-height: 22px; margin: 0; padding: 0 4px; color: var(--muted); font-size: 13px; }
+.ap-names { min-width: 0; overflow-wrap: anywhere; }
+.ap-plan { min-height: 44px; font-size: 15px; }
+.ap-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
 .compact-photo {
   flex: none;
   width: 28px;
@@ -2229,6 +2258,8 @@ form.sheet,
   flex: 1 1 auto;
   /* Room for the focus ring, which overflow would otherwise clip. */
   padding: 16px 6px 12px;
+  /* Scrolled content ends 12px under the head instead of touching its help line. */
+  clip-path: inset(12px 0 0 0);
 }
 .sheet-dock {
   position: sticky;
@@ -3852,12 +3883,42 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 @keyframes taco-halo {
   50% { filter: drop-shadow(0 0 16px rgba(255, 50, 120, 0.85)) drop-shadow(0 0 36px rgba(255, 40, 80, 0.5)); }
 }
-.taco-shell .t-shell { transform-origin: 62px 108px; }
-.taco-shell:active .t-shell { animation: taco-wobble 800ms ease-in-out infinite; }
-@keyframes taco-wobble { 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
-.taco-shell .t-fill { opacity: 0; transform: translateY(36px); transition: transform 600ms cubic-bezier(0.3, 1.4, 0.6, 1), opacity 300ms; }
-.taco-shell.live .t-fill { opacity: 1; transform: none; }
+.taco-shell .t-body, .taco-shell .t-arm, .taco-shell .t-sparkle { transform-box: fill-box; }
+.taco-shell .t-body { transform-origin: 50% 100%; }
+.taco-shell .t-arm { transform-origin: 0 50%; transform: rotate(50deg); }
+.taco-shell .t-sparkle { transform-origin: 50% 50%; opacity: 0; }
+.taco-shell .t-cheeks { opacity: 0.6; }
+.taco-shell .t-eyes-open, .taco-shell .t-z { opacity: 0; }
+/* Idle: asleep. Eyes closed, slow breathing, z marks drift up and fade. */
+.taco-shell .t-body { animation: taco-breathe 3.5s ease-in-out infinite; }
+.taco-shell .t-z { animation: taco-z 3.6s ease-out infinite; }
+.taco-shell .t-z:nth-of-type(2) { animation-delay: 1.2s; }
+.taco-shell .t-z:nth-of-type(3) { animation-delay: 2.4s; }
+@keyframes taco-breathe { 50% { transform: scale(1.03, 1.05); } }
+@keyframes taco-z {
+  0% { opacity: 0; transform: translate(0, 0); }
+  20% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(8px, -14px); }
+}
+/* Press: quick squash. */
+@keyframes taco-squash { to { transform: scale(1.06, 0.92); } }
+/* Live: eyes open, z marks gone, wake-up pop, 3 waves, then a slow bob, twinkles and halo. */
+.taco-shell.live .t-eyes-closed, .taco-shell.live .t-z { opacity: 0; animation: none; }
+.taco-shell.live .t-eyes-open, .taco-shell.live .t-cheeks { opacity: 1; }
+.taco-shell.live .t-body { animation: taco-pop 600ms ease-out, taco-bob 3s ease-in-out 600ms infinite; }
+.taco-shell.live .t-arm { animation: taco-wave 450ms ease-in-out 3; }
+.taco-shell.live .t-sparkle { animation: taco-twinkle 1.8s ease-in-out infinite; }
+.taco-shell.live g:nth-of-type(3) .t-sparkle { animation-delay: 0.6s; }
+.taco-shell.live g:nth-of-type(4) .t-sparkle { animation-delay: 1.2s; }
+@keyframes taco-pop { 40% { transform: scale(0.94, 1.12); } 70% { transform: scale(1.05, 0.96); } }
+@keyframes taco-bob { 50% { transform: translateY(-2px); } }
+@keyframes taco-wave { 50% { transform: rotate(-50deg); } }
+@keyframes taco-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4); } 50% { opacity: 1; transform: scale(1); } }
+.taco-shell:active .t-body { animation: taco-squash 120ms ease-out forwards; }
+/* Reduced motion: no animation at all, static states only. */
 @media (prefers-reduced-motion: reduce) {
-  .taco-shell.live .t-art, .taco-shell:active .t-shell { animation: none; }
-  .taco-shell .t-fill { transition: none; }
+  .taco-shell .t-art, .taco-shell .t-art * { animation: none !important; }
+  .taco-shell .t-z { opacity: 0.8; }
+  .taco-shell.live .t-arm { transform: rotate(-40deg); }
+  .taco-shell.live .t-sparkle { opacity: 1; }
 }

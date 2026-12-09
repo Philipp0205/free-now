@@ -39,8 +39,8 @@ async function seed() {
   const dinner = (await call("POST", "/api/plans", bea.token, { note: "One-off dinner", date, time: "13:00" })).plan;
   await call("POST", `/api/plans/${dinner.id}/reply`, hana.token, { reply: "in" });
   const hike = (await call("POST", "/api/plans", bea.token, { note: "Old hike", date })).plan;
-  hangry.db.prepare("UPDATE plans SET for_date = ? WHERE id = ?").run(daysAhead(-1), hike.id);
-  return { hana };
+  hangry.db.prepare("UPDATE plans SET for_date = ?, ends_at = ?, ends_on = NULL WHERE id = ?").run(daysAhead(-1), Date.now() - 3 * 3_600_000, hike.id);
+  return { hana, circleId: circle.id as string };
 }
 
 async function openAs(token: string, width: number, scheme: "dark" | "light" = "dark"): Promise<Page> {
@@ -112,7 +112,12 @@ test("All is the default, Joining and Repeating filter the cards, Past lists end
     await shot(page, "past-360");
 
     await past.locator(".chat-row").click();
-    await page.getByText("This chat is closed.").waitFor();
+    // Since #234 an ended event's chat stays open: the composer is there and a message goes through.
+    await page.locator("#chat-input").waitFor();
+    assert.equal(await page.getByText("This chat is closed.").count(), 0);
+    await page.locator("#chat-input").fill("Great hike!");
+    await page.locator("#chat-input").press("Enter");
+    await page.getByText("Great hike!").first().waitFor();
     await page.getByRole("button", { name: "Back" }).click();
     await chip(page, "Past").waitFor();
   } finally {
@@ -209,5 +214,34 @@ test("the chips stay on one scrolling line at 320 wide, and the selected chip us
     } finally {
       await page.context().close();
     }
+  }
+});
+
+test("All keeps the muted ended card and the poll card from main, and the other chips leave the poll out", { timeout: 240_000 }, async () => {
+  const { hana, circleId } = await seed();
+  await call("POST", `/api/circles/${circleId}/availability-polls`, hana.token, {
+    title: "Climbing day",
+    options: [{ date: daysAhead(2) }, { date: daysAhead(3) }],
+  });
+  const page = await openAs(hana.token, 360);
+  const poll = page.locator("article.ap-card", { hasText: "Climbing day" });
+  const ended = page.locator(".card", { hasText: "Old hike" });
+  try {
+    await poll.waitFor();
+    await ended.first().waitFor();
+    assert.equal(await ended.first().locator(".ended-label").count(), 1, "the ended card is labelled");
+    await expectCards(page, ALL, []);
+    await shot(page, "all-poll-ended-360");
+    for (const name of ["Joining", "Repeating", "Past"]) {
+      await chip(page, name).click();
+      assert.equal(await poll.count(), 0, `${name}: no poll card`);
+    }
+    await chip(page, "Joining").click();
+    assert.equal(await ended.count(), 0, "Joining: an ended event Hana did not join stays out");
+    await chip(page, "All").click();
+    await poll.waitFor();
+    await ended.first().waitFor();
+  } finally {
+    await page.context().close();
   }
 });

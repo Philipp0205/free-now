@@ -119,7 +119,7 @@ test("the thread carries reactions and the chat's people with their colour", asy
   });
 });
 
-test("a closed chat still takes reactions on its messages", async () => {
+test("an ended chat still takes reactions on its messages", async () => {
   await withChat(async ({ port, advance }) => {
     const [alex, ada] = await circleOf(port, ["Alex", "Ada"]);
     const plan = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Dinner" }, status: 201 });
@@ -127,8 +127,8 @@ test("a closed chat still takes reactions on its messages", async () => {
     const posted = await api(port, "POST", `/api/plans/${plan.plan.id}/chat`, { token: alex.token, body: { text: "see you at 8" }, status: 201 });
     const id = posted.chat.messages.at(-1).id;
     advance(3 * 24 * 60 * 60 * 1000);
-    const closed = await api(port, "GET", `/api/plans/${plan.plan.id}/chat`, { token: ada.token });
-    assert.equal(closed.chat.closed, true);
+    const ended = await api(port, "GET", `/api/plans/${plan.plan.id}/chat`, { token: ada.token });
+    assert.equal(ended.chat.closed, false);
     const done = await react(port, ada, id, "❤️");
     assert.deepEqual(done.reactions, [{ emoji: "❤️", count: 1, mine: true, names: ["Ada"] }]);
   });

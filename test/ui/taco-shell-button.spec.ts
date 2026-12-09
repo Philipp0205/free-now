@@ -7,8 +7,9 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
-const SHOT_DIR = path.resolve("test/ui/screenshots/taco-shell-button/");
+const SHOT_DIR = path.resolve("test/ui/screenshots/taco-mascot/");
 const NAME = "Let friends know you're free now";
+const PARTS = [".t-body", ".t-arm", ".t-z", ".t-sparkle", ".t-art"];
 
 const hangry = useHangry({ tz: "UTC" });
 
@@ -52,65 +53,88 @@ async function phone(who: { token: string; circleId: string }, reducedMotion: "r
 
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
+  await page.locator(".orb.taco-shell").screenshot({ path: path.join(SHOT_DIR, `${name}-button.png`) });
   await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) });
 }
 
-const fillOpacity = (page: Page) => page.locator(".orb.taco-shell .t-fill").evaluate((node) => getComputedStyle(node).opacity);
+const css = (page: Page, selector: string, prop: "opacity" | "animationName" | "transform") =>
+  page.locator(`.orb.taco-shell ${selector}`).first().evaluate((node, p) => getComputedStyle(node)[p as "opacity"], prop);
 
-test("the Now button is the taco shell: idle, opens the sheet, fills up when free", { timeout: 60_000 }, async () => {
+/** Go free through the sheet so the button is rebuilt with .live. */
+async function goFree(page: Page) {
+  await page.getByRole("button", { name: NAME }).click();
+  await page.locator("form.sheet").waitFor();
+  await page.locator("#sheet-note").fill("Tacos");
+  await page.locator(".sheet-dock").getByRole("button", { name: "I'm free", exact: true }).click();
+  await page.locator("form.sheet").waitFor({ state: "detached" });
+  await page.locator(".orb.taco-shell.live").waitFor();
+}
+
+test("idle: the taco sleeps with closed eyes, breathing and three z marks", { timeout: 60_000 }, async () => {
   const page = await phone(await fakeUser(), "no-preference");
   try {
     const button = page.getByRole("button", { name: NAME });
     assert.ok((await button.getAttribute("class"))!.split(" ").includes("taco-shell"));
-    assert.equal(await page.locator(".orb.taco-shell > svg[aria-hidden='true'] .t-fill").count(), 1);
+    assert.equal(await page.locator(".orb.taco-shell > svg[aria-hidden='true'] .t-body .t-front").count(), 1);
     const box = (await button.boundingBox())!;
     assert.ok(box.width >= 124 && box.height >= 124, `box ${box.width}x${box.height}`);
-    assert.equal(await fillOpacity(page), "0");
+    assert.equal(await css(page, ".t-eyes-closed", "opacity"), "1");
+    assert.equal(await css(page, ".t-eyes-open", "opacity"), "0");
+    assert.equal(await page.locator(".orb.taco-shell .t-z").count(), 3);
+    assert.equal(await css(page, ".t-body", "animationName"), "taco-breathe");
+    assert.equal(await css(page, ".t-sparkle", "opacity"), "0");
     await shot(page, "idle");
-    await button.click();
-    await page.locator("form.sheet").waitFor();
-    await page.locator("#sheet-note").fill("Tacos");
-    await page.locator(".sheet-dock").getByRole("button", { name: "I'm free", exact: true }).click();
-    await page.locator("form.sheet").waitFor({ state: "detached" });
-    await page.locator(".orb.taco-shell.live").waitFor();
-    await page.waitForFunction(() => getComputedStyle(document.querySelector(".taco-shell .t-fill")!).opacity === "1");
-    await shot(page, "free-now");
   } finally {
     await page.context().close();
   }
 });
 
-test("reduced motion: pressing the shell does not wobble it", { timeout: 60_000 }, async () => {
-  const page = await phone(await fakeUser(), "reduce");
-  try {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    const button = page.getByRole("button", { name: NAME });
-    const box = (await button.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    const state = await page.locator(".orb.taco-shell .t-shell").evaluate((node) => {
-      const style = getComputedStyle(node);
-      return { name: style.animationName, transform: style.transform };
-    });
-    assert.equal(state.name, "none");
-    assert.equal(state.transform, "none");
-    await shot(page, "pressed-reduced-motion");
-    await page.mouse.up();
-  } finally {
-    await page.context().close();
-  }
-});
-
-test("pressing the shell wobbles it", { timeout: 60_000 }, async () => {
+test("free now: the taco wakes up, opens its eyes, waves, and sleeps again on End", { timeout: 60_000 }, async () => {
   const page = await phone(await fakeUser(), "no-preference");
   try {
-    const button = page.getByRole("button", { name: NAME });
-    const box = (await button.boundingBox())!;
+    await goFree(page);
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".taco-shell .t-eyes-open")!).opacity === "1");
+    assert.equal(await css(page, ".t-eyes-closed", "opacity"), "0");
+    assert.equal(await css(page, ".t-z", "opacity"), "0");
+    assert.equal(await css(page, ".t-arm", "animationName"), "taco-wave");
+    await shot(page, "free-now");
+    await page.getByRole("button", { name: NAME }).click();
+    await page.locator("form.sheet").getByRole("button", { name: "End", exact: true }).click();
+    await page.getByRole("dialog", { name: "End this?" }).getByRole("button", { name: "End", exact: true }).click();
+    await page.locator(".orb.taco-shell:not(.live)").waitFor();
+    assert.equal(await css(page, ".t-eyes-closed", "opacity"), "1");
+    assert.equal(await css(page, ".t-eyes-open", "opacity"), "0");
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("pressing the taco squashes it", { timeout: 60_000 }, async () => {
+  const page = await phone(await fakeUser(), "no-preference");
+  try {
+    const box = (await page.getByRole("button", { name: NAME }).boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    assert.equal(await page.locator(".orb.taco-shell .t-shell").evaluate((node) => getComputedStyle(node).animationName), "taco-wobble");
+    assert.equal(await css(page, ".t-body", "animationName"), "taco-squash");
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".taco-shell .t-body")!).transform !== "none");
     await shot(page, "pressed");
     await page.mouse.up();
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("reduced motion: nothing on the taco animates, in idle or live", { timeout: 60_000 }, async () => {
+  const page = await phone(await fakeUser(), "reduce");
+  try {
+    for (const part of PARTS) assert.equal(await css(page, part, "animationName"), "none", `idle ${part}`);
+    assert.equal(await css(page, ".t-z", "opacity"), "0.8");
+    await shot(page, "idle-reduced-motion");
+    await goFree(page);
+    for (const part of PARTS) assert.equal(await css(page, part, "animationName"), "none", `live ${part}`);
+    assert.equal(await css(page, ".t-eyes-open", "opacity"), "1");
+    assert.equal(await css(page, ".t-sparkle", "opacity"), "1");
+    await shot(page, "free-now-reduced-motion");
   } finally {
     await page.context().close();
   }
