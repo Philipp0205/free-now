@@ -20,6 +20,7 @@ import { photoField } from "./plans/event-photo-ui.js";
 import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
 import { moreOptions } from "./plans/more-options-ui.js";
 import { planSummaryGroup } from "./plans/plan-summary-ui.js";
+import { askSheet } from "./plans/availability-poll-ui.js";
 
 export function sheet() {
   if (state.sheet === "new-circle") return circleNameSheet();
@@ -34,6 +35,7 @@ export function sheet() {
   if (state.sheet === "whats-new") return whatsNewSheet();
   if (state.sheet === "feedback") return feedbackSheet();
   if (state.sheet === "payment-reminder") return paymentReminderSheet();
+  if (state.sheet === "availability-poll") return askSheet();
   if (state.sheet === "action") {
     return el("div", {}, [
       el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
@@ -165,8 +167,9 @@ function freeFields() {
   ];
 }
 
-export function openSheet(name, { planDate = "" } = {}) {
+export function openSheet(name, { planDate = "", pollId = "" } = {}) {
   state.sheet = name;
+  state.planPollId = pollId;
   state.error = "";
   if (name === "free" || name === "plan") {
     state.noteDraft = mySocial()?.note ?? "";
@@ -215,6 +218,8 @@ export function closeSheet() {
   if (state.sheet === "arrival") state.arrivalPick = null;
   if (state.sheet === "share-circles") state.shareCircles = null;
   if (state.sheet === "payment-reminder") noteReminderClosed();
+  if (state.sheet === "availability-poll") state.pollDraft = null;
+  state.planPollId = "";
   if (state.sheet === "admin-edit" && state.adminEdit?.photo) releaseDraft(state.adminEdit.photo);
   state.cardMenu = null;
   state.sheet = null;
