@@ -1,5 +1,6 @@
 import { shortDate } from "../when.js";
 import { END_COPY } from "./event-end-copy.js";
+import { CATEGORY_COPY } from "./category-copy.js";
 import { PHOTO_COPY } from "./event-photo-copy.js";
 import { PRIVATE_COPY } from "./private-event-copy.js";
 import { REPEAT_OPTIONS } from "./repeat-copy.js";
@@ -34,6 +35,7 @@ function privatePart(invites, people) {
 function foldedParts(fields) {
   return [
     fields.description?.trim() ? MORE_OPTIONS_COPY.description : "",
+    fields.category && fields.category !== "auto" ? CATEGORY_COPY.label : "",
     fields.hasPhoto ? PHOTO_COPY.label : "",
     endPart(fields.end),
     repeatPart(fields.repeat),

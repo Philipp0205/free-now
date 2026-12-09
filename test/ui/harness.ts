@@ -112,6 +112,8 @@ function quietInstallModal(browser: Browser): Browser {
 
 /** The app on 127.0.0.1 with a random port and an in-memory db. */
 export async function startServer(opts: ServerOptions = {}): Promise<Server> {
+  // UI specs count every push to one person; the push throttle has its own tests in test/push/throttle.test.ts.
+  process.env.PUSH_THROTTLE ??= "off";
   const db = opts.db ?? openDb(":memory:");
   const config = loadConfig({ PORT: "3000", DB_PATH: ":memory:", APP_TZ: opts.tz ?? "Europe/Berlin", ...opts.env });
   const mailer = stubMailer();
