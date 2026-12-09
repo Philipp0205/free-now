@@ -17,6 +17,7 @@ Before reporting a change done, run all three from the repo root and report pass
 
 Full `scripts/check.sh` takes about 17 minutes with 4 workers, mostly `test:ui`.
 
+- Before the full check, run `npm run typecheck && npm test` (about 15 s, no lock) and fix every failure there first. Queue `scripts/check.sh` only once both are green: a full run that is red on a unit test or a type error wastes a 17 min slot in the shared lock queue.
 - Run it once, after your last edit, as `flock -w 900 -E 75 /tmp/free-now-check.lock scripts/check.sh` with a bash timeout of at least 3600000 ms (60 min). Exit code 75 means the lock stayed busy for 15 min and the check never started: do not retry, wait, or poll; stop, and report that the full check was not run because the lock was busy and that the code is complete. If the call times out anyway, do not `sleep` and poll the lock or the logs: stop, and report that the check did not finish.
 - If it fails, fix the cause and rerun only the failing file (`npx playwright test test/ui/<name>.spec.ts` or `npx tsx --test test/<name>.test.ts`) until it passes. Then run the full check one final time.
 - If the full run is red only on UI specs that pass alone without changes (one or several), report each as a flake with its name and size, and stop. Start another full run only after you changed code to fix a real failure.
