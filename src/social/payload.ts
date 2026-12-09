@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { planSequence } from "../calendar/calendar.js";
 import { colorHex } from "../chat/chat-color.js";
+import { parseStoredRule } from "../lib/recurrence.js";
 import {
   type PlanRow,
   type SocialRow,
@@ -133,7 +134,7 @@ export function planPayload(db: DatabaseSync, plan: PlanRow, today: string, view
     // Inclusive last day of a multi-day plan, so the client never guesses from ends_at around midnight. Null for one day.
     endsOn: plan.ends_on ?? null,
     // Only the rule, never the series id. The payload already goes only to people who can see the plan.
-    recurrence: plan.recurrence ?? null,
+    recurrence: parseStoredRule(plan.recurrence),
     createdAt: plan.created_at,
     // Same number as SEQUENCE in the calendar file. Rises when the day, time, end, title, place or description changes.
     calendarRev: planSequence(plan),

@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-09-repeat-picker",
+    "date": "2026-12-09",
+    "title": "A better way to repeat plans",
+    "bullets": [
+      "Pick Daily, Weekly or Monthly, or choose Custom for every 2 weeks on Mon and Thu.",
+      "A repeating plan stays one plan, so its chat and who is coming are kept."
+    ]
+  },
+  {
     "id": "2026-12-09-taco-mascot",
     "date": "2026-12-09",
     "title": "A sleepy taco",

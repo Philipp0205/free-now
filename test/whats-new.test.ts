@@ -676,9 +676,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v200 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v201 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v200");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v201");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
@@ -698,9 +698,20 @@ test("the build label is hangry-v200 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the taco-mascot entry is newest, in plain words, and the chat-after-end entry follows it", () => {
+test("the newest entry is repeat-picker, in plain words, and the taco-mascot entry follows it", () => {
+  const top = byId("2026-12-09-repeat-picker");
+  assert.equal(RAW[0].id, top.id);
+  assert.equal(top.date, "2026-12-09");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /Custom/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-09-taco-mascot"), RAW.findIndex((e) => e.id === top.id) + 1, "the taco-mascot entry follows it");
+});
+
+test("the taco-mascot entry follows repeat-picker, in plain words, and the chat-after-end entry follows it", () => {
   const mascot = byId("2026-12-09-taco-mascot");
-  assert.equal(RAW[0].id, mascot.id);
   assert.equal(mascot.date, "2026-12-09");
   assert.ok(mascot.title.length <= 60);
   assert.ok(mascot.bullets.length >= 2 && mascot.bullets.length <= 4);

@@ -214,3 +214,18 @@ test("a refused poll sends nothing", async () => {
     assert.equal(ctx.sent.length, 0);
   });
 });
+
+test("a plan made from a poll can repeat: the poll closes and the plan keeps its rule", async () => {
+  await withApp(async (ctx) => {
+    const { alex, circle } = await seed(ctx);
+    const poll = (await ask(ctx, alex.token, circle.id, { options: opts(["2026-06-03", "19:00"], ["2026-06-04"]) })).json.poll;
+    const made = (await api(ctx, "POST", `/api/plans?circle=${circle.id}`, {
+      token: alex.token,
+      body: { note: "Games", date: "2026-06-03", time: "19:00", pollId: poll.id, recurrence: { freq: "weekly", interval: 2, byDay: [3] } },
+      status: 201,
+    })).json.plan;
+    assert.deepEqual(made.recurrence, { freq: "weekly", interval: 2, start: "2026-06-03", byDay: [3] });
+    assert.equal((ctx.db.prepare("SELECT plan_id FROM availability_polls WHERE id = ?").get(poll.id) as { plan_id: string }).plan_id, made.id);
+    assert.deepEqual(await polls(ctx, alex.token, circle.id), []);
+  });
+});
