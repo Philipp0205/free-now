@@ -182,10 +182,11 @@ function copyShareLink(url) {
   return pending.then(() => true, () => copyWithSelection(url));
 }
 
-async function copyPlanLink(plan, url) {
+async function copyPlanLink(plan, url, fromMenu = false) {
   const copied = await copyShareLink(url);
   if (copied) {
     shareReady.delete(plan.id);
+    if (fromMenu) state.cardMenu = null;
     shareToast("Link copied");
     return;
   }
@@ -198,13 +199,13 @@ async function copyPlanLink(plan, url) {
  * Card Share button. navigator.share needs the tap's user activation, so with a known link it is
  * called right away, before any await. Without one, this tap only makes the link and the next tap shares.
  */
-function onSharePlanTap(event, plan) {
+function onSharePlanTap(event, plan, fromMenu = false) {
   event.stopPropagation();
   event.preventDefault();
   if (shareBusy.has(plan.id)) return;
   const url = planShareUrl(plan);
   if (!url) {
-    void makePlanLink(plan);
+    void makePlanLink(plan, fromMenu);
     return;
   }
   const payload = planSharePayload(plan, url);
@@ -212,7 +213,7 @@ function onSharePlanTap(event, plan) {
     && typeof navigator.share === "function"
     && (typeof navigator.canShare !== "function" || navigator.canShare(payload));
   if (!canShare) {
-    void copyPlanLink(plan, url);
+    void copyPlanLink(plan, url, fromMenu);
     return;
   }
   let sharing;
@@ -221,6 +222,10 @@ function onSharePlanTap(event, plan) {
   } catch (error) {
     sharing = Promise.reject(error);
   }
+  if (fromMenu) {
+    state.cardMenu = null;
+    render();
+  }
   Promise.resolve(sharing).then(() => {
     if (shareReady.delete(plan.id)) render();
   }, (error) => {
@@ -228,12 +233,12 @@ function onSharePlanTap(event, plan) {
       if (shareReady.delete(plan.id)) render();
       return;
     }
-    void copyPlanLink(plan, url);
+    void copyPlanLink(plan, url, fromMenu);
   });
 }
 
 /** First tap on a plan with no link yet: make it, then say so. Never opens the share sheet after the await. */
-async function makePlanLink(plan) {
+async function makePlanLink(plan, fromMenu = false) {
   shareBusy.add(plan.id);
   render();
   let shareId = "";
@@ -259,6 +264,7 @@ async function makePlanLink(plan) {
   // No share sheet: copying may still be allowed this soon after the tap. If not, the next tap copies.
   if (await copyShareLink(planShareUrl(plan))) {
     shareReady.delete(plan.id);
+    if (fromMenu) state.cardMenu = null;
     shareToast("Link copied");
     return;
   }
@@ -266,12 +272,28 @@ async function makePlanLink(plan) {
   shareToast("Link ready. Tap Copy link.");
 }
 
-function shareButton(kind, item) {
-  if (!canSharePlanLink(kind, item)) return null;
-  const busy = shareBusy.has(item.id);
+/** "ready" is set once the link exists, so the next tap shares or copies it. */
+function shareState(item) {
   // A link stopped since then needs a new one, so the ready state only counts with a link.
   const ready = planShareUrl(item) ? shareReady.get(item.id) : undefined;
   const text = ready === "copy" ? "Copy link" : ready === "share" ? "Send link" : "Share";
+  return { ready, text };
+}
+
+/** The card menu's Share row, same states and handler as the button. Null where the button would not show. */
+export function shareMenuItem(kind, item) {
+  if (!canSharePlanLink(kind, item)) return null;
+  return {
+    text: shareState(item).text,
+    // Stays open after the first tap (link made) so Send link / Copy link is in the same menu.
+    action: (event) => onSharePlanTap(event, item, true),
+  };
+}
+
+function shareButton(kind, item) {
+  if (!canSharePlanLink(kind, item)) return null;
+  const busy = shareBusy.has(item.id);
+  const { ready, text } = shareState(item);
   const label = item.note || "plan";
   return el("button", {
     class: ["card-share", ready ? "ready" : "", busy ? "busy" : ""].filter(Boolean).join(" "),

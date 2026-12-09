@@ -32,6 +32,7 @@ import {
   readStart,
 } from "../lib/validate.js";
 import { loadBills } from "./bills.js";
+import { listOpenPolls } from "./availability-poll.js";
 import { requireCircle } from "./circles.js";
 import {
   editPlan,
@@ -163,7 +164,8 @@ export async function handlePlanRoutes(ctx: AuthedRouteContext): Promise<boolean
         a.created_at - b.created_at,
       )
       .map((row) => planPayload(deps.db, row, today, me.id, deps.now()));
-    sendJson(res, 200, { plans, recentlyEnded: recentlyEndedPlans(deps, listCirclesForUser(deps.db, me.id).map((c) => c.id), me.id) });
+    const circleIds = listCirclesForUser(deps.db, me.id).map((circle) => circle.id);
+    sendJson(res, 200, { plans, recentlyEnded: recentlyEndedPlans(deps, circleIds, me.id), availabilityPolls: listOpenPolls(deps.db, circleIds, me.id, today) });
     return true;
   }
 
@@ -175,7 +177,7 @@ export async function handlePlanRoutes(ctx: AuthedRouteContext): Promise<boolean
     const plans = visibleEvents(deps.db, "plan", visible, me.id).map((row) =>
       planPayload(deps.db, row, today, me.id, deps.now()),
     );
-    sendJson(res, 200, { plans, recentlyEnded: recentlyEndedPlans(deps, [circle.id], me.id) });
+    sendJson(res, 200, { plans, recentlyEnded: recentlyEndedPlans(deps, [circle.id], me.id), availabilityPolls: listOpenPolls(deps.db, [circle.id], me.id, today) });
     return true;
   }
 
@@ -187,7 +189,7 @@ export async function handlePlanRoutes(ctx: AuthedRouteContext): Promise<boolean
     const cardColor = readCardColor(body.cardColor);
     const recurrence = readRecurrence(body.recurrence) ?? null;
     const category = readCategory(body) ?? null;
-    sendJson(res, 201, { plan: await publishPlan(deps, me, note, place, readPoint(body), time, requested, body.date, description, cardColor, readEnd(body), body.invitees, recurrence, readEndsOn(body) ?? null, category) });
+    sendJson(res, 201, { plan: await publishPlan(deps, me, note, place, readPoint(body), time, requested, body.date, description, cardColor, readEnd(body), body.invitees, recurrence, readEndsOn(body) ?? null, category, body.pollId) });
     return true;
   }
 

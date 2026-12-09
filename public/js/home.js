@@ -17,6 +17,7 @@ import { navigate } from "./native.js";
 import { tacoShell } from "./home/taco-shell.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
 import { momentBlock } from "./plans/moment-ui.js";
+import { pollCards } from "./plans/availability-poll-ui.js";
 import { wrappedHomeCard } from "./wrapped/wrapped-ui.js";
 
 export function home() {
@@ -55,6 +56,7 @@ export function home() {
   );
   const away = awayLine();
   if (away) parts.push(away);
+  parts.push(pollCards());
   const live = state.socials.filter((social) => isLiveSocial(social) || social.creator.id === state.me.user.id);
   const later = state.socials.filter((social) => !isLiveSocial(social) && social.creator.id !== state.me.user.id);
   const events = [
