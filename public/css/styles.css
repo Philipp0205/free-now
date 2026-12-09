@@ -2202,6 +2202,8 @@ form.sheet,
   flex: 1 1 auto;
   /* Room for the focus ring, which overflow would otherwise clip. */
   padding: 16px 6px 12px;
+  /* Scrolled content ends 12px under the head instead of touching its help line. */
+  clip-path: inset(12px 0 0 0);
 }
 .sheet-dock {
   position: sticky;
