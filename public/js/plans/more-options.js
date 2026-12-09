@@ -2,8 +2,6 @@ import { shortDate } from "../when.js";
 import { END_COPY } from "./event-end-copy.js";
 import { PHOTO_COPY } from "./event-photo-copy.js";
 import { PRIVATE_COPY } from "./private-event-copy.js";
-import { REPEAT_OPTIONS } from "./repeat-copy.js";
-import { MORE_OPTIONS_COPY } from "./more-options-copy.js";
 
 /** Pure rules for the folded fields of the create sheets. Nothing here touches the DOM. */
 
@@ -11,12 +9,6 @@ import { MORE_OPTIONS_COPY } from "./more-options-copy.js";
 function endPart(end) {
   const text = [end?.day ? shortDate(end.day, end.day) : "", end?.until || ""].filter(Boolean).join(" ");
   return text ? `${END_COPY.until} ${text}` : "";
-}
-
-/** "Weekly", "Monthly" or "" for the repeat token. */
-function repeatPart(repeat) {
-  if (!repeat || repeat === "never") return "";
-  return REPEAT_OPTIONS.find((option) => option.value === repeat)?.label ?? "";
 }
 
 /** "Private · with Bea" for the picked friends, or "" when it is for everyone. */
@@ -27,16 +19,11 @@ function privatePart(invites, people) {
   return names ? PRIVATE_COPY.withNames(names) : PRIVATE_COPY.marker;
 }
 
-/**
- * The folded values as short parts, in field order. `fields` has description, hasPhoto, end,
- * repeat, invites and people. Free now has no description or repeat.
- */
+/** The folded values as short parts, in field order. `fields` has hasPhoto, end, invites and people. */
 function foldedParts(fields) {
   return [
-    fields.description?.trim() ? MORE_OPTIONS_COPY.description : "",
     fields.hasPhoto ? PHOTO_COPY.label : "",
     endPart(fields.end),
-    repeatPart(fields.repeat),
     privatePart(fields.invites, fields.people || []),
   ].filter(Boolean);
 }

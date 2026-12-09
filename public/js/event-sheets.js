@@ -26,9 +26,11 @@ import { REPEAT_COPY, repeatToken } from "./plans/repeat-copy.js";
 import { repeatField, repeatMarker, stopRepeatButton } from "./plans/repeat-ui.js";
 import { invitePeople, invitesFromItem, inviteBody } from "./plans/private-event.js";
 import { inviteField, privateMarker } from "./plans/private-event-ui.js";
+import { categoryBody, categoryChip, categoryField } from "./plans/category-ui.js";
 import { emptyPhotoDraft } from "./plans/event-photo-draft.js";
 import { savePhotoDraft } from "./plans/event-photo.js";
 import { eventPhoto, hostPhotoRow, photoField } from "./plans/event-photo-ui.js";
+import { momentBlock } from "./plans/moment-ui.js";
 import { liveToggle } from "./map-places/live-ui.js";
 import { calendarSavedState, planWhenWhere, readSaved } from "./calendar-saved.js";
 import { CALENDAR_OLD_TIME } from "./calendar-copy.js";
@@ -130,9 +132,11 @@ export function eventDetailSheet() {
         el("p", { class: "help", text: `${when} · ${item.creator.name}` }),
       ]),
       el("div", { class: "sheet-scroll" }, [
+        kind === "plan" ? momentBlock(item, over) : null,
         calendar ? mapCircleLine(item) : null,
         calendar && kind === "plan" ? planCirclesLine(item) : null,
         privateMarker(item, "detail-private"),
+        kind === "plan" ? categoryChip(item, "category-chip detail-category") : null,
         kind === "plan" ? repeatMarker(item, "detail-private repeat-line") : null,
         eventPhoto(kind, item, "event-photo detail-photo"),
         mine && !over ? hostPhotoRow(kind, item, [editButton(kind, item)]) : null,
@@ -247,6 +251,7 @@ export function openAdminEdit(kind, item) {
     id: item.id,
     note: item.note || "",
     description: item.description || "",
+    category: item.categoryManual ? item.category : "auto",
     time,
     startTime: time,
     end: endFromItem(item, appTz()),
@@ -293,6 +298,7 @@ export function adminEditSheet() {
         el("div", { class: "sheet-form" }, [
           sheetField("Note", "admin-note", edit.note, (value) => { edit.note = value; }, { maxlength: "80" }),
           edit.kind === "plan" ? descriptionField(edit) : null,
+          edit.kind === "plan" ? categoryField(edit, "admin-category") : null,
           edit.kind === "plan" ? planDayBlock(edit, "admin") : null,
           el("label", { class: "sheet-group" }, [
             el("span", { class: "sheet-label", text: edit.kind === "plan" ? "Time" : "Time (empty means now)" }),
@@ -500,7 +506,7 @@ async function saveAdminEdit(event) {
   await run(async () => {
     const body = edit.kind === "social"
       ? { note, place: picked.place, lat: picked.lat, lng: picked.lng }
-      : { note, description, place: picked.place, time, date, lat: picked.lat, lng: picked.lng };
+      : { note, description, category: categoryBody(edit), place: picked.place, time, date, lat: picked.lat, lng: picked.lng };
     // A start that has not moved is not resent: once it has passed, the server would refuse it as "not later today".
     if (edit.kind === "social" && time !== edit.startTime) body.startsAt = time;
     Object.assign(body, endPayload(edit.end));

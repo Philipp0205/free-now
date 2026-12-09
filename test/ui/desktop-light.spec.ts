@@ -357,7 +357,7 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
 
     // You
     await openYou(page);
-    const headings = page.locator(".page h3");
+    const headings = page.locator(".page .nav-row h3");
     const count = await headings.count();
     assert.ok(count >= 5, `the You tab lists its sections, got ${count}`);
     for (let n = 0; n < count; n += 1) {

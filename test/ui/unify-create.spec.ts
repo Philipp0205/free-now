@@ -7,6 +7,7 @@ import type { Page } from "playwright-core";
 import { insertSocial } from "../../src/db.js";
 import { addDays, dayLabel, isoDate } from "../../src/lib/time.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
+import { openPlanDetails } from "./plan-sheet.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const TZ = "Europe/Berlin";
@@ -110,6 +111,7 @@ test("red orb, Plan for another day: defaults to three days out and adds a plan"
       assert.equal(await page.locator("#plan-date").count(), 0, "free mode has no date");
       const other = page.locator("form.sheet").getByRole("button", { name: "Plan for another day" });
       await other.click();
+      await openPlanDetails(page);
       const date = page.locator("#plan-date");
       await date.waitFor();
       assert.equal(await other.getAttribute("aria-pressed"), "true");
@@ -151,6 +153,7 @@ test("red orb, Now, I'm free: posts a social", { timeout: 60_000 }, async () => 
     const segment = page.locator("form.sheet .segment");
     // Visit Plan for another day and come back: the free sheet is as it was.
     await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
+    await openPlanDetails(page);
     await page.locator("#plan-date").waitFor();
     await segment.getByRole("button", { name: "Now", exact: true }).click();
     await page.locator("#plan-date").waitFor({ state: "detached" });

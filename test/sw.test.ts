@@ -14,7 +14,10 @@ const SCRIPT = SOURCE.replace(/^import [^;]+;\n/m, "");
 type Reply = number | Error;
 
 /** Runs sw/sw.js in a sandbox. fetch answers from `replies` in order; setTimeout fires at once and records the delay. */
-function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; cacheKeys?: string[]; sound?: Buffer; windows?: Array<{ url: string; navigate?: (url: string) => void; focus: () => Promise<unknown> }> } = {}) {
+function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; cacheKeys?: string[]; sound?: Buffer; getThrows?: boolean; badgeThrows?: boolean; windows?: Array<{ url: string; navigate?: (url: string) => void; focus: () => Promise<unknown> }> } = {}) {
+  const tray: FakeNote[] = [];
+  const badges: Array<number | string> = [];
+  const shownOptions: unknown[] = [];
   const opened: string[] = [];
   const replies = [...(options.replies ?? [])];
   const fetches: Array<{ url: string; body: string }> = [];
@@ -60,9 +63,24 @@ function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; ca
         openWindow: async (url: string) => { opened.push(url); },
       },
       registration: {
-        showNotification: async () => {
+        showNotification: async (_title: string, opts: unknown) => {
           await (options.show ?? (async () => {}))();
+          shownOptions.push(opts);
           order.push("shown");
+        },
+        getNotifications: async (filter?: { tag?: string }) => {
+          if (options.getThrows) throw new Error("not supported");
+          return tray.filter((note) => !filter?.tag || note.tag === filter.tag);
+        },
+      },
+      navigator: {
+        setAppBadge: async (count: number) => {
+          if (options.badgeThrows) throw new Error("no badge");
+          badges.push(count);
+        },
+        clearAppBadge: async () => {
+          if (options.badgeThrows) throw new Error("no badge");
+          badges.push("clear");
         },
       },
     },
@@ -79,8 +97,27 @@ function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; ca
     handlers.push({ data: { json: () => data }, waitUntil: (promise: Promise<unknown>) => { settled = promise; } });
     return { settled };
   }
-  return { retryAck, push, fetches, puts, delays, order, handlers, precached, deleted, opened };
+  return { retryAck, push, fetches, puts, delays, order, handlers, precached, deleted, opened, tray, badges, shownOptions };
 }
+
+type FakeNote = { tag: string; data: { url?: string }; closed: boolean; close: () => void };
+
+/** A delivered notification stub. close() removes it from the tray unless it throws. */
+function fakeNote(tray: FakeNote[], tag: string, url: string, throws = false): FakeNote {
+  const note: FakeNote = {
+    tag,
+    data: { url },
+    closed: false,
+    close: () => {
+      if (throws) throw new Error("close failed");
+      note.closed = true;
+      tray.splice(tray.indexOf(note), 1);
+    },
+  };
+  tray.push(note);
+  return note;
+}
+
 
 /** Sends a GET through the worker's fetch handler. Returns the response it answered with, or null when it let the request pass. */
 async function ask(worker: ReturnType<typeof loadWorker>, path: string, range?: string): Promise<Response | null> {
@@ -219,8 +256,76 @@ test("tapping a notification opens a new window with its url when none is open",
   assert.deepEqual(worker.opened, ["https://hangry.test/?plan=p2"]);
 });
 
+/** Fires notificationclick for a note that sits in the tray. Resolves when the handler's waitUntil promise settles. */
+async function tapNote(worker: ReturnType<typeof loadWorker>, note: FakeNote) {
+  let settled: Promise<unknown> = Promise.resolve();
+  worker.handlers.notificationclick({ notification: note, waitUntil: (promise: Promise<unknown>) => { settled = promise; } });
+  await settled;
+}
+
+test("a push closes same-tag notifications first, shows with renotify, then sets the badge", async () => {
+  const worker = loadWorker();
+  const old = fakeNote(worker.tray, "chat:c1", "/?chat=c1");
+  const other = fakeNote(worker.tray, "plan:p1", "/?plan=p1");
+  const { settled } = await worker.push({ title: "New", tag: "chat:c1", url: "/?chat=c1", id: "row-1" });
+  await settled;
+  assert.equal(old.closed, true);
+  assert.equal(other.closed, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(worker.shownOptions[0])), {
+    body: "Someone is free",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/badge-96.png",
+    tag: "chat:c1",
+    renotify: true,
+    data: { url: "/?chat=c1", tag: "chat:c1" },
+  });
+  assert.deepEqual(worker.badges, [1], "one notification is left in the fake tray");
+  assert.deepEqual(worker.order, ["shown", "ack"]);
+});
+
+test("a push with an empty tag does not renotify", async () => {
+  const worker = loadWorker();
+  const { settled } = await worker.push({ title: "Test", tag: "" });
+  await settled;
+  assert.equal((worker.shownOptions[0] as { renotify: boolean }).renotify, false);
+});
+
+test("tapping closes every delivered notification with the same url and clears the badge when none remain", async () => {
+  const worker = loadWorker();
+  const a = fakeNote(worker.tray, "t1", "/?chat=c1");
+  const b = fakeNote(worker.tray, "t2", "/?chat=c1");
+  await tapNote(worker, a);
+  assert.equal(a.closed && b.closed, true);
+  assert.deepEqual(worker.badges, ["clear"]);
+});
+
+test("tapping sets the badge to the number of other notifications left", async () => {
+  const worker = loadWorker();
+  const a = fakeNote(worker.tray, "t1", "/?chat=c1");
+  fakeNote(worker.tray, "t2", "/?plan=p1");
+  fakeNote(worker.tray, "t3", "/?plan=p2");
+  await tapNote(worker, a);
+  assert.deepEqual(worker.badges, [2]);
+});
+
+test("a failing getNotifications, close or setAppBadge never blocks the show or the ack", async () => {
+  for (const options of [{ getThrows: true }, { badgeThrows: true }, {}]) {
+    const worker = loadWorker(options);
+    if (!("getThrows" in options)) fakeNote(worker.tray, "chat:c1", "/?chat=c1", true);
+    const { settled } = await worker.push({ title: "New", tag: "chat:c1", id: "row-1" });
+    assert.equal(await settled, "ok");
+    assert.deepEqual(worker.order, ["shown", "ack"]);
+  }
+});
+
+test("tapping still navigates when getNotifications throws", async () => {
+  const worker = loadWorker({ getThrows: true, windows: [{ url: "https://elsewhere.test/", focus: async () => {} }] });
+  await tap(worker, { url: "/?plan=p3" });
+  assert.deepEqual(worker.opened, ["https://hangry.test/?plan=p3"]);
+});
+
 test("the build label moved to v149 and the worker no longer keeps a cache name of its own", () => {
-  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v187");
+  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v194");
   const version = Number(/export const APP_VERSION = "hangry-v(\d+)"/.exec(APP)?.[1]);
   assert.ok(version >= 106);
   assert.doesNotMatch(SOURCE, /const CACHE = /);

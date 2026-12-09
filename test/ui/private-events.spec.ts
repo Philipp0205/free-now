@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openMoreOptions, openPlanSheet } from "./plan-sheet.js";
+import { openMoreOptions, openPlanSheet, pickPerson } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -65,14 +65,15 @@ test("the free sheet offers the picker, and one friend picked makes a private po
       const sheet = page.locator("form.sheet");
       const field = sheet.locator(".invite-field");
       await field.scrollIntoViewIfNeeded();
-      assert.deepEqual(await field.locator(".chip").allInnerTexts(), ["Everyone", "Bea", "Cam"], "the host is not on the list");
-      assert.equal(await field.locator('[data-invite="everyone"]').getAttribute("aria-pressed"), "true", "starts on Everyone");
+      await field.getByRole("combobox", { name: "Who is it for" }).click();
+      assert.deepEqual(await field.locator(".invite-option").allInnerTexts(), ["Bea", "Cam"], "the host is not on the list");
+      assert.equal(await field.locator(".invite-pick").count(), 0, "starts on everyone");
       await field.getByText("Everyone in the circle can see it.").waitFor();
 
-      await field.getByRole("button", { name: "Bea", exact: true }).click();
+      await pickPerson(field, "be", "Bea");
       const picker = sheet.locator(".invite-field");
-      assert.equal(await picker.getByRole("button", { name: "Bea", exact: true }).getAttribute("aria-pressed"), "true");
-      assert.equal(await picker.locator('[data-invite="everyone"]').getAttribute("aria-pressed"), "false");
+      await picker.getByRole("button", { name: "Remove Bea", exact: true }).waitFor();
+      assert.equal(await picker.getByRole("option", { name: "Bea", exact: true }).count(), 0, "a picked friend leaves the list");
       await picker.getByText(/only they can see it/).waitFor();
       const box = await picker.boundingBox();
       assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, `the picker fits ${width}`);
@@ -108,8 +109,7 @@ test("a private plan shows its marker on the card, the compact row and the sheet
     await sheet.locator("#sheet-note").fill("Secret ramen");
     await sheet.locator("#plan-date").fill(daysAhead(1));
     await sheet.locator("#plan-time").fill("19:00");
-    await openMoreOptions(page);
-    await sheet.locator(".invite-field").getByRole("button", { name: "Bea", exact: true }).click();
+    await pickPerson(sheet.locator(".invite-field"), "bea", "Bea");
     await shot(page, "plan-sheet-picked");
     await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
 
@@ -156,7 +156,7 @@ test("Edit shows the picker to the host with the picks on, and Everyone makes th
     await card.locator(".card-more").click();
     await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
     const edit = page.getByRole("dialog", { name: "Edit" });
-    await edit.getByRole("button", { name: "Cam", exact: true }).click();
+    await pickPerson(edit, "cam", "Cam");
     await edit.getByRole("button", { name: "Save", exact: true }).click();
     await edit.waitFor({ state: "detached" });
     await card.getByText("Private · with Cam").waitFor();
@@ -164,9 +164,9 @@ test("Edit shows the picker to the host with the picks on, and Everyone makes th
 
     await card.locator(".card-more").click();
     await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
-    assert.equal(await edit.getByRole("button", { name: "Cam", exact: true }).getAttribute("aria-pressed"), "true", "Edit opens on the saved pick");
+    await edit.getByRole("button", { name: "Remove Cam", exact: true }).waitFor();
     await shot(page, "plan-edit-picked");
-    await edit.locator('[data-invite="everyone"]').click();
+    await edit.getByRole("button", { name: "Remove Cam", exact: true }).click();
     await edit.getByRole("button", { name: "Save", exact: true }).click();
     await edit.waitFor({ state: "detached" });
     await card.waitFor();

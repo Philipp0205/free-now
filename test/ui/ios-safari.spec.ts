@@ -5,6 +5,7 @@ import { test } from "@playwright/test";
 import { devices, type BrowserContext, type Page } from "playwright-core";
 import type { GiphyFetch } from "../../src/chat/giphy.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
+import { openPlanDetails } from "./plan-sheet.js";
 import { dismissPaymentReminder, openEventsMap, openYou, openYouSection, testEmail, useHangry } from "./harness.js";
 import { FIELD_REVEAL_MS } from "../../public/js/keyboard.js";
 
@@ -271,6 +272,7 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     await page.locator("form.sheet").waitFor();
     await noSidewaysScroll(page, "create sheet");
     await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
+    await openPlanDetails(page);
     await page.locator("#plan-date").waitFor();
     await page.locator("#plan-time").waitFor();
     await page.locator("#sheet-note").waitFor();
@@ -354,6 +356,74 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
       assert.ok(box.bottom <= placed.dockNow!.top + 1, `${id} sits above the dock ${info}`);
     }
     await shot(page, "sheet-shrunken-viewport");
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+/** Dark-ink rows of a PNG, as [first row, last row, height], measured in a canvas of the page. Null when there is no ink. */
+async function inkRows(page: Page, png: Buffer): Promise<[number, number, number] | null> {
+  return page.evaluate(`(async () => {
+    const img = new Image();
+    img.src = "data:image/png;base64,${png.toString("base64")}";
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, img.width, img.height).data;
+    let first = -1;
+    let last = -1;
+    for (let y = 0; y < img.height; y++) {
+      for (let x = 0; x < img.width; x++) {
+        const at = (y * img.width + x) * 4;
+        if (data[at] + data[at + 1] + data[at + 2] < 240) { if (first < 0) first = y; last = y; break; }
+      }
+    }
+    return first < 0 ? null : [first, last, img.height];
+  })()`) as Promise<[number, number, number] | null>;
+}
+
+test("iOS Safari: the Plan sheet centres date and time values, mutes an empty time, and stays clipped under its head", TAG, async () => {
+  const { host } = await seed();
+  const { context, page, errors } = await signedIn(host.token);
+  const dir = path.resolve("test/ui/screenshots/planning-sheet");
+  fs.mkdirSync(dir, { recursive: true });
+  try {
+    await page.getByRole("button", { name: "Let friends know you're free now" }).click();
+    await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
+    await openPlanDetails(page);
+    for (const id of ["#plan-date", "#plan-time"]) {
+      await page.locator(id).scrollIntoViewIfNeeded();
+      if (id === "#plan-time") await page.locator(id).fill("19:00");
+      const rows = await inkRows(page, await page.locator(id).screenshot());
+      assert.ok(rows, `${id} shows a value`);
+      const middle = (rows[0] + rows[1]) / 2;
+      assert.ok(Math.abs(middle - rows[2] / 2) <= rows[2] * 0.1, `${id} value is centred: ink ${rows[0]}-${rows[1]} of ${rows[2]}`);
+    }
+    await page.locator("#plan-time").fill("");
+    const colors = await page.evaluate(() => ({
+      empty: getComputedStyle(document.getElementById("plan-time")!).color,
+      typed: getComputedStyle(document.getElementById("sheet-note")!).color,
+    }));
+    assert.notEqual(colors.empty, colors.typed, "an empty time is muted");
+    await page.locator("#plan-time").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(dir, "webkit-plan-fields.png") });
+
+    await page.locator(".sheet-scroll").evaluate((node) => { node.scrollTop = node.scrollHeight; });
+    await page.waitForTimeout(300);
+    const edge = await page.evaluate(() => {
+      const scroll = document.querySelector(".sheet-scroll")!.getBoundingClientRect();
+      const hit = document.elementFromPoint(120, scroll.top - 2);
+      const sheet = document.querySelector(".sheet")!.getBoundingClientRect();
+      return { inHead: Boolean(hit?.closest(".sheet-head")), sheetBottom: sheet.bottom, view: window.visualViewport!.height, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    });
+    assert.ok(edge.inHead, "the head, not scrolled content, sits just above the scroll area");
+    assert.ok(Math.abs(edge.sheetBottom - edge.view) <= 1, `the sheet ends at the visual viewport ${JSON.stringify(edge)}`);
+    assert.ok(edge.sideways <= 1, "nothing sticks out sideways");
+    await page.screenshot({ path: path.join(dir, "webkit-plan-scrolled.png") });
     assert.deepEqual(errors, []);
   } finally {
     await context.close();

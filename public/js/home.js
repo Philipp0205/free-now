@@ -14,21 +14,25 @@ import { clock, el, isLiveSocial, mySocial, run, skeletonList } from "./lib.js";
 import { shareInvite } from "./plan-share.js";
 import { openSheet } from "./sheets.js";
 import { navigate } from "./native.js";
+import { tacoShell } from "./home/taco-shell.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
+import { momentBlock } from "./plans/moment-ui.js";
 import { wrappedHomeCard } from "./wrapped/wrapped-ui.js";
 
 export function home() {
   const mine = mySocial();
-  const parts = [homeChatBanner(), pushReminderBanner(), wrappedHomeCard(), screenHeader("Now")];
+  const parts = [homeChatBanner(), pushReminderBanner(), screenHeader("Now"), wrappedHomeCard()];
   parts.push(
     el("div", { class: "now-row" }, [
-      el("button", {
-        class: mine && isLiveSocial(mine) ? "orb live" : "orb",
-        type: "button",
-        "aria-label": "Let friends know you're free now",
-        "aria-pressed": mine ? "true" : "false",
-        onclick: () => openSheet("free"),
-      }),
+      tacoShell(
+        el("button", {
+          class: mine && isLiveSocial(mine) ? "orb live" : "orb",
+          type: "button",
+          "aria-label": "Let friends know you're free now",
+          "aria-pressed": mine ? "true" : "false",
+          onclick: () => openSheet("free"),
+        }),
+      ),
       mine
         ? el("p", { class: "hint" }, [
             el("strong", { text: mine.startsAt && mine.startsAt > Date.now() ? `Free from ${clock(mine.startsAt)}` : "You're free now" }),
@@ -159,6 +163,7 @@ function pastCard(event) {
     el("h3", { text: event.note || (event.kind === "plan" ? "Plan" : "Free now") }),
     el("p", { text: bits.join(" · ") }),
     people.length ? el("p", { text: people.join(" · ") }) : null,
+    event.kind === "plan" ? momentBlock(event, true) : null,
     chatChip(event.kind, event.id),
   ]);
 }
