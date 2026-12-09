@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-09-chat-after-end",
+    "date": "2026-12-09",
+    "title": "Chats stay open after the event",
+    "bullets": [
+      "Event chats stay open after the event ends, so you can keep talking.",
+      "An ended event stays on Now for 48 hours, muted, with its chat one tap away.",
+      "After that you still find the chat under Past events."
+    ]
+  },
+  {
     "id": "2026-12-09-availability-poll",
     "date": "2026-12-09",
     "title": "Ask when people are free",

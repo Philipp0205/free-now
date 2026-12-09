@@ -211,13 +211,14 @@ test("deleting the circle removes its chat photos", async () => {
   });
 });
 
-test("a photo cannot be posted to a closed event chat, and nothing is stored", async () => {
+test("a photo cannot be posted to a cancelled event chat, and nothing is stored", async () => {
   await withChat(async (ctx) => {
     const { alex, bea, circle } = await seed(ctx.port);
-    const social = (await api(ctx.port, "POST", `/api/socials?circle=${circle.id}`, { token: alex.token, body: { note: "Walk" }, status: 201 })).social;
-    await api(ctx.port, "POST", `/api/socials/${social.id}/reply`, { token: bea.token, body: { reply: "in" }, status: 200 });
-    await api(ctx.port, "DELETE", `/api/socials/${social.id}`, { token: alex.token, status: 204 });
-    const res = await upload(ctx, `/api/socials/${social.id}/chat/photo`, bea.token, JPEG, circle.id);
+    const plan = (await api(ctx.port, "POST", `/api/plans?circle=${circle.id}`, { token: alex.token, body: { note: "Walk" }, status: 201 })).plan;
+    await api(ctx.port, "POST", `/api/plans/${plan.id}/reply?circle=${circle.id}`, { token: bea.token, body: { reply: "in" }, status: 200 });
+    // Ended before it started, so it never happened.
+    await api(ctx.port, "DELETE", `/api/plans/${plan.id}?circle=${circle.id}`, { token: alex.token, status: 204 });
+    const res = await upload(ctx, `/api/plans/${plan.id}/chat/photo`, bea.token, JPEG, circle.id);
     assert.equal(res.status, 403);
     assert.equal((await res.json() as { error: string }).error, "This chat is closed.");
     const count = ctx.db.prepare("SELECT COUNT(*) AS n FROM messages WHERE kind = 'photo'").get() as { n: number };

@@ -31,6 +31,9 @@ export const state = {
   me: null,
   socials: [],
   plans: [],
+  /** Events that ended in the last 48h. Only home() reads these, so the map, calendar and orb never see them. */
+  recentSocials: [],
+  recentPlans: [],
   /** Map scope: true shows every circle's places, false only the selected circle. */
   mapAllCircles: localStorage.getItem(MAP_ALL_KEY) === "1",
   mapSocials: [],
