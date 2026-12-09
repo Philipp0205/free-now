@@ -3825,12 +3825,42 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 @keyframes taco-halo {
   50% { filter: drop-shadow(0 0 16px rgba(255, 50, 120, 0.85)) drop-shadow(0 0 36px rgba(255, 40, 80, 0.5)); }
 }
-.taco-shell .t-shell { transform-origin: 62px 108px; }
-.taco-shell:active .t-shell { animation: taco-wobble 800ms ease-in-out infinite; }
-@keyframes taco-wobble { 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
-.taco-shell .t-fill { opacity: 0; transform: translateY(36px); transition: transform 600ms cubic-bezier(0.3, 1.4, 0.6, 1), opacity 300ms; }
-.taco-shell.live .t-fill { opacity: 1; transform: none; }
+.taco-shell .t-body, .taco-shell .t-arm, .taco-shell .t-sparkle { transform-box: fill-box; }
+.taco-shell .t-body { transform-origin: 50% 100%; }
+.taco-shell .t-arm { transform-origin: 0 50%; transform: rotate(50deg); }
+.taco-shell .t-sparkle { transform-origin: 50% 50%; opacity: 0; }
+.taco-shell .t-cheeks { opacity: 0.6; }
+.taco-shell .t-eyes-open, .taco-shell .t-z { opacity: 0; }
+/* Idle: asleep. Eyes closed, slow breathing, z marks drift up and fade. */
+.taco-shell .t-body { animation: taco-breathe 3.5s ease-in-out infinite; }
+.taco-shell .t-z { animation: taco-z 3.6s ease-out infinite; }
+.taco-shell .t-z:nth-of-type(2) { animation-delay: 1.2s; }
+.taco-shell .t-z:nth-of-type(3) { animation-delay: 2.4s; }
+@keyframes taco-breathe { 50% { transform: scale(1.03, 1.05); } }
+@keyframes taco-z {
+  0% { opacity: 0; transform: translate(0, 0); }
+  20% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(8px, -14px); }
+}
+/* Press: quick squash. */
+@keyframes taco-squash { to { transform: scale(1.06, 0.92); } }
+/* Live: eyes open, z marks gone, wake-up pop, 3 waves, then a slow bob, twinkles and halo. */
+.taco-shell.live .t-eyes-closed, .taco-shell.live .t-z { opacity: 0; animation: none; }
+.taco-shell.live .t-eyes-open, .taco-shell.live .t-cheeks { opacity: 1; }
+.taco-shell.live .t-body { animation: taco-pop 600ms ease-out, taco-bob 3s ease-in-out 600ms infinite; }
+.taco-shell.live .t-arm { animation: taco-wave 450ms ease-in-out 3; }
+.taco-shell.live .t-sparkle { animation: taco-twinkle 1.8s ease-in-out infinite; }
+.taco-shell.live g:nth-of-type(3) .t-sparkle { animation-delay: 0.6s; }
+.taco-shell.live g:nth-of-type(4) .t-sparkle { animation-delay: 1.2s; }
+@keyframes taco-pop { 40% { transform: scale(0.94, 1.12); } 70% { transform: scale(1.05, 0.96); } }
+@keyframes taco-bob { 50% { transform: translateY(-2px); } }
+@keyframes taco-wave { 50% { transform: rotate(-50deg); } }
+@keyframes taco-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4); } 50% { opacity: 1; transform: scale(1); } }
+.taco-shell:active .t-body { animation: taco-squash 120ms ease-out forwards; }
+/* Reduced motion: no animation at all, static states only. */
 @media (prefers-reduced-motion: reduce) {
-  .taco-shell.live .t-art, .taco-shell:active .t-shell { animation: none; }
-  .taco-shell .t-fill { transition: none; }
+  .taco-shell .t-art, .taco-shell .t-art * { animation: none !important; }
+  .taco-shell .t-z { opacity: 0.8; }
+  .taco-shell.live .t-arm { transform: rotate(-40deg); }
+  .taco-shell.live .t-sparkle { opacity: 1; }
 }

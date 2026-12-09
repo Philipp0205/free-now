@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-09-taco-mascot",
+    "date": "2026-12-09",
+    "title": "A sleepy taco",
+    "bullets": [
+      "The free button is now a sleepy taco: it wakes up and waves when you tell friends you're free",
+      "When you are not free, it naps and breathes slowly. Press it and it squishes a little."
+    ]
+  },
+  {
     "id": "2026-12-08-taco-shell-button",
     "date": "2026-12-08",
     "title": "A taco shell button on Now",
