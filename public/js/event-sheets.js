@@ -30,6 +30,7 @@ import { categoryBody, categoryChip, categoryField } from "./plans/category-ui.j
 import { emptyPhotoDraft } from "./plans/event-photo-draft.js";
 import { savePhotoDraft } from "./plans/event-photo.js";
 import { eventPhoto, hostPhotoRow, photoField } from "./plans/event-photo-ui.js";
+import { momentBlock } from "./plans/moment-ui.js";
 import { liveToggle } from "./map-places/live-ui.js";
 import { calendarSavedState, planWhenWhere, readSaved } from "./calendar-saved.js";
 import { CALENDAR_OLD_TIME } from "./calendar-copy.js";
@@ -131,6 +132,7 @@ export function eventDetailSheet() {
         el("p", { class: "help", text: `${when} · ${item.creator.name}` }),
       ]),
       el("div", { class: "sheet-scroll" }, [
+        kind === "plan" ? momentBlock(item, over) : null,
         calendar ? mapCircleLine(item) : null,
         calendar && kind === "plan" ? planCirclesLine(item) : null,
         privateMarker(item, "detail-private"),

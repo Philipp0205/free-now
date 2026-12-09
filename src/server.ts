@@ -9,6 +9,7 @@ import { syncCalendarFeeds } from "./calendar/freebusy.js";
 import { startPmtilesFetch } from "./map/pmtiles-fetch.js";
 import { createNoopPushSender, createWebPushSender } from "./push/push.js";
 import { sweepOrphanPhotos } from "./social/event-photo.js";
+import { scheduleMoments, sendDueMoments } from "./social/moment.js";
 import { materializeRecurringPlans } from "./social/recurring-plans.js";
 import { awardTacoPoints } from "./social/taco.js";
 import { sendStartReminders } from "./push/remind.js";
@@ -34,12 +35,23 @@ function sweepNow(): void {
     });
 }
 
+/** Picks today's Taco moments, then pushes the ones that are due. */
+async function sendMoments(now: number): Promise<void> {
+  try {
+    scheduleMoments(db, now, config.tz);
+    await sendDueMoments(db, push, now, config.tz);
+  } catch (error) {
+    console.error("taco moment failed", error instanceof Error ? error.message : error);
+  }
+}
+
 function clearLocationsNow(): void {
   const now = Date.now();
   clearExpiredLocations(db, now, isoDate(now, config.tz));
   void sendStartReminders(db, push, now).catch((error: unknown) => {
     console.error("start reminder failed", error instanceof Error ? error.message : error);
   });
+  void sendMoments(now);
   void sendInstallReminders({ db, mailer, now, baseUrl: config.publicBaseUrl ?? "https://imhangry.app" }).catch((error: unknown) => {
     console.error("install reminder failed", error instanceof Error ? error.name : "unknown");
   });

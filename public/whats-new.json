@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-08-taco-moment",
+    "date": "2026-12-08",
+    "title": "Taco moment: one group photo per plan",
+    "bullets": [
+      "At a random time during a plan, everyone who is in gets a notification to snap the group.",
+      "One photo is enough for the whole group. Anyone who can see the plan can see it.",
+      "If nobody snaps one, the plan shows Taco moment missed once it ends."
+    ]
+  },
+  {
     "id": "2026-12-08-taco-levels",
     "date": "2026-12-08",
     "title": "Level up your taco",

@@ -23,8 +23,8 @@ export function eventPhotoKind(data: Buffer): EventPhotoKind | null {
   return null;
 }
 
-/** The file name prefix: an event's kind, or "chat" for a chat photo (named by message id, never matched by FILE_RE). */
-export type PhotoPrefix = EventKind | "chat";
+/** The file name prefix: an event's kind, "chat" for a chat photo (named by message id), or "moment" for a Taco moment photo (named by photo id). Neither is matched by FILE_RE. */
+export type PhotoPrefix = EventKind | "chat" | "moment";
 
 function fileFor(dir: string, kind: PhotoPrefix, id: string, type: EventPhotoKind): string {
   return path.join(dir, `${kind}-${id}${type.ext}`);
@@ -89,12 +89,22 @@ export async function sweepEventPhotos(dir: string, keep: Record<EventKind, Set<
 }
 
 const CHAT_FILE_RE = /^chat-([0-9a-f-]{36})\.(jpg|png|webp)$/;
+const MOMENT_FILE_RE = /^moment-([0-9a-f-]{36})\.(jpg|png|webp)$/;
 
 /**
  * Deletes chat photo files whose message is gone or deleted. The directory is listed before `liveIds`
  * is read, so a photo saved in between is never swept (its row is inserted before its file is written).
  */
-export async function sweepChatPhotos(dir: string, liveIds: () => Set<string>): Promise<number> {
+export function sweepChatPhotos(dir: string, liveIds: () => Set<string>): Promise<number> {
+  return sweepByName(dir, CHAT_FILE_RE, liveIds);
+}
+
+/** Deletes Taco moment photo files whose row is gone. Same rule as chat photos. */
+export function sweepMomentPhotos(dir: string, liveIds: () => Set<string>): Promise<number> {
+  return sweepByName(dir, MOMENT_FILE_RE, liveIds);
+}
+
+async function sweepByName(dir: string, fileRe: RegExp, liveIds: () => Set<string>): Promise<number> {
   let names: string[] = [];
   try {
     names = await fs.promises.readdir(dir);
@@ -104,7 +114,7 @@ export async function sweepChatPhotos(dir: string, liveIds: () => Set<string>): 
   const live = liveIds();
   let removed = 0;
   for (const name of names) {
-    const match = CHAT_FILE_RE.exec(name);
+    const match = fileRe.exec(name);
     if (!match || live.has(match[1])) continue;
     try {
       await fs.promises.rm(path.join(dir, name), { force: true });
