@@ -12,7 +12,7 @@ function setJoiningOnly(on) {
   if (state.tab === "map" && state.eventsView === "map") refreshPins();
 }
 
-/** The Joining only chip, shared by Now and Events. */
+/** The Joining only chip, on the Events tab. */
 export function joiningChip() {
   return el("button", {
     class: state.joiningOnly ? "joining-chip on" : "joining-chip",

@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-09-home-filters",
+    "date": "2026-12-09",
+    "title": "Filter chips on Now",
+    "bullets": [
+      "Now has chips above your events: All, Joining, Repeating and Past.",
+      "Past shows ended hangouts, newest first, with their chats.",
+      "Hangry remembers your chip on this phone."
+    ]
+  },
+  {
     "id": "2026-12-09-repeat-picker",
     "date": "2026-12-09",
     "title": "A better way to repeat plans",

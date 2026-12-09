@@ -2,6 +2,7 @@ import { state } from "./state.js";
 import { api, persistCachedState } from "./session.js";
 import { ago, el, icon, isTyping } from "./lib.js";
 import { render } from "./render.js";
+import { writeHomeFilter } from "./plans/home-filter.js";
 import { screenHeader } from "./circles.js";
 import { openChat } from "./chat.js";
 import { openWhatsNewList } from "./whats-new-ui.js";
@@ -348,7 +349,11 @@ function openNotification(note) {
   const plan = !social && note.refId ? state.plans.find((item) => item.id === note.refId) : null;
   const kind = social ? "social" : plan ? "plan" : "";
   const item = social || plan;
-  if (item) state.joiningOnly = false;
+  if (item) {
+    state.joiningOnly = false;
+    state.homeFilter = "all";
+    writeHomeFilter("all");
+  }
   if (item?.location) {
     showOnMap(kind, item.id);
     return;

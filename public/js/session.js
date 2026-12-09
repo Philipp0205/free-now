@@ -1,6 +1,7 @@
 import { SEEN_KEY } from "./whats-new.js";
 import { CIRCLE_KEY, FEEDBACK_MAX, TOKEN_KEY, state } from "./state.js";
 import { noteBuzz } from "./flic.js";
+import { writeHomeFilter } from "./plans/home-filter.js";
 import { isTyping } from "./lib.js";
 import { render, useNamedCircleDefault } from "./render.js";
 import { afterAlertsLoaded, applyAlertUnread, chatTargetUrl, forgetOpenUnread, markChatAlertsRead, noteNewestAlert } from "./alerts.js";
@@ -333,6 +334,7 @@ async function releaseMissingCircle() {
   state.chatThread = null;
   state.past = false;
   state.pastDays = null;
+  state.homePast = { status: "idle", days: null };
   state.wrapped = null;
   state.sheet = null;
   state.confirm = null;
@@ -471,6 +473,7 @@ export function clearSession() {
   state.bootstrappedNotifs = false;
   state.past = false;
   state.pastDays = null;
+  state.homePast = { status: "idle", days: null };
   state.wrapped = null;
   state.calendarFeed = null;
   state.calendarSync = null;
@@ -537,6 +540,8 @@ function consumeDeepLink() {
   clearDeepLinkQuery();
   if (!item) return false;
   state.joiningOnly = false;
+  state.homeFilter = "all";
+  writeHomeFilter("all");
   if (moment && momentIsOpen(item)) {
     // A Taco moment push lands on the plan's sheet, where the Snap photo button is.
     state.tab = "home";
