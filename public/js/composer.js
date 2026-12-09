@@ -13,6 +13,7 @@ import { repeatToken } from "./plans/repeat-copy.js";
 import { repeatField } from "./plans/repeat-ui.js";
 import { emptyInvites, inviteBody } from "./plans/private-event.js";
 import { savePhotoDraft } from "./plans/event-photo.js";
+import { categoryBody } from "./plans/category-ui.js";
 
 /** Now and Later make you free. Plan for another day, a quieter link, makes a plan on a date. */
 export function whenBlock() {
@@ -424,7 +425,7 @@ export async function onCreatePlan(event) {
   if (locationNote) render();
   await run(async () => {
     const description = document.getElementById("sheet-description")?.value ?? state.planDraft.description;
-    const data = await api("/api/plans", { method: "POST", body: { note: state.noteDraft, place, lat, lng, precise, time, date, description, ...end, invitees: inviteBody(state.inviteDraft), recurrence: repeatToken(state.repeatDraft) } });
+    const data = await api("/api/plans", { method: "POST", body: { note: state.noteDraft, place, lat, lng, precise, time, date, description, category: categoryBody(state.planDraft), ...end, invitees: inviteBody(state.inviteDraft), recurrence: repeatToken(state.repeatDraft) } });
     const photoNote = await savePhotoDraft("plan", data?.plan?.id, state.photoDraft);
     state.sheet = null;
     state.inviteDraft = emptyInvites();

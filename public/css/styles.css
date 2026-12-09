@@ -875,6 +875,8 @@ a.btn.pay-paypal { display: flex; align-items: center; justify-content: center; 
 .sheet .circle-counts { margin: 0 0 8px 12px; font-size: 13px; }
 /* "Private · with Bea, Cam" on an event only some friends can see. */
 .private-line, .detail-private, .repeat-line { margin: 2px 0 0; font-size: 12px; font-weight: 650; color: var(--muted); overflow-wrap: anywhere; }
+.category-chip { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; width: fit-content; max-width: 100%; margin: 2px 0 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 650; line-height: 1.5; color: var(--text); background: color-mix(in srgb, var(--text) 12%, transparent); }
+.detail-category { margin: 8px 0 0; }
 .card-copy .private-line, .card-copy .repeat-line { color: color-mix(in srgb, var(--text) 78%, transparent); }
 .repeat-edit .btn { margin-top: 8px; }
 .invite-field .help { margin: 6px 0 0; }
@@ -1227,6 +1229,36 @@ button.row {
 .profile-hero .avatar-btn:disabled { opacity: 0.6; }
 .photo-actions { display: flex; gap: 20px; justify-content: center; min-height: 44px; align-items: center; }
 .photo-actions .help { margin: 0; }
+.taco-card { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.taco-card h3 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.taco-card .taco-level { margin: 0; font-size: 20px; font-weight: 700; color: var(--ak-text); }
+.taco-card p { margin: 0; }
+.taco-art { display: block; max-width: 100%; height: auto; }
+.taco-bar {
+  width: 100%;
+  max-width: 280px;
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ak-text) 14%, transparent);
+  overflow: hidden;
+}
+.taco-bar > span { display: block; height: 100%; border-radius: 999px; background: #e6a93c; }
+.taco-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #e6a93c;
+  color: #3a2406;
+  font-size: 12px;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .taco-layer { animation: taco-pop 0.35s ease-out both; transform-origin: 60px 40px; }
+  .taco-bar > span { transition: width 0.4s ease-out; }
+}
+@keyframes taco-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
 .photo-actions .text-btn { padding: 8px 4px; }
 /* Event cover photo: the composer and edit slot, the card and sheet image, the compact thumb, the lightbox. */
 .event-photo-field .event-photo-actions { display: flex; gap: 20px; align-items: center; min-height: 44px; }

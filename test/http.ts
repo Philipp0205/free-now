@@ -63,6 +63,8 @@ export async function withApp(fn: (ctx: AppCtx<PushPayload>) => Promise<void>, o
 // `any` is only this hidden implementation signature, so the overloads stay assignable.
 export async function withApp(fn: (ctx: any) => Promise<void>, options: WithAppOptions = {}): Promise<void> {
   const sent: Array<PushPayload | SentPush> = [];
+  // These route tests count every push to one person; the throttle has its own tests in test/push/throttle.test.ts.
+  process.env.PUSH_THROTTLE = "off";
   let now = START;
   const db = openDb(":memory:");
   const push: PushSender = options.push ?? {

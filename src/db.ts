@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { CHAT_COLORS, chooseColor } from "./chat/chat-color.js";
 import { hashSecret } from "./app-kit/auth-code.ts";
 import { addDays, isTimeZone } from "./lib/time.js";
+import { classifyCategory, type Category } from "./social/category.js";
 
 export type UserRow = {
   id: string;
@@ -120,6 +121,10 @@ export type PlanRow = {
   recurrence: string | null;
   /** Day of month a monthly series is anchored to, so a clamp to the 28th does not drift. */
   series_day: number | null;
+  /** Auto or host-picked category. Null only before the backfill. */
+  category: string | null;
+  /** 1 when the host picked the category, so edits never overwrite it. */
+  category_manual: number;
 };
 
 export type PushSubRow = {
@@ -481,6 +486,17 @@ CREATE TABLE IF NOT EXISTS event_live (
   arrived_at INTEGER,
   PRIMARY KEY (kind, event_id, user_id)
 );
+
+-- Taco points: one row per person per event per role (join or host), kept after sweep() drops the event.
+-- Polymorphic on kind, so no FK on the event; rows go only when the user goes.
+CREATE TABLE IF NOT EXISTS taco_points (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  earned_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, kind, event_id, role)
+);
 `;
 
 let sqliteWarningPatched = false;
@@ -585,6 +601,9 @@ export function openDb(dbPath: string): DatabaseSync {
   ensureColumn(db, "plans", "series_id", "series_id TEXT");
   ensureColumn(db, "plans", "recurrence", "recurrence TEXT");
   ensureColumn(db, "plans", "series_day", "series_day INTEGER");
+  ensureColumn(db, "plans", "category", "category TEXT");
+  ensureColumn(db, "plans", "category_manual", "category_manual INTEGER NOT NULL DEFAULT 0");
+  backfillCategories(db);
   db.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_plans_series_date ON plans(series_id, for_date) WHERE series_id IS NOT NULL",
   );
@@ -1717,6 +1736,10 @@ export function insertPlan(
     seriesId?: string | null;
     recurrence?: string | null;
     seriesDay?: number | null;
+    /** Host-picked category. Without it the category is classified from the text. */
+    category?: Category | null;
+    /** Keep a copied category as picked. Only read with category. */
+    categoryManual?: boolean;
     priceCents?: number | null;
     collectorId?: string | null;
     /** Skip quietly when (series_id, for_date) already exists. Returns false then. */
@@ -1725,8 +1748,8 @@ export function insertPlan(
 ): boolean {
   const res = db.prepare(
     `INSERT INTO plans (id, circle_id, creator_id, note, for_date, created_at, lat, lng, place, at_time, description, card_color, ends_at,
-                        series_id, recurrence, series_day, price_cents, collector_id, ends_on)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        series_id, recurrence, series_day, price_cents, collector_id, ends_on, category, category_manual)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ${plan.orIgnore ? "ON CONFLICT (series_id, for_date) WHERE series_id IS NOT NULL DO NOTHING" : ""}`,
   ).run(
     plan.id,
@@ -1748,6 +1771,8 @@ export function insertPlan(
     plan.priceCents ?? null,
     plan.collectorId ?? null,
     plan.endsOn ?? null,
+    plan.category ?? classifyCategory(plan.note, plan.description),
+    plan.category && plan.categoryManual !== false ? 1 : 0,
   );
   if (Number(res.changes) === 0) return false;
   linkPlanCircle(db, plan.id, plan.circleId, plan.createdAt);
@@ -2018,6 +2043,31 @@ export function listPastPlans(db: DatabaseSync, circleId: string, today: string,
     today,
     now ?? 0,
   );
+}
+
+/** Sets or resets a plan category. A pick is kept as manual, null reclassifies from the text. */
+export function setPlanCategory(db: DatabaseSync, id: string, pick: Category | null, note: string, description: string | null): void {
+  const category = pick ?? classifyCategory(note, description);
+  db.prepare("UPDATE plans SET category = ?, category_manual = ? WHERE id = ?").run(category, pick ? 1 : 0, id);
+}
+
+/** Classifies old plans with no category in one transaction. Later starts touch nothing. */
+function backfillCategories(db: DatabaseSync): void {
+  const rows = db.prepare("SELECT id, note, description FROM plans WHERE category IS NULL AND category_manual = 0").all() as Array<{
+    id: string;
+    note: string;
+    description: string | null;
+  }>;
+  if (rows.length === 0) return;
+  const update = db.prepare("UPDATE plans SET category = ? WHERE id = ?");
+  db.exec("BEGIN");
+  try {
+    for (const row of rows) update.run(classifyCategory(row.note, row.description), row.id);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
 }
 
 export function patchPlanDetails(
@@ -2585,7 +2635,7 @@ const PLAN_SELECT = `
   SELECT p.id, p.circle_id, p.creator_id, u.name AS creator_name, u.color AS creator_color, u.avatar_rev AS creator_avatar_rev, p.note, p.for_date, p.created_at,
          p.lat, p.lng, p.place, p.at_time, p.ended_at, p.share_id, p.description, p.reminded_at, p.updated_at,
          p.price_cents, p.collector_id, p.card_color, p.ends_at, p.ends_on, p.photo_rev,
-         p.series_id, p.recurrence, p.series_day
+         p.series_id, p.recurrence, p.series_day, p.category, p.category_manual
   FROM plans p
   JOIN users u ON u.id = p.creator_id
 `;
