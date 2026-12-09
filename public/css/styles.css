@@ -886,8 +886,8 @@ a.btn.pay-paypal { display: flex; align-items: center; justify-content: center; 
 .repeat-row > select.sheet-control { flex: 1 1 120px; min-width: 0; width: auto; }
 .repeat-row > input.sheet-control { flex: 1 1 120px; min-width: 0; width: auto; }
 .repeat-row > input.repeat-number { flex: 0 0 76px; }
-.repeat-days { display: flex; flex-wrap: wrap; gap: 6px; }
-.repeat-days .chip { flex: 1 1 0; min-width: 40px; padding: 0 6px; background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
+.repeat-days { display: flex; gap: 4px; }
+.repeat-days .chip { flex: 1 1 0; min-width: 0; padding: 0; font-size: 13px; background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); }
 .repeat-days .chip.on { box-shadow: none; background: var(--ak-btn-fill); }
 .repeat-actions { display: flex; gap: 8px; }
 .repeat-actions .btn { flex: 1 1 0; margin-top: 0; }
