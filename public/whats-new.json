@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-08-taco-levels",
+    "date": "2026-12-08",
+    "title": "Level up your taco",
+    "bullets": [
+      "Every event you join or host earns a point, and your taco starts to fill up.",
+      "You begin with an empty shell. Meat, lettuce, cheese, tomato, salsa and guac follow as you level up.",
+      "See your taco at the top of You, and a small level badge next to friends in the Circle."
+    ]
+  },
+  {
     "id": "2026-12-08-event-categories",
     "date": "2026-12-08",
     "title": "Events get a category",

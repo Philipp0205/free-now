@@ -8,6 +8,7 @@ import { el, field, paypalEntry, run, viewerTz, weroEntry } from "./lib.js";
 import { shareInvite } from "./plan-share.js";
 import { avatar } from "./avatars.js";
 import { closeSheet } from "./sheets.js";
+import { TACO_COPY } from "./taco/taco-copy.js";
 
 export function circleScreen() {
   const circle = state.me.circle;
@@ -111,6 +112,7 @@ function memberRow(member) {
         el("h3", {}, [
           el("span", { text: member.name }),
           member.admin ? el("span", { class: "admin-badge", text: "Admin" }) : null,
+          member.taco?.level > 0 ? el("span", { class: "taco-badge", role: "img", "aria-label": TACO_COPY.artLabel(member.taco.level, member.taco.name), text: TACO_COPY.badge(member.taco.level) }) : null,
         ]),
         status ? el("p", { class: "status-line", "data-status": member.status.type, text: status }) : null,
         line ? el("p", { text: line }) : null,

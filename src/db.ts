@@ -472,6 +472,17 @@ CREATE TABLE IF NOT EXISTS event_live (
   arrived_at INTEGER,
   PRIMARY KEY (kind, event_id, user_id)
 );
+
+-- Taco points: one row per person per event per role (join or host), kept after sweep() drops the event.
+-- Polymorphic on kind, so no FK on the event; rows go only when the user goes.
+CREATE TABLE IF NOT EXISTS taco_points (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  role TEXT NOT NULL,
+  earned_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, kind, event_id, role)
+);
 `;
 
 let sqliteWarningPatched = false;

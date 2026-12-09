@@ -14,6 +14,7 @@ import { showOnMap } from "./map-card.js";
 import { forgetAvatars } from "./avatars.js";
 import { forgetEventPhotos } from "./plans/event-photo.js";
 import { forgetChatPhotos } from "./chat/photo-cache.js";
+import { noteTacoLevel } from "./taco/taco-ui.js";
 
 /**
  * Every refresh() is numbered when it starts. The 3s poll, a switch and an action can overlap, and their
@@ -227,6 +228,7 @@ export async function refresh({ initial = false } = {}) {
   else if (state.tab === "map" && state.mapAllCircles) await refreshMapAll();
   state.notifications = notifications.notifications;
   state.me = me;
+  noteTacoLevel(me);
   applyAlertUnread(notifications.unreadByCircle);
   state.chatSummary = summary;
   if (state.chat) forgetOpenUnread(state.chat);
@@ -247,6 +249,7 @@ export async function refresh({ initial = false } = {}) {
     notifications: state.notifications.map((note) => [note.id, note.readAt]),
     members: state.me?.circle?.members ?? null,
     circles: state.me?.circles ?? null,
+    taco: state.me?.taco?.points ?? null,
     banner: state.banner?.id ?? null,
     chats: state.chatSummary,
     thread: state.chatThread?.messages?.map(threadMark) ?? null,
