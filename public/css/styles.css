@@ -361,6 +361,7 @@ html.ak-native .tabbar { view-transition-name: ak-tabbar; }
   align-items: center;
   gap: 18px;
   padding: 18px 22px 8px;
+  position: relative;
 }
 .hint {
   margin: 0;
@@ -4097,3 +4098,37 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
   .taco-shell.live .t-arm { transform: rotate(-40deg); }
   .taco-shell.live .t-sparkle { opacity: 1; }
 }
+/* Mascot flair: level look and outfit layers, and the speech bubble beside the taco. */
+.taco-shell .t-aura-spark, .taco-shell .t-evolve-spark { transform-box: fill-box; transform-origin: 50% 50%; }
+.taco-shell .t-aura-spark { animation: flair-twinkle 2.4s ease-in-out infinite; }
+@keyframes flair-twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1); } }
+.taco-shell .t-evolve-spark { opacity: 0; }
+.taco-shell.t-evolving .t-evolve-glow { opacity: 0.8; }
+@media (prefers-reduced-motion: no-preference) {
+  .taco-shell.t-evolving .t-art { animation: taco-evolve-flash 1.4s ease-out; }
+  .taco-shell.t-evolving .t-evolve-spark { animation: taco-evolve-burst 1.2s ease-out; }
+}
+@keyframes taco-evolve-flash { 0%, 35% { filter: brightness(2.6) drop-shadow(0 0 10px #ffe680); } 100% { filter: none; } }
+@keyframes taco-evolve-burst { from { opacity: 1; transform: translate(0, 0) scale(0.4); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.2); } }
+.taco-bubble {
+  position: absolute;
+  top: 4px;
+  left: 164px;
+  right: 22px;
+  max-width: max-content;
+  padding: 5px 10px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--lift);
+  color: var(--text);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  z-index: 2;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .taco-bubble { animation: taco-bubble-pop 220ms ease-out; transform-origin: 0 100%; }
+}
+@keyframes taco-bubble-pop { from { opacity: 0; transform: scale(0.8); } }

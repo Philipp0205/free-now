@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10-taco-flair",
+    "date": "2026-12-10",
+    "title": "Your taco grows and dresses up",
+    "bullets": [
+      "The taco on Now evolves as you level up: baby, kid, teen, hero, then a legendary gold one.",
+      "It wears a santa hat in December, a party hat on your birthday and sunglasses in summer.",
+      "Now and then it says something short, like who is free now. Tap it to dismiss."
+    ]
+  },
+  {
     "id": "2026-12-10-layout-toggle",
     "date": "2026-12-10",
     "title": "One button for the list layout",
