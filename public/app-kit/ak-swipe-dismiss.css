@@ -1,0 +1,73 @@
+/*
+ * AppKit.swipeDismiss styles (ak-swipe-dismiss.js). Kit tokens only, so light
+ * and dark follow ak-tokens.css. Link it after ak-tokens.css.
+ *
+ * Markup (the app's): a row with the sliding content and a real X button.
+ *
+ *   <li class="ak-swipe-row">
+ *     <div class="ak-swipe-content">...</div>
+ *     <button type="button" class="ak-swipe-x" aria-label="Dismiss">x</button>
+ *   </li>
+ *
+ * The script sets --ak-swipe (negative px) on the row while dragging, and the
+ * classes .ak-swipe-active, .ak-swipe-ready and .ak-swipe-leaving.
+ */
+.ak-swipe-row {
+  touch-action: pan-y;
+}
+
+.ak-swipe-content {
+  transform: translateX(var(--ak-swipe, 0px));
+  transition: transform var(--ak-duration-sheet) ease-out, opacity var(--ak-duration-sheet) ease-out;
+}
+
+/* Following the finger: no easing. */
+.ak-swipe-row.ak-swipe-active.ak-swipe-content,
+.ak-swipe-row.ak-swipe-active .ak-swipe-content {
+  transition: none;
+}
+
+/* Committed: slide out and fade. */
+.ak-swipe-row.ak-swipe-leaving.ak-swipe-content,
+.ak-swipe-row.ak-swipe-leaving .ak-swipe-content {
+  transform: translateX(-100%);
+  opacity: 0;
+  transition: transform 160ms ease-in, opacity 160ms ease-in;
+}
+
+.ak-swipe-x {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ak-muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+.ak-swipe-row.ak-swipe-ready .ak-swipe-x {
+  color: var(--ak-text);
+}
+.ak-swipe-x:focus-visible {
+  outline: 2px solid var(--ak-accent-2);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ak-swipe-content,
+  .ak-swipe-row.ak-swipe-leaving.ak-swipe-content,
+  .ak-swipe-row.ak-swipe-leaving .ak-swipe-content {
+    transition: none;
+  }
+  .ak-swipe-row.ak-swipe-leaving.ak-swipe-content,
+  .ak-swipe-row.ak-swipe-leaving .ak-swipe-content {
+    transform: none;
+    opacity: 1;
+  }
+}

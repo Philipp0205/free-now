@@ -1,0 +1,9 @@
+/*
+ * Companion of ak-keyboard.js. While a soft keyboard covers the tab bar, hide it.
+ * Only when start() ran with hideTabbar (the default), which sets ak-kb-hide-tabbar.
+ * The variables --ak-kb-offset, --ak-vv-height and --ak-vv-top are for the app's own CSS.
+ */
+html.ak-kb-hide-tabbar.ak-kb-open .ak-tabbar {
+  visibility: hidden;
+  pointer-events: none;
+}
