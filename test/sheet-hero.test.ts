@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canHero, cardSelector, onScreen } from "../public/js/sheet-hero.js";
+import { canHero, cardSelector, fadeFrames, insetOf, onScreen } from "../public/js/sheet-hero.js";
 
 const VIEW = { width: 360, height: 640 };
 const rect = (top: number, height = 100) => ({ top, bottom: top + height, left: 10, right: 350, width: 340, height });
@@ -31,4 +31,14 @@ test("canHero needs motion allowed and a card", () => {
   assert.equal(canHero({ reduced: false, card }), true);
   assert.equal(canHero({ reduced: true, card }), false);
   assert.equal(canHero({ reduced: false, card: null }), false);
+});
+
+test("insetOf: the clip shows the rect, edges measured from the viewport sides", () => {
+  const r = { left: 10, top: 100, width: 340, height: 200 };
+  assert.equal(insetOf(r, VIEW, "12px"), "inset(100px 10px 340px 10px round 12px)");
+  assert.equal(insetOf({ left: 0, top: 0, width: 360, height: 640 }, VIEW), "inset(0px 0px 0px 0px round 0px)");
+});
+
+test("fadeFrames maps [offset, opacity] pairs to keyframes", () => {
+  assert.deepEqual(fadeFrames([[0, 1], [0.35, 0]]), [{ offset: 0, opacity: 1 }, { offset: 0.35, opacity: 0 }]);
 });

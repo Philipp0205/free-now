@@ -1,23 +1,34 @@
 /*
  * Hero morph for the event details sheet: tapping a card grows it into the sheet, closing shrinks the sheet back.
- * It is a FLIP made of inert clones on a fixed layer with pointer-events: none, animated with the Web Animations API.
- * The browser's view transitions are not used on purpose: while one runs, the browser swallows taps and drags
- * (about 300ms), and WebKit drew ghosted frames. Clones never take input, so a tap during the morph lands normally.
- * The clones sit in a window that grows from the card's rect to the sheet's rect and clips them, so nothing is
- * stretched. The picture we start from fades out over the one we end at, and the cover photo travels on its own.
- * Without a card on screen, or under reduced motion, nothing is cloned and the caller does what it always did.
+ * Inert clones play in ONE persistent stage iframe (a separate document, so locators never find a second .sheet-full).
+ * The stage is built once, lazily or at idle, with the stylesheets adopted once, and stays connected but hidden
+ * between morphs so its style data stays warm (a fresh iframe cost WebKit ~85ms of main-thread block).
+ * Browser view transitions are not used: they swallow taps and drags, and WebKit drew ghosted frames.
+ * Only transform, opacity and clip-path animate, never layout. A full-viewport clip container animates clip-path from
+ * the card's rect to the sheet's rect. The card clone and the sheet clone sit at their natural on-screen rects and
+ * never move; the card's text fades out early and the sheet fades in late, so the two titles never show together.
+ * The cover photo is its own clone that travels with a transform from the card's cover to the sheet's cover.
+ * Without a card on screen, a ready stage, or under reduced motion, nothing is cloned and the caller does what it
+ * always did.
  */
 
 export const HERO_CLASS = "event-hero";
 export const HERO_LAYER_CLASS = "event-hero-layer";
 const HERO_MS = 300;
+const GUARD_MS = 1200;
+const DECODE_CAP_MS = 250;
 const OPEN_EASING = "cubic-bezier(.4, 0, .2, 1)";
 const CLOSE_EASING = "cubic-bezier(.4, 0, .2, 1)";
+const COVER = ".event-photo";
 
-const frames = new WeakMap();
+/** The one stage: { layer, doc }. Null until it is built. */
+let stage = null;
 
-/** The running morph: { opening, layer, hidden, animations, timer }. Null when idle. */
+/** The running morph: { opening, hidden, animations, timer }. Null when idle. */
 let active = null;
+
+/** Live images behind the data-hero-img marks on clones. Marks survive importNode into the iframe. */
+const liveImages = [];
 
 /** Selector for the card or compact row of one event. */
 export function cardSelector(kind, id) {
@@ -36,6 +47,19 @@ export function onScreen(rect, view, scrollY = 0) {
 /** A hero needs motion allowed and a card to grow from. */
 export function canHero({ reduced, card }) {
   return Boolean(!reduced && card);
+}
+
+/** CSS clip-path that shows exactly `rect` ({ left, top, width, height }) of a full-viewport box. */
+export function insetOf(rect, view, radius = "0px") {
+  const edge = (value) => `${Math.round(value * 100) / 100}px`;
+  const right = view.width - (rect.left + rect.width);
+  const bottom = view.height - (rect.top + rect.height);
+  return `inset(${edge(rect.top)} ${edge(right)} ${edge(bottom)} ${edge(rect.left)} round ${radius || "0px"})`;
+}
+
+/** Opacity keyframes that hold 0 or 1 and change linearly between the given [offset, opacity] points. */
+export function fadeFrames(points) {
+  return points.map(([offset, opacity]) => ({ offset, opacity }));
 }
 
 function reduced() {
@@ -63,6 +87,65 @@ export function heroOpening() {
   return Boolean(active && active.opening);
 }
 
+/** Builds the stage once: a hidden, inert iframe with the page's stylesheets adopted. Returns it, or null on failure. */
+function buildStage() {
+  if (stage) return stage;
+  try {
+    const layer = document.createElement("div");
+    layer.className = HERO_LAYER_CLASS;
+    layer.setAttribute("aria-hidden", "true");
+    Object.assign(layer.style, { position: "fixed", inset: "0", pointerEvents: "none", zIndex: "2000", visibility: "hidden", opacity: "0" });
+    const frame = document.createElement("iframe");
+    frame.tabIndex = -1;
+    frame.setAttribute("aria-hidden", "true");
+    Object.assign(frame.style, { position: "absolute", inset: "0", width: "100%", height: "100%", border: "0", pointerEvents: "none", background: "transparent" });
+    layer.append(frame);
+    document.body.append(layer);
+    const doc = frame.contentDocument;
+    // Copy the rules into constructed sheets: cloned <link> elements load late and show unstyled frames.
+    const sheets = [];
+    for (const sheet of document.styleSheets) {
+      try {
+        const copy = new doc.defaultView.CSSStyleSheet();
+        copy.replaceSync([...sheet.cssRules].map((rule) => rule.cssText).join("\n"));
+        sheets.push(copy);
+      } catch {
+        /* a stylesheet we cannot read (cross-origin) is skipped */
+      }
+    }
+    doc.adoptedStyleSheets = sheets;
+    stage = { layer, doc };
+  } catch {
+    stage = null;
+  }
+  return stage;
+}
+
+/** Builds the stage when the browser is idle, so the first tap already finds it. */
+export function prewarmHero() {
+  const run = () => buildStage();
+  if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 3000 });
+  else setTimeout(run, 500);
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "complete") prewarmHero();
+  else window.addEventListener("load", prewarmHero, { once: true });
+}
+
+/** The stage when it is ready, else null (and it gets built for the next tap). */
+function readyStage() {
+  if (stage) return stage;
+  prewarmHero();
+  return null;
+}
+
+function setShown(on) {
+  stage.layer.dataset.hero = on ? "on" : "off";
+  stage.layer.style.visibility = on ? "visible" : "hidden";
+  stage.layer.style.opacity = on ? "1" : "0";
+}
+
 function unhide(run) {
   run.hidden.forEach(([node, value]) => {
     node.style.opacity = value;
@@ -70,27 +153,25 @@ function unhide(run) {
   run.hidden = [];
 }
 
-/** Ends the running morph: removes the layer and shows what it covered. */
+/** Ends the running morph: hides the stage, empties it and shows what it covered. */
 export function abortHero() {
   if (!active) return;
   const run = active;
   active = null;
   clearTimeout(run.timer);
-  frameAnimations(run.layer).forEach((animation) => animation.cancel());
   run.animations.forEach((animation) => animation.cancel());
-  run.layer.remove();
+  setShown(false);
+  stage.doc.body.replaceChildren();
   unhide(run);
-  if (!active) document.documentElement.classList.remove(HERO_CLASS);
+  document.documentElement.classList.remove(HERO_CLASS);
 }
 
 // The live element is covered by the clones. Opacity 0, not visibility hidden: it still takes taps.
 function hide(run, node) {
-  if (!node) return;
   run.hidden.push([node, node.style.opacity]);
   node.style.opacity = "0";
 }
 
-/** An inert copy of `node` without ids, so labels and focus never point into the layer. */
 /** After a clone is in the iframe, swap its images for canvases drawn there, so WebKit paints them on the first frame. */
 function canvasImages(owner, root) {
   for (const img of [...(root.matches?.("img") ? [root] : []), ...root.querySelectorAll("img")]) {
@@ -113,6 +194,7 @@ function canvasImages(owner, root) {
   }
 }
 
+/** An inert copy of `node` without ids, so labels and focus never point into the stage. */
 function cloneOf(node) {
   const clone = node.cloneNode(true);
   clone.removeAttribute("id");
@@ -134,123 +216,10 @@ function cloneOf(node) {
   return clone;
 }
 
-/** Live images behind the data-hero-img marks on clones. Marks survive importNode into the iframe. */
-const liveImages = [];
-
-function layer() {
-  const node = document.createElement("div");
-  node.className = HERO_LAYER_CLASS;
-  node.setAttribute("aria-hidden", "true");
-  Object.assign(node.style, { position: "fixed", inset: "0", overflow: "hidden", pointerEvents: "none", zIndex: "2000" });
-  // The clones live in an iframe: a separate document, so querySelector and test locators never find a second
-  // .sheet-full or card. It takes no input.
-  const frame = document.createElement("iframe");
-  frame.tabIndex = -1;
-  frame.setAttribute("aria-hidden", "true");
-  Object.assign(frame.style, { position: "absolute", inset: "0", width: "100%", height: "100%", border: "0", pointerEvents: "none", background: "transparent" });
-  node.append(frame);
-  document.body.append(node);
-  const doc = frame.contentDocument;
-  doc.documentElement.className = document.documentElement.className;
-  doc.documentElement.setAttribute("style", document.documentElement.getAttribute("style") || "");
-  if (document.body.dataset.theme) doc.body.dataset.theme = document.body.dataset.theme;
-  // Copy the rules into constructed sheets: cloned <link> elements load late and show unstyled frames.
-  const sheets = [];
-  for (const sheet of document.styleSheets) {
-    try {
-      const copy = new doc.defaultView.CSSStyleSheet();
-      copy.replaceSync([...sheet.cssRules].map((rule) => rule.cssText).join("\n"));
-      sheets.push(copy);
-    } catch {
-      /* a stylesheet we cannot read (cross-origin) is skipped */
-    }
-  }
-  doc.adoptedStyleSheets = sheets;
-  frames.set(node, frame);
-  return node;
-}
-
-function frameDocument(node) {
-  return frames.get(node).contentDocument;
-}
-
-function frameAnimations(node) {
-  const doc = frames.get(node)?.contentDocument;
-  return doc ? doc.getAnimations() : [];
-}
-
-/** One side of the morph: a node (live or a detached clone) and where it and its cover photo are on screen. */
-function sideOf(node) {
-  const cover = firstVisible(node, COVER);
-  const coverIndex = cover ? [...node.querySelectorAll(COVER)].indexOf(cover) : -1;
-  return { node, rect: rectOf(node), radius: radiusOf(node), cover: cover ? rectOf(cover) : null, coverIndex };
-}
-
-function play(run, node, frames, options) {
-  const animation = node.animate(frames, { duration: HERO_MS, fill: "both", ...options });
-  run.animations.push(animation);
-  return animation;
-}
-
-function round(value, digits = 2) {
-  const f = 10 ** digits;
-  return Math.round(value * f) / f;
-}
-
-function px(value) {
-  return `${round(value)}px`;
-}
-
-/**
- * One layer of the morph inside the window: a clone at its natural size. The layer is placed relative to the window,
- * and both are animated so the layer stays put on screen while the window grows or shrinks and clips it.
- */
-function layerIn(owner, win, clone, natural, from, to) {
-  clone = owner.importNode(clone, true);
-  Object.assign(clone.style, {
-    position: "absolute",
-    left: "0",
-    top: "0",
-    width: px(natural.width),
-    height: px(natural.height),
-    maxWidth: "none",
-    maxHeight: "none",
-    margin: "0",
-    transform: "none",
-    animation: "none",
-    transition: "none",
-  });
-  win.append(clone);
-  canvasImages(owner, clone);
-  const at = (w) => ({ left: px(natural.left - w.left), top: px(natural.top - w.top) });
-  return { node: clone, frames: [at(from), at(to)] };
-}
-
-/** A shared part (cover photo) cut out of a clone: its own small clone that travels from where it is in the card to where it is in the sheet. */
-function sharedPart(owner, win, source, natural, from, to, winFrom, winTo) {
-  let clone = cloneOf(source);
-  clone.style.opacity = "";
-  Object.assign(clone.style, { position: "absolute", margin: "0", transform: "none", animation: "none", transition: "none", transformOrigin: "0 0" });
-  win.append(owner.importNode(clone, true));
-  const placed = win.lastElementChild;
-  canvasImages(owner, placed);
-  clone = placed;
-  const scale = (target) => `scale(${round(natural.width > 0 ? target.width / natural.width : 1, 4)}, ${round(natural.height > 0 ? target.height / natural.height : 1, 4)})`;
-  const at = (target, w) => ({ left: px(target.left - w.left), top: px(target.top - w.top), width: px(natural.width), height: px(natural.height), transform: scale(target) });
-  return { node: clone, frames: [at(from, winFrom), at(to, winTo)] };
-}
-
 function radiusOf(node) {
   const style = getComputedStyle(node);
   return [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].join(" ");
 }
-
-function winFrames(from, to, radiusFrom, radiusTo) {
-  const box = (r) => ({ left: px(r.left), top: px(r.top), width: px(r.width), height: px(r.height) });
-  return [{ ...box(from), borderRadius: radiusFrom }, { ...box(to), borderRadius: radiusTo }];
-}
-
-const COVER = ".event-photo";
 
 function firstVisible(root, selector) {
   return [...root.querySelectorAll(selector)].find((node) => {
@@ -259,77 +228,138 @@ function firstVisible(root, selector) {
   }) || null;
 }
 
+/** One side of the morph: a node (live or a detached clone) and where it and its cover photo are on screen. */
+function sideOf(node) {
+  const cover = firstVisible(node, COVER);
+  const coverIndex = cover ? [...node.querySelectorAll(COVER)].indexOf(cover) : -1;
+  return { node, rect: rectOf(node), radius: radiusOf(node), bg: getComputedStyle(node).backgroundColor, cover: cover ? rectOf(cover) : null, coverIndex };
+}
+
+function play(run, node, frames, options) {
+  const animation = node.animate(frames, { duration: HERO_MS, fill: "both", ...options });
+  run.animations.push(animation);
+  return animation;
+}
+
+/** Puts an imported clone in the clip container at its natural on-screen rect, where it stays. */
+function place(clip, clone, natural, extra = {}) {
+  clone = stage.doc.importNode(clone, true);
+  Object.assign(clone.style, {
+    position: "absolute",
+    left: `${natural.left}px`,
+    top: `${natural.top}px`,
+    width: `${natural.width}px`,
+    height: `${natural.height}px`,
+    maxWidth: "none",
+    maxHeight: "none",
+    margin: "0",
+    transform: "none",
+    animation: "none",
+    transition: "none",
+    ...extra,
+  });
+  clip.append(clone);
+  canvasImages(stage.doc, clone);
+  return clone;
+}
+
+/** transform that takes a box laid out at `natural` onto `target` (transform-origin 0 0). */
+function moveTo(natural, target) {
+  const sx = natural.width > 0 ? target.width / natural.width : 1;
+  const sy = natural.height > 0 ? target.height / natural.height : 1;
+  return `translate(${target.left - natural.left}px, ${target.top - natural.top}px) scale(${sx}, ${sy})`;
+}
+
+/** The cover photo as its own clone, cut out of `source` (a cloned picture) and moved by transform only. */
+function travelingCover(run, clip, source, from, to, easing) {
+  const clone = place(clip, source, from, { zIndex: "42", transformOrigin: "0 0", opacity: "" });
+  clone.style.willChange = "transform";
+  play(run, clone, [{ transform: "none" }, { transform: moveTo(from, to) }], { easing });
+}
+
+/** Fades: card text early, sheet late (and the time-reverse on close), so their titles never show together. */
+function playFades(run, cardClone, sheetClone, opening) {
+  const cardPoints = opening ? [[0, 1], [0.35, 0], [1, 0]] : [[0, 0], [0.65, 0], [1, 1]];
+  const sheetPoints = opening ? [[0, 0], [0.4, 0], [0.85, 1], [1, 1]] : [[0, 1], [0.15, 1], [0.6, 0], [1, 0]];
+  // The card's background stays; only its content fades.
+  for (const child of cardClone.children) {
+    child.style.willChange = "opacity";
+    play(run, child, fadeFrames(cardPoints), { easing: "linear" });
+  }
+  sheetClone.style.willChange = "opacity";
+  play(run, sheetClone, fadeFrames(sheetPoints), { easing: "linear" });
+}
+
+/** The two full pictures with the cover photo cut out, so it is not drawn twice. Returns the cover's source clone. */
+function cutCover(card, sheet, cardClone, sheetClone, opening) {
+  const cardCover = card.coverIndex >= 0 ? cardClone.querySelectorAll(COVER)[card.coverIndex] : null;
+  const sheetCover = sheet.coverIndex >= 0 ? sheetClone.querySelectorAll(COVER)[sheet.coverIndex] : null;
+  if (!(cardCover && sheetCover && card.cover && sheet.cover)) return null;
+  const source = cloneOf(opening ? cardCover : sheetCover);
+  cardCover.style.opacity = "0";
+  sheetCover.style.opacity = "0";
+  return source;
+}
+
+/** Resets the stage for one morph, animates the clip container and returns it. */
+function fillStage(run, card, sheet, easing) {
+  const { doc } = stage;
+  const root = document.documentElement;
+  doc.documentElement.className = root.className;
+  doc.documentElement.setAttribute("style", root.getAttribute("style") || "");
+  if (document.body.dataset.theme) doc.body.dataset.theme = document.body.dataset.theme;
+  const view = { width: window.innerWidth, height: window.innerHeight };
+  const from = run.opening ? card : sheet;
+  const to = run.opening ? sheet : card;
+  const clip = doc.createElement("div");
+  Object.assign(clip.style, { position: "fixed", inset: "0", overflow: "hidden", willChange: "clip-path" });
+  doc.body.replaceChildren(clip);
+  play(run, clip, [{ clipPath: insetOf(from.rect, view, from.radius) }, { clipPath: insetOf(to.rect, view, to.radius) }], { easing });
+  return clip;
+}
+
 /**
- * Plays the morph. `card` and `sheet` are { node, rect } where node may be a detached clone (close: the sheet is
- * already gone) and rect is where it was on screen. `cover` is the live element the layer replaces meanwhile.
- *
- * A window (overflow hidden) grows from the card's rect to the sheet's rect. Inside it the card clone and the sheet
- * clone stay at their natural size and place on screen, so nothing is stretched; the window clips them. The sheet
- * clone sits underneath at full opacity and the card clone fades out over it. The cover photo is a separate clone
- * that travels from its place in the card to its place in the sheet.
+ * Plays the morph. `card` and `sheet` are { node, rect, ... } where node may be a detached clone (close: the sheet is
+ * already gone) and rect is where it was on screen. `cover` is the live element the stage replaces meanwhile.
+ * Behind everything is a backing in the sheet's colour, so the growing window is never empty while the sheet is
+ * still transparent.
  */
 function morph({ card, sheet, opening, cover }) {
-  if (!(card.rect.width > 0 && sheet.rect.width > 0)) return;
-  const run = { opening, layer: layer(), hidden: [], animations: [], timer: 0 };
+  if (!(card.rect.width > 0 && sheet.rect.width > 0) || !stage) return;
+  const run = { opening, hidden: [], animations: [], timer: 0 };
   active = run;
   document.documentElement.classList.add(HERO_CLASS);
   const easing = opening ? OPEN_EASING : CLOSE_EASING;
-  const from = opening ? card.rect : sheet.rect;
-  const to = opening ? sheet.rect : card.rect;
-  const owner = frameDocument(run.layer);
-
-  const win = owner.createElement("div");
-  Object.assign(win.style, { position: "fixed", overflow: "hidden" });
-  owner.body.append(win);
-  play(run, win, winFrames(from, to, opening ? card.radius : sheet.radius, opening ? sheet.radius : card.radius), { easing });
+  const clip = fillStage(run, card, sheet, easing);
 
   const cardClone = cloneOf(card.node);
   const sheetClone = cloneOf(sheet.node);
-  // The cover photo travels on its own; hide it in the two full pictures so it is not drawn twice.
-  // The clones are detached, so their rects are empty: match by index with the live element the cover was measured on.
-  const cardCover = card.coverIndex >= 0 ? cardClone.querySelectorAll(COVER)[card.coverIndex] : null;
-  const sheetCover = sheet.coverIndex >= 0 ? sheetClone.querySelectorAll(COVER)[sheet.coverIndex] : null;
-  let shared = null;
-  if (cardCover && sheetCover && card.cover && sheet.cover) {
-    cardCover.style.opacity = "0";
-    sheetCover.style.opacity = "0";
-    shared = opening
-      ? { source: cardCover, natural: card.cover, from: card.cover, to: sheet.cover }
-      : { source: sheetCover, natural: sheet.cover, from: sheet.cover, to: card.cover };
-  }
-
-  const sheetLayer = layerIn(owner, win, sheetClone, sheet.rect, from, to);
-  const cardLayer = layerIn(owner, win, cardClone, card.rect, from, to);
-  // The sheet clone has its own z-index (31), so stack explicitly: the picture we start from goes on top and fades out.
-  sheetLayer.node.style.zIndex = opening ? "40" : "41";
-  cardLayer.node.style.zIndex = opening ? "41" : "40";
-  for (const part of [sheetLayer, cardLayer]) play(run, part.node, part.frames, { easing });
-
-  // Open: the card picture fades out early so the sheet's own content shows while the window is still growing.
-  // Close: the sheet picture fades out early into the card.
-  const leaving = opening ? cardLayer : sheetLayer;
-  play(run, leaving.node, [{ opacity: 1, offset: 0 }, { opacity: 1, offset: 0.55 }, { opacity: 0, offset: 0.9 }, { opacity: 0, offset: 1 }], { easing: "linear" });
-
-  if (shared) {
-    const part = sharedPart(owner, win, shared.source, shared.natural, shared.from, shared.to, from, to);
-    part.node.style.zIndex = "42";
-    play(run, part.node, part.frames, { easing });
-  }
+  const coverSource = cutCover(card, sheet, cardClone, sheetClone, opening);
+  const backing = stage.doc.createElement("div");
+  Object.assign(backing.style, { position: "absolute", inset: "0", background: sheet.bg, zIndex: "1" });
+  clip.append(backing);
+  const placedSheet = place(clip, sheetClone, sheet.rect, { zIndex: "40" });
+  const placedCard = place(clip, cardClone, card.rect, { zIndex: "39" });
+  playFades(run, placedCard, placedSheet, opening);
+  if (coverSource) travelingCover(run, clip, coverSource, opening ? card.cover : sheet.cover, opening ? sheet.cover : card.cover, easing);
 
   hide(run, cover);
+  setShown(true);
   run.timer = setTimeout(() => {
     if (active === run) abortHero();
-  }, HERO_MS + 250);
+  }, GUARD_MS);
+  finishWhenReady(run, cover);
+}
+
+// A new <img> with decoding="async" paints nothing until its decode ends, even from a cached blob URL. So the live
+// photo is decoded before the stage goes, and the first frame after it already shows the photo.
+function finishWhenReady(run, cover) {
+  const img = cover.querySelector?.("img");
+  const decoded = img?.decode ? Promise.race([img.decode().catch(() => {}), new Promise((done) => setTimeout(done, DECODE_CAP_MS))]) : Promise.resolve();
   Promise.all(run.animations.map((animation) => animation.finished)).then(
-    () => {
-      // WebKit paints the live cover photo a frame or two after the layer goes, which flashed an empty photo box.
-      // Keep the finished layer (it shows the same picture) until the live photo is decoded and painted.
-      const img = cover.querySelector?.("img");
-      const decoded = img && !img.complete ? img.decode().catch(() => {}) : Promise.resolve();
-      decoded.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (active === run) abortHero();
-      })));
-    },
+    () => decoded.then(() => {
+      if (active === run) abortHero();
+    }),
     () => {},
   );
 }
@@ -337,7 +367,7 @@ function morph({ card, sheet, opening, cover }) {
 /** Opens with a hero from the card of this event. The update always runs. */
 export function openHero(kind, id, update) {
   const card = findCard(kind, id);
-  if (!canHero({ reduced: reduced(), card }) || typeof card.animate !== "function") {
+  if (!readyStage() || !canHero({ reduced: reduced(), card }) || typeof card.animate !== "function") {
     update();
     return;
   }
@@ -357,7 +387,7 @@ export function openHero(kind, id, update) {
 
 /** The card a close can shrink into, or null. `scrollY` is where the page returns to once the sheet is gone. */
 export function closeHeroCard(detail, scrollY) {
-  if (!detail) return null;
+  if (!detail || !stage) return null;
   const card = findCard(detail.kind, detail.id, scrollY);
   return canHero({ reduced: reduced(), card }) ? card : null;
 }

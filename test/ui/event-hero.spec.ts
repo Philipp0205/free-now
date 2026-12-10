@@ -52,18 +52,20 @@ function png(): Buffer {
 }
 const PNG = png();
 
-/** Counts hero layers (sheet-hero.js) as they are added to the page. A string, so tsx adds no helper to the page. */
+/** Counts hero morphs (sheet-hero.js) as the stage layer is switched on. A string, so tsx adds no helper to the page. */
 const SPY = `(() => {
   const log = { calls: 0, pointerEvents: [] };
   window.__hero = log;
   new MutationObserver((records) => {
-    for (const record of records) for (const node of record.addedNodes) {
-      if (node.nodeType === 1 && node.classList.contains("event-hero-layer")) {
+    for (const record of records) {
+      const node = record.target;
+      // A switch to "on" always comes from "off" or no value; the records are read later, so use the old value.
+      if (record.type === "attributes" && node.classList?.contains("event-hero-layer") && record.oldValue !== "on") {
         log.calls += 1;
         log.pointerEvents.push(getComputedStyle(node).pointerEvents + "/" + node.getAttribute("aria-hidden"));
       }
     }
-  }).observe(document, { childList: true, subtree: true });
+  }).observe(document, { attributes: true, attributeFilter: ["data-hero"], attributeOldValue: true, subtree: true });
 })();`;
 
 type Log = { calls: number; pointerEvents: string[] };
@@ -80,7 +82,7 @@ async function shot(page: Page, name: string) {
 /** Waits for the html class to go, then asserts no hero name is left anywhere (inline or computed). */
 async function assertClean(page: Page) {
   await page.waitForFunction(() => !document.documentElement.className.includes("event-hero"));
-  assert.equal(await page.locator(".event-hero-layer").count(), 0, "no hero layer stays in the page");
+  assert.equal(await page.locator(".event-hero-layer[data-hero=on]").count(), 0, "the stage is switched off");
   const hidden = await page.evaluate(`[...document.querySelectorAll(".sheet-full, article.card, button.compact-row")].filter((n) => n.style.opacity === "0").length`);
   assert.equal(hidden, 0, "nothing stays hidden after the hero");
 }
@@ -121,6 +123,8 @@ async function phone(token: string, circleId: string, opts: { reduced?: boolean;
   await page.goto(hangry.baseUrl);
   await page.getByRole("heading", { name: "Now", exact: true, level: 1 }).waitFor();
   await dismissPaymentReminder(page);
+  // The hero stage is built at idle; before it exists a tap opens without a hero.
+  await page.locator(".event-hero-layer").waitFor({ state: "attached" });
   return page;
 }
 
@@ -307,6 +311,64 @@ test("the x is centred in its button", { timeout: 180_000 }, async () => {
     assert.ok(Math.abs(off.dx) <= 0.5, `horizontal offset ${off.dx}`);
     assert.ok(Math.abs(off.dy) <= 0.5, `vertical offset ${off.dy}`);
     await shot(page, "close-x-centred");
+  } finally {
+    await page.context().close();
+  }
+});
+
+/** In the page: pauses the stage animations the moment a morph starts, then steps time and reads both titles. */
+const STEP = `(async () => {
+  const layer = document.querySelector(".event-hero-layer");
+  const doc = layer.querySelector("iframe").contentDocument;
+  const seen = (node) => { let o = 1; for (let n = node; n && n.nodeType === 1; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; };
+  const title = (root) => [...root.querySelectorAll("*")].find((n) => !n.children.length && n.textContent.trim() === "Lantern night");
+  const animations = doc.getAnimations();
+  animations.forEach((a) => a.pause());
+  const out = [];
+  for (let t = 0; t <= 300; t += 30) {
+    animations.forEach((a) => { a.currentTime = t; });
+    const card = title(doc.querySelector("article.card, button.compact-row"));
+    const sheet = title(doc.querySelector(".sheet-full"));
+    out.push({ t, card: seen(card), sheet: seen(sheet) });
+  }
+  return out;
+})()`;
+
+test("mid-morph the card text and the sheet title never show together", { timeout: 180_000 }, async () => {
+  const { alex, circle, lantern } = await seed();
+  const page = await phone(alex.token, circle.id);
+  try {
+    // Pause in the same task the morph starts in, before the first frame, so the steps are exact.
+    await page.evaluate(`new MutationObserver(() => {
+      const layer = document.querySelector(".event-hero-layer");
+      if (layer.dataset.hero !== "on") return;
+      window.__steps = ${STEP};
+    }).observe(document.querySelector(".event-hero-layer"), { attributes: true, attributeFilter: ["data-hero"] })`);
+    await cardOf(page, lantern).locator(".card-body").click();
+    const steps = await page.waitForFunction("window.__steps").then((handle) => handle.jsonValue()) as Array<{ t: number; card: number; sheet: number }>;
+    assert.equal(steps.length, 11);
+    for (const step of steps) assert.ok(step.card * step.sheet <= 0.1, `t=${step.t}: card ${step.card}, sheet ${step.sheet}`);
+    assert.equal(steps[0]!.card, 1, "the card text shows at the start");
+    assert.equal(steps[10]!.sheet, 1, "the sheet shows at the end");
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("one stage iframe is reused for every morph", { timeout: 180_000 }, async () => {
+  const { alex, circle, lantern } = await seed();
+  const page = await phone(alex.token, circle.id);
+  try {
+    for (let n = 0; n < 3; n++) {
+      await cardOf(page, lantern).locator(".card-body").click();
+      await details(page).waitFor();
+      await assertClean(page);
+      await details(page).locator(".sheet-close").click();
+      await details(page).waitFor({ state: "detached" });
+      await assertClean(page);
+    }
+    assert.equal(await page.locator("iframe").count(), 1, "at most one iframe");
+    assert.equal((await hero(page)).calls, 6, "all six morphs ran in it");
   } finally {
     await page.context().close();
   }

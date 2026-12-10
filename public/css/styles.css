@@ -4023,6 +4023,8 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 /* Idle: asleep. Eyes closed, slow breathing, z marks drift up and fade. */
 .taco-shell .t-body { animation: taco-breathe 3.5s ease-in-out infinite; }
 .taco-shell .t-z { animation: taco-z 3.6s ease-out infinite; }
+/* The mascot holds still during the hero morph: with it running behind the overlay, software-rendered WebKit idles at ~10 fps instead of 60. */
+html.event-hero .taco-shell * { animation-play-state: paused; }
 .taco-shell .t-z:nth-of-type(2) { animation-delay: 1.2s; }
 .taco-shell .t-z:nth-of-type(3) { animation-delay: 2.4s; }
 @keyframes taco-breathe { 50% { transform: scale(1.03, 1.05); } }
