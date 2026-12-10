@@ -70,7 +70,7 @@ async function openAs(token: string, width: number, height: number, scheme: "dar
   return page;
 }
 
-const toggle = (page: Page) => page.locator("#home-layout-toggle");
+const toggle = (page: Page) => page.locator("#home-layout-compact");
 const gradOf = (node: Locator) => node.evaluate((el) => [...el.classList].find((name) => /^grad-\d+$/.test(name)) ?? "");
 const planCard = (page: Page, id: string) => page.locator(`.card-plan[data-plan="${id}"]`);
 const planRow = (page: Page, id: string) => page.locator(`.compact-row[data-plan="${id}"]`);

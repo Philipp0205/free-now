@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-layout-switch",
+    "date": "2026-12-10",
+    "title": "A switch for the list layout",
+    "bullets": [
+      "The Now list layout is now a small switch with a cards side and a compact side.",
+      "The side you picked is highlighted, and the app remembers your pick."
+    ]
+  },
+  {
     "id": "2026-12-10-layout-toggle",
     "date": "2026-12-10",
     "title": "One button for the list layout",

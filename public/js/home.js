@@ -129,18 +129,45 @@ function setCompactHome(on) {
   render();
 }
 
-/** Round icon button that flips cards and compact. It shows the layout a tap switches to. */
-function layoutToggle() {
-  const toCompact = !state.compactHome;
+// Side drawn last time, so a redraw after a change can play the slide (the page is rebuilt on every render).
+let lastLayoutSide = null;
+
+/** One side of the layout switch: a radio button with an icon. */
+function layoutSide(name, compact) {
+  const on = state.compactHome === compact;
   const button = el("button", {
-    id: "home-layout-toggle",
-    class: "home-layout-toggle",
+    id: `home-layout-${name}`,
     type: "button",
-    "aria-label": toCompact ? HOME_FILTER_COPY.layoutToCompact : HOME_FILTER_COPY.layoutToCards,
-    onclick: () => setCompactHome(toCompact),
+    role: "radio",
+    "aria-checked": on ? "true" : "false",
+    "aria-label": compact ? HOME_FILTER_COPY.layoutCompact : HOME_FILTER_COPY.layoutCards,
+    tabindex: on ? "0" : "-1",
+    onclick: () => setCompactHome(compact),
   });
-  button.append(icon(toCompact ? "list" : "cards"));
+  button.append(icon(compact ? "list" : "cards"));
   return button;
+}
+
+/** Two-sided pill switch (cards | compact). The selected side sits under a thumb that slides when the side changed. */
+function layoutToggle() {
+  const side = state.compactHome ? "compact" : "cards";
+  const slide = lastLayoutSide && lastLayoutSide !== side ? ` slide-to-${side}` : "";
+  lastLayoutSide = side;
+  return el("div", {
+    id: "home-layout",
+    class: `home-layout side-${side}${slide}`,
+    role: "radiogroup",
+    "aria-label": HOME_FILTER_COPY.layoutLabel,
+    onkeydown: (event) => {
+      const toCards = event.key === "ArrowLeft" || event.key === "ArrowUp";
+      const toCompact = event.key === "ArrowRight" || event.key === "ArrowDown";
+      if (!toCards && !toCompact) return;
+      event.preventDefault();
+      if (toCompact === state.compactHome) return;
+      setCompactHome(toCompact);
+      document.getElementById(toCompact ? "home-layout-compact" : "home-layout-cards")?.focus();
+    },
+  }, [layoutSide("cards", false), layoutSide("compact", true)]);
 }
 
 /** Plans by day, then time (no time last that day), like the server sends them. */

@@ -8,7 +8,7 @@ import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
 // Fake people only. Screenshots go to test/ui/screenshots (gitignored).
-const SHOT_DIR = path.resolve("test/ui/screenshots/layout-toggle");
+const SHOT_DIR = path.resolve("test/ui/screenshots/layout-switch");
 const hangry = useHangry({ tz: "UTC" });
 const call = hangry.call;
 
@@ -66,7 +66,9 @@ async function openAs(token: string, width: number, height: number, opts: { mobi
   return page;
 }
 
-const toggle = (page: Page) => page.locator("#home-layout-toggle");
+const toggle = (page: Page) => page.locator("#home-layout");
+const cardsSide = (page: Page) => page.locator("#home-layout-cards");
+const compactSide = (page: Page) => page.locator("#home-layout-compact");
 
 /** Every line is one row: one text line tall, inside the screen, with name, faces and date all visible. */
 async function checkRows(page: Page, tag: string) {
@@ -124,18 +126,29 @@ test("Now starts on cards, Compact shows one line per event, a tap opens it, and
       await page.locator(".card-plan").first().waitFor();
       assert.equal(await page.locator(".card").count(), 3, `${tag}: three cards`);
       assert.equal(await page.locator(".compact-row").count(), 0);
-      const button = toggle(page);
-      assert.equal(await button.getAttribute("aria-label"), "Compact view");
-      assert.equal(await button.getAttribute("aria-pressed"), null, `${tag}: not a pressed-state button`);
+      const group = toggle(page);
+      assert.equal(await group.getAttribute("role"), "radiogroup");
+      assert.equal(await group.getAttribute("aria-label"), "Event list");
+      assert.equal(await cardsSide(page).getAttribute("aria-checked"), "true", `${tag}: cards start checked`);
+      assert.equal(await compactSide(page).getAttribute("aria-checked"), "false");
       assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null, "nothing is saved until a choice is made");
       await shot(page, `cards-${tag}`);
 
+      // Tapping the checked side changes nothing.
+      await cardsSide(page).click();
+      assert.equal(await page.locator(".card").count(), 3);
+      assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null, `${tag}: no save on the checked side`);
+
       // Compact.
-      await button.click();
+      await compactSide(page).click();
       await page.locator(".compact-row").first().waitFor();
       assert.equal(await page.locator(".card").count(), 0, `${tag}: no cards in compact`);
-      assert.equal(await toggle(page).getAttribute("aria-label"), "Card view");
+      assert.equal(await compactSide(page).getAttribute("aria-checked"), "true");
+      assert.equal(await cardsSide(page).getAttribute("aria-checked"), "false");
+      assert.match((await toggle(page).getAttribute("class")) || "", /slide-to-compact/, `${tag}: the thumb slides`);
       assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), "1");
+      await compactSide(page).click();
+      assert.equal(await page.locator(".compact-row").count(), 3, `${tag}: the checked side does nothing`);
       await checkRows(page, tag);
       await checkContent(page, tag);
       await shot(page, `compact-${tag}`);
@@ -156,11 +169,11 @@ test("Now starts on cards, Compact shows one line per event, a tap opens it, and
       await page.locator(".compact-row").first().waitFor();
       await dismissPaymentReminder(page, 500);
       assert.equal(await page.locator(".card").count(), 0, `${tag}: still compact after a reload`);
-      assert.equal(await toggle(page).getAttribute("aria-label"), "Card view");
+      assert.equal(await compactSide(page).getAttribute("aria-checked"), "true", `${tag}: compact kept`);
       await checkRows(page, `${tag} reloaded`);
 
       // Back to cards, and that is kept too.
-      await toggle(page).click();
+      await cardsSide(page).click();
       await page.locator(`.card-plan[data-plan="${pizza.id}"]`).waitFor();
       assert.equal(await page.locator(".compact-row").count(), 0);
       assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), "0");
@@ -183,7 +196,7 @@ test("opening a compact row shows the full event, where I'm in works and can be 
     const page = await openAs(friends[1].token, width, height);
     page.on("pageerror", (error) => errors.push(error.message));
     try {
-      await toggle(page).click();
+      await compactSide(page).click();
       await page.locator(".compact-row", { hasText: "Coffee run" }).waitFor();
       assert.equal(await page.locator(".in-toggle").count(), 0, `${tag}: no In button on the list`);
       await page.locator(".compact-row", { hasText: "Coffee run" }).click();
@@ -218,29 +231,36 @@ test("opening a compact row shows the full event, where I'm in works and can be 
   assert.deepEqual(errors, []);
 });
 
-test("the layout button works from the keyboard, names itself, and sits in the chip row", { timeout: 120_000 }, async () => {
+test("the layout switch works from the keyboard, names itself, and sits in the chip row", { timeout: 120_000 }, async () => {
   const { host } = await seed();
   for (const width of [320, 360]) {
     const page = await openAs(host.token, width, 640);
     try {
       await page.locator(".card").first().waitFor();
       await checkChipRow(page, `${width}`);
-      await toggle(page).focus();
-      assert.equal(await toggle(page).evaluate((node) => node === document.activeElement), true, "the button takes focus");
-      await page.keyboard.press("Enter");
+      assert.equal(await cardsSide(page).getAttribute("tabindex"), "0");
+      assert.equal(await compactSide(page).getAttribute("tabindex"), "-1");
+      await cardsSide(page).focus();
+      await page.keyboard.press("ArrowRight");
       await page.locator(".compact-row").first().waitFor();
-      assert.equal(await toggle(page).getAttribute("aria-label"), "Card view");
+      assert.equal(await compactSide(page).getAttribute("aria-checked"), "true");
+      assert.equal(await compactSide(page).evaluate((node) => node === document.activeElement), true, "focus follows");
       await checkChipRow(page, `${width} compact`);
       await shot(page, `keyboard-compact-${width}`);
-      // The page rebuilds on a switch, so focus the new button before Space.
-      await toggle(page).focus();
+      await page.keyboard.press("ArrowLeft");
+      await page.locator(".card").first().waitFor();
+      assert.equal(await cardsSide(page).getAttribute("aria-checked"), "true");
+      assert.equal(await cardsSide(page).evaluate((node) => node === document.activeElement), true, "focus follows back");
+      // Enter and Space select the focused side.
+      await compactSide(page).focus();
+      await page.keyboard.press("Enter");
+      await page.locator(".compact-row").first().waitFor();
+      await cardsSide(page).focus();
       await page.keyboard.press("Space");
       await page.locator(".card").first().waitFor();
       assert.equal(await page.locator(".compact-row").count(), 0);
-      assert.equal(await toggle(page).getAttribute("aria-label"), "Compact view");
       // A line is a real button: Tab reaches it and Enter opens it.
-      await toggle(page).focus();
-      await page.keyboard.press("Space");
+      await compactSide(page).click();
       const row = page.locator(".compact-row", { hasText: "Coffee run" });
       await row.focus();
       await page.keyboard.press("Enter");
@@ -251,12 +271,31 @@ test("the layout button works from the keyboard, names itself, and sits in the c
   }
 });
 
-/** The button and the chips share one row and one height, and nothing spills sideways. */
+test("the thumb animation is off under reduced motion", { timeout: 60_000 }, async () => {
+  const { host } = await seed();
+  const page = await openAs(host.token, 360, 640);
+  try {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator(".card").first().waitFor();
+    await compactSide(page).click();
+    await page.locator(".compact-row").first().waitFor();
+    const thumb = await toggle(page).evaluate((node) => {
+      const style = getComputedStyle(node, "::before");
+      return { animation: style.animationDuration, transition: style.transitionDuration };
+    });
+    assert.equal(parseFloat(thumb.animation), 0, "no animation");
+    assert.equal(parseFloat(thumb.transition), 0, "no transition");
+  } finally {
+    await page.context().close();
+  }
+});
+
+/** The switch and the chips share one row and one height, and nothing spills sideways. */
 async function checkChipRow(page: Page, tag: string) {
   const button = await toggle(page).boundingBox();
   const chip = await page.locator(".home-chip").first().boundingBox();
   assert.ok(button && chip, `${tag}: both have boxes`);
-  assert.equal(Math.round(button.width), 36, `${tag}: a 36px circle`);
+  assert.ok(button.width >= 68 && button.width <= 80, `${tag}: a narrow pill (${button.width}px)`);
   assert.equal(Math.round(button.height), 36);
   assert.equal(Math.round(button.height), Math.round(chip.height), `${tag}: same height as a chip`);
   assert.ok(Math.abs(button.y - chip.y) <= 1, `${tag}: same row`);
@@ -289,7 +328,7 @@ test("compact reads well on desktop and in the light scheme", { timeout: 180_000
   try {
     await desktop.locator(".card").first().waitFor();
     await shot(desktop, "cards-1280x800");
-    await toggle(desktop).click();
+    await compactSide(desktop).click();
     await desktop.locator(".compact-row").first().waitFor();
     await checkRows(desktop, "1280");
     await checkContent(desktop, "1280");
@@ -301,7 +340,7 @@ test("compact reads well on desktop and in the light scheme", { timeout: 180_000
   try {
     await light.locator(".card").first().waitFor();
     await shot(light, "cards-light-360x640");
-    await toggle(light).click();
+    await compactSide(light).click();
     await light.locator(".compact-row").first().waitFor();
     await checkRows(light, "light");
     await checkContent(light, "light");
