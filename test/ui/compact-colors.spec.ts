@@ -70,7 +70,7 @@ async function openAs(token: string, width: number, height: number, scheme: "dar
   return page;
 }
 
-const toggle = (page: Page) => page.getByRole("group", { name: "Event list" });
+const toggle = (page: Page) => page.locator("#home-layout-toggle");
 const gradOf = (node: Locator) => node.evaluate((el) => [...el.classList].find((name) => /^grad-\d+$/.test(name)) ?? "");
 const planCard = (page: Page, id: string) => page.locator(`.card-plan[data-plan="${id}"]`);
 const planRow = (page: Page, id: string) => page.locator(`.compact-row[data-plan="${id}"]`);
@@ -144,7 +144,7 @@ test("a plan row has the same gradient class and stops as its card, and differen
         assert.equal(cards.get(plan.id)!.cls, gradientClass(plan.id), `${tag}: the card uses its id's gradient`);
       }
       await shot(page, `cards-${tag}`);
-      await toggle(page).getByRole("button", { name: "Compact" }).click();
+      await toggle(page).click();
       await page.locator(".compact-row").first().waitFor();
 
       const backgrounds = new Set<string>();
@@ -183,7 +183,7 @@ test("the live social row keeps its pink ring and dot on top of its tint", { tim
   const page = await openAs(host.token, 360, 640);
   try {
     await page.locator(".card-plan").first().waitFor();
-    await toggle(page).getByRole("button", { name: "Compact" }).click();
+    await toggle(page).click();
     const row = page.locator(`.compact-row[data-social="${coffee.id}"]`);
     await row.waitFor();
     assert.equal(await row.getAttribute("data-happening-now"), "1");
@@ -213,7 +213,7 @@ test("title, date and +N stay readable on every tinted row in dark and in light"
     const page = await openAs(host.token, 360, 640, scheme);
     try {
       await page.locator(".card-plan").first().waitFor();
-      await toggle(page).getByRole("button", { name: "Compact" }).click();
+      await toggle(page).click();
       await page.locator(".compact-row").first().waitFor();
       for (const plan of plans) await assertReadable(planRow(page, plan.id), `${scheme} ${plan.note}`, scheme);
       assert.ok((await paint(planRow(page, plans[0].id))).more, `${scheme}: the first plan shows +N`);

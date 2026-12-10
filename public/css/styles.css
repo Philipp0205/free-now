@@ -416,9 +416,6 @@ html.ak-native .tabbar { view-transition-name: ak-tabbar; }
   letter-spacing: -0.045em;
 }
 .cards { display: flex; flex-direction: column; gap: 14px; }
-/* Cards / Compact: the Events tab's small segment, tucked to the right above the list. */
-.segment.home-list-toggle { width: 176px; max-width: 100%; margin: 0 0 10px auto; padding: 2px; gap: 2px; border-radius: 10px; }
-.segment.home-list-toggle button { min-height: 32px; padding: 0 8px; border-radius: 8px; font-size: 13px; white-space: nowrap; }
 /* Compact list: one line per event. Name and date take the ellipsis; the faces never shrink, so the row cannot grow sideways. */
 .compact-list { display: flex; flex-direction: column; gap: 6px; }
 .compact-row {
@@ -1120,8 +1117,7 @@ img.avatar { object-fit: cover; display: block; flex: none; }
   font-size: 16px;
 }
 
-.list-tools { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 0 0 10px; }
-.list-tools .segment.home-list-toggle { margin: 0 0 0 auto; }
+.list-tools { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
 .joining-chip {
   min-height: 36px;
   padding: 0 14px;
@@ -1136,9 +1132,9 @@ img.avatar { object-fit: cover; display: block; flex: none; }
 .joining-chip.on { background: var(--fill); border-color: var(--fill); color: var(--ink); }
 .events-filter .joining-chip { min-height: 32px; }
 .joining-empty { margin: 8px 0 0; color: var(--muted); font-size: 15px; }
-/* Home filter chips: one scrolling line on its own row above the Cards / Compact toggle, no scrollbar. The selected chip uses the accent with white text. */
+/* Home filter chips: one scrolling line that takes the row beside the layout button, no scrollbar. The selected chip uses the accent with white text. */
 .list-tools .home-chips {
-  flex: 1 0 100%;
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   gap: 8px;
@@ -1158,6 +1154,19 @@ img.avatar { object-fit: cover; display: block; flex: none; }
   font-weight: 650;
   white-space: nowrap;
 }
+.home-layout-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+.home-layout-toggle .icon, .home-layout-toggle .icon svg { width: 18px; height: 18px; }
 .home-chip.on { background: #e3166b; border-color: #e3166b; color: #fff; }
 @media (prefers-color-scheme: light) {
   html:not([data-ak-scheme="dark"]) .home-chip.on { background: #c2185b; border-color: #c2185b; }
