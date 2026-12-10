@@ -102,6 +102,8 @@ export type PlanRow = {
   ended_at: number | null;
   share_id: string | null;
   description: string | null;
+  /** Optional normalized http(s) address the host added. Null means none. */
+  link: string | null;
   reminded_at: number | null;
   /** Last content change or end, for calendar SEQUENCE. Null until the first one. */
   updated_at: number | null;
@@ -615,6 +617,7 @@ export function openDb(dbPath: string): DatabaseSync {
   ensureColumn(db, "plans", "share_id", "share_id TEXT");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_plans_share ON plans(share_id)");
   ensureColumn(db, "plans", "description", "description TEXT");
+  ensureColumn(db, "plans", "link", "link TEXT");
   ensureColumn(db, "plans", "reminded_at", "reminded_at INTEGER");
   ensureColumn(db, "plans", "updated_at", "updated_at INTEGER");
   ensureColumn(db, "plans", "price_cents", "price_cents INTEGER");
@@ -1792,6 +1795,7 @@ export function insertPlan(
     place: string;
     atTime?: string | null;
     description?: string | null;
+    link?: string | null;
     cardColor?: number | null;
     endsAt?: number | null;
     endsOn?: string | null;
@@ -1807,8 +1811,8 @@ export function insertPlan(
 ): boolean {
   const res = db.prepare(
     `INSERT INTO plans (id, circle_id, creator_id, note, for_date, created_at, lat, lng, place, at_time, description, card_color, ends_at,
-                        series_id, recurrence, price_cents, collector_id, ends_on, category, category_manual)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                        series_id, recurrence, price_cents, collector_id, ends_on, category, category_manual, link)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     plan.id,
     plan.circleId,
@@ -1830,6 +1834,7 @@ export function insertPlan(
     plan.endsOn ?? null,
     plan.category ?? classifyCategory(plan.note, plan.description),
     plan.category && plan.categoryManual !== false ? 1 : 0,
+    plan.link || null,
   );
   if (Number(res.changes) === 0) return false;
   linkPlanCircle(db, plan.id, plan.circleId, plan.createdAt);
@@ -2170,6 +2175,11 @@ export function patchPlanDetails(
     `UPDATE plans SET note = ?, place = ?, lat = ?, lng = ?, at_time = ?, for_date = ?, description = ?,
      updated_at = COALESCE(?, updated_at), ends_at = ?, ends_on = ? WHERE id = ?`,
   ).run(note, place, lat, lng, atTime, forDate, description, updatedAt, endsAt, endsOn, id);
+}
+
+/** Sets or clears (null) the plan's link. */
+export function setPlanLink(db: DatabaseSync, id: string, link: string | null): void {
+  db.prepare("UPDATE plans SET link = ? WHERE id = ?").run(link, id);
 }
 
 /** Sets or clears the repeat rule (JSON text). A series id is made on first use and kept when the rule is cleared. */
@@ -2727,7 +2737,7 @@ const SOCIAL_SELECT = `
 
 const PLAN_SELECT = `
   SELECT p.id, p.circle_id, p.creator_id, u.name AS creator_name, u.color AS creator_color, u.avatar_rev AS creator_avatar_rev, p.note, p.for_date, p.created_at,
-         p.lat, p.lng, p.place, p.at_time, p.ended_at, p.share_id, p.description, p.reminded_at, p.updated_at,
+         p.lat, p.lng, p.place, p.at_time, p.ended_at, p.share_id, p.description, p.link, p.reminded_at, p.updated_at,
          p.price_cents, p.collector_id, p.card_color, p.ends_at, p.ends_on, p.photo_rev,
          p.series_id, p.recurrence, p.series_day, p.category, p.category_manual
   FROM plans p

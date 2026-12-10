@@ -93,6 +93,23 @@ function editButton(kind, item) {
   return el("button", { class: "text-btn", type: "button", text: "Edit", onclick: () => { closeSheet(); openAdminEdit(kind, item); } });
 }
 
+/** The host's link under the description: domain plus a short path, one line, opens in a new tab. */
+function detailLink(href) {
+  let url;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  // Only web links are shown, even if something else got stored.
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  const path = url.pathname + url.search;
+  const text = url.hostname.replace(/^www\./, "") + (path === "/" ? "" : path);
+  return el("p", { class: "detail-link-row" }, [
+    el("a", { class: "detail-link", href: url.href, target: "_blank", rel: "noopener noreferrer", text }),
+  ]);
+}
+
 /** The round close (x) in the top right of the details head. */
 function detailClose() {
   return el("button", { class: "sheet-close", type: "button", "aria-label": "Close", onclick: closeSheet }, [icon("close")]);
@@ -142,6 +159,7 @@ export function eventDetailSheet() {
         eventPhoto(kind, item, "event-photo detail-photo"),
         mine && !over ? hostPhotoRow(kind, item, [editButton(kind, item)]) : null,
         kind === "plan" && item.description ? el("p", { class: "detail-desc" }, linkify(item.description)) : null,
+        kind === "plan" && item.link ? detailLink(item.link) : null,
         item.place || item.location ? el("p", { class: "detail-place", text: audiencePlace(item.place) || "nearby" }) : null,
         item.payment ? el("p", { class: "detail-price", text: `${euro(item.payment.amount)} per person · ${item.payment.collector.name} collects` }) : null,
         deliveryLine(kind, item),
@@ -252,6 +270,7 @@ export function openAdminEdit(kind, item) {
     id: item.id,
     note: item.note || "",
     description: item.description || "",
+    link: item.link || "",
     category: item.categoryManual ? item.category : "auto",
     time,
     startTime: time,
@@ -289,7 +308,7 @@ export function adminEditSheet() {
   const paymentItem = findEvent(edit.kind, edit.id);
   return el("div", {}, [
     el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
-    el("form", { class: "sheet", role: "dialog", "aria-label": "Edit", ...saveOnlyFromButton(saveAdminEdit) }, [
+    el("form", { class: "sheet", role: "dialog", "aria-label": "Edit", novalidate: edit.kind === "plan" ? "" : null, ...saveOnlyFromButton(saveAdminEdit) }, [
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
         el("h2", { text: "Edit" }),
@@ -299,6 +318,7 @@ export function adminEditSheet() {
         el("div", { class: "sheet-form" }, [
           sheetField("Note", "admin-note", edit.note, (value) => { edit.note = value; }, { maxlength: "80" }),
           edit.kind === "plan" ? descriptionField(edit) : null,
+          edit.kind === "plan" ? linkField(edit) : null,
           edit.kind === "plan" ? categoryField(edit, "admin-category") : null,
           edit.kind === "plan" ? planDayBlock(edit, "admin") : null,
           el("label", { class: "sheet-group" }, [
@@ -485,12 +505,26 @@ export function descriptionField(edit, id = "admin-description") {
   ]);
 }
 
+/** Optional link input for plans. A bare domain is fine: the server adds https:// and checks it. */
+export function linkField(edit, id = "admin-link") {
+  return sheetField("Link", id, edit.link || "", (value) => { edit.link = value; }, {
+    type: "url",
+    inputmode: "url",
+    autocapitalize: "off",
+    autocorrect: "off",
+    spellcheck: "false",
+    maxlength: "500",
+    placeholder: "Tickets, menu, trailer…",
+  });
+}
+
 async function saveAdminEdit(event) {
   event.preventDefault();
   const edit = state.adminEdit;
   if (!edit) return;
   const note = document.getElementById("admin-note")?.value ?? edit.note;
   const description = document.getElementById("admin-description")?.value ?? edit.description;
+  const link = document.getElementById("admin-link")?.value ?? edit.link;
   const picked = wherePayload(edit);
   const time = document.getElementById("admin-time")?.value || null;
   const date = edit.kind === "plan" ? planDayDate(edit.day, edit.date, Date.now(), appTz()) : "";
@@ -508,7 +542,7 @@ async function saveAdminEdit(event) {
   await run(async () => {
     const body = edit.kind === "social"
       ? { note, place: picked.place, lat: picked.lat, lng: picked.lng }
-      : { note, description, category: categoryBody(edit), place: picked.place, time, date, lat: picked.lat, lng: picked.lng };
+      : { note, description, link, category: categoryBody(edit), place: picked.place, time, date, lat: picked.lat, lng: picked.lng };
     // A start that has not moved is not resent: once it has passed, the server would refuse it as "not later today".
     if (edit.kind === "social" && time !== edit.startTime) body.startsAt = time;
     Object.assign(body, endPayload(edit.end));

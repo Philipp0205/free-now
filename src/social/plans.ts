@@ -68,6 +68,7 @@ export async function publishPlan(
   endsOn: string | null = null,
   category: Category | null = null,
   pollId: unknown = undefined,
+  link = "",
 ) {
   const circle = requireCircle(deps, user.id, requested);
   // Read first, so a bad list is a 400 before anything is saved.
@@ -102,6 +103,7 @@ export async function publishPlan(
       place,
       atTime: time,
       description,
+      link,
       cardColor,
       endsAt: span.endsAt,
       endsOn: span.endsOn,

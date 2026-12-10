@@ -28,6 +28,7 @@ import {
   listSocialJoins,
   patchPlanDetails,
   setPlanCategory,
+  setPlanLink,
   patchSocialDetails,
   planCircleForUser,
   planInCircle,
@@ -43,7 +44,7 @@ import { HttpError } from "../lib/http.js";
 import { readCategory, type Category } from "./category.js";
 import { readPriceCents } from "../lib/payment-url.js";
 import { addDays, clockLabel, daysBetween, isoDate, shortDate } from "../lib/time.js";
-import { cleanDescription, cleanNote, cleanPlace, parseId, readCardColor, readClock, readPoint, readStart } from "../lib/validate.js";
+import { cleanDescription, cleanEventLink, cleanNote, cleanPlace, parseId, readCardColor, readClock, readPoint, readStart } from "../lib/validate.js";
 import { readEnd, readEndsOn, resolvePlanSpan, resolveSocialEnd, shiftPlanEnd, type PlanSpan } from "../lib/end-time.js";
 import { rejectSocialRecurrence } from "../lib/recurrence.js";
 import { audiencePlace, eventTitle, notifyUsers } from "../push/notify.js";
@@ -437,6 +438,8 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
   const description = Object.prototype.hasOwnProperty.call(body, "description")
     ? cleanDescription(body.description)
     : (plan.description ?? "");
+  // Validated up front, so a bad link is a 400 before anything is saved.
+  const link = Object.prototype.hasOwnProperty.call(body, "link") ? cleanEventLink(body.link) : "";
   const wantedCircles = body.circleIds === undefined ? null : readPlanCircles(deps, user, plan, body.circleIds);
   const pick = readCategory(body);
   const savePayment = withColorEdit(readPaymentEdit(deps, user, "plan", plan, listPlanJoins(deps.db, plan.id), body), deps, plan.id, body);
@@ -447,6 +450,7 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
     || (description || null) !== (plan.description || null);
   patchPlanDetails(deps.db, plan.id, note, place, lat, lng, atTime, forDate, description || null, contentChanged ? now : null, span.endsAt, span.endsOn);
   applyCategoryEdit(deps.db, plan, pick, note, description || null);
+  if (Object.prototype.hasOwnProperty.call(body, "link")) setPlanLink(deps.db, plan.id, link || null);
   savePayment?.();
   saveInvitees?.();
   recurrence.save?.();

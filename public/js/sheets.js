@@ -3,7 +3,7 @@ import { destroyWhereMap, shareToggle } from "./map-card.js";
 import { render } from "./render.js";
 import { notificationsSheet, pushSheet } from "./push-install.js";
 import { memberSheet } from "./members.js";
-import { adminEditSheet, arrivalSheet, descriptionField, eventDetailSheet, shareCirclesSheet } from "./event-sheets.js";
+import { adminEditSheet, arrivalSheet, descriptionField, eventDetailSheet, linkField, shareCirclesSheet } from "./event-sheets.js";
 import { feedbackSheet, resetFeedback, whatsNewSheet } from "./whats-new-ui.js";
 import { defaultCurrentWhere, stopWhereSearch, whereBlock, whereFromSocial } from "./where.js";
 import { clock, appTz, copyText, el, markEmpty, mySocial, ttlLabel } from "./lib.js";
@@ -56,7 +56,7 @@ export function sheet() {
   const ttl = ttlLabel(state.meta?.socialTtlMs ?? 7200000);
   return el("div", {}, [
     el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
-    el("form", { class: "sheet", role: "dialog", ...saveOnlyFromButton((event) => (state.sheet === "plan" ? onCreatePlan(event) : onFree(event))) }, [
+    el("form", { class: "sheet", role: "dialog", novalidate: planning ? "" : null, ...saveOnlyFromButton((event) => (state.sheet === "plan" ? onCreatePlan(event) : onFree(event))) }, [
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
         el("div", { class: "sheet-intro" }, [
@@ -133,6 +133,7 @@ function planFields() {
     whereBlock(state.planWhere),
     shareToggle("Use my location"),
     descriptionField(state.planDraft, "sheet-description"),
+    linkField(state.planDraft, "sheet-link"),
     categoryField(state.planDraft, "sheet-category"),
     photoField(state.photoDraft, null, "plan"),
     repeatBlock(),
@@ -193,7 +194,7 @@ export function openSheet(name, { planDate = "", pollId = "" } = {}) {
     state.endDraft = endFromItem(name === "free" ? mySocial() : null, appTz());
     state.inviteDraft = name === "free" ? invitesFromItem(mySocial()) : emptyInvites();
     state.repeatDraft = emptyRepeat();
-    state.planDraft = { description: "" };
+    state.planDraft = { description: "", link: "" };
     state.photoDraft = resetPhotoDraft(state.photoDraft);
     state.planDay = "pick";
     state.planDate = name === "plan" ? planDate : "";
