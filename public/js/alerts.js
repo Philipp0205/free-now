@@ -181,6 +181,12 @@ function readOpened(note) {
     .catch(() => {});
 }
 
+/** Tapping a row opens it and reads just that one. Chat alerts are cleared by opening the chat itself. */
+function openAlertRow(note) {
+  if (note.kind !== "chat") readOpened(note);
+  openNotification(note);
+}
+
 /** Swiping or tapping X: read it on the server, then take the row off the screen now. From the keyboard, focus moves on to the next X. */
 function dismissAlert(note, keyboard = false) {
   markOneRead(note)
@@ -271,7 +277,7 @@ export function chatTargetUrl(target) {
 /** One alert row: the card that opens it and, as its sibling, the X that dismisses it. Title and body are untrusted text and only ever go through textContent. */
 function alertCard(note) {
   const row = el("div", { class: "alert-row" }, [
-    el("button", { class: "alert-card", type: "button", onclick: () => openNotification(note) }, [
+    el("button", { class: "alert-card", type: "button", onclick: () => openAlertRow(note) }, [
       note.readAt ? null : el("span", { class: "unread", "aria-label": "Unread" }),
       el("div", { class: "grow" }, [
         el("div", { class: "alert-top" }, [
@@ -350,7 +356,6 @@ export function banner(note) {
 function openNotification(note) {
   if (note.kind === "feedback-done") {
     // Your own shipped suggestion: the changelog is where it shows up for everyone.
-    readOpened(note);
     void openWhatsNewList();
     return;
   }
@@ -364,7 +369,6 @@ function openNotification(note) {
     }
     return;
   }
-  readOpened(note);
   const social = note.refId ? state.socials.find((item) => item.id === note.refId) : null;
   const plan = !social && note.refId ? state.plans.find((item) => item.id === note.refId) : null;
   const kind = social ? "social" : plan ? "plan" : "";
