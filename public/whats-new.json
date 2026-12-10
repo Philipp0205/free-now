@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-event-link",
+    "date": "2026-12-10",
+    "title": "Add a link to your plans",
+    "bullets": [
+      "When you plan something, add a link for tickets, a menu or a trailer.",
+      "Everyone in the circle can tap it in the plan's details."
+    ]
+  },
+  {
     "id": "2026-12-10-private-messages",
     "date": "2026-12-10",
     "title": "Private messages",

@@ -96,7 +96,7 @@ export const state = {
   shareLocation: localStorage.getItem(SHARE_KEY) === "1",
   placeDraft: "",
   planTime: "",
-  planDraft: { description: "" },
+  planDraft: { description: "", link: "" },
   planDay: "tomorrow",
   planDate: "",
   /** The availability poll the plan sheet was opened from. Sent as pollId when the plan is saved. See plans/availability-poll-ui.js. */

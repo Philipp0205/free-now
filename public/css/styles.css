@@ -799,6 +799,8 @@ html[data-ak-scheme="light"] .compact-row { --tint: 8%; --tint-social: 6%; }
   box-shadow: inset 0 0 0 1px var(--hairline);
 }
 .detail-desc { margin: 0 0 8px; color: var(--text); line-height: 1.4; overflow-wrap: anywhere; }
+.detail-link-row { margin: 0 0 8px; min-width: 0; }
+.detail-link { display: block; color: var(--link); text-decoration: underline; text-underline-offset: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .detail-place { margin: 0 0 12px; color: var(--muted); }
 .detail-price { margin: 0 0 12px; color: var(--text); font-weight: 600; }
 .card-copy .card-price { margin: 4px 0 0; color: var(--text); font-weight: 650; }

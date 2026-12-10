@@ -169,6 +169,7 @@ export function friendlyMessage(raw, status) {
     return "The host removed you from this.";
   }
   if (lower.includes("photo")) return text;
+  if (lower.startsWith("that link doesn't look right")) return text;
   if (lower.includes("away or busy") || lower.includes("end day") || /^(note|place) must be/.test(lower)) return text;
   if (lower.includes("chat is closed")) return "This chat is closed.";
   if (lower.includes("1000")) return "Keep it under 1000 characters.";

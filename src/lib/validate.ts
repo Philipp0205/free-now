@@ -136,6 +136,30 @@ export function cleanDescription(value: unknown): string {
   return text.slice(0, 280).trim();
 }
 
+/** An optional event link. Empty means none. A bare domain gets https://. Only http(s) with a dotted host and no login is kept, as url.href. */
+export function cleanEventLink(value: unknown): string {
+  const bad = () => new HttpError(400, "That link doesn't look right. Use a web address like https://example.com");
+  if (value == null) return "";
+  if (typeof value !== "string") throw bad();
+  const text = value.trim();
+  if (text === "") return "";
+  if (/[\u0000-\u0020\u007f]/.test(text)) throw bad();
+  // "example.com:8080/x" or "example.com:8080?x=1" is a host and port, not a scheme: a dotted prefix followed by digits.
+  const scheme = /^([a-z][a-z0-9+.-]*):(\d*)/i.exec(text);
+  const hasScheme = scheme !== null && !(scheme[1].includes(".") && scheme[2] !== "");
+  let url: URL;
+  try {
+    url = new URL(hasScheme ? text : `https://${text}`);
+  } catch {
+    throw bad();
+  }
+  const okHost = url.hostname.includes(".") && /[a-z0-9]/i.test(url.hostname);
+  if ((url.protocol !== "http:" && url.protocol !== "https:") || !okHost || url.username || url.password || url.href.length > 500) {
+    throw bad();
+  }
+  return url.href;
+}
+
 /** How many plan card colours there are. Keep in step with GRADIENT_COUNT in public/js/card-grad.js. */
 export const CARD_COLOR_COUNT = 14;
 

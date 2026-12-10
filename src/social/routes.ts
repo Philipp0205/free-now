@@ -21,6 +21,7 @@ import { addDays, isoDate } from "../lib/time.js";
 import { readEnd, readEndsOn } from "../lib/end-time.js";
 import {
   cleanDescription,
+  cleanEventLink,
   cleanNote,
   cleanPlace,
   isAllCircles,
@@ -186,10 +187,11 @@ export async function handlePlanRoutes(ctx: AuthedRouteContext): Promise<boolean
     const place = cleanPlace(body.place);
     const time = Object.prototype.hasOwnProperty.call(body, "time") ? readClock(body.time) : null;
     const description = cleanDescription(body.description);
+    const link = cleanEventLink(body.link);
     const cardColor = readCardColor(body.cardColor);
     const recurrence = body.recurrence;
     const category = readCategory(body) ?? null;
-    sendJson(res, 201, { plan: await publishPlan(deps, me, note, place, readPoint(body), time, requested, body.date, description, cardColor, readEnd(body), body.invitees, recurrence, readEndsOn(body) ?? null, category, body.pollId) });
+    sendJson(res, 201, { plan: await publishPlan(deps, me, note, place, readPoint(body), time, requested, body.date, description, cardColor, readEnd(body), body.invitees, recurrence, readEndsOn(body) ?? null, category, body.pollId, link) });
     return true;
   }
 

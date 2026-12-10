@@ -430,7 +430,8 @@ export async function onCreatePlan(event) {
   if (locationNote) render();
   await run(async () => {
     const description = document.getElementById("sheet-description")?.value ?? state.planDraft.description;
-    const data = await api("/api/plans", { method: "POST", body: { note: state.noteDraft, place, lat, lng, precise, time, date, description, category: categoryBody(state.planDraft), ...end, invitees: inviteBody(state.inviteDraft), recurrence: repeatRule(state.repeatDraft, date), pollId: state.planPollId || undefined } });
+    const link = document.getElementById("sheet-link")?.value ?? state.planDraft.link;
+    const data = await api("/api/plans", { method: "POST", body: { note: state.noteDraft, place, lat, lng, precise, time, date, description, link, category: categoryBody(state.planDraft), ...end, invitees: inviteBody(state.inviteDraft), recurrence: repeatRule(state.repeatDraft, date), pollId: state.planPollId || undefined } });
     const photoNote = await savePhotoDraft("plan", data?.plan?.id, state.photoDraft);
     state.sheet = null;
     state.planPollId = "";
@@ -439,7 +440,7 @@ export async function onCreatePlan(event) {
     state.placeDraft = "";
     state.planTime = "";
     state.endDraft = emptyEnd();
-    state.planDraft = { description: "" };
+    state.planDraft = { description: "", link: "" };
     state.planDay = "pick";
     state.planDate = "";
     state.planWhere = emptyWhereSession();
