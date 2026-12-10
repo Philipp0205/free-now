@@ -1,12 +1,13 @@
 /** Automatic event categories from the title and description. Pure, no I/O. */
 import { HttpError } from "../lib/http.js";
-export const CATEGORIES = ["food", "drinks", "coffee", "sport", "outdoors", "culture", "games", "party", "other"] as const;
+export const CATEGORIES = ["food", "drinks", "coffee", "sport", "outdoors", "culture", "concert", "games", "party", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-/** Words that start with a stem, and short words that must stand alone (with an optional plural s). */
-type Rule = { category: Category; stems: string[]; words: string[] };
+/** Stems match a word start, words must stand alone (optional plural s), compounds end a German compound (Heimkino). */
+type Rule = { category: Category; stems: string[]; words: string[]; compounds?: string[]; beatsDrinks?: Beat };
+type Beat = { stems?: string[]; words?: string[] };
 
-/** Fixed priority order: the first category with a hit wins. */
+/** Fixed priority order: the first category with a hit wins. Only drinks gives way, to a movie or concert word. */
 const RULES: Rule[] = [
   {
     category: "food",
@@ -15,7 +16,7 @@ const RULES: Rule[] = [
   },
   {
     category: "drinks",
-    stems: ["bier", "beer", "drink", "wein", "cocktail", "aperol", "biergarten", "stammtisch", "feierabend"],
+    stems: ["bier", "beer", "drink", "wein(?!en|erlich)", "cocktail", "aperol", "biergarten", "stammtisch", "feierabend"],
     words: ["bar", "pub", "wine"],
   },
   { category: "coffee", stems: ["kaffee", "coffee", "cafe", "café"], words: [] },
@@ -31,8 +32,16 @@ const RULES: Rule[] = [
   },
   {
     category: "culture",
-    stems: ["kino", "film", "museum", "konzert", "concert", "theater", "theatre", "ausstellung", "comedy", "opera"],
+    stems: ["kino", "film", "movie", "cinema", "netflix", "popcorn", "museum", "theater", "theatre", "ausstellung", "comedy", "opera"],
     words: ["oper"],
+    compounds: ["kino"],
+    beatsDrinks: { stems: ["kino", "film", "movie", "cinema"] },
+  },
+  {
+    category: "concert",
+    stems: ["konzert", "concert", "live-musik", "livemusik", "musikfestival", "music festival", "live music"],
+    words: ["gig"],
+    beatsDrinks: { stems: ["konzert", "concert", "live music", "live-musik", "livemusik"], words: ["gig"] },
   },
   {
     category: "games",
@@ -49,18 +58,39 @@ const RULES: Rule[] = [
 const START = "(?<![\\p{L}\\p{N}])";
 const END = "(?![\\p{L}\\p{N}])";
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Escapes a keyword for a regex. A trailing (?!...) exception, as in "wein(?!en)", is kept as written. */
+const escape = (s: string) => {
+  const m = /^(.*?)(\(\?!.*\))$/.exec(s);
+  const [word, tail] = m ? [m[1], m[2]] : [s, ""];
+  return word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + tail;
+};
 
 function compile(rule: Rule): RegExp {
-  const parts = [...rule.stems.map((s) => `${escape(s)}`), ...rule.words.map((w) => `${escape(w)}s?${END}`)];
+  const parts = [
+    ...rule.stems.map((s) => escape(s)),
+    ...rule.words.map((w) => `${escape(w)}s?${END}`),
+    ...(rule.compounds ?? []).map((c) => `\\p{L}+${escape(c)}${END}`),
+  ];
   return new RegExp(`${START}(?:${parts.join("|")})`, "iu");
 }
 
 const COMPILED = RULES.map((rule) => ({ category: rule.category, re: compile(rule) }));
 
+/** Movie and concert words that win over drinks. Checked in rule order. */
+const BEATS_DRINKS = RULES.filter((rule) => rule.beatsDrinks).map((rule) => ({
+  category: rule.category,
+  re: compile({ ...rule, stems: rule.beatsDrinks!.stems ?? [], words: rule.beatsDrinks!.words ?? [] }),
+}));
+
+/** First rule with a hit wins. Drinks gives way to a movie or concert word (see RULES). */
 function firstMatch(text: string): Category | null {
   const hit = COMPILED.find((rule) => rule.re.test(text));
-  return hit ? hit.category : null;
+  if (!hit) return null;
+  if (hit.category === "drinks") {
+    const better = BEATS_DRINKS.find((rule) => rule.re.test(text));
+    if (better) return better.category;
+  }
+  return hit.category;
 }
 
 /** Title wins; the description is only read when the title has no match. */

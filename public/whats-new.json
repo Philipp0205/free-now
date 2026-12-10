@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-concert-category",
+    "date": "2026-12-10",
+    "title": "Concert category and better movie plans",
+    "bullets": [
+      "New concert category when you plan an event, with a mic chip.",
+      "Movie, cinema and Kino plans now get the culture chip, even with drinks in the text."
+    ]
+  },
+  {
     "id": "2026-12-10-event-hero",
     "date": "2026-12-10",
     "title": "Events open with a hero animation",

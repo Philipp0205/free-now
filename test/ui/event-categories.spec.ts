@@ -8,6 +8,7 @@ import { UA as CHROME_UA, testEmail, useHangry } from "./harness.js";
 
 const hangry = useHangry();
 const SHOT_DIR = path.resolve("test/ui/screenshots/event-categories");
+const CONCERT_DIR = path.resolve("test/ui/screenshots/concert-category");
 
 const CASES: Array<[string, string | null]> = [
   ["Sushi night", "food"],
@@ -70,6 +71,27 @@ test("a manual category sticks after a title edit and Auto resets it", { timeout
   }
 });
 
+test("concert is pickable and a movie night with drinks gets the culture chip", { timeout: 120_000 }, async () => {
+  const page = await phone(412, 915);
+  try {
+    await signIn(page, "Alex");
+    await openPlanSheet(page);
+    await page.locator("#sheet-note").fill("Meeting");
+    await page.locator("#sheet-category").selectOption("concert");
+    await shot(page, "form-concert", CONCERT_DIR);
+    await submitAdd(page);
+    await addPlan(page, "Jazz concert at Bix");
+    await addPlan(page, "Movie night with drinks");
+    await checkChip(page, "Meeting", "concert");
+    assert.equal(await cardOf(page, "Meeting").locator(".category-chip").textContent(), "🎤 concert");
+    await checkChip(page, "Jazz concert at Bix", "concert");
+    await checkChip(page, "Movie night with drinks", "culture");
+    await shot(page, "cards", CONCERT_DIR);
+  } finally {
+    await page.context().close();
+  }
+});
+
 /** Opens Edit from the card menu, runs the changes, saves and waits for the sheet to close. */
 async function editPlan(page: Page, card: Locator, change: () => Promise<void>) {
   await card.getByRole("button", { name: /^More for / }).click();
@@ -123,10 +145,10 @@ async function addPlan(page: Page, title: string) {
   await cardOf(page, title).waitFor();
 }
 
-async function shot(page: Page, name: string) {
-  fs.mkdirSync(SHOT_DIR, { recursive: true });
+async function shot(page: Page, name: string, dir = SHOT_DIR) {
+  fs.mkdirSync(dir, { recursive: true });
   await page.waitForTimeout(200);
-  await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) });
+  await page.screenshot({ path: path.join(dir, `${name}.png`) });
 }
 
 async function phone(width: number, height: number) {

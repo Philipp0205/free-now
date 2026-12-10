@@ -11,6 +11,7 @@ export const CATEGORY_COPY = {
     sport: { emoji: "🏃", name: "sport" },
     outdoors: { emoji: "🌲", name: "outdoors" },
     culture: { emoji: "🎭", name: "culture" },
+    concert: { emoji: "🎤", name: "concert" },
     games: { emoji: "🎲", name: "games" },
     party: { emoji: "🎉", name: "party" },
   },

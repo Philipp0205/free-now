@@ -50,8 +50,29 @@ const cases: Array<[string, string, Category]> = [
   ["Kino", "", "culture"],
   ["Film night", "", "culture"],
   ["Museum", "", "culture"],
-  ["Konzert", "", "culture"],
-  ["Concert", "", "culture"],
+  ["Konzert", "", "concert"],
+  ["Concert", "", "concert"],
+  ["Gig at the club", "", "concert"],
+  ["Live music", "", "concert"],
+  ["Live-Musik im Park", "", "concert"],
+  ["Livemusik", "", "concert"],
+  ["Musikfestival", "", "concert"],
+  ["Music festival", "", "concert"],
+  ["Konzert danach Bier", "", "concert"],
+  ["Movie night", "", "culture"],
+  ["Movies", "", "culture"],
+  ["Cinema night", "", "culture"],
+  ["Movie night: Harry Potter", "", "culture"],
+  ["Harry Potter and the Goblet of Fire", "", "other"],
+  ["Kino mit Bier", "", "culture"],
+  ["Film + Bier", "", "culture"],
+  ["Movie night with drinks", "", "culture"],
+  ["Movie night", "bring drinks", "culture"],
+  ["Heimkino", "", "culture"],
+  ["Netflix and popcorn", "", "culture"],
+  ["weinen", "", "other"],
+  ["Wein", "", "drinks"],
+  ["Weinprobe", "", "drinks"],
   ["Theater", "", "culture"],
   ["Ausstellung", "", "culture"],
   ["Comedy show", "", "culture"],
@@ -96,7 +117,12 @@ test("the description is read only when the title has no match", () => {
   assert.equal(classifyCategory("Meeting", "nothing special"), "other");
 });
 
-test("the priority order is fixed when several categories match", () => {
+test("movies and concerts beat drinks, and every other pair keeps the old order", () => {
+  assert.equal(classifyCategory("Bier und Kino", ""), "culture");
+  assert.equal(classifyCategory("Bier danach Konzert", ""), "concert");
+  assert.equal(classifyCategory("Kaffee und Bier", ""), "drinks");
+  assert.equal(classifyCategory("Bier und Museum", ""), "drinks");
+  assert.equal(classifyCategory("Kino nach dem Laufen", ""), "sport");
   assert.equal(classifyCategory("Dinner and drinks", ""), "food");
   assert.equal(classifyCategory("Birthday dinner", ""), "food");
   assert.equal(classifyCategory("Kaffee und Kino", ""), "coffee");
@@ -114,7 +140,8 @@ test("short words do not match inside other words", () => {
   assert.equal(classifyCategory("Walker", ""), "other");
 });
 
-test("CATEGORIES lists the nine values with other last", () => {
-  assert.equal(CATEGORIES.length, 9);
+test("CATEGORIES lists the ten values with concert after culture and other last", () => {
+  assert.equal(CATEGORIES.length, 10);
+  assert.equal(CATEGORIES.indexOf("concert"), CATEGORIES.indexOf("culture") + 1);
   assert.equal(CATEGORIES[CATEGORIES.length - 1], "other");
 });
