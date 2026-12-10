@@ -58,6 +58,20 @@ async function assertMatchingRows(paypal: Locator, wero: Locator, label: string)
   assert.equal(pFont, wFont, `${label}: same tag type size`);
 }
 
+/** A list row has no payment rows, only a pay icon that opens a menu with both methods. */
+async function assertPayMenu(page: Page, row: Locator) {
+  assert.equal(await row.locator(".paypal-entry, .wero-entry").count(), 0, "no payment rows in the list");
+  const icon = row.getByRole("button", { name: "Pay Bea" });
+  assert.equal(await icon.getAttribute("aria-haspopup"), "menu");
+  await icon.click();
+  const items = page.locator(".pay-menu [role=menuitem]");
+  assert.equal(await items.count(), 2);
+  assert.match((await items.nth(0).textContent()) ?? "", /PayPal.*paypal\.me\/beafriend/);
+  assert.match((await items.nth(1).textContent()) ?? "", new RegExp(`Wero.*${WERO}`));
+  await page.keyboard.press("Escape");
+  await page.locator(".pay-menu").waitFor({ state: "detached" });
+}
+
 async function assertPayAndCopy(paypal: Locator, wero: Locator) {
   const pay = paypal.getByRole("link", { name: "Pay Bea" });
   assert.equal(await pay.textContent(), "Pay");
@@ -68,7 +82,7 @@ async function assertPayAndCopy(paypal: Locator, wero: Locator) {
   assert.equal(await paypal.getByRole("button").count(), 0, "PayPal has no copy button");
 }
 
-test("PayPal and Wero rows match on the circle list, the member sheet and event details", async () => {
+test("PayPal and Wero rows match on the member sheet, and lists only show a pay icon with a menu", async () => {
   const phil = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Philipp" });
   const circle = (await hangry.call("POST", "/api/circles", phil.token, { name: "Tennis" })).circle;
   const bea = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Bea", code: circle.inviteCode });
@@ -80,14 +94,9 @@ test("PayPal and Wero rows match on the circle list, the member sheet and event 
     try {
       await circleTab(page);
       const row = page.locator(".member-row", { hasText: "Bea" });
-      const paypal = row.locator(".paypal-entry");
-      const wero = row.locator(".wero-entry", { hasText: "Wero" });
-      await paypal.waitFor();
-      await wero.waitFor();
-      await assertMatchingRows(paypal, wero, `list @${width}`);
-      await assertPayAndCopy(paypal, wero);
-      // Philipp never sees rows for himself.
-      assert.equal(await page.locator(".member-row", { hasText: "Philipp" }).locator(".wero-entry").count(), 0);
+      await assertPayMenu(page, row);
+      // Philipp never sees a pay icon for himself.
+      assert.equal(await page.locator(".member-row", { hasText: "Philipp" }).getByRole("button", { name: /^Pay / }).count(), 0);
       await row.scrollIntoViewIfNeeded();
       await page.evaluate(() => window.scrollBy(0, 120));
       await settle(page);
@@ -114,12 +123,11 @@ test("PayPal and Wero rows match on the circle list, the member sheet and event 
       const card = page.locator(".card-now, .card-plan").filter({ hasText: "Coffee" });
       await card.getByRole("button", { name: "Open details" }).click();
       const guest = page.getByRole("dialog", { name: "Details" }).locator(".guest-row", { hasText: "Bea" });
-      const guestPaypal = guest.locator(".paypal-entry");
-      await guestPaypal.waitFor();
+      await guest.getByRole("button", { name: "Pay Bea" }).waitFor();
       await page.locator(".toast").waitFor({ state: "detached" }).catch(() => {});
       await guest.scrollIntoViewIfNeeded();
       await settle(page);
-      await assertMatchingRows(guestPaypal, guest.locator(".wero-entry", { hasText: "Wero" }), `event @${width}`);
+      await assertPayMenu(page, guest);
       await shot(page, "event-details", width, height);
     } finally {
       await context.close();

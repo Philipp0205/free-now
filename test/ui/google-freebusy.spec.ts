@@ -242,7 +242,7 @@ for (const [width, height] of SIZES) {
       try {
         await beaPage.locator(".tabbar").getByRole("button", { name: "Circle", exact: true }).click();
         const row = beaPage.locator(".member-row", { hasText: "Alex" });
-        await row.locator(".avail-line.busy", { hasText: "Busy until" }).waitFor();
+        await row.locator(".member-sub", { hasText: "Busy until" }).waitFor();
         await row.scrollIntoViewIfNeeded();
         await beaPage.waitForTimeout(400);
         absent(await beaPage.locator("body").innerText(), "Bea's circle tab");
