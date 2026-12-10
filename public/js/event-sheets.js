@@ -17,7 +17,6 @@ import { whereBlock, wherePayload } from "./where.js";
 import { guestDetailRow, planReplyLine } from "./map-card.js";
 import { avatar } from "./avatars.js";
 import { closeSheet } from "./sheets.js";
-import { abortHero, heroOpening, openHero } from "./sheet-hero.js";
 import { euro, paidList, paySection, paymentBody, paymentEditState, paymentFields } from "./event-pay.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
 import { circleCountsLine } from "./plans/circle-counts.js";
@@ -38,17 +37,12 @@ import { calendarSavedState, planWhenWhere, readSaved } from "./calendar-saved.j
 import { CALENDAR_OLD_TIME } from "./calendar-copy.js";
 
 export function openEventDetail(kind, item, from = "") {
-  if (!item?.id || heroOpening()) return;
-  abortHero(); // a close still shrinking into its card gives way to this tap
-  const open = () => {
-    state.cardMenu = null;
-    // Bills can show an event no list holds (over and settled), so that sheet keeps its own copy.
-    state.eventDetail = { kind, id: item.id, from, ...(from === "bills" ? { item } : {}) };
-    state.sheet = "event-detail";
-    render();
-  };
-  // The card on screen grows into the sheet; with none (calendar, map, chat, bills) it opens as before.
-  openHero(kind, item.id, open);
+  if (!item?.id) return;
+  state.cardMenu = null;
+  // Bills can show an event no list holds (over and settled), so that sheet keeps its own copy.
+  state.eventDetail = { kind, id: item.id, from, ...(from === "bills" ? { item } : {}) };
+  state.sheet = "event-detail";
+  render();
 }
 
 function eventDetailItem() {

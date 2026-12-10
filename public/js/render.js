@@ -32,11 +32,6 @@ const tabY = new Map();
 // The overlay entries are pushed while the page is covered and saved at scroll 0; the browser would restore that after Back.
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
-/** Where the page of this tab was scrolled before a sheet covered it (the cover collapses the live scroll). */
-export function savedTabScroll(tab) {
-  return tabY.get(tab) ?? 0;
-}
-
 export function render() {
   const activeId = state.focusSheet ? null : document.activeElement?.id || null;
   const caret = document.activeElement?.selectionStart ?? null;
