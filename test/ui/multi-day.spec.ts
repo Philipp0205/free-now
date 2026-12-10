@@ -115,11 +115,11 @@ test("a plan made for Fri to Sun shows its range on the card, details and compac
     await page.keyboard.press("Escape");
     await details.waitFor({ state: "detached" }).catch(() => {});
 
-    await page.locator("#home-layout-toggle").click();
+    await page.locator("#home-layout-compact").click();
     const row = page.locator(".compact-row", { hasText: "Cabin weekend" });
     assert.equal((await row.locator(".compact-when").innerText()).trim(), "Fri 4 - Sun 6 Dec");
     await shot(page, "compact-range");
-    await page.locator("#home-layout-toggle").click();
+    await page.locator("#home-layout-cards").click();
 
     // Edit opens on the saved end date. Shortening it updates the card.
     await card.locator(".card-more").click();

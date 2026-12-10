@@ -243,10 +243,10 @@ test("iOS Safari: Now, compact list and map fit the width", TAG, async () => {
     await noSidewaysScroll(page, "Now cards");
     await shot(page, "now");
 
-    await page.locator("#home-layout-toggle").click();
+    await page.locator("#home-layout-compact").click();
     await page.locator(".compact-row").first().waitFor();
     await noSidewaysScroll(page, "compact");
-    await page.locator("#home-layout-toggle").click();
+    await page.locator("#home-layout-cards").click();
 
     await openEventsMap(page);
     const pin = page.locator(".leaflet-marker-icon.pin-plan").first();
