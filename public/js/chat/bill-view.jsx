@@ -11,7 +11,7 @@ import {
   BILL_ITEM_WORD,
   BILL_MANUAL_LABEL,
   BILL_MARK_PAID,
-  BILL_MISMATCH,
+  billMismatchText,
   BILL_MODE_EVEN,
   BILL_MODE_ITEMS,
   BILL_MODE_ITEMS_HELP,
@@ -273,7 +273,7 @@ function BillReview({ draft, going, A }) {
       <label class="sheet-label" for="bill-tip">{BILL_TIP_LABEL}</label>
       <input id="bill-tip" class="sheet-control" type="text" inputmode="decimal" autocomplete="off" placeholder={BILL_AMOUNT_PLACEHOLDER} value={draft.tip} onInput={(event) => A.editBillTip(event.target.value)} />
       <p class="bill-total">{BILL_TOTAL_LABEL}: <strong>{formatMoney(draftTotal(draft), draft.currency)}</strong></p>
-      {showMismatch(draft) ? <p class="help bill-mismatch" role="status">{BILL_MISMATCH}</p> : null}
+      {showMismatch(draft) ? <p class="help bill-mismatch" role="status">{billMismatchText(formatMoney(draft.scanTotal, draft.currency), formatMoney(draftTotal(draft), draft.currency))}</p> : null}
       <BillMode draft={draft} people={people} A={A} />
     </>
   );

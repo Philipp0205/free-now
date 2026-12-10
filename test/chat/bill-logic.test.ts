@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { billPayload, draftFromScan, draftTotal, formatMoney, newBillDraft, parseEuros, showMismatch, stillOwed } from "../../public/js/chat/bill-logic.js";
+import { billMismatchText } from "../../public/js/chat/bill-copy.js";
 
 test("parseEuros takes a comma or a dot and refuses anything else", () => {
   assert.equal(parseEuros("12,5"), 1250);
@@ -44,4 +45,9 @@ test("a scan that adds up still warns once the lines are edited away from the pr
   const draft = draftFromScan(newBillDraft(true), scan);
   assert.equal(showMismatch(draft), false);
   assert.equal(showMismatch({ ...draft, items: [...draft.items, { name: "Espresso", amount: "2,80" }] }), true);
+});
+
+test("the mismatch hint names the printed total and what the lines add up to", () => {
+  assert.equal(billMismatchText(formatMoney(6720), formatMoney(7220)), "The receipt says €67.20, these lines add up to €72.20. Check the amounts.");
+  assert.equal(billMismatchText(formatMoney(6720, "USD"), formatMoney(7220, "USD")), "The receipt says USD 67.20, these lines add up to USD 72.20. Check the amounts.");
 });

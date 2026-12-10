@@ -17,7 +17,8 @@ export const BILL_ADD_ITEM = "Add item";
 export const BILL_REMOVE_ITEM = "Remove item";
 export const BILL_TIP_LABEL = "Tip";
 export const BILL_TOTAL_LABEL = "Total";
-export const BILL_MISMATCH = "The total on the bill does not match these lines. Check the amounts.";
+/** "The receipt says €67.20, these lines add up to €72.20. Check the amounts." */
+export const billMismatchText = (receipt, lines) => `The receipt says ${receipt}, these lines add up to ${lines}. Check the amounts.`;
 export const BILL_MODE_EVEN = "Split evenly";
 export const BILL_MODE_ITEMS = "Assign items";
 export const BILL_MODE_LABEL = "How to split";
