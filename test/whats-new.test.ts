@@ -676,9 +676,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v204 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v205 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v204");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v205");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
@@ -698,9 +698,20 @@ test("the build label is hangry-v204 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is home-polish, in plain words, and the taco-noto entry follows it", () => {
-  const top = byId("2026-12-09-home-polish");
+test("the newest entry is private-messages, in plain words, and the home-polish entry follows it", () => {
+  const top = byId("2026-12-10-private-messages");
   assert.equal(RAW[0].id, top.id);
+  assert.equal(top.date, "2026-12-10");
+  assert.equal(top.title, "Private messages");
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-09-home-polish"), RAW.findIndex((e) => e.id === top.id) + 1);
+});
+
+test("the home-polish entry follows private-messages, in plain words, and the taco-noto entry follows it", () => {
+  const top = byId("2026-12-09-home-polish");
+  assert.ok(RAW.findIndex((e) => e.id === top.id) > 0);
   assert.equal(top.date, "2026-12-09");
   assert.equal(top.title, "Tidier Now and taco reactions");
   assert.ok(top.title.length <= 60);

@@ -7,6 +7,7 @@ import { alertsScreen, banner, circleUnread, personalAlerts, syncAlertsVisit } f
 import { home, pastScreen } from "./home.js";
 import { circleScreen } from "./members.js";
 import { chatScreen, growComposer, releaseChatScreen, setChatLogPlace, stickChatLog } from "./chat.js";
+import { dmInboxScreen, dmUnread, inboxShown } from "./chat/dm-inbox.js";
 import { forgetShownAgentToken, youScreen } from "./you.js";
 import { forgetShownFeedLink } from "./calendar-sync.js";
 import { whatsNewSheet } from "./whats-new-ui.js";
@@ -351,7 +352,7 @@ function shell() {
   forgetShownAgentToken();
   const phone = el("div", { class: "phone" });
   if (state.chat) {
-    phone.append(chatScreen());
+    phone.append(inboxShown() ? dmInboxScreen() : chatScreen());
     // The event details sheet opened from the chat title stacks on top of the chat.
     if (state.sheet === "event-detail") phone.append(sheet());
     return phone;
@@ -398,7 +399,7 @@ function tabbar() {
     ["circle", "Circle", "compass"],
     ["you", "You", "person"],
   ];
-  const unread = circleUnread();
+  const unread = circleUnread() + dmUnread();
   // ak-tabbar, ak-tab and ak-tab-icon bring the kit's icon dip and landing motion; .tabbar and .tab keep Hangry's look.
   return el("nav", { class: "tabbar ak-tabbar" }, tabs.map(([id, label, glyph]) => {
     const current = state.tab === id;

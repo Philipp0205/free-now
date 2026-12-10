@@ -5,6 +5,7 @@ import { closePast } from "./home.js";
 import { endAlertsVisit, markAlertsRead } from "./alerts.js";
 import { clearReply, closeChat, closeGif, closeReactUi, openChat } from "./chat.js";
 import { closePoll } from "./chat/poll-actions.js";
+import { closeInbox, dmLayers, inboxShown } from "./chat/dm-inbox.js";
 import { closeYouSection } from "./you.js";
 import { closeBusyPreview } from "./busy-preview.js";
 import { loadCalendar, refreshMapAll } from "./events.js";
@@ -41,6 +42,7 @@ function currentOverlayDepth() {
   if (state.chatPoll) depth += 1;
   if (state.circleMenu) depth += 1;
   if (state.chat) depth += 1;
+  depth += dmLayers();
   if (state.past) depth += 1;
   if (state.wrapped) depth += 1;
   if (state.tab === "you" && state.youSection) depth += 1;
@@ -124,6 +126,10 @@ function dismissTopOverlay() {
   if (state.circleMenu) {
     state.circleMenu = false;
     render();
+    return;
+  }
+  if (inboxShown()) {
+    closeInbox();
     return;
   }
   if (state.chat) {

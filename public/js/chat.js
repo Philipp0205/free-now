@@ -15,6 +15,7 @@ import { EDIT_FAILED, EDIT_GONE, EDIT_OFFLINE } from "./chat/chat-copy.js";
 import { addOption, closePoll, editOption, editQuestion, openPoll, removeOption, submitPoll, voteFor } from "./chat/poll-actions.js";
 import { cancelPhoto, discardPhoto, dropPhotos, onPhotoPicked, pickPhoto, sendStagedPhoto } from "./chat/photo-actions.js";
 import { togglePin } from "./chat/pin-actions.js";
+import { dmUnread, openInbox } from "./chat/dm-inbox.js";
 import {
   bumpThread,
   chatFlash,
@@ -33,6 +34,8 @@ import { mountChatView, paintChatView, unmountChatView } from "./chat-view.jsx";
 export async function openChat(target) {
   state.chatReturn = state.tab;
   state.chat = target;
+  // The inbox only stays up for a conversation opened from it.
+  state.dmInbox = state.dmInbox && target.kind === "dm";
   state.chatStick = true;
   state.chatReplyTo = null;
   forgetOpenUnread(target);
@@ -53,8 +56,10 @@ export async function openChat(target) {
 }
 
 export function closeChat() {
+  // Back from a conversation opened in the inbox returns to the inbox, which sits over the circle chat.
+  const toInbox = state.chat?.kind === "dm" && state.dmInbox;
   forgetRain();
-  state.chat = null;
+  state.chat = toInbox ? { kind: "circle" } : null;
   state.chatThread = null;
   state.chatDraft = "";
   state.chatMention = null;
@@ -138,7 +143,7 @@ function syncChatSignals() {
     chatMeId.value = state.me?.user?.id ?? null;
     chatMeName.value = state.me?.user?.name || "";
     chatStatus.value = state.statusMessage || "";
-    chatGifOn.value = Boolean(state.meta?.giphy);
+    chatGifOn.value = Boolean(state.meta?.giphy) && state.chat?.kind !== "dm";
     setChat({
       chatDraft: state.chatDraft,
       chatMention: state.chatMention,
@@ -803,6 +808,9 @@ function openDetails() {
 const ACTIONS = {
   closeChat,
   openDetails,
+  openInbox,
+  dmUnread,
+  target: () => state.chat,
   toggleMute,
   onLogScroll: noteChatLogScroll,
   pressConsumed,

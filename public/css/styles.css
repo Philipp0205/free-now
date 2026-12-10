@@ -1541,6 +1541,31 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
 .chat-title:focus-visible { outline-offset: -2px; border-radius: 8px; }
 .chat-back { min-width: 44px; min-height: 44px; text-align: left; }
 .chat-head .text-btn:last-child:not(.chat-back) { text-align: right; }
+/* The circle chat header holds Messages next to Mute; the unread count sits inline after the word. */
+.chat-head-actions { display: flex; align-items: center; gap: 4px; }
+.chat-msgs { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+.chat-head .chat-msgs .badge { position: static; flex: none; }
+/* The Messages inbox reuses the chat screen frame and the member row look. */
+.dm-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 16px; display: flex; flex-direction: column; }
+.dm-list > .help { margin: 16px 12px; }
+.dm-row .dm-top { display: flex; align-items: baseline; gap: 8px; }
+.dm-row .dm-top h3 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-row .dm-preview { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dm-unread h3 { font-weight: 800; }
+.dm-unread .dm-preview { color: var(--text); }
+.dm-row .badge {
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--ak-badge);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
 /* Back, message text, system lines and the composer share the 16px edge; bars sit in the gutter. */
 .chat-log { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 8px 16px 16px; }
 .chat-system { margin: 8px 0; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }

@@ -162,7 +162,11 @@ export const state = {
   chatEdit: null,
   /** The photo staged in the composer: { blob, url, sending }. Null when none. It sends alone, the draft stays. */
   chatPhoto: null,
-  chatSummary: { circle: { unread: 0, muted: false }, events: [], unreadByCircle: {} },
+  chatSummary: { circle: { unread: 0, muted: false }, events: [], unreadByCircle: {}, dmUnread: 0, dmUnreadBy: {} },
+  /** The Messages inbox is open over the circle chat (or a conversation opened from it). It counts as an overlay for Back. */
+  dmInbox: false,
+  /** The last GET /api/dms answer: { conversations, unread }. Null until it first loads. */
+  dmList: null,
   past: false,
   pastDays: null,
   /** The open Wrapped story: { year, status: "loading" | "ready" | "error", data, index, enter, focus }. Null when closed. See wrapped/. */

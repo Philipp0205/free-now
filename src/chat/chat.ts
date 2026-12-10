@@ -14,6 +14,7 @@ import {
 } from "../db.js";
 import { readEventPhoto, removeEventPhoto, writeEventPhoto } from "../lib/event-photo.js";
 import { colorHex } from "./chat-color.js";
+import { createDm, dmInbox, dmKey, dmMembers, dmOther, findDm, sharedCircle } from "./dm.js";
 import { isSingleEmoji } from "./emoji.js";
 import { cleanGif, gifBody, readGifBody } from "./giphy.js";
 import { fileGripe, gripeText, GOBLIN_COLOR, GOBLIN_NAME, type GoblinAsk } from "./goblin.js";
@@ -40,7 +41,7 @@ export type ChatDeps = {
   now: () => number;
 };
 
-type ChatRow = {
+export type ChatRow = {
   id: string;
   circle_id: string;
   kind: string;
@@ -70,7 +71,7 @@ export const GIF_LABEL = "GIF";
 /** What a photo is called wherever only words fit. The picture itself is served by /api/messages/:id/photo. */
 export const PHOTO_LABEL = "Photo";
 /** A message a person wrote: words, a GIF, a photo or a poll. The others are the Goblin and system lines. */
-function isPersonKind(kind: string): boolean {
+export function isPersonKind(kind: string): boolean {
   return kind === "text" || kind === "gif" || kind === "poll" || kind === "photo";
 }
 /** What takes a reaction: a person's message, or a system line such as "X is in". Never the Goblin. */
@@ -78,7 +79,7 @@ function isReactableKind(kind: string): boolean {
   return isPersonKind(kind) || kind === "system";
 }
 /** The words for a message in a preview, quote or notice. A GIF is its label, not its JSON. A poll is its question. */
-function plainText(kind: string, body: string): string {
+export function plainText(kind: string, body: string): string {
   if (kind === "poll") return pollText(body);
   if (kind === "photo") return PHOTO_LABEL;
   return kind === "gif" ? GIF_LABEL : body;
@@ -133,6 +134,14 @@ export async function routeChat(
     if (method === "GET") return { status: 200, body: { chat: readThread(deps, user.id, "circle", "", requestedCircle) } };
     if (method === "POST" && body.poll != null) throw new ChatError(400, "Polls are for event chats.");
     if (method === "POST") return { status: 201, body: { chat: await postThread(deps, user.id, user.name, "circle", "", body.text, requestedCircle, body.replyTo, ask, body.gif) } };
+  }
+  if (method === "GET" && pathname === "/api/dms") return { status: 200, body: dmInbox(deps.db, user.id) };
+  const dm = /^\/api\/dms\/([^/]+)\/chat$/.exec(pathname);
+  if (dm) {
+    const id = decodeURIComponent(dm[1]);
+    if (method === "GET") return { status: 200, body: { chat: readThread(deps, user.id, "dm", id) } };
+    if (method === "POST" && (body.poll != null || body.gif != null || body.photo != null)) throw new ChatError(400, "Messages are text only.");
+    if (method === "POST") return { status: 201, body: { chat: await postThread(deps, user.id, user.name, "dm", id, body.text, null, body.replyTo, ask) } };
   }
   const mute = /^\/api\/chats\/([^/]+)\/mute$/.exec(pathname);
   if (mute && method === "POST") {
@@ -190,6 +199,7 @@ export function chatSummary(deps: ChatDeps, userId: string, circleId: string) {
     circleId,
     circleId,
   ).filter((row) => canSeeEventId(deps.db, row.kind === "plan" ? "plan" : "social", row.ref_id, userId) && !removedChat(deps, row));
+  const dms = dmInbox(deps.db, userId);
   return {
     circle: { unread: circle ? unreadCount(deps.db, circle.id, userId) : 0, muted: circle ? isMuted(deps.db, circle.id, userId) : false },
     events: rows.map((row) => {
@@ -212,12 +222,14 @@ export function chatSummary(deps: ChatDeps, userId: string, circleId: string) {
       };
     }),
     unreadByCircle: unreadTotals(deps, userId),
+    dmUnread: dms.unread,
+    dmUnreadBy: Object.fromEntries(dms.conversations.filter((row) => row.unread > 0).map((row) => [row.userId, row.unread])),
   };
 }
 
 /** Event chats a circle sees: its own socials, and every plan linked to it (whose chat lives under the plan's home). */
 const EVENT_CHATS_IN_CIRCLE =
-  "((circle_id = ? AND kind NOT IN ('circle', 'plan')) OR (kind = 'plan' AND ref_id IN (SELECT plan_id FROM plan_circles WHERE circle_id = ?)))";
+  "((circle_id = ? AND kind NOT IN ('circle', 'plan', 'dm')) OR (kind = 'plan' AND ref_id IN (SELECT plan_id FROM plan_circles WHERE circle_id = ?)))";
 
 /** True for an event chat whose event was cancelled or deleted, so no badge counts it. */
 function removedChat(deps: ChatDeps, chat: { kind: string; ref_id: string }): boolean {
@@ -243,7 +255,7 @@ function unreadTotals(deps: ChatDeps, userId: string): Record<string, number> {
   return totals;
 }
 
-export function readThread(deps: ChatDeps, userId: string, kind: "circle" | "social" | "plan", refId: string, requestedCircle: string | null = null) {
+export function readThread(deps: ChatDeps, userId: string, kind: "circle" | "social" | "plan" | "dm", refId: string, requestedCircle: string | null = null) {
   const access = accessThread(deps, userId, kind, refId, false, requestedCircle);
   const now = deps.now();
   markRead(deps.db, access.chat.id, userId, now);
@@ -255,7 +267,7 @@ export async function postThread(
   deps: ChatDeps,
   userId: string,
   userName: string,
-  kind: "circle" | "social" | "plan",
+  kind: "circle" | "social" | "plan" | "dm",
   refId: string,
   raw: unknown,
   requestedCircle: string | null = null,
@@ -274,6 +286,11 @@ export async function postThread(
   ).run(id, access.chat.id, userId, gif ? gifBody(gif) : text, gif ? "gif" : "text", now, parent?.id ?? null);
   markRead(deps.db, access.chat.id, userId, now);
   clearChatAlerts(deps.db, access.chat, userId);
+  if (kind === "dm") {
+    // A dm talks to one person: no mentions, no Goblin, just the batched notice.
+    scheduleChatNotice(deps, access.chat.id, userId, userName, text);
+    return threadPayload(deps, access, userId);
+  }
   if (gif) {
     // A GIF names nobody and talks to nobody but the thread: no mentions, no Goblin. A reply still pings its author.
     await noticeMedia(deps, access.chat, id, userId, userName, `sent a ${GIF_LABEL}`, parent?.user_id ?? null);
@@ -507,20 +524,19 @@ async function notifyReaction(
 /** One immediate chat push plus alert per person, deep-linked into the chat. Never throws. */
 async function pingNow(deps: ChatDeps, chat: ChatRow, recipients: string[], text: string, tag: string): Promise<void> {
   if (recipients.length === 0) return;
-  const title = chatTitle(chat);
-  const ref = chatRef(chat);
   const body = text.slice(0, MENTION_BODY_MAX);
   try {
     for (const [circleId, userIds] of byReaderCircle(deps.db, chat, recipients)) {
       const circle = one<{ name: string }>(deps.db, "SELECT name FROM circles WHERE id = ?", circleId);
       await notifyUsers(deps.db, deps.push, deps.now(), userIds.map((userId) => ({
         userId,
-        title,
+        title: chatTitle(deps.db, chat, userId),
         body,
         kind: "chat",
-        refId: ref,
+        refId: chatRef(chat, userId),
         tag,
-        url: `/?chat=${encodeURIComponent(ref)}`,
+        url: `/?chat=${encodeURIComponent(chatRef(chat, userId))}`,
+        namesCircle: chat.kind === "dm",
       })), circle ? { id: circleId, name: circle.name } : null);
     }
   } catch (error) {
@@ -642,7 +658,7 @@ export async function deleteMessage(deps: ChatDeps, userId: string, messageId: s
   const chat = one<ChatRow>(deps.db, "SELECT * FROM chats WHERE id = ?", row.chat_id);
   if (!chat || !canSeeChat(deps, userId, chat)) throw new ChatError(404, "message not found");
   const host = chat.kind !== "circle" && chat.host_id === userId;
-  const admin = isCircleAdmin(deps.db, chat.circle_id, userId);
+  const admin = chat.kind !== "dm" && isCircleAdmin(deps.db, chat.circle_id, userId);
   const ownText = row.user_id === userId;
   if (!ownText && !host && !admin) throw new ChatError(403, "You can't delete that.");
   deps.db.prepare("UPDATE messages SET deleted_at = ? WHERE id = ?").run(deps.now(), row.id);
@@ -705,7 +721,7 @@ export function recordEventLine(
 export function scheduleChatNotice(deps: ChatDeps, chatId: string, senderId: string, senderName: string, preview: string, skip: Set<string> = new Set()): void {
   const chat = one<ChatRow>(deps.db, "SELECT * FROM chats WHERE id = ?", chatId);
   if (!chat) return;
-  const body = `${senderName}: ${preview}`.slice(0, 140);
+  const body = chat.kind === "dm" ? preview.slice(0, 140) : `${senderName}: ${preview}`.slice(0, 140);
   const now = deps.now();
   let job = jobs.get(chatId);
   if (!job) {
@@ -796,38 +812,43 @@ async function deliverChatPush(deps: ChatDeps, chat: ChatRow, userIds: string[],
   const allowed = new Set(chatAudience(deps.db, chat).map((member) => member.id));
   const recipients = userIds.filter((id) => allowed.has(id) && !isMuted(deps.db, chat.id, id));
   if (recipients.length === 0) return;
-  const title = chatTitle(chat);
-  const ref = chatRef(chat);
   deps.db.prepare("UPDATE chats SET last_push_at = ? WHERE id = ?").run(deps.now(), chat.id);
   for (const [circleId, userIds] of byReaderCircle(deps.db, chat, recipients)) {
     const named = one<{ name: string }>(deps.db, "SELECT name FROM circles WHERE id = ?", circleId);
     await notifyUsers(deps.db, deps.push, deps.now(), userIds.map((userId) => ({
       userId,
-      title,
+      title: chatTitle(deps.db, chat, userId),
       body,
       kind: "chat",
-      refId: ref,
+      refId: chatRef(chat, userId),
       tag: `chat:${chat.id}`,
-      url: `/?chat=${encodeURIComponent(ref)}`,
+      url: `/?chat=${encodeURIComponent(chatRef(chat, userId))}`,
+      namesCircle: chat.kind === "dm",
       // Plan and free-post chats land in Alerts. Circle chat has its own tab, so it stays out.
       skipAlert: chat.kind === "circle",
     })), named ? { id: circleId, name: named.name } : null);
   }
 }
 
-function chatTitle(chat: ChatRow): string {
+/** The push title: a dm is titled with the other person's name, so for the reader it is the sender. */
+function chatTitle(db: DatabaseSync, chat: ChatRow, viewerId: string): string {
+  if (chat.kind === "dm") return one<{ name: string }>(db, "SELECT name FROM users WHERE id = ?", dmOther(chat.ref_id, viewerId))?.name || "Chat";
   return chat.kind === "circle" ? (chat.title || "Circle chat") : (chat.title || "Chat");
 }
 
-function chatRef(chat: ChatRow): string {
+/** The deep-link ref for a chat. A dm names the other person, so it reads the same for each of the two. */
+function chatRef(chat: ChatRow, viewerId: string): string {
+  if (chat.kind === "dm") return `dm:${dmOther(chat.ref_id, viewerId)}`;
   return chat.kind === "circle" ? "circle" : `${chat.kind}:${chat.ref_id}`;
 }
 
-/** A shared plan's chat opens in a circle the reader is in: home if they can, else the first linked one. */
+/** A shared plan's chat opens in a circle the reader is in: home if they can, else the first linked one. A dm uses a circle the pair share now. */
 function byReaderCircle(db: DatabaseSync, chat: ChatRow, userIds: string[]): Map<string, string[]> {
   const byCircle = new Map<string, string[]>();
   for (const userId of userIds) {
-    const circleId = chat.kind === "plan" ? (readerCircle(db, chat, userId) ?? chat.circle_id) : chat.circle_id;
+    const circleId = chat.kind === "dm"
+      ? (sharedCircle(db, userId, dmOther(chat.ref_id, userId)) ?? chat.circle_id)
+      : chat.kind === "plan" ? (readerCircle(db, chat, userId) ?? chat.circle_id) : chat.circle_id;
     const list = byCircle.get(circleId);
     if (list) list.push(userId);
     else byCircle.set(circleId, [userId]);
@@ -857,6 +878,7 @@ function recipientStillEligible(db: DatabaseSync, chat: ChatRow, userId: string)
 
 /** Who may read and write a chat: the circle, or for an event the host, people coming, and earlier writers. Never blocked people. */
 export function chatAudience(db: DatabaseSync, chat: ChatRow): MemberRow[] {
+  if (chat.kind === "dm") return dmMembers(db, chat.ref_id);
   const linked = chat.kind === "plan" ? listPlanAudience(db, chat.ref_id) : [];
   const everyone = linked.length ? linked : listMembers(db, chat.circle_id);
   if (chat.kind === "circle") return everyone;
@@ -913,7 +935,7 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
     access.chat.id,
     access.chat.id,
   );
-  const admin = isCircleAdmin(deps.db, access.chat.circle_id, userId);
+  const admin = access.chat.kind !== "dm" && isCircleAdmin(deps.db, access.chat.circle_id, userId);
   const host = access.chat.kind !== "circle" && access.chat.host_id === userId;
   const reactions = reactionsFor(deps.db, messages.filter((message) => isReactableKind(message.kind)).map((message) => message.id), userId);
   const quotes = quotesFor(deps.db, access.chat.id, messages, userId);
@@ -990,12 +1012,25 @@ function quotesFor(db: DatabaseSync, chatId: string, messages: MessageRow[], use
 
 type Access = { chat: ChatRow; title: string; closed: boolean; blocked: boolean };
 
-function accessThread(deps: ChatDeps, userId: string, kind: "circle" | "social" | "plan", refId: string, writing: boolean, requestedCircle: string | null): Access {
+function accessThread(deps: ChatDeps, userId: string, kind: "circle" | "social" | "plan" | "dm", refId: string, writing: boolean, requestedCircle: string | null): Access {
+  if (kind === "dm") return accessDm(deps, userId, refId, writing);
   if (kind !== "circle" && !canSeeEventId(deps.db, kind, refId, userId)) throw new ChatError(404, "chat not found");
   if (kind === "plan") return accessPlanThread(deps, userId, refId, writing, requestedCircle);
   const resourceCircle = kind === "social" ? getSocial(deps.db, refId)?.circle_id ?? null : null;
   const circleId = pickCircle(deps, userId, requestedCircle, resourceCircle);
   return openThread(deps, userId, circleId, kind, refId, writing);
+}
+
+/** The one dm between two people. Reading an old thread is fine; writing needs a circle they still share. */
+function accessDm(deps: ChatDeps, userId: string, otherId: string, writing: boolean): Access {
+  if (otherId === userId) throw new ChatError(400, "You can't message yourself.");
+  const key = dmKey(userId, otherId);
+  const shared = sharedCircle(deps.db, userId, otherId);
+  const existing = findDm(deps.db, key);
+  if (!existing && !shared) throw new ChatError(404, "chat not found");
+  if (writing && !shared) throw new ChatError(403, "You no longer share a circle.");
+  const chat = existing ?? createDm(deps.db, key, shared as string, deps.now());
+  return { chat, title: chatTitle(deps.db, chat, userId), closed: false, blocked: false };
 }
 
 /** One chat per plan, kept under its home circle. Any linked circle's member may use it. */
@@ -1070,6 +1105,7 @@ function lookEvent(deps: ChatDeps, circleId: string, userId: string, kind: strin
 
 /** A plan chat is open to members of any circle the plan is linked to. A private event's chat is for its people only. */
 function canSeeChat(deps: ChatDeps, userId: string, chat: ChatRow): boolean {
+  if (chat.kind === "dm") return chat.ref_id.split(":").includes(userId);
   if ((chat.kind === "social" || chat.kind === "plan") && !canSeeEventId(deps.db, chat.kind, chat.ref_id, userId)) return false;
   if (inCircle(deps, userId, chat.circle_id)) return true;
   if (chat.kind !== "plan") return false;
@@ -1132,10 +1168,10 @@ function markRead(db: DatabaseSync, chatId: string, userId: string, now: number)
 
 /** Reading a chat clears its Alerts. Only circle chat is scoped to its circle, since its ref is the same everywhere. */
 function clearChatAlerts(db: DatabaseSync, chat: ChatRow, userId: string): void {
-  clearChatNotifications(db, userId, chatRef(chat), chat.kind === "circle" ? chat.circle_id : null);
+  clearChatNotifications(db, userId, chatRef(chat, userId), chat.kind === "circle" ? chat.circle_id : null);
 }
 
-function unreadCount(db: DatabaseSync, chatId: string, userId: string): number {
+export function unreadCount(db: DatabaseSync, chatId: string, userId: string): number {
   const row = one<{ n: number | bigint }>(
     db,
     `SELECT COUNT(*) AS n FROM messages m

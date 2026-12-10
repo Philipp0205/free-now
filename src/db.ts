@@ -1500,6 +1500,20 @@ export function deleteCircle(db: DatabaseSync, circleId: string): CircleDeleteRe
     db.prepare("UPDATE feedback SET circle_id = NULL WHERE circle_id = ?").run(circleId);
     db.prepare("DELETE FROM calendar_share WHERE circle_id = ?").run(circleId);
     db.prepare("DELETE FROM availability_polls WHERE circle_id = ?").run(circleId);
+    // A private message thread only borrows its circle. Move it to another circle the pair still share so it survives.
+    db.prepare(
+      `UPDATE chats SET circle_id = (
+         SELECT m1.circle_id FROM memberships m1 JOIN memberships m2 ON m2.circle_id = m1.circle_id
+         WHERE m1.user_id = substr(chats.ref_id, 1, instr(chats.ref_id, ':') - 1)
+           AND m2.user_id = substr(chats.ref_id, instr(chats.ref_id, ':') + 1)
+           AND m1.circle_id <> ? ORDER BY m1.circle_id LIMIT 1
+       ) WHERE kind = 'dm' AND circle_id = ? AND EXISTS (
+         SELECT 1 FROM memberships m1 JOIN memberships m2 ON m2.circle_id = m1.circle_id
+         WHERE m1.user_id = substr(chats.ref_id, 1, instr(chats.ref_id, ':') - 1)
+           AND m2.user_id = substr(chats.ref_id, instr(chats.ref_id, ':') + 1)
+           AND m1.circle_id <> ?
+       )`,
+    ).run(circleId, circleId, circleId);
     const counts: CircleDeleteCounts = {
       messages: removed(db, `DELETE FROM messages WHERE ${inChats}`, circleId),
       chat_reads: removed(db, `DELETE FROM chat_reads WHERE ${inChats}`, circleId),

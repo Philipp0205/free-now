@@ -5,6 +5,7 @@ import { render } from "./render.js";
 import { writeHomeFilter } from "./plans/home-filter.js";
 import { screenHeader } from "./circles.js";
 import { openChat } from "./chat.js";
+import { forgetOpenDm, openDm } from "./chat/dm-inbox.js";
 import { openWhatsNewList } from "./whats-new-ui.js";
 import { showOnMap } from "./map-card.js";
 import { closeAlerts, onTab } from "./nav.js";
@@ -232,6 +233,10 @@ export async function syncChatAlerts(target) {
 export function forgetOpenUnread(target) {
   const summary = state.chatSummary;
   if (!summary || !target) return;
+  if (target.kind === "dm") {
+    forgetOpenDm(target.id);
+    return;
+  }
   const circleId = state.me?.circle?.id;
   let cleared = 0;
   if (target.kind === "circle") {
@@ -342,6 +347,7 @@ function openNotification(note) {
     else {
       const [kind, id] = note.refId.split(":");
       if ((kind === "social" || kind === "plan") && id) void openChat({ kind, id });
+      else if (kind === "dm" && id) void openDm(id);
     }
     return;
   }
