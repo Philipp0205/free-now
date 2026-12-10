@@ -6,8 +6,7 @@ import { devices, type BrowserContext, type Page } from "playwright-core";
 import type { GiphyFetch } from "../../src/chat/giphy.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { openPlanDetails } from "./plan-sheet.js";
-import { dismissPaymentReminder, openEventsMap, openYou, openYouSection, testEmail, useHangry } from "./harness.js";
-import { FIELD_REVEAL_MS } from "../../public/js/keyboard.js";
+import { FIELD_REVEAL_MS, dismissPaymentReminder, openEventsMap, openYou, openYouSection, testEmail, useHangry } from "./harness.js";
 
 // The iOS Safari set: WebKit with the iPhone 13 device, run only by the iphone-webkit project (playwright.config.ts).
 // It proves the F1 to F5 fixes in a real WebKit: form fields never drop under 16px (iOS zooms the page on focus

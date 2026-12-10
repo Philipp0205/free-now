@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { keyboardIsOpen, keyboardOffset, tabbarOverlapsKeyboard } from "../public/js/keyboard.js";
+import vm from "node:vm";
+
+// The rules live in the kit now (a classic script): run it against a stub window and use AppKit.keyboard.
+const win: any = {};
+vm.runInNewContext(fs.readFileSync("public/app-kit/ak-keyboard.js", "utf8"), { window: win, navigator: {}, document: {} });
+const { offset: keyboardOffset, isOpen: keyboardIsOpen, overlapsTabbar: tabbarOverlapsKeyboard } = win.AppKit.keyboard;
 
 test("keyboard offset is innerHeight minus visual height minus offsetTop", () => {
   assert.equal(keyboardOffset(800, 500, 0), 300);

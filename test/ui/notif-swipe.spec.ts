@@ -5,6 +5,7 @@ import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { SIZES, UA, useHangry } from "./harness.js";
+import { swipeTouch } from "./helpers/playwright.mjs";
 import { testEmail } from "../http.js";
 
 const SHOT_DIR = path.resolve("test/ui/screenshots/notif-swipe");
@@ -59,19 +60,9 @@ async function unreadOnServer(uma: Person, circleId: string): Promise<number> {
   return data.notifications.length;
 }
 
-/** A quick finger drag to the left across the row, the way a thumb dismisses it. */
+/** A quick finger drag to the left across the row, the way a thumb dismisses it (the kit's helper). */
 async function swipeLeft(page: Page, text: string) {
-  const box = (await cardOf(page, text).locator(".alert-card").boundingBox())!;
-  const x = Math.round(box.x + box.width - 70);
-  const y = Math.round(box.y + box.height / 2);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-  for (let dx = 10; dx <= 90; dx += 10) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - dx, y: y + 1 }] });
-    await page.waitForTimeout(16);
-  }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await cdp.detach();
+  await swipeTouch(page, cardOf(page, text).locator(".alert-card"), { dx: -90 });
 }
 
 for (const [width, height] of SIZES) {

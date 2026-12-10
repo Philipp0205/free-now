@@ -1,11 +1,11 @@
 import type http from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import type { AppDeps } from "../app.js";
+import { sniffImage } from "../app-kit/images.ts";
 import { type PlanRow, type UserRow, getPlan } from "../db.js";
 import { readAvatarBody } from "../lib/avatar.js";
 import {
   EVENT_PHOTO_MAX_BYTES,
-  eventPhotoKind,
   readEventPhoto,
   sweepMomentPhotos,
   writeEventPhoto,
@@ -80,7 +80,7 @@ async function storePhoto(req: http.IncomingMessage, res: http.ServerResponse, d
   if (before === "pending" || before === "none") throw new HttpError(409, MOMENT_NOT_YET);
   const data = await readAvatarBody(req, EVENT_PHOTO_MAX_BYTES);
   if (!data) throw new HttpError(413, "That photo is too big.");
-  if (!eventPhotoKind(data)) throw new HttpError(415, "Send a JPEG, PNG or WebP photo.");
+  if (!sniffImage(data)) throw new HttpError(415, "Send a JPEG, PNG or WebP photo.");
   const id = addMomentPhoto(deps.db, plan.id, me.id, now);
   try {
     await writeEventPhoto(deps.config.eventPhotosDir, "moment", id, data);

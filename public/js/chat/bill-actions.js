@@ -6,7 +6,6 @@ import { tick } from "../replies.js";
 import { scheduleErrorClear } from "../lib.js";
 import { APP_VERSION } from "../app.js";
 import { setChat } from "../chat-store.js";
-import { fitEdge } from "../plans/event-photo-image.js";
 import { BILL_SCAN_PREPARING, BILL_SCANNING } from "./bill-copy.js";
 import {
   addBillItem,
@@ -89,7 +88,7 @@ async function shrink(file) {
     const image = new Image();
     image.src = url;
     await image.decode();
-    const size = fitEdge(image.naturalWidth, image.naturalHeight, SCAN_EDGE);
+    const size = window.AppKit.photo.fitEdge(image.naturalWidth, image.naturalHeight, SCAN_EDGE);
     const canvas = document.createElement("canvas");
     canvas.width = size.width;
     canvas.height = size.height;

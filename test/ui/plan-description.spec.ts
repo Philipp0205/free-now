@@ -3,9 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
-import { FIELD_REVEAL_MS } from "../../public/js/keyboard.js";
 import { openPlanSheet } from "./plan-sheet.js";
-import { UA as CHROME_UA, openEventsMap, testEmail, useHangry } from "./harness.js";
+import { FIELD_REVEAL_MS, UA as CHROME_UA, openEventsMap, testEmail, useHangry } from "./harness.js";
 
 const LONG = "Meet at the side door, not the front. Bring a jacket because we sit outside until late. "
   + "Menu is at https://example.com/menu and we split the bill. Text me if you run late, I will save you a seat.";

@@ -321,10 +321,14 @@ test("serves the installable shell", async () => {
     assert.equal(sw.status, 200);
     assert.equal(sw.headers.get("cache-control"), "no-cache");
     const source = await sw.text();
-    // The built worker is minified, so the quotes may be backticks.
+    // The built worker is minified, so the quotes may be backticks. Push display and click live in the kit's script.
     assert.match(source, /title: ?["`]Spontaco["`]/);
-    assert.match(source, /addEventListener\(["`]push["`]/);
-    assert.match(source, /showNotification/);
+    assert.match(source, /importScripts\(["`]\/app-kit\/ak-sw-push\.js["`]\)/);
+    const pushKit = await fetch(`${origin}/app-kit/ak-sw-push.js`);
+    assert.equal(pushKit.status, 200);
+    const pushSource = await pushKit.text();
+    assert.match(pushSource, /addEventListener\(["'`]push["'`]/);
+    assert.match(pushSource, /showNotification/);
 
     const icon = await fetch(`${origin}/icons/icon-192.png`);
     assert.equal(icon.status, 200);

@@ -1,9 +1,10 @@
 import type http from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import type { AppDeps } from "../app.js";
+import { sniffImage } from "../app-kit/images.ts";
 import type { UserRow } from "../db.js";
 import { readAvatarBody } from "../lib/avatar.js";
-import { EVENT_PHOTO_MAX_BYTES, eventPhotoKind, sweepChatPhotos } from "../lib/event-photo.js";
+import { EVENT_PHOTO_MAX_BYTES, sweepChatPhotos } from "../lib/event-photo.js";
 import { HttpError, sendJson } from "../lib/http.js";
 import { parseId, readRequestedCircle } from "../lib/validate.js";
 import { postPhoto, readChatPhoto } from "./chat.js";
@@ -60,7 +61,7 @@ async function uploadPhoto(req: http.IncomingMessage, res: http.ServerResponse, 
   const refId = match[2] ? parseId(match[2]) : "";
   const data = await readAvatarBody(req, EVENT_PHOTO_MAX_BYTES);
   if (!data) throw new HttpError(413, "That photo is too big.");
-  if (!eventPhotoKind(data)) throw new HttpError(415, "Send a JPEG, PNG or WebP photo.");
+  if (!sniffImage(data)) throw new HttpError(415, "Send a JPEG, PNG or WebP photo.");
   const requested = readRequestedCircle(req, url, {});
   const replyTo = url.searchParams.get("replyTo");
   const chat = await postPhoto(deps, me.id, me.name, kind, refId, data, requested, replyTo);

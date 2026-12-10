@@ -10,7 +10,7 @@ import {
   markPushFailed,
   withTx,
 } from "../db.js";
-import type { PushPayload, PushSender } from "./push.js";
+import type { PushPayload, PushSender } from "../app-kit/web-push.ts";
 import { checkPush } from "./throttle.js";
 
 const TRACKED_KINDS = new Set(["social", "plan", "chat"]);

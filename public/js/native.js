@@ -40,13 +40,13 @@ export function bindLargeTitle() {
 
 let pullBinding = null;
 
-/** The pull spinner stays up at least this long (ms), so a fast refresh is not just a flash. */
+/** The pull spinner stays up at least this long (ms), so a fast refresh is not just a flash. The kit holds it (minMs). */
 export const PTR_MIN_MS = 700;
 
 /**
- * The refresh the kit runs on a pull. The kit hides the spinner the moment this settles, so wait out the rest of
- * PTR_MIN_MS first, also when refresh() throws (the rejection still goes on to the kit). Reduced motion keeps the hold
- * (a still spinner is not motion); the kit and styles.css drop the slide and fade there.
+ * The refresh the kit runs on a pull. The kit keeps the spinner up for PTR_MIN_MS and hides it once this settles, also
+ * when refresh() throws (the rejection is swallowed by the kit). A new build found by the pull reloads only after that
+ * minimum, so the reload never cuts the spinner short. Reduced motion keeps the hold, as the kit does.
  */
 export async function refreshHeld() {
   const started = Date.now();
@@ -57,10 +57,8 @@ export async function refreshHeld() {
   try {
     await refresh();
   } finally {
-    const left = PTR_MIN_MS - (Date.now() - started);
-    if (left > 0) await new Promise((resolve) => setTimeout(resolve, left));
     await found;
-    release();
+    setTimeout(release, Math.max(0, PTR_MIN_MS - (Date.now() - started)));
   }
 }
 
@@ -84,5 +82,5 @@ export function bindPullToRefresh() {
     return;
   }
   if (pullBinding || typeof window.AppKit?.pullToRefresh !== "function") return;
-  pullBinding = window.AppKit.pullToRefresh({ onRefresh: refreshHeld });
+  pullBinding = window.AppKit.pullToRefresh({ onRefresh: refreshHeld, minMs: PTR_MIN_MS });
 }

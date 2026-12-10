@@ -10,7 +10,7 @@ import { createApp } from "../src/app.js";
 import { avatarDirFor, loadConfig } from "../src/config.js";
 import { getPlan, openDb } from "../src/db.js";
 import { shareMeta, sharePreview } from "../src/social/plan-share.js";
-import { createNoopPushSender } from "../src/push/push.js";
+import { createNoopPushSender } from "../src/app-kit/web-push.ts";
 import { api, testEmail } from "./http.js";
 
 /** Modernizr's 1×1 lossless WebP: a real, decodable image in 38 bytes. */

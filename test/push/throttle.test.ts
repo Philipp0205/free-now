@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { insertUser, openDb, upsertPushSub } from "../../src/db.js";
 import { notifyUsers, type Notice } from "../../src/push/notify.js";
-import type { PushPayload } from "../../src/push/push.js";
+import type { PushPayload } from "../../src/app-kit/web-push.ts";
 import { CAP_WINDOW_MS, COLLAPSE_MS, CRITICAL_KINDS, MAX_PUSH_PER_HOUR, createThrottle } from "../../src/push/throttle.js";
 
 const T0 = 1_000_000_000_000;

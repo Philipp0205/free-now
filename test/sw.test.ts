@@ -85,19 +85,21 @@ function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; ca
       },
     },
   };
+  sandbox.importScripts = (path: string) => {
+    vm.runInContext(fs.readFileSync(new URL(`../public${path}`, import.meta.url), "utf8"), sandbox);
+  };
+  // The kit's push worker reaches fetch and setTimeout through self.
+  const scope = sandbox.self as Record<string, unknown>;
+  scope.fetch = sandbox.fetch;
+  scope.setTimeout = sandbox.setTimeout;
   vm.createContext(sandbox);
   vm.runInContext(SCRIPT, sandbox);
-  const retryAck = sandbox.retryAck as (
-    send: () => Promise<{ status: number }>,
-    wait: (ms: number) => Promise<void>,
-    delays: number[],
-  ) => Promise<string>;
   async function push(data: Record<string, string>): Promise<{ settled: Promise<unknown> }> {
     let settled: Promise<unknown> = Promise.resolve();
     handlers.push({ data: { json: () => data }, waitUntil: (promise: Promise<unknown>) => { settled = promise; } });
     return { settled };
   }
-  return { retryAck, push, fetches, puts, delays, order, handlers, precached, deleted, opened, tray, badges, shownOptions };
+  return { push, fetches, puts, delays, order, handlers, precached, deleted, opened, tray, badges, shownOptions };
 }
 
 type FakeNote = { tag: string; data: { url?: string }; closed: boolean; close: () => void };
@@ -155,53 +157,30 @@ test("a Range request for tiles or anything else still goes to the network untou
 });
 
 
-function sender(replies: Reply[]) {
-  let calls = 0;
-  const send = async () => {
-    calls += 1;
-    const next = replies.shift() ?? 204;
-    if (next instanceof Error) throw next;
-    return { status: next };
-  };
-  return { send, calls: () => calls };
+/** Pushes one row id through the worker and returns how its ack ended, how many tries it took and the waits between them. */
+async function ackRun(replies: Reply[]) {
+  const worker = loadWorker({ replies });
+  const { settled } = await worker.push({ title: "Alex is free", id: "row-1" });
+  return { result: await settled, calls: worker.fetches.length, waits: worker.delays };
 }
 
 test("an ack retries after a 500 and then succeeds", async () => {
-  const { retryAck } = loadWorker();
-  const waits: number[] = [];
-  const { send, calls } = sender([500, 204]);
-  assert.equal(await retryAck(send, async (ms) => { waits.push(ms); }, [1000, 3000, 9000]), "ok");
-  assert.equal(calls(), 2);
-  assert.deepEqual(waits, [1000]);
+  assert.deepEqual(await ackRun([500, 204]), { result: "ok", calls: 2, waits: [1000] });
 });
 
 test("an ack retries after a network error", async () => {
-  const { retryAck } = loadWorker();
-  const waits: number[] = [];
-  const { send, calls } = sender([new TypeError("Failed to fetch"), new TypeError("Failed to fetch"), 204]);
-  assert.equal(await retryAck(send, async (ms) => { waits.push(ms); }, [1000, 3000, 9000]), "ok");
-  assert.equal(calls(), 3);
-  assert.deepEqual(waits, [1000, 3000]);
+  const offline = () => new TypeError("Failed to fetch");
+  assert.deepEqual(await ackRun([offline(), offline(), 204]), { result: "ok", calls: 3, waits: [1000, 3000] });
 });
 
 test("an ack stops on a 4xx", async () => {
-  const { retryAck } = loadWorker();
   for (const status of [400, 429]) {
-    const waits: number[] = [];
-    const { send, calls } = sender([status, 204]);
-    assert.equal(await retryAck(send, async (ms) => { waits.push(ms); }, [1000, 3000, 9000]), "rejected");
-    assert.equal(calls(), 1);
-    assert.deepEqual(waits, []);
+    assert.deepEqual(await ackRun([status, 204]), { result: "rejected", calls: 1, waits: [] });
   }
 });
 
 test("an ack gives up after the last backoff", async () => {
-  const { retryAck } = loadWorker();
-  const waits: number[] = [];
-  const { send, calls } = sender([500, 503, new TypeError("offline"), 502, 204]);
-  assert.equal(await retryAck(send, async (ms) => { waits.push(ms); }, [1000, 3000, 9000]), "gave_up");
-  assert.equal(calls(), 4);
-  assert.deepEqual(waits, [1000, 3000, 9000]);
+  assert.deepEqual(await ackRun([500, 503, new TypeError("offline"), 502, 204]), { result: "gave_up", calls: 4, waits: [1000, 3000, 9000] });
 });
 
 test("the push handler acks only after the notification shows, and retries inside waitUntil", async () => {
@@ -287,7 +266,7 @@ test("a push with an empty tag does not renotify", async () => {
   const worker = loadWorker();
   const { settled } = await worker.push({ title: "Test", tag: "" });
   await settled;
-  assert.equal((worker.shownOptions[0] as { renotify: boolean }).renotify, false);
+  assert.equal(!(worker.shownOptions[0] as { renotify?: boolean }).renotify, true, "no renotify without a tag");
 });
 
 test("tapping closes every delivered notification with the same url and clears the badge when none remain", async () => {
@@ -325,7 +304,7 @@ test("tapping still navigates when getNotifications throws", async () => {
 });
 
 test("the build label moved to v149 and the worker no longer keeps a cache name of its own", () => {
-  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v217");
+  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v218");
   const version = Number(/export const APP_VERSION = "hangry-v(\d+)"/.exec(APP)?.[1]);
   assert.ok(version >= 106);
   assert.doesNotMatch(SOURCE, /const CACHE = /);
@@ -336,8 +315,11 @@ test("the worker still skips waiting and claims clients, which the page-side upd
   assert.match(SOURCE, /self\.skipWaiting\(\)/);
   assert.match(SOURCE, /self\.clients\.claim\(\)/);
   const loader = fs.readFileSync(new URL("../public/js/app-update.js", import.meta.url), "utf8");
-  assert.match(loader, /controllerchange/);
-  assert.match(loader, /\.update\(\)/);
+  assert.match(loader, /AppKit\.sw\.autoReload\(/);
+  assert.match(loader, /canReload/);
+  const kit = fs.readFileSync(new URL("../public/app-kit/ak-sw-register.js", import.meta.url), "utf8");
+  assert.match(kit, /controllerchange/);
+  assert.match(kit, /\.update\(\)/);
   assert.match(APP, /initAppUpdates\(/);
   assert.doesNotMatch(APP, /serviceWorker\.register/);
 });
@@ -359,7 +341,10 @@ test("the built worker precaches the app shell, the bundle, the changelog, the m
   for (const url of ["/privacy", "/privacy.html", "/welcome", "/welcome.html", "/googlee48df27048aaa965.html", "/sw.js"]) {
     assert.ok(!urls.includes(url), `${url} is not precached`);
   }
-  assert.match(readBuilt("sw.js"), /addEventListener\(`push`|addEventListener\("push"/);
+  assert.ok(urls.includes("/app-kit/ak-sw-push.js"), "the kit's push worker is precached");
+  assert.match(readBuilt("sw.js"), /importScripts\(`\/app-kit\/ak-sw-push\.js`\)|importScripts\("\/app-kit\/ak-sw-push\.js"\)/);
+  assert.match(readBuilt("app-kit/ak-sw-push.js"), /addEventListener\('push'/);
+  assert.doesNotMatch(readBuilt("sw.js"), /addEventListener\(`push`|addEventListener\("push"/, "one push listener: the kit's");
 });
 
 /** Reads an RGBA PNG written by scripts/generate-assets.mjs (8-bit, no interlace, filter 0 rows). */

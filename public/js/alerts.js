@@ -1,6 +1,6 @@
 import { state } from "./state.js";
 import { api, persistCachedState } from "./session.js";
-import { ago, el, icon, isTyping } from "./lib.js";
+import { ago, el, icon, isTyping, run } from "./lib.js";
 import { render } from "./render.js";
 import { writeHomeFilter } from "./plans/home-filter.js";
 import { screenHeader } from "./circles.js";
@@ -9,7 +9,6 @@ import { forgetOpenDm, openDm } from "./chat/dm-inbox.js";
 import { openWhatsNewList } from "./whats-new-ui.js";
 import { showOnMap } from "./map-card.js";
 import { closeAlerts, onTab } from "./nav.js";
-import { swipeToDismiss } from "./notifications/alert-swipe.js";
 
 // Alerts shown during this Alerts visit. Seen alerts leave the server list, but stay here until the visit ends.
 let hold = { key: "", notes: [] };
@@ -187,17 +186,25 @@ function openAlertRow(note) {
   openNotification(note);
 }
 
-/** Swiping or tapping X: read it on the server, then take the row off the screen now. From the keyboard, focus moves on to the next X. */
-function dismissAlert(note, keyboard = false) {
-  markOneRead(note)
-    .then(() => {
-      state.notifications = state.notifications.filter((item) => item.id !== note.id);
-      hold.notes = hold.notes.filter((item) => item.id !== note.id);
-      state.signature = "";
-      if (!state.sheet && !isTyping()) render();
-      if (keyboard) (document.querySelector(".alert-dismiss") || document.querySelector(".mark-all-read:not(:disabled)"))?.focus();
-    })
-    .catch(() => {});
+/**
+ * Swiping or tapping X: read it on the server, then drop it from state. The kit removes the row and moves
+ * keyboard focus to a neighbouring X; the repaint comes after that, and render() keeps focus by id.
+ */
+async function dismissAlert(note) {
+  await markOneRead(note);
+  state.notifications = state.notifications.filter((item) => item.id !== note.id);
+  hold.notes = hold.notes.filter((item) => item.id !== note.id);
+  state.signature = "";
+  setTimeout(() => {
+    if (!state.sheet && !isTyping()) render();
+  }, 0);
+}
+
+/** A dismiss that failed: the kit has put the row back, so show the app's usual error. */
+function dismissFailed(error) {
+  void run(() => {
+    throw error;
+  });
 }
 
 /** The alert ref a chat target uses, matching chatRef on the server. */
@@ -287,14 +294,15 @@ function alertCard(note) {
         el("p", { text: note.body }),
       ]),
     ]),
-    el("button", {
-      class: "alert-dismiss",
-      type: "button",
-      "aria-label": "Dismiss alert",
-      onclick: (event) => dismissAlert(note, event.detail === 0),
-    }, [icon("close")]),
+    el("button", { id: `alert-x-${note.id}`, class: "alert-dismiss", type: "button", "aria-label": "Dismiss alert" }, [icon("close")]),
   ]);
-  swipeToDismiss(row, () => dismissAlert(note));
+  window.AppKit.swipeDismiss(row, {
+    content: ".alert-card",
+    button: ".alert-dismiss",
+    focusFallback: ".mark-all-read:not(:disabled)",
+    onDismiss: () => dismissAlert(note),
+    onError: dismissFailed,
+  });
   return row;
 }
 
@@ -302,6 +310,7 @@ function alertCard(note) {
 function markAllRow(notes) {
   if (!notes.length) return null;
   const button = el("button", {
+    id: "mark-all-read",
     class: "text-btn mark-all-read",
     type: "button",
     text: "Mark all as read",

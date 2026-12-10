@@ -36,7 +36,7 @@ import { isAllCircles, readRequestedCircle } from "./lib/validate.js";
 import { pmtilesHeadBytes } from "./map/pmtiles.js";
 import { MAX_RANGE_BYTES, serveRangeFile } from "./map/range-file.js";
 import { archiveCheckFor, handleMapRoutes } from "./map/routes.js";
-import type { PushSender } from "./push/push.js";
+import type { PushSender } from "./app-kit/web-push.ts";
 import { handlePushAckRoute, handlePushRoutes } from "./push/routes.js";
 import { handleAuthRoutes } from "./social/auth-routes.js";
 import { handleEventPhoto, isEventPhotoPath } from "./social/event-photo.js";

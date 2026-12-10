@@ -35,8 +35,10 @@
   --pk-input-line: #48484a;
   --phone: 480px;
   --tab: calc(64px + env(safe-area-inset-bottom));
-  --kb-offset: 0px;
-  --vv-height: 100dvh;
+  /* The kit (ak-keyboard.js) measures --ak-*; the app reads these names, and sheet docking may override --kb-offset. */
+  --kb-offset: var(--ak-kb-offset, 0px);
+  --vv-height: var(--ak-vv-height, 100dvh);
+  --vv-top: var(--ak-vv-top, 0px);
   --sheet-margin: 12px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
@@ -288,10 +290,11 @@ html.ak-native .tabbar { view-transition-name: ak-tabbar; }
   min-height: 72px;
   padding: 12px 14px;
 }
-.alert-row { position: relative; margin: 0 16px 10px; touch-action: pan-y; }
+/* Sliding is the kit's (ak-swipe-dismiss.css); the card keeps the app's 160 ms ease when it snaps back. */
+.alert-row { position: relative; margin: 0 16px 10px; }
 .alert-row .alert-card { width: 100%; margin: 0; padding-right: 44px; transition: transform 0.16s ease, opacity 0.16s ease; }
-.alert-row.swiping .alert-card { transform: translateX(var(--swipe, 0px)); transition: none; }
-.alert-row.alert-leaving .alert-card { transform: translateX(-100%); opacity: 0; }
+.alert-row.ak-swipe-active .alert-card { transition: none; }
+.alert-row.ak-swipe-leaving .alert-card { transition: transform 160ms ease-in, opacity 160ms ease-in; }
 .alert-dismiss {
   position: absolute;
   top: 8px;
@@ -308,8 +311,8 @@ html.ak-native .tabbar { view-transition-name: ak-tabbar; }
 }
 .alert-dismiss svg { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: reduce) {
-  .alert-row .alert-card { transition: none; }
-  .alert-row.alert-leaving .alert-card { transform: none; }
+  .alert-row .alert-card,
+  .alert-row.ak-swipe-leaving .alert-card { transition: none; }
 }
 .alerts-pad { height: calc(var(--tab) + 24px); }
 .personal-alerts { margin-top: 28px; }
@@ -2331,6 +2334,7 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .past-card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 .past-card .text-btn { min-height: 44px; padding-left: 0; }
 
+/* The tab bar hides while the keyboard covers it. kb-open is kept from the kit's ak-kb-open, and only when a tab bar was on the page. */
 html.kb-open .tabbar {
   visibility: hidden;
   pointer-events: none;
