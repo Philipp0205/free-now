@@ -9,6 +9,7 @@ import { setChat } from "../chat-store.js";
 import { compressPhoto } from "../plans/event-photo-image.js";
 import { PHOTO_FAILED, PHOTO_OFFLINE, PHOTO_PREPARING } from "./chat-copy.js";
 import { forgetChatPhotos } from "./photo-cache.js";
+import { clipboardImage } from "./clipboard-image.js";
 
 /** Writes the staged photo to `state` and its signal. */
 function setPhoto(photo) {
@@ -33,6 +34,20 @@ export async function onPhotoPicked(event) {
   const input = event.target;
   const file = input.files?.[0];
   input.value = "";
+  await stagePhoto(file);
+}
+
+/** An image was pasted into the composer: stage it like a picked one. Text pastes and dms are left alone. */
+export async function onPhotoPasted(event) {
+  if (!state.chat || state.chat.kind === "dm" || state.chatPhoto?.sending) return;
+  const file = clipboardImage(event.clipboardData);
+  if (!file) return;
+  event.preventDefault();
+  await stagePhoto(file);
+}
+
+/** Shrinks a file and stages it in the composer, replacing any earlier one. */
+async function stagePhoto(file) {
   if (!file || !state.chat) return;
   discardPhoto();
   setPhoto({ blob: null, url: "", busy: true, sending: false, message: PHOTO_PREPARING });

@@ -506,6 +506,7 @@ function Composer() {
         ref={bindInput}
         onInput={(event) => A.onInput(event)}
         onKeyDown={(event) => A.onKey(event)}
+        onPaste={(event) => { void A.onPaste(event); }}
         onBlur={(event) => A.onBlur(event)}
       />
       <div class="chat-compose-actions">
