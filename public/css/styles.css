@@ -1628,7 +1628,7 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
 .chat-sys-row .chat-reacts { margin: -4px 0 8px; }
 .chat-msg { position: relative; margin: 0 0 12px; padding-left: 40px; }
 /* The sender's face sits in the 40px gutter and lets every touch through to the row (swipe, long press). */
-.chat-msg-avatar { position: absolute; left: 0; top: 0; pointer-events: none; }
+.chat-msg-avatar { position: absolute; left: 4px; top: 0; pointer-events: none; }
 .chat-msg-avatar * { pointer-events: none; }
 /* Same layout for everyone's messages, own or not; only the colour differs. */
 .chat-msg[data-color]::before { content: ""; position: absolute; top: 0; bottom: 0; left: -9px; width: 3px; border-radius: 2px; background: var(--person); }
