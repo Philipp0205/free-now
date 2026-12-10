@@ -9,10 +9,10 @@ import { forgetOpenDm, openDm } from "./chat/dm-inbox.js";
 import { openWhatsNewList } from "./whats-new-ui.js";
 import { showOnMap } from "./map-card.js";
 import { closeAlerts, onTab } from "./nav.js";
+import { swipeToDismiss } from "./notifications/alert-swipe.js";
 
 // Alerts shown during this Alerts visit. Seen alerts leave the server list, but stay here until the visit ends.
 let hold = { key: "", notes: [] };
-let marking = false;
 
 /** Alerts is on screen: its tab is active and no chat covers it. */
 function alertsOnScreen() {
@@ -63,25 +63,9 @@ function withReadAt(list, readAt) {
   return list.map((note) => ({ ...note, readAt: note.readAt ?? readAt }));
 }
 
-/** After a poll: drop the hold once Alerts is off screen, and mark what is shown as seen. */
+/** After a poll: drop the hold once Alerts is off screen. Showing alerts marks nothing read. */
 export function afterAlertsLoaded() {
   if (!holdKey()) endAlertsVisit();
-  markShownAlertsSeen();
-}
-
-/** Alerts rendered on screen count as seen: mark them read once, then repaint. Safe to call on every poll. */
-function markShownAlertsSeen() {
-  const personal = !state.me?.circle;
-  if (marking || (!personal && !alertsOnScreen())) return;
-  if (!state.notifications.some((note) => !note.readAt)) return;
-  marking = true;
-  (personal ? markPersonalAlertsRead() : markAlertsRead())
-    .then(() => {
-      state.signature = "";
-      if (!state.sheet && !isTyping()) render();
-    })
-    .catch(() => {})
-    .finally(() => { marking = false; });
 }
 
 /** Without a circle there is no Alerts tab, so the person's own alerts sit under the setup forms. */
@@ -162,21 +146,7 @@ export function applyAlertUnread(totals) {
   for (const circle of state.me.circles) circle.alertUnread = totals[circle.id] || 0;
 }
 
-/** No circle: reading means the person's own alerts. */
-async function markPersonalAlertsRead() {
-  try {
-    await api("/api/notifications/read", { method: "POST", body: {} });
-  } catch {
-    return;
-  }
-  const readAt = Date.now();
-  state.notifications = withReadAt(state.notifications, readAt);
-  hold.notes = withReadAt(hold.notes, readAt);
-  state.signature = "";
-  if (!state.sheet) render();
-}
-
-/** Marks this circle's alerts read, then clears the bell badge and the circle dot together. */
+/** Marks the alerts read (this circle's, or personal ones without a circle), then clears the bell badge and the circle dot together. */
 export async function markAlertsRead() {
   await api("/api/notifications/read", { method: "POST", body: {} });
   const readAt = Date.now();
@@ -185,6 +155,49 @@ export async function markAlertsRead() {
   const current = state.me?.circles?.find((circle) => circle.id === state.me?.circle?.id);
   if (current) current.alertUnread = 0;
   persistCachedState();
+}
+
+/** Marks one alert read on the server, then lowers the bell badge and its circle dot by one if it was unread. */
+async function markOneRead(note) {
+  await api(`/api/notifications/${encodeURIComponent(note.id)}/read`, { method: "POST", body: {} });
+  const now = [...state.notifications, ...hold.notes].find((item) => item.id === note.id);
+  if (!now || now.readAt) return;
+  const readAt = Date.now();
+  const mark = (list) => list.map((item) => (item.id === note.id ? { ...item, readAt } : item));
+  state.notifications = mark(state.notifications);
+  hold.notes = mark(hold.notes);
+  const circle = note.circleId && state.me?.circles?.find((item) => item.id === note.circleId);
+  if (circle) circle.alertUnread = Math.max(0, (circle.alertUnread || 0) - 1);
+  persistCachedState();
+}
+
+/** Opening an alert reads just that one. The row stays on screen for this visit. */
+function readOpened(note) {
+  markOneRead(note)
+    .then(() => {
+      state.signature = "";
+      if (!state.sheet && !isTyping()) render();
+    })
+    .catch(() => {});
+}
+
+/** Tapping a row opens it and reads just that one. Chat alerts are cleared by opening the chat itself. */
+function openAlertRow(note) {
+  if (note.kind !== "chat") readOpened(note);
+  openNotification(note);
+}
+
+/** Swiping or tapping X: read it on the server, then take the row off the screen now. From the keyboard, focus moves on to the next X. */
+function dismissAlert(note, keyboard = false) {
+  markOneRead(note)
+    .then(() => {
+      state.notifications = state.notifications.filter((item) => item.id !== note.id);
+      hold.notes = hold.notes.filter((item) => item.id !== note.id);
+      state.signature = "";
+      if (!state.sheet && !isTyping()) render();
+      if (keyboard) (document.querySelector(".alert-dismiss") || document.querySelector(".mark-all-read:not(:disabled)"))?.focus();
+    })
+    .catch(() => {});
 }
 
 /** The alert ref a chat target uses, matching chatRef on the server. */
@@ -261,22 +274,28 @@ export function chatTargetUrl(target) {
   return `/api/${target.kind}s/${target.id}/chat`;
 }
 
-/** One alert row. Title and body are untrusted text and only ever go through textContent. */
+/** One alert row: the card that opens it and, as its sibling, the X that dismisses it. Title and body are untrusted text and only ever go through textContent. */
 function alertCard(note) {
-  return el("button", {
-    class: "alert-card",
-    type: "button",
-    onclick: () => openNotification(note),
-  }, [
-    note.readAt ? null : el("span", { class: "unread", "aria-label": "Unread" }),
-    el("div", { class: "grow" }, [
-      el("div", { class: "alert-top" }, [
-        el("h3", { text: note.title }),
-        el("span", { class: "time", text: ago(note.createdAt) }),
+  const row = el("div", { class: "alert-row" }, [
+    el("button", { class: "alert-card", type: "button", onclick: () => openAlertRow(note) }, [
+      note.readAt ? null : el("span", { class: "unread", "aria-label": "Unread" }),
+      el("div", { class: "grow" }, [
+        el("div", { class: "alert-top" }, [
+          el("h3", { text: note.title }),
+          el("span", { class: "time", text: ago(note.createdAt) }),
+        ]),
+        el("p", { text: note.body }),
       ]),
-      el("p", { text: note.body }),
     ]),
+    el("button", {
+      class: "alert-dismiss",
+      type: "button",
+      "aria-label": "Dismiss alert",
+      onclick: (event) => dismissAlert(note, event.detail === 0),
+    }, [icon("close")]),
   ]);
+  swipeToDismiss(row, () => dismissAlert(note));
+  return row;
 }
 
 /** The "Mark all as read" row: absent with no alerts, disabled when every shown alert is read. The rows stay on screen. */
@@ -337,7 +356,6 @@ export function banner(note) {
 function openNotification(note) {
   if (note.kind === "feedback-done") {
     // Your own shipped suggestion: the changelog is where it shows up for everyone.
-    if (!state.me?.circle && !note.readAt) void markPersonalAlertsRead();
     void openWhatsNewList();
     return;
   }

@@ -53,10 +53,15 @@ async function closeMenu(page: Page) {
 }
 
 async function openAlerts(page: Page) {
-  const read = page.waitForResponse((r) => r.url().endsWith("/api/notifications/read") && r.request().method() === "POST");
   await bell(page).click();
-  await read;
   await page.locator(".alert-card").first().waitFor();
+}
+
+/** Presses Mark all as read and waits for the server to take it. */
+async function markAllRead(page: Page) {
+  const read = page.waitForResponse((r) => r.url().endsWith("/api/notifications/read") && r.request().method() === "POST");
+  await page.locator(".mark-all-read").click();
+  await read;
 }
 
 function menuDot(page: Page, name: string) {
@@ -64,7 +69,7 @@ function menuDot(page: Page, name: string) {
 }
 
 for (const [width, height] of SIZES) {
-  test(`at ${width}: a circle dot means unread alerts there, and opening Alerts clears it`, { timeout: 120_000 }, async () => {
+  test(`at ${width}: a circle dot means unread alerts there, and Mark all as read clears it`, { timeout: 120_000 }, async () => {
     const home = `Home ${width}`;
     const uni = `Uni ${width}`;
     const finn = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Finn" });
@@ -111,9 +116,14 @@ for (const [width, height] of SIZES) {
       assert.ok(texts.some((t) => t.includes("New member") && t.includes(`Cleo joined ${home}`)), texts.join(" | "));
       assert.ok(texts.some((t) => t.includes("Finn: Pizza night")), texts.join(" | "));
 
+      // Viewing the list reads nothing: the badge and the Home dot stay until Mark all as read.
+      assert.equal(await bell(page).getAttribute("aria-label"), "Alerts, 2 unread");
+      await shot(page, "3a-alerts-list");
+      assert.equal(await page.locator(".circle-switch-btn .unread-dot").count(), 1);
+      await markAllRead(page);
+
       // Bell badge and the Home dot clear together. Uni never got one.
       await bell(page).locator(".badge").waitFor({ state: "detached" });
-      await shot(page, "3a-alerts-list");
       assert.equal(await page.locator(".circle-switch-btn .unread-dot").count(), 0);
       await openMenu(page);
       assert.equal(await menuDot(page, home).count(), 0);
@@ -137,16 +147,16 @@ for (const [width, height] of SIZES) {
       assert.equal(await menuDot(page, uni).count(), 0);
       await shot(page, "4-dot-returns");
 
-      // Alerts is still open, so switching to Home shows Home's list and marks it read.
-      const read = page.waitForResponse((r) => r.url().endsWith("/api/notifications/read") && r.request().method() === "POST");
+      // Alerts is still open, so switching to Home shows Home's list. Switching reads nothing.
       await page.locator(".circle-menu button", { hasText: home }).click();
-      await read;
       await page.locator(".alert-card", { hasText: "Brunch" }).first().waitFor();
       texts = await page.locator(".alert-card").allInnerTexts();
       assert.ok(texts.some((t) => t.includes("Brunch") && t.includes("Finn: Table for 4 booked")), texts.join(" | "));
       assert.ok(texts.some((t) => t.includes("Ended") && t.includes("Finn ended Pizza night")), texts.join(" | "));
-      await bell(page).locator(".badge").waitFor({ state: "detached" });
+      await bell(page).locator(".badge").waitFor();
       await shot(page, "5-alerts-kinds");
+      await markAllRead(page);
+      await bell(page).locator(".badge").waitFor({ state: "detached" });
 
       // The chat alert opens that chat. Once it is read too, the Home dot is gone.
       await page.locator(".alert-card", { hasText: "Table for 4 booked" }).click();

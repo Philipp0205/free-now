@@ -97,11 +97,14 @@ for (const [width, height] of SIZES) {
       await shot(page, "before");
       await closeMenu(page);
 
-      // Open the bell: Home's alerts are marked read.
-      const read = page.waitForResponse((r) => r.url().includes("/api/notifications/read") && r.request().method() === "POST");
+      // Open the bell: viewing reads nothing. Mark all as read clears Home's alerts.
       await bell(page).click();
-      await read;
       await page.locator(".alert-card").first().waitFor();
+      assert.equal(await bell(page).locator(".badge").count(), 1);
+      assert.equal(await switchDot(page).count(), 1);
+      const read = page.waitForResponse((r) => r.url().includes("/api/notifications/read") && r.request().method() === "POST");
+      await page.locator(".mark-all-read").click();
+      await read;
       await bell(page).locator(".badge").waitFor({ state: "detached" });
 
       // The plan chat is still unread, but the circle dot follows Alerts only.

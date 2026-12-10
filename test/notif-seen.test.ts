@@ -64,3 +64,36 @@ test("seen alerts of every kind leave GET /api/notifications; others and new ale
     assert.equal(fresh.unreadByCircle[home.id], 1);
   });
 });
+
+test("POST /api/notifications/:id/read marks one row, only the caller's, idempotently", async () => {
+  await withApp(async (ctx) => {
+    const alex = await signUp(ctx, "Alex");
+    const home = await newCircle(ctx, alex.token, "Home");
+    const bea = await signUp(ctx, "Bea", home.inviteCode);
+    const cam = await signUp(ctx, "Cam", home.inviteCode);
+    // Start clean: joining alerts are not what this test is about.
+    for (const person of [alex, bea, cam]) await markRead(ctx, person.token, home.id);
+    await api(ctx, "POST", `/api/plans?circle=${home.id}`, { token: alex.token, body: { note: "Pizza" }, status: 201 });
+    await api(ctx, "POST", `/api/socials?circle=${home.id}`, { token: alex.token, body: { note: "Coffee" }, status: 201 });
+    const withIds = async (token: string) => {
+      const { json } = await api(ctx, "GET", `/api/notifications?circle=${home.id}`, { token, status: 200 });
+      return json as { notifications: Array<{ id: string }>; unreadByCircle: Record<string, number> };
+    };
+    const beaBefore = await withIds(bea.token);
+    assert.equal(beaBefore.notifications.length, 2);
+    assert.equal(beaBefore.unreadByCircle[home.id], 2);
+    const [first, second] = beaBefore.notifications;
+
+    await api(ctx, "POST", `/api/notifications/${first.id}/read`, { token: cam.token, body: {}, status: 404 });
+    assert.equal((await withIds(bea.token)).notifications.length, 2, "another user's call changes nothing");
+
+    await api(ctx, "POST", `/api/notifications/${first.id}/read`, { token: bea.token, body: {}, status: 204 });
+    await api(ctx, "POST", `/api/notifications/${first.id}/read`, { token: bea.token, body: {}, status: 204 });
+    const after = await withIds(bea.token);
+    assert.deepEqual(after.notifications.map((n) => n.id), [second.id]);
+    assert.equal(after.unreadByCircle[home.id], 1);
+    assert.equal((await withIds(cam.token)).notifications.length, 2, "other users keep theirs");
+
+    await api(ctx, "POST", "/api/notifications/missing-id/read", { token: bea.token, body: {}, status: 404 });
+  });
+});

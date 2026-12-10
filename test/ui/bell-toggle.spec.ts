@@ -75,6 +75,7 @@ for (const [width, height] of SIZES) {
       await page.locator(".alert-card").first().waitFor();
       assert.ok((await page.locator(".alert-card").count()) >= 1);
       await expectBell(bell(page), true);
+      await page.locator(".mark-all-read").click();
       await page.waitForFunction(() => document.querySelector(".screen-head .icon-btn.on")?.getAttribute("aria-label") === "Alerts");
       await shot(page, "bell-open");
 

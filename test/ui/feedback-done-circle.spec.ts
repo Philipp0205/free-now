@@ -41,13 +41,8 @@ function bell(page: Page) {
   return page.locator(".screen-head .icon-btn[aria-label^='Alerts']");
 }
 
-/** Opening Alerts only posts a read when something is unread. */
-async function openAlerts(page: Page, unread: boolean) {
-  const read = unread
-    ? page.waitForResponse((r) => r.url().endsWith("/api/notifications/read") && r.request().method() === "POST")
-    : null;
+async function openAlerts(page: Page) {
   await bell(page).click();
-  await read;
   await page.locator(".screen-title", { hasText: "Alerts" }).waitFor();
 }
 
@@ -77,7 +72,7 @@ for (const [width, height] of SIZES) {
 
       // Bea: the 3 s poll brings a bell badge, then the Alerts list has it, as text.
       await bell(beaPage).locator(".badge").waitFor({ timeout: 10_000 });
-      await openAlerts(beaPage, true);
+      await openAlerts(beaPage);
       const card = beaPage.locator(".alert-card", { hasText: "Your suggestion is live" });
       await card.waitFor();
       assert.match(await card.innerText(), /Group polls \d+ <i>please<\/i>/);
@@ -87,7 +82,7 @@ for (const [width, height] of SIZES) {
       // Alex: same circle, same time. Give the poll a few rounds, then check the UI.
       await alexPage.waitForTimeout(4000);
       assert.equal(await bell(alexPage).locator(".badge").count(), 0);
-      await openAlerts(alexPage, false);
+      await openAlerts(alexPage);
       await alexPage.getByText("When a friend is free, it shows up here.").waitFor();
       assert.equal(await alexPage.locator(".alert-card", { hasText: "Your suggestion is live" }).count(), 0);
       assert.equal((await alexPage.locator("body").innerText()).includes("Group polls"), false);

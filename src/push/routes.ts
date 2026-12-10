@@ -5,6 +5,7 @@ import {
   listNotifications,
   listPersonalNotifications,
   listPushSubs,
+  markNotificationRead,
   markNotificationsRead,
   markPersonalNotificationsRead,
   markPushDelivered,
@@ -116,6 +117,13 @@ export async function handlePushRoutes(ctx: AuthedRouteContext): Promise<boolean
     const circle = !requested && listCirclesForUser(deps.db, me.id).length === 0 ? null : requireCircle(deps, me.id, requested);
     if (circle) markNotificationsRead(deps.db, me.id, circle.id, deps.now());
     else markPersonalNotificationsRead(deps.db, me.id, deps.now());
+    sendEmpty(res, 204);
+    return true;
+  }
+
+  const single = method === "POST" ? /^\/api\/notifications\/([^/]+)\/read$/.exec(pathname) : null;
+  if (single) {
+    if (!markNotificationRead(deps.db, me.id, decodeURIComponent(single[1]), deps.now())) throw new HttpError(404, "not found");
     sendEmpty(res, 204);
     return true;
   }

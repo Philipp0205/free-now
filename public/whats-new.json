@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10-alert-swipe",
+    "date": "2026-12-10",
+    "title": "Swipe alerts away",
+    "bullets": [
+      "Alerts stay in your list, with their dot, until you open them, press Mark all as read or dismiss them.",
+      "Swipe an alert to the left, or tap its small X, to dismiss it for good.",
+      "Opening an alert now marks only that one as read."
+    ]
+  },
+  {
     "id": "2026-12-10-no-event-hero",
     "date": "2026-12-10",
     "title": "Events open without the hero animation",
