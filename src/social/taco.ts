@@ -89,6 +89,20 @@ export function tacoFor(db: DatabaseSync, userId: string): TacoStatus {
   return tacoStatus(Number(row.total));
 }
 
+/** Taco level for each of the given people, in one query. People with no points are 0. */
+export function tacoLevelsFor(db: DatabaseSync, userIds: string[]): Map<string, number> {
+  const levels = new Map<string, number>(userIds.map((id) => [id, 0]));
+  if (userIds.length === 0) return levels;
+  const rows = db
+    .prepare(
+      `SELECT user_id AS id, SUM(CASE role WHEN 'host' THEN ? ELSE ? END) AS total
+       FROM taco_points WHERE user_id IN (${userIds.map(() => "?").join(", ")}) GROUP BY user_id`,
+    )
+    .all(HOST_POINTS, JOIN_POINTS, ...userIds) as Array<{ id: string; total: number }>;
+  for (const row of rows) levels.set(row.id, tacoStatus(Number(row.total)).level);
+  return levels;
+}
+
 /** Taco level and name for every member of a circle, in one query. Members with no points are missing. */
 export function tacoLevelsForCircle(db: DatabaseSync, circleId: string): Map<string, { level: number; name: string }> {
   const rows = db

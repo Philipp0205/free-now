@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-level-rings",
+    "date": "2026-12-10",
+    "title": "Level rings and faces in chat",
+    "bullets": [
+      "Every avatar now wears a round ring that gets fancier as the taco level goes up.",
+      "Chat shows who wrote a message with their face next to it."
+    ]
+  },
+  {
     "id": "2026-12-10-layout-toggle",
     "date": "2026-12-10",
     "title": "One button for the list layout",
