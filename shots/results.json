@@ -1,0 +1,338 @@
+[
+  {
+    "setup": "phone-chrome-dark",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "iphone-13-webkit-dark",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "desktop-chrome-dark",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "desktop-firefox-dark",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "desktop-webkit-dark",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "phone-chrome-light",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "iphone-13-webkit-light",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "desktop-chrome-light",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "desktop-firefox-light",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "desktop-webkit-light",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "phone-chrome-dark-reduced",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  },
+  {
+    "setup": "phone-chrome-light-reduced",
+    "steps": [
+      "sheet start ok",
+      "review edit ok",
+      "claims ok",
+      "live totals ok (Alex 10.75, Ben 23.14, Cleo 34.11)",
+      "ben owes + pay ok",
+      "mark paid ok, ben sees Paid live",
+      "even split ok (22.67/22.67/22.66)",
+      "manual even ok (10.01/10.00, Cleo out)",
+      "api auth ok {\"doraClaim\":403,\"doraPaid\":403,\"benPaidOther\":403,\"benAssignsCleo\":403,\"doraPost\":403,\"doraScan\":403,\"olafRead\":409,\"olafClaim\":404,\"doraSeesShares\":0,\"doraSeesItems\":0}",
+      "unset: scan hidden, manual kept, 503; no button for not-going"
+    ],
+    "api": {
+      "doraClaim": 403,
+      "doraPaid": 403,
+      "benPaidOther": 403,
+      "benAssignsCleo": 403,
+      "doraPost": 403,
+      "doraScan": 403,
+      "olafRead": 409,
+      "olafClaim": 404,
+      "doraSeesShares": 0,
+      "doraSeesItems": 0
+    },
+    "ok": true
+  }
+]
