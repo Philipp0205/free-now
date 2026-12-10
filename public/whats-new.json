@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-no-event-hero",
+    "date": "2026-12-10",
+    "title": "Events open without the hero animation",
+    "bullets": [
+      "Tapping an event opens its details the way it did before, without the growing-card animation.",
+      "The close X on the details sheet stays centred in its button."
+    ]
+  },
+  {
     "id": "2026-12-10-category-search",
     "date": "2026-12-10",
     "title": "Search when you pick a category",
