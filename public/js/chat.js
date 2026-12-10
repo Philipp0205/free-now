@@ -1,4 +1,4 @@
-import { mentionAt, insertMention, toggledReactions } from "./mentions.js";
+import { canonicalEmoji, mentionAt, insertMention, toggledReactions } from "./mentions.js";
 import { APP_VERSION } from "./app.js";
 import { state } from "./state.js";
 import { api, isNetworkFailure, noteConnectionProblem, scheduleOfflineRetry } from "./session.js";
@@ -592,6 +592,7 @@ async function reactTo(messageId, emoji) {
   const thread = state.chatThread;
   const message = thread?.messages?.find((item) => item.id === messageId);
   if (!message) return;
+  emoji = canonicalEmoji(emoji);
   const on = !(message.reactions || []).some((item) => item.emoji === emoji && item.mine);
   tick();
   message.reactions = toggledReactions(message.reactions || [], emoji, state.me?.user?.name || "You");

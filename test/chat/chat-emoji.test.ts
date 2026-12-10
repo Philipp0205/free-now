@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { EMOJI_MAX_UNITS, canonicalEmoji, isSingleEmoji } from "../../src/chat/emoji.js";
 import { REACTIONS } from "../../src/chat/chat.js";
-import { toggledReactions, REACTIONS as CLIENT_REACTIONS } from "../../public/js/mentions.js";
+import { canonicalEmoji as clientCanonicalEmoji, toggledReactions, REACTIONS as CLIENT_REACTIONS } from "../../public/js/mentions.js";
 
 test("one emoji grapheme is accepted: quick set, pictographs, skin tones, flags, keycaps, ZWJ sequences", () => {
   for (const ok of [...REACTIONS, "🎉", "👋", "🫠", "🙂", "👍🏽", "🇩🇪", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "1️⃣", "#️⃣", "👨‍👩‍👧‍👦", "🏳️‍🌈", "🧑🏽‍🤝‍🧑🏿", "⌚", "❤️‍🔥"]) {
@@ -29,6 +29,13 @@ test("the picker's redundant U+FE0F form is accepted and canonicalized; text-def
   for (const bad of ["\u2714", "\u2611", "\u2764", "©", "™", "hello", "👍😍", "\u2705\uFE0F\u2705\uFE0F"]) {
     assert.equal(canonicalEmoji(bad), null, JSON.stringify(bad));
   }
+});
+
+test("the client canonicalizes the picker's redundant U+FE0F form like the server, so picking it again toggles it off", () => {
+  for (const emoji of ["\u2705\uFE0F", "👍\uFE0F", "\u2B50\uFE0F", "\u2705", "\u2714\uFE0F", "\u2611\uFE0F", "😍", "\u2714", "©", "hello"]) {
+    assert.equal(clientCanonicalEmoji(emoji), canonicalEmoji(emoji) ?? emoji, JSON.stringify(emoji));
+  }
+  assert.equal(clientCanonicalEmoji("\u2705\uFE0F"), "\u2705");
 });
 
 test("every emoji in the picker data is accepted", () => {
