@@ -81,7 +81,7 @@ async function openAs(token: string, width: number, height: number, opts: { sche
   return page;
 }
 
-const toggle = (page: Page) => page.getByRole("group", { name: "Event list" });
+const toggle = (page: Page) => page.locator("#home-layout-toggle");
 
 /** The ring colour and animation a card or row shows right now, with the dot of a compact row. */
 async function look(node: Locator) {
@@ -190,7 +190,7 @@ test("a live social is ringed on the cards and in the compact list, an upcoming 
       assert.equal(moving.animation, "now-card-ring", `${tag}: the ring pulses by default`);
       await shot(page, `cards-dark-${tag}`);
 
-      await toggle(page).getByRole("button", { name: "Compact" }).click();
+      await toggle(page).click();
       await page.locator(".compact-row").first().waitFor();
       assert.equal(await page.locator(".card").count(), 0, `${tag}: compact has no cards`);
       await checkCompact(page, tag, ids);
@@ -222,7 +222,7 @@ test("the highlight reads in the light scheme", { timeout: 180_000 }, async () =
     await page.locator(".card-plan").first().waitFor();
     await checkCards(page, "light", ids, "light");
     await shot(page, "cards-light-360x640");
-    await toggle(page).getByRole("button", { name: "Compact" }).click();
+    await toggle(page).click();
     await page.locator(".compact-row").first().waitFor();
     await checkCompact(page, "light", ids, "light");
     await shot(page, "compact-light-360x640");
@@ -249,7 +249,7 @@ test("under reduced motion the ring stays on the card and the row, but nothing p
     assert.match(card.shadow, /rgb\(255, 45, 120\) 0px 0px 0px 3px/, `a static pink ring stays: ${card.shadow}`);
     await shot(page, "cards-reduced-360x640");
 
-    await toggle(page).getByRole("button", { name: "Compact" }).click();
+    await toggle(page).click();
     await page.locator(".compact-row").first().waitFor();
     await checkCompact(page, "reduced", ids);
     const row = await look(page.locator(`.compact-row[data-social="${ids.coffee.id}"]`));

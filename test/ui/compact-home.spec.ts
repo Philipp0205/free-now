@@ -8,7 +8,7 @@ import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
 // Fake people only. Screenshots go to test/ui/screenshots (gitignored).
-const SHOT_DIR = path.resolve("test/ui/screenshots/compact-home");
+const SHOT_DIR = path.resolve("test/ui/screenshots/layout-toggle");
 const hangry = useHangry({ tz: "UTC" });
 const call = hangry.call;
 
@@ -66,7 +66,7 @@ async function openAs(token: string, width: number, height: number, opts: { mobi
   return page;
 }
 
-const toggle = (page: Page) => page.getByRole("group", { name: "Event list" });
+const toggle = (page: Page) => page.locator("#home-layout-toggle");
 
 /** Every line is one row: one text line tall, inside the screen, with name, faces and date all visible. */
 async function checkRows(page: Page, tag: string) {
@@ -124,18 +124,17 @@ test("Now starts on cards, Compact shows one line per event, a tap opens it, and
       await page.locator(".card-plan").first().waitFor();
       assert.equal(await page.locator(".card").count(), 3, `${tag}: three cards`);
       assert.equal(await page.locator(".compact-row").count(), 0);
-      const group = toggle(page);
-      assert.equal(await group.getByRole("button", { name: "Cards" }).getAttribute("aria-pressed"), "true");
-      assert.equal(await group.getByRole("button", { name: "Compact" }).getAttribute("aria-pressed"), "false");
+      const button = toggle(page);
+      assert.equal(await button.getAttribute("aria-label"), "Compact view");
+      assert.equal(await button.getAttribute("aria-pressed"), null, `${tag}: not a pressed-state button`);
       assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null, "nothing is saved until a choice is made");
       await shot(page, `cards-${tag}`);
 
       // Compact.
-      await group.getByRole("button", { name: "Compact" }).click();
+      await button.click();
       await page.locator(".compact-row").first().waitFor();
       assert.equal(await page.locator(".card").count(), 0, `${tag}: no cards in compact`);
-      assert.equal(await group.getByRole("button", { name: "Compact" }).getAttribute("aria-pressed"), "true");
-      assert.equal(await group.getByRole("button", { name: "Cards" }).getAttribute("aria-pressed"), "false");
+      assert.equal(await toggle(page).getAttribute("aria-label"), "Card view");
       assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), "1");
       await checkRows(page, tag);
       await checkContent(page, tag);
@@ -157,11 +156,11 @@ test("Now starts on cards, Compact shows one line per event, a tap opens it, and
       await page.locator(".compact-row").first().waitFor();
       await dismissPaymentReminder(page, 500);
       assert.equal(await page.locator(".card").count(), 0, `${tag}: still compact after a reload`);
-      assert.equal(await toggle(page).getByRole("button", { name: "Compact" }).getAttribute("aria-pressed"), "true");
+      assert.equal(await toggle(page).getAttribute("aria-label"), "Card view");
       await checkRows(page, `${tag} reloaded`);
 
       // Back to cards, and that is kept too.
-      await toggle(page).getByRole("button", { name: "Cards" }).click();
+      await toggle(page).click();
       await page.locator(`.card-plan[data-plan="${pizza.id}"]`).waitFor();
       assert.equal(await page.locator(".compact-row").count(), 0);
       assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), "0");
@@ -184,7 +183,7 @@ test("opening a compact row shows the full event, where I'm in works and can be 
     const page = await openAs(friends[1].token, width, height);
     page.on("pageerror", (error) => errors.push(error.message));
     try {
-      await toggle(page).getByRole("button", { name: "Compact" }).click();
+      await toggle(page).click();
       await page.locator(".compact-row", { hasText: "Coffee run" }).waitFor();
       assert.equal(await page.locator(".in-toggle").count(), 0, `${tag}: no In button on the list`);
       await page.locator(".compact-row", { hasText: "Coffee run" }).click();
@@ -219,29 +218,66 @@ test("opening a compact row shows the full event, where I'm in works and can be 
   assert.deepEqual(errors, []);
 });
 
-test("the toggle works from the keyboard and names itself for assistive tech", { timeout: 120_000 }, async () => {
+test("the layout button works from the keyboard, names itself, and sits in the chip row", { timeout: 120_000 }, async () => {
+  const { host } = await seed();
+  for (const width of [320, 360]) {
+    const page = await openAs(host.token, width, 640);
+    try {
+      await page.locator(".card").first().waitFor();
+      await checkChipRow(page, `${width}`);
+      await toggle(page).focus();
+      assert.equal(await toggle(page).evaluate((node) => node === document.activeElement), true, "the button takes focus");
+      await page.keyboard.press("Enter");
+      await page.locator(".compact-row").first().waitFor();
+      assert.equal(await toggle(page).getAttribute("aria-label"), "Card view");
+      await checkChipRow(page, `${width} compact`);
+      await shot(page, `keyboard-compact-${width}`);
+      // The page rebuilds on a switch, so focus the new button before Space.
+      await toggle(page).focus();
+      await page.keyboard.press("Space");
+      await page.locator(".card").first().waitFor();
+      assert.equal(await page.locator(".compact-row").count(), 0);
+      assert.equal(await toggle(page).getAttribute("aria-label"), "Compact view");
+      // A line is a real button: Tab reaches it and Enter opens it.
+      await toggle(page).focus();
+      await page.keyboard.press("Space");
+      const row = page.locator(".compact-row", { hasText: "Coffee run" });
+      await row.focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("dialog", { name: "Details" }).waitFor();
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
+/** The button and the chips share one row and one height, and nothing spills sideways. */
+async function checkChipRow(page: Page, tag: string) {
+  const button = await toggle(page).boundingBox();
+  const chip = await page.locator(".home-chip").first().boundingBox();
+  assert.ok(button && chip, `${tag}: both have boxes`);
+  assert.equal(Math.round(button.width), 36, `${tag}: a 36px circle`);
+  assert.equal(Math.round(button.height), 36);
+  assert.equal(Math.round(button.height), Math.round(chip.height), `${tag}: same height as a chip`);
+  assert.ok(Math.abs(button.y - chip.y) <= 1, `${tag}: same row`);
+  const chips = await page.locator(".home-chips").boundingBox();
+  assert.ok(chips && chips.x + chips.width <= button.x + 1, `${tag}: the chips end before the button`);
+  const viewport = await page.evaluate(() => document.documentElement.clientWidth);
+  assert.ok(button.x + button.width <= viewport, `${tag}: the button is on screen`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, `${tag}: no sideways scroll`);
+}
+
+test("the layout button is hidden on the Past chip and back on the others", { timeout: 120_000 }, async () => {
   const { host } = await seed();
   const page = await openAs(host.token, 360, 640);
   try {
     await page.locator(".card").first().waitFor();
-    const group = toggle(page);
-    assert.equal(await group.getAttribute("role"), "group");
-    const compact = group.getByRole("button", { name: "Compact" });
-    await compact.focus();
-    await page.keyboard.press("Enter");
-    await page.locator(".compact-row").first().waitFor();
-    // The page rebuilds on a switch; focus returns to the same button, so Space can switch back.
-    await group.getByRole("button", { name: "Cards" }).focus();
-    await page.keyboard.press("Space");
-    await page.locator(".card").first().waitFor();
-    assert.equal(await page.locator(".compact-row").count(), 0);
-    // A line is a real button: Tab reaches it and Enter opens it.
-    await compact.focus();
-    await page.keyboard.press("Space");
-    const row = page.locator(".compact-row", { hasText: "Coffee run" });
-    await row.focus();
-    await page.keyboard.press("Enter");
-    await page.getByRole("dialog", { name: "Details" }).waitFor();
+    await page.locator('.home-chip[data-filter="past"]').click();
+    await page.locator('.home-chip[data-filter="past"].on').waitFor();
+    assert.equal(await toggle(page).count(), 0, "no button on Past");
+    await shot(page, "past-360x640");
+    await page.locator('.home-chip[data-filter="all"]').click();
+    await toggle(page).waitFor();
   } finally {
     await page.context().close();
   }
@@ -253,7 +289,7 @@ test("compact reads well on desktop and in the light scheme", { timeout: 180_000
   try {
     await desktop.locator(".card").first().waitFor();
     await shot(desktop, "cards-1280x800");
-    await toggle(desktop).getByRole("button", { name: "Compact" }).click();
+    await toggle(desktop).click();
     await desktop.locator(".compact-row").first().waitFor();
     await checkRows(desktop, "1280");
     await checkContent(desktop, "1280");
@@ -265,7 +301,7 @@ test("compact reads well on desktop and in the light scheme", { timeout: 180_000
   try {
     await light.locator(".card").first().waitFor();
     await shot(light, "cards-light-360x640");
-    await toggle(light).getByRole("button", { name: "Compact" }).click();
+    await toggle(light).click();
     await light.locator(".compact-row").first().waitFor();
     await checkRows(light, "light");
     await checkContent(light, "light");

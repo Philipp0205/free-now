@@ -249,7 +249,7 @@ for (const { name, os, forced, scheme } of SCENARIOS) {
       if (scheme === "dark") assert.equal(planSeen.bgImage, planSeen.mainGradient, `${name}: the plan gradient is main's, unchanged`);
       await shot(page, `cards-${name}`);
 
-      await page.getByRole("group", { name: "Event list" }).getByRole("button", { name: "Compact" }).click();
+      await page.locator("#home-layout-toggle").click();
       await page.locator(".compact-row").first().waitFor();
       await checkRows(page, ids, scheme, `${name} compact`);
       await shot(page, `compact-${name}`);
@@ -303,7 +303,7 @@ test("a compact row still opens its event in light, and map cards and plan sheet
   const ids = await seed();
   const page = await openAs(ids.finn.token, "light", null);
   try {
-    await page.getByRole("group", { name: "Event list" }).getByRole("button", { name: "Compact" }).click();
+    await page.locator("#home-layout-toggle").click();
     await page.locator(`.compact-row[data-plan="${ids.plan.id}"]`).click();
     const head = page.locator(".sheet .sheet-head.card-grad");
     await head.waitFor();

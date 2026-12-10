@@ -61,12 +61,12 @@ async function openAs(token: string, width: number, height: number): Promise<Pag
 }
 
 async function showCompact(page: Page) {
-  await page.getByRole("group", { name: "Event list" }).getByRole("button", { name: "Compact" }).click();
+  await page.getByRole("button", { name: "Compact view" }).click({ timeout: 2000 }).catch(() => {});
   await page.locator(".compact-row").first().waitFor();
 }
 
 async function showCards(page: Page) {
-  await page.getByRole("group", { name: "Event list" }).getByRole("button", { name: "Cards" }).click();
+  await page.getByRole("button", { name: "Card view" }).click({ timeout: 2000 }).catch(() => {});
   await page.locator(".card-plan").first().waitFor();
 }
 

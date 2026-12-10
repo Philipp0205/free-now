@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-layout-toggle",
+    "date": "2026-12-10",
+    "title": "One button for the list layout",
+    "bullets": [
+      "The cards or compact choice is now a small round button at the end of the filter chips.",
+      "One tap switches the layout, and the app remembers your pick."
+    ]
+  },
+  {
     "id": "2026-12-10-chat-live-typing",
     "date": "2026-12-10",
     "title": "Chat keeps up while you type",

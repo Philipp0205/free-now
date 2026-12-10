@@ -10,7 +10,7 @@ import { ensureHomePast, homeFilterChips } from "./plans/home-filter-ui.js";
 import { awayLine } from "./members.js";
 import { homeChatBanner } from "./alerts.js";
 import { chatChip } from "./chat.js";
-import { clock, el, isLiveSocial, mySocial, run, skeletonList } from "./lib.js";
+import { clock, el, icon, isLiveSocial, mySocial, run, skeletonList } from "./lib.js";
 import { openSheet } from "./sheets.js";
 import { navigate } from "./native.js";
 import { tacoShell } from "./home/taco-shell.js";
@@ -81,7 +81,7 @@ function eventsSection(events, ended) {
   const userId = state.me.user.id;
   const shown = past ? [] : filterHomeEvents(events, state.homeFilter, userId);
   const muted = past ? [] : filterHomeEvents(ended, state.homeFilter, userId);
-  const tools = [homeFilterChips(), past || !(events.length || ended.length) ? null : listToggle()];
+  const tools = [homeFilterChips(), past || !(events.length || ended.length) ? null : layoutToggle()];
   return el("div", { class: "section" }, [
     el("div", { class: "list-tools" }, tools),
     past ? homePastList() : upcomingList(shown, muted),
@@ -129,20 +129,18 @@ function setCompactHome(on) {
   render();
 }
 
-/** Cards / Compact, on the same small segment the Events tab uses. Not drawn when there is nothing to list. */
-function listToggle() {
-  const option = (name, on) => el("button", {
-    id: `home-list-${name.toLowerCase()}`,
+/** Round icon button that flips cards and compact. It shows the layout a tap switches to. */
+function layoutToggle() {
+  const toCompact = !state.compactHome;
+  const button = el("button", {
+    id: "home-layout-toggle",
+    class: "home-layout-toggle",
     type: "button",
-    class: state.compactHome === on ? "on" : "",
-    "aria-pressed": state.compactHome === on ? "true" : "false",
-    text: name,
-    onclick: () => setCompactHome(on),
+    "aria-label": toCompact ? HOME_FILTER_COPY.layoutToCompact : HOME_FILTER_COPY.layoutToCards,
+    onclick: () => setCompactHome(toCompact),
   });
-  return el("div", { class: "home-list-toggle segment", role: "group", "aria-label": "Event list" }, [
-    option("Cards", false),
-    option("Compact", true),
-  ]);
+  button.append(icon(toCompact ? "list" : "cards"));
+  return button;
 }
 
 /** Plans by day, then time (no time last that day), like the server sends them. */

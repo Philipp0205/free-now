@@ -170,7 +170,7 @@ test("a compact row counts maybe on its own, and the sheet it opens has the Mayb
     const tag = `w${width}`;
     const page = await openAs(host.token, width, height);
     try {
-      await page.getByRole("group", { name: "Event list" }).getByRole("button", { name: "Compact" }).click();
+      await page.locator("#home-layout-toggle").click();
       const row = page.locator(".compact-row", { hasText: "Pizza night" });
       await row.waitFor();
       await page.mouse.wheel(0, 600);
@@ -192,7 +192,7 @@ test("a compact row counts maybe on its own, and the sheet it opens has the Mayb
 
   const page = await openAs(bea.token, 320, 568);
   try {
-    await page.getByRole("group", { name: "Event list" }).getByRole("button", { name: "Compact" }).click();
+    await page.locator("#home-layout-toggle").click();
     await page.locator(".compact-row", { hasText: "Pizza night" }).click();
     const details = page.getByRole("dialog", { name: "Details" });
     await details.waitFor();
