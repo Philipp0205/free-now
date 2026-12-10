@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-category-search",
+    "date": "2026-12-10",
+    "title": "Search when you pick a category",
+    "bullets": [
+      "The category field is now a search box: type kino, bier or konz to find the right one.",
+      "Use the arrow keys and Enter on a computer, or just tap a category on your phone."
+    ]
+  },
+  {
     "id": "2026-12-10-concert-category",
     "date": "2026-12-10",
     "title": "Concert category and better movie plans",

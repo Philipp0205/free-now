@@ -3,6 +3,8 @@ export const CATEGORY_COPY = {
   label: "Category",
   auto: "Auto",
   other: "Other",
+  search: "Search categories",
+  noMatch: "No category found",
   chipLabel: (name) => `Category: ${name}`,
   names: {
     food: { emoji: "🍽️", name: "food" },

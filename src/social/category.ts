@@ -8,7 +8,7 @@ type Rule = { category: Category; stems: string[]; words: string[]; compounds?: 
 type Beat = { stems?: string[]; words?: string[] };
 
 /** Fixed priority order: the first category with a hit wins. Only drinks gives way, to a movie or concert word. */
-const RULES: Rule[] = [
+export const RULES: Rule[] = [
   {
     category: "food",
     stems: ["essen", "mittagessen", "abendessen", "dinner", "sushi", "pizza", "brunch", "lunch", "grill", "restaurant", "barbecue", "bbq", "fruehstueck", "frühstück", "breakfast", "burger", "pasta", "kochen", "döner", "doener"],

@@ -44,7 +44,7 @@ test("a manual category sticks after a title edit and Auto resets it", { timeout
     await signIn(page, "Alex");
     await openPlanSheet(page);
     await page.locator("#sheet-note").fill("Meeting");
-    await page.locator("#sheet-category").selectOption("games");
+    await choose(page, "#sheet-category", "games");
     await submitAdd(page);
     const card = cardOf(page, "Meeting");
     await card.waitFor();
@@ -52,7 +52,7 @@ test("a manual category sticks after a title edit and Auto resets it", { timeout
 
     await editPlan(page, card, async () => {
       await page.locator("#admin-note").fill("Sushi night");
-      assert.equal(await page.locator("#admin-category").inputValue(), "games", "the form preselects the manual pick");
+      assert.equal(await page.locator("#admin-category").textContent(), "🎲 games", "the form preselects the manual pick");
       await shot(page, "edit-form-manual");
     });
     const renamed = cardOf(page, "Sushi night");
@@ -60,8 +60,8 @@ test("a manual category sticks after a title edit and Auto resets it", { timeout
     assert.equal(await renamed.locator(".category-chip").getAttribute("aria-label"), "Category: games", "manual pick survives the rename");
 
     await editPlan(page, renamed, async () => {
-      assert.equal(await page.locator("#admin-category").inputValue(), "games");
-      await page.locator("#admin-category").selectOption("auto");
+      assert.equal(await page.locator("#admin-category").textContent(), "🎲 games");
+      await choose(page, "#admin-category", "auto");
     });
     await page.waitForFunction(() => document.querySelector(".card-plan .category-chip")?.getAttribute("aria-label") === "Category: food");
     assert.equal(await page.locator(".card-plan .category-chip").textContent(), "🍽️ food");
@@ -77,7 +77,7 @@ test("concert is pickable and a movie night with drinks gets the culture chip", 
     await signIn(page, "Alex");
     await openPlanSheet(page);
     await page.locator("#sheet-note").fill("Meeting");
-    await page.locator("#sheet-category").selectOption("concert");
+    await choose(page, "#sheet-category", "concert");
     await shot(page, "form-concert", CONCERT_DIR);
     await submitAdd(page);
     await addPlan(page, "Jazz concert at Bix");
@@ -91,6 +91,12 @@ test("concert is pickable and a movie night with drinks gets the culture chip", 
     await page.context().close();
   }
 });
+
+/** Opens the category picker behind `selector` and taps the option with this value. */
+async function choose(page: Page, selector: string, value: string) {
+  await page.locator(selector).click();
+  await page.locator(`${selector}-list [data-value="${value}"]`).click();
+}
 
 /** Opens Edit from the card menu, runs the changes, saves and waits for the sheet to close. */
 async function editPlan(page: Page, card: Locator, change: () => Promise<void>) {
