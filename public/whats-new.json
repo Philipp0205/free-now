@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-event-hero",
+    "date": "2026-12-10",
+    "title": "Events open with a hero animation",
+    "bullets": [
+      "Tap an event and its card grows into the details. Closing shrinks it back.",
+      "The close X on the details sheet is now centred in its button."
+    ]
+  },
+  {
     "id": "2026-12-10-chat-reactions",
     "date": "2026-12-10",
     "title": "Chat reactions",

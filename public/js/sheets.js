@@ -1,6 +1,7 @@
 import { emptyWhereSession, state } from "./state.js";
 import { destroyWhereMap, shareToggle } from "./map-card.js";
-import { render } from "./render.js";
+import { render, savedTabScroll } from "./render.js";
+import { abortHero, closeHero, closeHeroCard } from "./sheet-hero.js";
 import { notificationsSheet, pushSheet } from "./push-install.js";
 import { memberSheet } from "./members.js";
 import { adminEditSheet, arrivalSheet, descriptionField, eventDetailSheet, linkField, shareCirclesSheet } from "./event-sheets.js";
@@ -9,7 +10,7 @@ import { defaultCurrentWhere, stopWhereSearch, whereBlock, whereFromSocial } fro
 import { clock, appTz, copyText, el, markEmpty, mySocial, ttlLabel } from "./lib.js";
 import { busyAtBlock, endBlock, endSocial, enterPlanMode, friendsSummary, laterTimeChosen, offeringTomorrow, onCreatePlan, onFree, paintBusyAt, paintSummary, planDateField, planHeading, planThrough, planTimeError, repeatBlock, saveOnlyFromButton, sheetField, timeBlock, whenBlock } from "./composer.js";
 import { circleNameSheet, joinLinkSheet } from "./circles.js";
-import { sheetLeaving } from "./sheet-out.js";
+import { cancelSheetLeaving, sheetLeaving } from "./sheet-out.js";
 import { noteReminderClosed, paymentReminderSheet } from "./payment-reminder-ui.js";
 import { endFromItem } from "./plans/event-end.js";
 import { emptyInvites, invitePeople, invitesFromItem } from "./plans/private-event.js";
@@ -212,8 +213,13 @@ export function openSheet(name, { planDate = "", pollId = "" } = {}) {
 }
 
 export function closeSheet() {
-  // The sheet slides down from where it is; the state below closes at once.
-  if (state.sheet) sheetLeaving(document.querySelector(".sheet:not(.gif-sheet)"));
+  abortHero();
+  // The event sheet shrinks into its card when that is on screen; any other sheet slides down from where it is.
+  // The state below closes at once either way.
+  const detail = state.sheet === "event-detail" ? state.eventDetail : null;
+  const hero = closeHeroCard(detail, savedTabScroll(state.tab));
+  if (hero) cancelSheetLeaving();
+  if (state.sheet && !hero) sheetLeaving(document.querySelector(".sheet:not(.gif-sheet)"));
   if (state.sheet === "feedback" && state.feedbackSent) resetFeedback();
   if (state.sheet === "whats-new") state.whatsNewView = null;
   if (state.sheet === "event-detail") state.eventDetail = null;
@@ -229,7 +235,8 @@ export function closeSheet() {
   if (state.planWhere) state.planWhere.whereMap = false;
   if (state.adminEdit) state.adminEdit.whereMap = false;
   destroyWhereMap();
-  render();
+  if (hero) closeHero(detail, render);
+  else render();
 }
 
 export function sheetIsOpen() {

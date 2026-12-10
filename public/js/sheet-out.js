@@ -27,6 +27,11 @@ export function sheetLeaving(panel) {
   });
 }
 
+/** Drops a pending slide-out: the event hero shrinks the sheet into its card instead. */
+export function cancelSheetLeaving() {
+  leaving = null;
+}
+
 /** render() takes the mark before it swaps the page. */
 export function takeLeavingSheet() {
   const panel = leaving;

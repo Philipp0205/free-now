@@ -3344,7 +3344,8 @@ html[data-ak-scheme="light"] .status-off::before { background: #ff9f0a; }
   color: var(--text);
   touch-action: manipulation;
 }
-.sheet-close svg { width: 22px; height: 22px; }
+.sheet-close svg { display: block; width: 22px; height: 22px; }
+.sheet-close .icon { width: 22px; height: 22px; }
 .sheet-head.card-grad .sheet-close { background: rgba(0, 0, 0, 0.28); color: #fff; }
 .card-grad .removed-note { color: rgba(255, 255, 255, 0.72); }
 
