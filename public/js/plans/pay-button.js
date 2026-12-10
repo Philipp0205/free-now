@@ -35,9 +35,11 @@ function menuItem(method) {
 /** Puts the menu on the body, fixed under (or above) the icon, right aligned and inside the viewport. */
 function placeMenu(menu, trigger) {
   const rect = trigger.getBoundingClientRect();
+  // Right edge lines up with the row's edge, so the menu also covers the remove icon beside it.
+  const rowRight = (trigger.closest(".guest-row, .member-row") || trigger).getBoundingClientRect().right;
   const width = menu.offsetWidth;
   const height = menu.offsetHeight;
-  const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+  const left = Math.max(8, Math.min(rowRight - width, window.innerWidth - width - 8));
   const below = rect.bottom + 4;
   const top = below + height > window.innerHeight - 8 && rect.top - 4 - height >= 8 ? rect.top - 4 - height : below;
   menu.style.left = `${left}px`;

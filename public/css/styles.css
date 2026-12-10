@@ -1268,7 +1268,7 @@ button.row {
 .member-row .member-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .member-row h3 .admin-badge, .member-row h3 .taco-badge { flex: none; }
 /* Name and secondary text share one line; the secondary text gives way first so names stay readable. */
-.member-row .member-sub { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 400; color: var(--muted); }
+.member-row .member-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 400; color: var(--muted); }
 /* Name and face open the details sheet for everyone; Manage stays beside it for admins. */
 .member-open {
   flex: 1;
@@ -2490,12 +2490,13 @@ form.sheet,
   z-index: 60;
   min-width: min(220px, calc(100vw - 16px));
   max-width: calc(100vw - 16px);
-  background: var(--sheet);
+  /* Raised above the sheet it floats over: in dark the sheet colour is the same as the list behind it. */
+  background: var(--control);
   border-radius: 14px;
   padding: 6px;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--menu-ring);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--hairline);
 }
 .pay-item {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px;
