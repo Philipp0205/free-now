@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10-bill-split",
+    "date": "2026-12-10",
+    "title": "Split the bill in event chats",
+    "bullets": [
+      "Tap the bill button in an event chat to post a bill. Scan a receipt photo or type it in.",
+      "Split it evenly, or let everyone tap the items they had. The tip is shared fairly.",
+      "See what you owe, pay with PayPal or Wero, and the poster marks who paid."
+    ]
+  },
+  {
     "id": "2026-12-10-event-link",
     "date": "2026-12-10",
     "title": "Add a link to your plans",

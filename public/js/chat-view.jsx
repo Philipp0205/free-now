@@ -24,6 +24,8 @@ import { pinnedMessages, pinPreview, pinSlot } from "./chat/pins.js";
 import { DM_COPY } from "./chat/dm-copy.js";
 import { badgeText } from "./chat/dm-logic.js";
 import { PollSheet, PollBody } from "./chat/poll-view.jsx";
+import { BillSheet, BillBody } from "./chat/bill-view.jsx";
+import { BILL_START_LABEL } from "./chat/bill-copy.js";
 import { MUTE_COPY } from "./plans/mute-copy.js";
 import { POLL_START_LABEL } from "./chat/poll-copy.js";
 import { chatPhotoSignal } from "./chat/photo-cache.js";
@@ -113,6 +115,7 @@ function ChatScreen() {
       )}
       <GifSheet />
       <PollSheet A={A} />
+      <BillSheet A={A} />
     </>
   );
 }
@@ -418,7 +421,7 @@ function MessageRow({ message }) {
         </time>
       </header>
       <Quote quote={message.replyTo} />
-      {editing ? <EditBox /> : message.poll ? <PollBody message={message} live={live} A={A} /> : message.photo ? <PhotoBody message={message} /> : message.gif ? <GifBody gif={message.gif} /> : <MessageText text={message.text} />}
+      {editing ? <EditBox /> : message.poll ? <PollBody message={message} live={live} A={A} /> : message.bill ? <BillBody message={message} live={live} A={A} /> : message.photo ? <PhotoBody message={message} /> : message.gif ? <GifBody gif={message.gif} /> : <MessageText text={message.text} />}
       {live && barOpen ? <ReactionBar message={message} replyable={replyable} pinnable /> : null}
       <ReactionPills message={message} live={live} />
       <OwnActions message={message} editing={editing} />
@@ -517,6 +520,11 @@ function Composer() {
         {eventChat ? (
           <button class="chat-poll-btn" type="button" aria-label={POLL_START_LABEL} onMouseDown={keepFocus} onClick={() => A.openPoll()}>
             <Icon name="poll" />
+          </button>
+        ) : null}
+        {eventChat && (chatThread.value.thread?.going || []).includes(chatMeId.value) ? (
+          <button class="chat-bill-btn" type="button" aria-label={BILL_START_LABEL} onMouseDown={keepFocus} onClick={() => A.openBill()}>
+            <Icon name="bill" />
           </button>
         ) : null}
         <button class="btn chat-send" type="submit">Send</button>

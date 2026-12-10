@@ -17,6 +17,7 @@ import {
 } from "./calendar/routes.js";
 import { ChatError } from "./chat/chat.js";
 import { handleChatPhoto, isChatPhotoPath } from "./chat/chat-photo.js";
+import { handleBillScan, isBillScanPath } from "./chat/bill-scan.js";
 import { handleChatRoutes } from "./chat/routes.js";
 import type { GiphyFetch } from "./chat/giphy.js";
 import { GIPHY_LIMIT_PER_MIN, handleGiphyRoutes } from "./chat/giphy-routes.js";
@@ -222,6 +223,12 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse, deps:
     await handleChatPhoto(req, res, deps, method, url, caller);
     return;
   }
+  if (isBillScanPath(pathname)) {
+    const caller = requireUser(user);
+    requireEmail(caller, method, pathname);
+    await handleBillScan(req, res, deps, method, url, caller);
+    return;
+  }
   const body =
     method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE"
       ? await readJson(req)
@@ -241,6 +248,8 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse, deps:
       mapTileAttribution: deps.config.mapTileAttribution,
       // Only whether GIFs are on. The key and rating stay on the server.
       giphy: Boolean(deps.config.giphyApiKey),
+      // Only whether bill scanning is on. The gateway and key stay on the server.
+      billScan: Boolean(deps.config.billLlmBase && deps.config.billLlmKey),
       ...(deps.config.mapPmtiles
         ? {
             mapPmtilesUrl: MAP_PMTILES_URL,

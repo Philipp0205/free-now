@@ -141,6 +141,8 @@ export const RETRY_NOTE = new Set(["You're offline. Retrying…", "Something wen
 export function friendlyMessage(raw, status) {
   const text = String(raw || "");
   const lower = text.toLowerCase();
+  // A failed bill scan says to enter it by hand, whatever its status.
+  if (lower.includes("enter it by hand")) return text;
   if (status >= 500) return "Something went wrong. Retrying…";
   if (status === 429) return "That's a lot at once. Try again in a few minutes.";
   if (!text || lower.includes("failed to fetch") || status === 0) return "You're offline. Retrying…";
@@ -286,11 +288,12 @@ export async function refresh({ initial = false } = {}) {
   if (!initial && document.scrollingElement) document.scrollingElement.scrollTop = y;
 }
 
-/** What a thread message contributes to the refresh signature: its reactions and its poll votes, so a change repaints. */
+/** What a thread message contributes to the refresh signature: its reactions, poll votes and bill claims and paid marks, so a change repaints. */
 function threadMark(message) {
   const reactions = (message.reactions || []).map((item) => `${item.emoji}${item.count}${item.mine ? "+" : ""}`);
   const poll = message.poll ? message.poll.options.map((option) => `${option.count}${option.mine ? "+" : ""}${option.names.join(",")}`) : [];
-  return [message.id, reactions, poll];
+  const bill = message.bill ? [message.bill.items.map((item) => item.claimers.map((person) => person.id).join(",")), message.bill.shares.map((share) => `${share.cents}${share.paid ? "+" : ""}`)] : [];
+  return [message.id, reactions, poll, bill];
 }
 
 /** The 3s poll. Skips while the previous poll refresh is still pending; explicit refresh() calls always run. */
