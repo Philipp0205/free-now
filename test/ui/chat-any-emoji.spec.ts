@@ -69,13 +69,13 @@ for (const [width, height] of SIZES) {
       await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null))));
       await page.waitForTimeout(500);
 
-      // The six quick ones, then a + at the end of that row, and nothing extra on the Reply/Copy row.
+      // The seven quick ones, then a + at the end of that row, and nothing extra on the Reply/Copy row.
       await longPress(page, row.locator("p"));
       const bar = row.locator(".react-bar");
       await bar.waitFor();
       await page.waitForTimeout(750);
       const quick = bar.locator(".react-row > button");
-      assert.deepEqual(await quick.evaluateAll((nodes) => nodes.map((node) => node.textContent)), ["👍", "❤️", "😂", "😮", "😢", "🔥", "+"]);
+      assert.deepEqual(await quick.evaluateAll((nodes) => nodes.map((node) => node.textContent)), ["👍", "❤️", "😂", "😮", "😢", "🔥", "😍", "+"]);
       assert.equal(await bar.locator(".react-actions .react-more").count(), 0, "+ is not on the Reply/Copy row");
       assert.equal(await bar.locator(".react-more").getAttribute("aria-label"), "More emoji");
       const barBox = (await bar.boundingBox())!;

@@ -179,7 +179,7 @@ for (const [width, height] of SIZES) {
       await bar.waitFor();
       await page.waitForTimeout(750);
       const buttons = bar.locator(".react-row > button");
-      assert.deepEqual(await buttons.evaluateAll((nodes) => nodes.map((node) => node.textContent)), ["👍", "❤️", "😂", "😮", "😢", "🔥", "+", "GIF"]);
+      assert.deepEqual(await buttons.evaluateAll((nodes) => nodes.map((node) => node.textContent)), ["👍", "❤️", "😂", "😮", "😢", "🔥", "😍", "+", "GIF"]);
       const barBox = (await bar.boundingBox())!;
       assert.ok(barBox.x >= 0 && barBox.x + barBox.width <= width + 0.5, `the bar fits the screen: ${JSON.stringify(barBox)}`);
       for (const item of await buttons.all()) {
@@ -187,7 +187,7 @@ for (const [width, height] of SIZES) {
         assert.ok(itemBox.x >= barBox.x - 0.5 && itemBox.x + itemBox.width <= barBox.x + barBox.width + 0.5, `a bar button fits the bar: ${JSON.stringify(itemBox)}`);
         assert.ok(itemBox.width >= 30 && itemBox.height >= 30, "and stays easy to hit");
       }
-      assert.equal(await bar.locator(".react-pick").count(), 6, "emoji reactions are unchanged");
+      assert.equal(await bar.locator(".react-pick").count(), 7, "emoji reactions are unchanged");
       await shot("bar");
       await bar.getByRole("button", { name: "React with a GIF" }).tap();
       await sheet.waitFor();
@@ -336,7 +336,7 @@ test("with no Giphy key there is no GIF button and no GIF control, and no error 
     const bar = row.locator(".react-bar");
     await bar.waitFor();
     await page.waitForTimeout(750);
-    assert.deepEqual(await bar.locator(".react-row > button").evaluateAll((nodes) => nodes.map((node) => node.textContent)), ["👍", "❤️", "😂", "😮", "😢", "🔥", "+"]);
+    assert.deepEqual(await bar.locator(".react-row > button").evaluateAll((nodes) => nodes.map((node) => node.textContent)), ["👍", "❤️", "😂", "😮", "😢", "🔥", "😍", "+"]);
     assert.equal(await bar.getByRole("button", { name: "React with a GIF" }).count(), 0);
     await page.screenshot({ path: path.join(shotsDir, "no-key-bar-360x640.png") });
     const status = await page.evaluate(async (token) => (await fetch("/api/giphy/trending", { headers: { authorization: `Bearer ${token}` } })).status, alex.token);

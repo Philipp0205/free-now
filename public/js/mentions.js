@@ -1,5 +1,5 @@
 /** Quick reactions, in the order the bar and the pills show them. Same list as REACTIONS in src/chat/chat.ts. */
-export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
+export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥", "😍"];
 
 /** Where `@` starts a mention: the text start, or after anything that is not a letter, digit or underscore. */
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
@@ -86,7 +86,7 @@ export function toggledReactions(list, emoji, myName) {
     return next;
   }
   next.push({ emoji, count: 1, mine: true, names: [myName] });
-  // The quick six first in their own order; any other emoji after them, in the order they came (the sort is stable).
+  // The quick reactions first in their own order; any other emoji after them, in the order they came (the sort is stable).
   const rank = (value) => (REACTIONS.includes(value) ? REACTIONS.indexOf(value) : REACTIONS.length);
   return next.sort((a, b) => rank(a.emoji) - rank(b.emoji));
 }

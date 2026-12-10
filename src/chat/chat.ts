@@ -15,7 +15,7 @@ import {
 import { readEventPhoto, removeEventPhoto, writeEventPhoto } from "../lib/event-photo.js";
 import { colorHex } from "./chat-color.js";
 import { createDm, dmInbox, dmKey, dmMembers, dmOther, findDm, sharedCircle } from "./dm.js";
-import { isSingleEmoji } from "./emoji.js";
+import { canonicalEmoji } from "./emoji.js";
 import { cleanGif, gifBody, readGifBody } from "./giphy.js";
 import { fileGripe, gripeText, GOBLIN_COLOR, GOBLIN_NAME, type GoblinAsk } from "./goblin.js";
 import { cleanPoll, pollBody, pollsFor, pollText, readPollBody, type PollSummary } from "./poll.js";
@@ -87,7 +87,7 @@ export function plainText(kind: string, body: string): string {
   return kind === "gif" ? GIF_LABEL : body;
 }
 /** Quick reactions, in the order the bar and the pills show them. */
-export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"] as const;
+export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥", "😍"] as const;
 const REACTION_NAMES_MAX = 10;
 const MENTION_BODY_MAX = 140;
 export const CHAT_BATCH_MS = 15_000;
@@ -602,8 +602,8 @@ async function pingNow(deps: ChatDeps, chat: ChatRow, recipients: string[], text
 
 /** Adds or removes your emoji on a message. `on` null flips it; true or false sets it, so a repeat is a no-op. `added` is set only for a new reaction. */
 export function toggleReaction(deps: ChatDeps, userId: string, messageId: string, raw: unknown, on: boolean | null = null) {
-  if (!isSingleEmoji(raw)) throw new ChatError(400, "Pick one emoji.");
-  const emoji = raw;
+  const emoji = canonicalEmoji(raw);
+  if (emoji === null) throw new ChatError(400, "Pick one emoji.");
   const row = one<{ id: string; chat_id: string; user_id: string; body: string; kind: string; deleted_at: number | null }>(
     deps.db,
     "SELECT id, chat_id, user_id, body, kind, deleted_at FROM messages WHERE id = ?",
@@ -671,7 +671,7 @@ function pinsFor(db: DatabaseSync, chatId: string): string[] {
 
 type ReactionSummary = { emoji: string; count: number; mine: boolean; names: string[] };
 
-/** Reactions per message: the quick six first in allowlist order, then any other emoji by first use. Names oldest first and capped. */
+/** Reactions per message: the quick reactions first in allowlist order, then any other emoji by first use. Names oldest first and capped. */
 function reactionsFor(db: DatabaseSync, messageIds: string[], userId: string): Map<string, ReactionSummary[]> {
   const out = new Map<string, ReactionSummary[]>();
   if (messageIds.length === 0) return out;
