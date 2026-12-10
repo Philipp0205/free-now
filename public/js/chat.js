@@ -28,7 +28,7 @@ import {
   submitBill,
   toggleBillWho,
 } from "./chat/bill-actions.js";
-import { cancelPhoto, discardPhoto, dropPhotos, onPhotoPicked, pickPhoto, sendStagedPhoto } from "./chat/photo-actions.js";
+import { cancelPhoto, discardPhoto, dropPhotos, onPhotoPasted, onPhotoPicked, pickPhoto, sendStagedPhoto } from "./chat/photo-actions.js";
 import { togglePin } from "./chat/pin-actions.js";
 import { dmUnread, openInbox } from "./chat/dm-inbox.js";
 import {
@@ -876,6 +876,7 @@ const ACTIONS = {
   pickPhoto,
   photoLoaded,
   onPhotoPicked,
+  onPaste: onPhotoPasted,
   cancelPhoto,
   confirmDelete: confirmDeleteMessage,
   startEdit,

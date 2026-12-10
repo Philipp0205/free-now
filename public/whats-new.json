@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-paste-image",
+    "date": "2026-12-10",
+    "title": "Paste pictures into the chat",
+    "bullets": [
+      "Paste a screenshot or image into the message box and it shows up ready to send, just like the photo button.",
+      "Handy for showing an error or a new idea when you message @Goblin."
+    ]
+  },
+  {
     "id": "2026-12-10-alert-swipe",
     "date": "2026-12-10",
     "title": "Swipe alerts away",
