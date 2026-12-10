@@ -16,6 +16,7 @@ import { forgetAvatars } from "./avatars.js";
 import { forgetEventPhotos } from "./plans/event-photo.js";
 import { forgetMomentPhotos, momentIsOpen } from "./plans/moment-logic.js";
 import { forgetChatPhotos } from "./chat/photo-cache.js";
+import { openDm, refreshInbox } from "./chat/dm-inbox.js";
 import { noteTacoLevel } from "./taco/taco-ui.js";
 
 /**
@@ -238,6 +239,7 @@ export async function refresh({ initial = false } = {}) {
   noteTacoLevel(me);
   applyAlertUnread(notifications.unreadByCircle);
   state.chatSummary = summary;
+  await refreshInbox();
   if (state.chat) forgetOpenUnread(state.chat);
   if (thread?.chat) {
     state.chatThread = thread.chat;
@@ -261,6 +263,7 @@ export async function refresh({ initial = false } = {}) {
     taco: state.me?.taco?.points ?? null,
     banner: state.banner?.id ?? null,
     chats: state.chatSummary,
+    inbox: state.dmInbox ? state.dmList : null,
     thread: state.chatThread?.messages?.map(threadMark) ?? null,
     pins: state.chatThread?.pins ?? null,
   });
@@ -530,6 +533,7 @@ function consumeDeepLink() {
     else {
       const [kind, id] = String(raw).split(":");
       if ((kind === "social" || kind === "plan") && id) void openChat({ kind, id });
+      else if (kind === "dm" && id) void openDm(id);
     }
     return true;
   }

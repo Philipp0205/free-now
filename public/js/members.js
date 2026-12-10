@@ -9,6 +9,8 @@ import { shareInvite } from "./plan-share.js";
 import { avatar } from "./avatars.js";
 import { closeSheet } from "./sheets.js";
 import { TACO_COPY } from "./taco/taco-copy.js";
+import { DM_COPY } from "./chat/dm-copy.js";
+import { openDm } from "./chat/dm-inbox.js";
 
 export function circleScreen() {
   const circle = state.me.circle;
@@ -170,6 +172,7 @@ export function memberSheet() {
       statusCard(member),
       manage
         ? el("div", { class: "actions" }, [
+            messageAction(member),
             paypalEntry(member, "wero-entry full"),
             weroEntry(member, "wero-entry full"),
             member.admin
@@ -183,12 +186,25 @@ export function memberSheet() {
             }),
           ])
         : el("div", { class: "actions" }, [
+            messageAction(member),
             paypalEntry(member, "wero-entry full"),
             weroEntry(member, "wero-entry full"),
             el("button", { class: "action", type: "button", text: "Close", onclick: closeSheet }),
           ]),
     ]),
   ]);
+}
+
+/** "Message" in the member sheet: opens the private conversation. Nobody messages themselves. */
+function messageAction(member) {
+  if (member.id === state.me.user.id) return null;
+  return el("button", { class: "action", type: "button", text: DM_COPY.message, onclick: () => messageMember(member) });
+}
+
+function messageMember(member) {
+  state.sheet = null;
+  state.memberMenu = null;
+  void openDm(member.id, member.name);
 }
 
 async function setMemberAdmin(member, admin) {

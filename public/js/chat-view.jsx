@@ -21,6 +21,8 @@ import {
   UNPIN_LABEL,
 } from "./chat/chat-copy.js";
 import { pinnedMessages, pinPreview, pinSlot } from "./chat/pins.js";
+import { DM_COPY } from "./chat/dm-copy.js";
+import { badgeText } from "./chat/dm-logic.js";
 import { PollSheet, PollBody } from "./chat/poll-view.jsx";
 import { MUTE_COPY } from "./plans/mute-copy.js";
 import { POLL_START_LABEL } from "./chat/poll-copy.js";
@@ -86,15 +88,18 @@ function ChatScreen() {
       {status ? <p class="status-banner" role="status">{status}</p> : null}
       <header class="chat-head">
         <button class="text-btn chat-back" type="button" onClick={() => A.closeChat()}>Back</button>
-        {thread && thread.kind !== "circle" ? (
+        {thread && thread.kind !== "circle" && thread.kind !== "dm" ? (
           <h1>
             <button class="chat-title" type="button" aria-label="Event details" onClick={() => A.openDetails()}>{thread.title || "Chat"}</button>
           </h1>
         ) : (
-          <h1>{thread?.title || "Chat"}</h1>
+          <h1>{thread?.title || A.target()?.name || "Chat"}</h1>
         )}
         {thread ? (
-          <button class="text-btn" type="button" onClick={() => { void A.toggleMute(); }}>{thread.muted ? MUTE_COPY.unmute : MUTE_COPY.mute}</button>
+          <div class="chat-head-actions">
+            {thread.kind === "circle" ? <MessagesButton /> : null}
+            <button class="text-btn" type="button" onClick={() => { void A.toggleMute(); }}>{thread.muted ? MUTE_COPY.unmute : MUTE_COPY.mute}</button>
+          </div>
         ) : null}
       </header>
       <PinBar />
@@ -109,6 +114,17 @@ function ChatScreen() {
       <GifSheet />
       <PollSheet A={A} />
     </>
+  );
+}
+
+/** The circle chat's way into the private messages inbox, with the unread count of all conversations. */
+function MessagesButton() {
+  const unread = A.dmUnread();
+  return (
+    <button class="text-btn chat-msgs" type="button" aria-label={DM_COPY.messagesLabel(unread)} onClick={() => { void A.openInbox(); }}>
+      {DM_COPY.messages}
+      {unread ? <span class="badge" aria-hidden="true">{badgeText(unread)}</span> : null}
+    </button>
   );
 }
 
@@ -458,7 +474,9 @@ function bindInput(node) {
 }
 
 function Composer() {
-  const eventChat = chatThread.value.thread?.kind !== "circle";
+  const kind = chatThread.value.thread?.kind ?? A.target()?.kind;
+  const eventChat = kind === "social" || kind === "plan";
+  const textOnly = kind === "dm";
   return (
     <form class="chat-compose" onSubmit={(event) => A.send(event)}>
       <ReplyPreview />
@@ -491,9 +509,11 @@ function Composer() {
         {chatGifOn.value ? (
           <button class="chat-gif-btn" type="button" aria-label="Choose a GIF" onMouseDown={keepFocus} onClick={() => A.openGif(null)}>GIF</button>
         ) : null}
-        <button class="chat-photo-btn" type="button" aria-label={PHOTO_PICK_LABEL} onMouseDown={keepFocus} onClick={() => A.pickPhoto()}>
-          <Icon name="photo" />
-        </button>
+        {textOnly ? null : (
+          <button class="chat-photo-btn" type="button" aria-label={PHOTO_PICK_LABEL} onMouseDown={keepFocus} onClick={() => A.pickPhoto()}>
+            <Icon name="photo" />
+          </button>
+        )}
         {eventChat ? (
           <button class="chat-poll-btn" type="button" aria-label={POLL_START_LABEL} onMouseDown={keepFocus} onClick={() => A.openPoll()}>
             <Icon name="poll" />
