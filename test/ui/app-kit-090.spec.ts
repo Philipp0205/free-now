@@ -45,7 +45,7 @@ async function shot(page: Page, name: string) {
 const rowOf = (page: Page, text: string) => page.locator(".alert-row", { hasText: text });
 const focusedRowText = (page: Page) => page.evaluate(() => (document.activeElement?.closest(".alert-row") as HTMLElement | null)?.innerText ?? "");
 
-test("a keyboard dismiss moves focus to the next row's X, else the previous one's", { timeout: 120_000 }, async () => {
+test("a keyboard dismiss moves focus to the next row's X, else the previous one's, else the Alerts bell", { timeout: 120_000 }, async () => {
   const { uma, circle } = await seed("Kit focus", ["Alpha plan", "Bravo plan", "Charlie plan"]);
   const page = await alertsPage(uma.token, circle.id);
   try {
@@ -64,6 +64,15 @@ test("a keyboard dismiss moves focus to the next row's X, else the previous one'
     await page.keyboard.press("Space");
     await page.locator(".alert-row").nth(1).waitFor({ state: "detached" });
     assert.ok((await focusedRowText(page)).includes("Bravo"), "focus is on the previous row's X");
+
+    // The last alert: Mark all as read leaves with it, so focus lands on the Alerts bell and stays there after the repaint.
+    await page.locator(".alert-dismiss").first().focus();
+    await page.keyboard.press("Enter");
+    await page.locator(".alert-row").first().waitFor({ state: "detached" });
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator(".mark-all-read").count(), 0, "no Mark all as read with no alerts");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "alerts-bell", "focus is on the Alerts bell");
+    assert.match((await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) ?? "", /^Alerts/);
   } finally {
     await page.context().close();
   }

@@ -81,6 +81,8 @@ export function personalAlerts() {
 export function alertsBell() {
   const unread = state.notifications.filter((note) => !note.readAt).length;
   return el("button", {
+    // On the Alerts screen the bell has an id, so a keyboard dismiss of the last alert can land on it and keep it across the repaint.
+    id: state.tab === "alerts" ? "alerts-bell" : null,
     class: state.tab === "alerts" ? "icon-btn on" : "icon-btn",
     type: "button",
     "aria-label": unread ? `Alerts, ${unread} unread` : "Alerts",
@@ -299,7 +301,8 @@ function alertCard(note) {
   window.AppKit.swipeDismiss(row, {
     content: ".alert-card",
     button: ".alert-dismiss",
-    focusFallback: ".mark-all-read:not(:disabled)",
+    // Mark all as read leaves with the last alert, so with no X left focus goes to the bell that closes Alerts.
+    focusFallback: "#alerts-bell",
     onDismiss: () => dismissAlert(note),
     onError: dismissFailed,
   });
