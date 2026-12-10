@@ -98,7 +98,7 @@ export function categoryField(draft, id) {
     placeholder: CATEGORY_COPY.search,
   });
   const list = el("div", { id: `${id}-list`, class: "category-list", role: "listbox", "aria-label": CATEGORY_COPY.label });
-  const panel = el("div", { id: `${id}-panel`, class: "category-panel", hidden: "" }, [input, list]);
+  const panel = el("div", { id: `${id}-panel`, class: "category-panel" }, [input, list]);
   const found = () => matchCategories(state.query);
   const paint = () => {
     const current = draft.category || "auto";
@@ -107,7 +107,9 @@ export function categoryField(draft, id) {
     button.textContent = optionText(categoryOptions().find((o) => o.value === current) ?? categoryOptions()[0]);
     button.setAttribute("aria-expanded", String(state.open));
     input.setAttribute("aria-expanded", String(state.open));
-    panel.hidden = !state.open;
+    // Closed, the panel is out of the page, so its hidden search box is not a zero-height field.
+    if (state.open && !panel.isConnected) button.after(panel);
+    if (!state.open && panel.isConnected) panel.remove();
     const active = state.open ? rows[state.active] : null;
     if (active) input.setAttribute("aria-activedescendant", `${id}-opt-${active.value}`);
     else input.removeAttribute("aria-activedescendant");
@@ -149,7 +151,7 @@ export function categoryField(draft, id) {
   return el("div", { class: "sheet-group category-field" }, [
     el("span", { id: `${id}-label`, class: "sheet-label", text: CATEGORY_COPY.label }),
     button,
-    panel,
+    state.open ? panel : null,
   ]);
 }
 
