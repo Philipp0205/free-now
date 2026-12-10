@@ -2013,13 +2013,16 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
   letter-spacing: 0.02em;
   line-height: 1;
 }
-/* Eight round buttons in one row: shrink them so the bar fits the chat column from 320px up. */
+/* Nine round buttons in one row with GIF (eight without): shrink them so the bar fits the chat column from 320px up. */
 @media (max-width: 400px) {
-  .react-bar.has-gif .react-pick, .react-bar.has-gif .react-more, .react-bar.has-gif .react-gif { width: 36px; }
+  .react-bar .react-pick, .react-bar .react-more { width: 36px; }
+  .react-bar.has-gif .react-pick, .react-bar.has-gif .react-more, .react-bar.has-gif .react-gif { width: 33px; }
 }
 @media (max-width: 340px) {
-  .react-bar.has-gif .react-pick, .react-bar.has-gif .react-more, .react-bar.has-gif .react-gif { width: 32px; }
-  .react-bar.has-gif .react-pick { font-size: 20px; }
+  .react-bar .react-pick, .react-bar .react-more { width: 34px; }
+  .react-bar.has-gif .react-pick, .react-bar.has-gif .react-more, .react-bar.has-gif .react-gif { width: 31px; }
+  .react-bar.has-gif .react-pick { font-size: 19px; }
+  .react-bar.has-gif .react-row { gap: 0; }
 }
 .chat-gif { margin: 4px 0 0; }
 .chat-gif img {

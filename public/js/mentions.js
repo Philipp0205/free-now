@@ -1,5 +1,13 @@
 /** Quick reactions, in the order the bar and the pills show them. Same list as REACTIONS in src/chat/chat.ts. */
-export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥"];
+export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥", "😍"];
+
+// Same rule as canonicalEmoji in src/chat/emoji.ts: the picker sends some emoji with a redundant U+FE0F (its check mark button).
+const RGI_EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v");
+export function canonicalEmoji(emoji) {
+  if (typeof emoji !== "string" || RGI_EMOJI.test(emoji)) return emoji;
+  const stripped = emoji.replaceAll("\uFE0F", "");
+  return stripped.length > 0 && RGI_EMOJI.test(stripped) ? stripped : emoji;
+}
 
 /** Where `@` starts a mention: the text start, or after anything that is not a letter, digit or underscore. */
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
@@ -86,7 +94,7 @@ export function toggledReactions(list, emoji, myName) {
     return next;
   }
   next.push({ emoji, count: 1, mine: true, names: [myName] });
-  // The quick six first in their own order; any other emoji after them, in the order they came (the sort is stable).
+  // The quick reactions first in their own order; any other emoji after them, in the order they came (the sort is stable).
   const rank = (value) => (REACTIONS.includes(value) ? REACTIONS.indexOf(value) : REACTIONS.length);
   return next.sort((a, b) => rank(a.emoji) - rank(b.emoji));
 }

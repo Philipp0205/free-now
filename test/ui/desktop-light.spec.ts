@@ -504,7 +504,7 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
     await reactBar.waitFor();
     assert.deepEqual(
       await reactBar.locator(".react-row > button").evaluateAll((nodes) => nodes.map((node) => node.textContent)),
-      ["👍", "❤️", "😂", "😮", "😢", "🔥", "+", "GIF"],
+      ["👍", "❤️", "😂", "😮", "😢", "🔥", "😍", "+", "GIF"],
     );
     await reactBar.getByRole("button", { name: "More emoji" }).click();
     const emojiPicker = partyRow.locator("emoji-picker");

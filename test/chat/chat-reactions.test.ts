@@ -136,6 +136,24 @@ test("an ended chat still takes reactions on its messages", async () => {
 
 const emojiOf = (list: Array<{ emoji: string }>) => list.map((item) => item.emoji);
 
+test("the picker's check mark (with a redundant U+FE0F) is stored plain, shares one pill, and toggles off either way", async () => {
+  await withChat(async ({ port, db, advance }) => {
+    const [alex, ada, nia] = await circleOf(port, ["Alex", "Ada", "Nia"]);
+    const posted = await api(port, "POST", "/api/circles/chat", { token: alex.token, body: { text: "Done?" }, status: 201 });
+    const id = posted.chat.messages.at(-1).id;
+    const first = await react(port, ada, id, "\u2705\uFE0F");
+    assert.deepEqual(first.reactions, [{ emoji: "\u2705", count: 1, mine: true, names: ["Ada"] }]);
+    advance(1000);
+    const shared = await react(port, nia, id, "\u2705");
+    assert.deepEqual(shared.reactions, [{ emoji: "\u2705", count: 2, mine: true, names: ["Ada", "Nia"] }]);
+    const rows = db.prepare("SELECT emoji FROM message_reactions WHERE message_id = ?").all(id) as Array<{ emoji: string }>;
+    assert.deepEqual(rows.map((row) => row.emoji), ["\u2705", "\u2705"]);
+    const off = await react(port, ada, id, "\u2705\uFE0F");
+    assert.deepEqual(off.reactions, [{ emoji: "\u2705", count: 1, mine: false, names: ["Nia"] }]);
+    await react(port, ada, id, "\u2714", 400);
+  });
+});
+
 test("any emoji can react: it is stored as the character, counted, shared, toggled off, and sorted after the quick six", async () => {
   await withChat(async ({ port, advance, db }) => {
     const [alex, ada, nia] = await circleOf(port, ["Alex", "Ada", "Nia"]);

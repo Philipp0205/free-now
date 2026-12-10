@@ -92,7 +92,7 @@ for (const layout of LAYOUTS) {
       }
       const bar = target.locator(".react-bar");
       await bar.waitFor();
-      assert.equal(await bar.locator(".react-pick").count(), 6);
+      assert.equal(await bar.locator(".react-pick").count(), 7);
       await shot(layout.name === "mobile" ? "chat-reaction-bar" : "chat-reaction-bar-desktop");
 
       const toggled = page.waitForResponse((response) => response.url().includes("/reactions") && response.request().method() === "POST");

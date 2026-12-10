@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { EMOJI_MAX_UNITS, isSingleEmoji } from "../../src/chat/emoji.js";
+import { EMOJI_MAX_UNITS, canonicalEmoji, isSingleEmoji } from "../../src/chat/emoji.js";
 import { REACTIONS } from "../../src/chat/chat.js";
-import { toggledReactions, REACTIONS as CLIENT_REACTIONS } from "../../public/js/mentions.js";
+import { canonicalEmoji as clientCanonicalEmoji, toggledReactions, REACTIONS as CLIENT_REACTIONS } from "../../public/js/mentions.js";
 
 test("one emoji grapheme is accepted: quick set, pictographs, skin tones, flags, keycaps, ZWJ sequences", () => {
   for (const ok of [...REACTIONS, "🎉", "👋", "🫠", "🙂", "👍🏽", "🇩🇪", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "1️⃣", "#️⃣", "👨‍👩‍👧‍👦", "🏳️‍🌈", "🧑🏽‍🤝‍🧑🏿", "⌚", "❤️‍🔥"]) {
@@ -15,6 +16,33 @@ test("empty, plain text, digits, several emoji, whitespace and stray joiners are
   for (const bad of ["", " ", "a", "A", "1", "#", "*", "hello", "👍a", "a👍", "👍 ", " 👍", "👍👍", "🎉🎉", "👍🏽👍🏽", "🇩🇪🇫🇷", "\u200d", "\u{1F3FD}x", "\ufe0f", "👍\n", "<b>", "©", "™"]) {
     assert.equal(isSingleEmoji(bad), false, JSON.stringify(bad));
   }
+});
+
+test("the picker's redundant U+FE0F form is accepted and canonicalized; text-default characters stay rejected", () => {
+  for (const ok of ["\u2705\uFE0F", "👍\uFE0F", "\u2B50\uFE0F", "\u2714\uFE0F", "\u2611\uFE0F", "😍"]) {
+    assert.equal(isSingleEmoji(ok), true, JSON.stringify(ok));
+  }
+  assert.equal(canonicalEmoji("\u2705\uFE0F"), "\u2705");
+  assert.equal(canonicalEmoji("👍\uFE0F"), "👍");
+  assert.equal(canonicalEmoji("\u2764\uFE0F"), "\u2764\uFE0F");
+  assert.equal(canonicalEmoji("\u2714\uFE0F"), "\u2714\uFE0F");
+  for (const bad of ["\u2714", "\u2611", "\u2764", "©", "™", "hello", "👍😍", "\u2705\uFE0F\u2705\uFE0F"]) {
+    assert.equal(canonicalEmoji(bad), null, JSON.stringify(bad));
+  }
+});
+
+test("the client canonicalizes the picker's redundant U+FE0F form like the server, so picking it again toggles it off", () => {
+  for (const emoji of ["\u2705\uFE0F", "👍\uFE0F", "\u2B50\uFE0F", "\u2705", "\u2714\uFE0F", "\u2611\uFE0F", "😍", "\u2714", "©", "hello"]) {
+    assert.equal(clientCanonicalEmoji(emoji), canonicalEmoji(emoji) ?? emoji, JSON.stringify(emoji));
+  }
+  assert.equal(clientCanonicalEmoji("\u2705\uFE0F"), "\u2705");
+});
+
+test("every emoji in the picker data is accepted", () => {
+  const data = JSON.parse(readFileSync("node_modules/emoji-picker-element-data/en/emojibase/data.json", "utf8")) as Array<{ emoji: string; skins?: Array<{ emoji: string }> }>;
+  const all = data.flatMap((item) => [item.emoji, ...(item.skins ?? []).map((skin) => skin.emoji)]);
+  assert.ok(all.length > 1000);
+  assert.deepEqual(all.filter((emoji) => !isSingleEmoji(emoji)), []);
 });
 
 test("non-strings, indexes and overlong values are rejected", () => {
@@ -33,7 +61,7 @@ test("the client quick list matches the server's, so pills sort the same on both
   assert.deepEqual([...CLIENT_REACTIONS], [...REACTIONS]);
 });
 
-test("toggledReactions keeps the quick six first in order and puts other emoji after them in the order they came", () => {
+test("toggledReactions keeps the quick reactions first in order and puts other emoji after them in the order they came", () => {
   const me = "Ada";
   let list = toggledReactions([], "🎉", me);
   assert.deepEqual(list, [{ emoji: "🎉", count: 1, mine: true, names: ["Ada"] }]);

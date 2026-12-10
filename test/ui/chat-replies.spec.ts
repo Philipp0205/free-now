@@ -42,7 +42,7 @@ for (const layout of LAYOUTS) {
         await longPress(page, last.locator("p"));
         const bar = last.locator(".react-bar");
         await bar.waitFor();
-        assert.equal(await bar.locator(".react-pick").count(), 6);
+        assert.equal(await bar.locator(".react-pick").count(), 7);
         await shot("chat-reply-bar");
         await page.waitForTimeout(750);
         await bar.getByRole("button", { name: "Reply" }).tap();

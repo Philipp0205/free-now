@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-chat-reactions",
+    "date": "2026-12-10",
+    "title": "Chat reactions",
+    "bullets": [
+      "The check mark from the + emoji picker works now.",
+      "😍 is in the quick reactions."
+    ]
+  },
+  {
     "id": "2026-12-10-bill-split",
     "date": "2026-12-10",
     "title": "Split the bill in event chats",

@@ -34,7 +34,7 @@ for (const layout of LAYOUTS) {
       assert.equal(await line.locator(".react-pill").count(), 0);
       await shot(first, "line-plain");
       await openBar(first, layout, line);
-      assert.equal(await line.locator(".react-bar .react-pick").count(), 6, "the same quick six");
+      assert.equal(await line.locator(".react-bar .react-pick").count(), 7, "the same quick seven");
       assert.equal(await line.locator(".react-bar .react-reply").count(), 0, "no Reply on a system line");
       await shot(first, "bar-open");
       await choose(first, layout, line.getByRole("button", { name: "React 👍" }));
