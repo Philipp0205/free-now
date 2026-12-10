@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-10-chat-live-typing",
+    "date": "2026-12-10",
+    "title": "Chat keeps up while you type",
+    "bullets": [
+      "New messages now show up even while the keyboard is open, so you can always reply to them.",
+      "Your draft and a reply you started stay put when a friend posts."
+    ]
+  },
+  {
     "id": "2026-12-10-paste-image",
     "date": "2026-12-10",
     "title": "Paste pictures into the chat",

@@ -5,7 +5,7 @@ import { writeHomeFilter } from "./plans/home-filter.js";
 import { isTyping } from "./lib.js";
 import { render, useNamedCircleDefault } from "./render.js";
 import { afterAlertsLoaded, applyAlertUnread, chatTargetUrl, forgetOpenUnread, markChatAlertsRead, noteNewestAlert } from "./alerts.js";
-import { flushChatQueue, openChat } from "./chat.js";
+import { flushChatQueue, openChat, repaintOpenChat } from "./chat.js";
 import { noteRainThread } from "./emoji-rain.js";
 import { considerReminders, noteInviteJoin, reportDisplay, syncPushDetail } from "./push-install.js";
 import { considerWhatsNew, markNewAccountSeen } from "./whats-new-ui.js";
@@ -277,12 +277,20 @@ export async function refresh({ initial = false } = {}) {
   if (consumeDeepLink()) return;
   if (!state.whatsNewChecked) void considerWhatsNew();
   if (signature === state.signature && !hadStatus) return;
-  state.signature = signature;
   if (syncPushDetail() && !state.confirm && !state.installOpen && !isTyping()) {
+    state.signature = signature;
     render();
     return;
   }
+  if (state.chat && !state.sheet && !state.installOpen && isTyping()) {
+    // Keyboard up in a chat: repaint in place so the caret, draft and keyboard stay.
+    state.signature = signature;
+    repaintOpenChat();
+    return;
+  }
+  // A skipped render keeps the old signature, so the next poll retries it.
   if (state.sheet || state.installOpen || isTyping()) return;
+  state.signature = signature;
   const y = document.scrollingElement?.scrollTop ?? 0;
   render();
   if (!initial && document.scrollingElement) document.scrollingElement.scrollTop = y;
@@ -513,8 +521,8 @@ async function refreshPersonalAlerts(seq) {
     banner: state.banner?.id ?? null,
   });
   if (signature === state.signature) return;
-  state.signature = signature;
   if (state.sheet || isTyping()) return;
+  state.signature = signature;
   render();
 }
 
