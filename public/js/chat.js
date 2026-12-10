@@ -176,6 +176,13 @@ function syncChatSignals() {
   });
 }
 
+/** Updates the open chat in place from `state` (the poll while the composer has focus), keeping caret, draft and keyboard. */
+export function repaintOpenChat() {
+  if (!host) return;
+  syncChatSignals();
+  repaint();
+}
+
 /** A chat action's write: `state` for everyone else, then the signals, so only the views that read them repaint. */
 function put(patch) {
   Object.assign(state, patch);

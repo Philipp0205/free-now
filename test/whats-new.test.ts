@@ -676,9 +676,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v215 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v216 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v215");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v216");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
@@ -698,9 +698,20 @@ test("the build label is hangry-v215 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is paste-image, in plain words, and the no-event-hero entry follows it", () => {
-  const top = byId("2026-12-10-paste-image");
+test("the newest entry is chat-live-typing, in plain words, and the paste-image entry follows it", () => {
+  const top = byId("2026-12-10-chat-live-typing");
   assert.equal(RAW[0].id, top.id);
+  assert.equal(top.date, "2026-12-10");
+  assert.equal(top.title, "Chat keeps up while you type");
+  assert.ok(top.title.length <= 60);
+  assert.equal(top.bullets.length, 2);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-10-paste-image"), RAW.findIndex((e) => e.id === top.id) + 1);
+});
+
+test("the paste-image entry is in plain words, and the alert-swipe entry follows it", () => {
+  const top = byId("2026-12-10-paste-image");
   assert.equal(top.date, "2026-12-10");
   assert.equal(top.title, "Paste pictures into the chat");
   assert.ok(top.title.length <= 60);
