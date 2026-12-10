@@ -1,7 +1,7 @@
 import { state } from "./state.js";
 import { adoptCircle, api, refresh, rememberCircle } from "./session.js";
 import { render, useNamedCircleDefault } from "./render.js";
-import { alertsBell, anyCircleUnread, circleHasUnread, markAlertsRead } from "./alerts.js";
+import { alertsBell, anyCircleUnread, circleHasUnread } from "./alerts.js";
 import { youAreAdmin } from "./members.js";
 import { forgetMapAll } from "./events.js";
 import { el, field, icon, run } from "./lib.js";
@@ -85,10 +85,6 @@ async function switchCircle(id) {
   state.bootstrappedNotifs = false;
   await run(async () => {
     await refresh({ initial: true });
-    // Switching while Alerts is open shows that circle's list, so it counts as read.
-    if (state.tab === "alerts" && state.notifications.some((note) => !note.readAt)) {
-      await markAlertsRead();
-    }
   });
 }
 

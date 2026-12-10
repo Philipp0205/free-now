@@ -2,7 +2,7 @@ import { state } from "./state.js";
 import { closeMapCard, mapCardOpen, refreshPins } from "./map-card.js";
 import { render } from "./render.js";
 import { closePast } from "./home.js";
-import { endAlertsVisit, markAlertsRead } from "./alerts.js";
+import { endAlertsVisit } from "./alerts.js";
 import { clearReply, closeChat, closeGif, closeReactUi, openChat } from "./chat.js";
 import { closePoll } from "./chat/poll-actions.js";
 import { closeInbox, dmLayers, inboxShown } from "./chat/dm-inbox.js";
@@ -528,14 +528,6 @@ export async function onTab(id) {
   state.focusPlan = "";
   state.mapHistory = false;
   state.cardMenu = null;
-  if (id === "alerts") {
-    render();
-    try {
-      await markAlertsRead();
-    } catch (error) {
-      state.error = error.message;
-    }
-  }
   render();
   if (id === "map" && state.eventsView === "calendar") {
     await loadCalendar({ force: true });

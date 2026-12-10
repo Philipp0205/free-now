@@ -171,8 +171,8 @@ for (const [width, height] of VIEWS) {
       await assertListIs(page, homeNotes, "Home at start");
 
       // Four switches. Each one happens while a 3s refresh for the circle being left is still on its way.
-      // The first visit to Uni shows its alert. Home and Uni were seen by then, so later visits list nothing.
-      const trips = [[uni, b.id, uniNotes], [home, a.id, []], [uni, b.id, []], [home, a.id, []]] as const;
+      // The first visit to Uni shows its alert. Nothing is read by viewing, so every later visit lists them again.
+      const trips = [[uni, b.id, uniNotes], [home, a.id, homeNotes], [uni, b.id, uniNotes], [home, a.id, homeNotes]] as const;
       for (const [index, [name, id, notes]] of trips.entries()) {
         await net.holdNextPoll();
         await switchTo(page, name, id);
@@ -188,11 +188,11 @@ for (const [width, height] of VIEWS) {
       await net.holdNextPoll();
       await call("POST", `/api/socials?circle=${a.id}`, bea.token, { note: "Coffee" });
       const fresh = await listFor(a.id);
-      assert.equal(fresh.length, 1, "Pizza night was seen, so only the new alert is listed");
+      assert.equal(fresh.length, 2, "Pizza night is still unread, so it is listed with the new alert");
       // The poll skips while one is held, so the newer refresh is the app coming back to the front.
       await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-      const coffee = fresh[0];
-      assert.match(coffee.body, /Coffee/);
+      const coffee = fresh.find((note) => /Coffee/.test(note.body))!;
+      assert.ok(coffee);
       const shown = page.locator(".banner", { hasText: "Coffee" });
       await shown.waitFor({ timeout: 10_000 });
       await shot(page, "banner-once");

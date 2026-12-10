@@ -47,7 +47,7 @@ async function shot(page: Page, name: string) {
 const bell = (page: Page) => page.locator(".screen-head .icon-btn[aria-label^='Alerts']");
 
 for (const [width, height] of SIZES) {
-  test(`at ${width}: alerts seen in the Alerts view are gone the next time it opens`, { timeout: 180_000 }, async () => {
+  test(`at ${width}: alerts stay unread until opened, read all or dismissed`, { timeout: 180_000 }, async () => {
     const finn = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Finn" });
     const circle = (await call("POST", "/api/circles", finn.token, { name: `Club ${width}` })).circle;
     const uma = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Uma", code: circle.inviteCode });
@@ -67,7 +67,7 @@ for (const [width, height] of SIZES) {
       await page.locator(".screen-head .badge").waitFor({ timeout: 10_000 });
       assert.equal(await bell(page).getAttribute("aria-label"), "Alerts, 3 unread");
 
-      // Opening Alerts shows all three with unread dots, then the dots and the badge clear.
+      // Opening Alerts shows all three with unread dots. Viewing marks nothing read, also past a poll.
       await bell(page).click();
       await page.locator(".alert-card").nth(2).waitFor();
       assert.equal(await page.locator(".alert-card").count(), 3);
@@ -75,15 +75,26 @@ for (const [width, height] of SIZES) {
       const texts = (await page.locator(".alert-card").allInnerTexts()).join(" | ");
       assert.ok(texts.includes("Pizza night") && texts.includes("Coffee now") && texts.includes("hello there"), texts);
       await shot(page, "1-open-unread");
-      await bell(page).locator(".badge").waitFor({ state: "detached", timeout: 10_000 });
-      assert.equal(await page.locator(".alert-card .unread").count(), 0);
-
-      // Staying on Alerts: the rows stay, also past a poll.
       await page.waitForTimeout(4500);
       assert.equal(await page.locator(".alert-card").count(), 3);
-      await shot(page, "2-stays-after-poll");
+      assert.equal(await page.locator(".alert-card .unread").count(), 3);
+      assert.equal(await bell(page).getAttribute("aria-label"), "Alerts, 3 unread");
+      await shot(page, "2-stays-unread-after-poll");
 
-      // Leave with the bell and open again: seen alerts are gone.
+      // Leave with the bell and open again: unread alerts are still listed.
+      await bell(page).click();
+      await page.locator(".alert-card").first().waitFor({ state: "detached" });
+      await bell(page).click();
+      await page.locator(".alert-card").nth(2).waitFor();
+      assert.equal(await page.locator(".alert-card .unread").count(), 3);
+
+      // Mark all as read clears the dots and the badge, and the rows stay for this visit.
+      await page.locator(".mark-all-read").click();
+      await bell(page).locator(".badge").waitFor({ state: "detached", timeout: 10_000 });
+      assert.equal(await page.locator(".alert-card .unread").count(), 0);
+      assert.equal(await page.locator(".alert-card").count(), 3);
+
+      // Leave and open again: read alerts are gone.
       await bell(page).click();
       await page.locator(".alert-card").first().waitFor({ state: "detached" });
       await bell(page).click();
@@ -91,8 +102,7 @@ for (const [width, height] of SIZES) {
       assert.equal(await page.locator(".alert-card").count(), 0);
       await shot(page, "3-next-open-empty");
 
-      // A new alert shows alone on the next open. Let the slowed read of the last open finish first.
-      await page.waitForTimeout(1600);
+      // A new alert shows alone, stays unread while viewed, and survives a reload.
       await bell(page).click();
       await call("POST", `/api/plans?circle=${circle.id}`, finn.token, { note: "Late snack" });
       await page.waitForFunction(() => document.querySelector(".screen-head .icon-btn[aria-label^='Alerts, 1 unread']"), null, { timeout: 10_000 });
@@ -101,16 +111,16 @@ for (const [width, height] of SIZES) {
       assert.equal(await page.locator(".alert-card").count(), 1);
       assert.ok((await page.locator(".alert-card").first().innerText()).includes("Late snack"));
       await shot(page, "4-new-alert-alone");
-      await bell(page).locator(".badge").waitFor({ state: "detached", timeout: 10_000 });
+      assert.equal(await bell(page).getAttribute("aria-label"), "Alerts, 1 unread");
 
-      // A reload does not bring seen alerts back.
       await page.reload();
       await dismiss(page);
       await bell(page).waitFor();
+      assert.equal(await bell(page).getAttribute("aria-label"), "Alerts, 1 unread");
       await bell(page).click();
-      await page.getByText(EMPTY).waitFor();
-      assert.equal(await page.locator(".alert-card").count(), 0);
-      await shot(page, "5-after-reload-empty");
+      await page.locator(".alert-card .unread").waitFor();
+      assert.equal(await page.locator(".alert-card").count(), 1);
+      await shot(page, "5-after-reload-still-unread");
     } finally {
       await page.context().close();
     }

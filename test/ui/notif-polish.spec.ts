@@ -135,14 +135,20 @@ test("Mark all as read: absent with no alerts, disabled when read, enabled for a
     assert.equal(await markAll(page).isEnabled(), true);
     await shot(page, "1-unread-enabled");
 
+    // Viewing does not read anything: the badge and the dots stay until the button is pressed.
+    assert.ok((await page.locator(".alert-card .unread").count()) >= 1);
+    assert.equal(await bell(page).locator(".badge").count(), 1);
+    assert.equal(await markAll(page).isEnabled(), true);
+    const first = reads.length;
+    await markAll(page).click();
     await bell(page).locator(".badge").waitFor({ state: "detached", timeout: 10_000 });
+    assert.ok(reads.length > first, "the read request was sent");
     assert.equal(await page.locator(".alert-card .unread").count(), 0);
     await markAll(page).waitFor();
     assert.equal(await markAll(page).isDisabled(), true);
     await shot(page, "2-seen-disabled");
 
-    // A new alert arrives while Alerts is open and its read is held back: the button is enabled again.
-    readDelay = 3000;
+    // A new alert arrives while Alerts is open: the button is enabled again.
     await call("POST", `/api/plans?circle=${circle.id}`, friend.token, { note: "Late snack" });
     await page.locator(".alert-card .unread").first().waitFor({ timeout: 15_000 });
     assert.equal(await markAll(page).isEnabled(), true);

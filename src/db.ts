@@ -2558,6 +2558,14 @@ export function markPersonalNotificationsRead(db: DatabaseSync, userId: string, 
   ).run(readAt, userId);
 }
 
+/** Marks one alert read, only if it is this person's. Returns false when there is no such row. Idempotent. */
+export function markNotificationRead(db: DatabaseSync, userId: string, id: string, readAt: number): boolean {
+  const row = one<{ id: string }>(db, "SELECT id FROM notifications WHERE id = ? AND user_id = ?", id, userId);
+  if (!row) return false;
+  db.prepare("UPDATE notifications SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL").run(readAt, id, userId);
+  return true;
+}
+
 export function countUnreadNotifications(db: DatabaseSync, userId: string, circleId: string): number {
   const row = one<{ n: number | bigint }>(
     db,

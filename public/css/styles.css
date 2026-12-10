@@ -288,11 +288,34 @@ html.ak-native .tabbar { view-transition-name: ak-tabbar; }
   min-height: 72px;
   padding: 12px 14px;
 }
+.alert-row { position: relative; margin: 0 16px 10px; touch-action: pan-y; }
+.alert-row .alert-card { width: 100%; margin: 0; padding-right: 44px; transition: transform 0.16s ease, opacity 0.16s ease; }
+.alert-row.swiping .alert-card { transform: translateX(var(--swipe, 0px)); transition: none; }
+.alert-row.alert-leaving .alert-card { transform: translateX(-100%); opacity: 0; }
+.alert-dismiss {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.alert-dismiss svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: reduce) {
+  .alert-row .alert-card { transition: none; }
+  .alert-row.alert-leaving .alert-card { transform: none; }
+}
 .alerts-pad { height: calc(var(--tab) + 24px); }
 .personal-alerts { margin-top: 28px; }
 .personal-alerts-title { font-size: 17px; margin: 0 0 10px; }
 .personal-alerts .list { padding: 0; }
-.personal-alerts .alert-card { width: 100%; margin: 0 0 10px; }
+.personal-alerts .alert-row { margin: 0 0 10px; }
 .personal-alerts .alert-card p { overflow-wrap: anywhere; }
 .icon-btn.on { background: var(--ak-surface-2); color: var(--text); }
 .boot { min-height: 100dvh; display: grid; place-items: center; gap: 16px; }
