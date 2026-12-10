@@ -676,9 +676,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v208 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v209 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v208");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v209");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
@@ -698,9 +698,21 @@ test("the build label is hangry-v208 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is chat-reactions, in plain words, and the bill-split entry follows it", () => {
-  const top = byId("2026-12-10-chat-reactions");
+test("the newest entry is event-hero, in plain words, and the chat-reactions entry follows it", () => {
+  const top = byId("2026-12-10-event-hero");
   assert.equal(RAW[0].id, top.id);
+  assert.equal(top.date, "2026-12-10");
+  assert.equal(top.title, "Events open with a hero animation");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-10-chat-reactions"), RAW.findIndex((e) => e.id === top.id) + 1);
+});
+
+test("the chat-reactions entry follows event-hero, in plain words, and the bill-split entry follows it", () => {
+  const top = byId("2026-12-10-chat-reactions");
+  assert.ok(RAW.findIndex((e) => e.id === top.id) > 0);
   assert.equal(top.date, "2026-12-10");
   assert.equal(top.title, "Chat reactions");
   assert.equal(top.bullets.length, 2);
@@ -738,6 +750,7 @@ test("the private-messages entry follows event-link, in plain words, and the hom
   assert.ok(RAW.findIndex((e) => e.id === top.id) > 0);
   assert.equal(top.date, "2026-12-10");
   assert.equal(top.title, "Private messages");
+  assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 3);
   for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
