@@ -13,6 +13,21 @@ import { copyText, el, icon, run, scheduleErrorClear } from "./lib.js";
 import { batch } from "@preact/signals";
 import { EDIT_FAILED, EDIT_GONE, EDIT_OFFLINE } from "./chat/chat-copy.js";
 import { addOption, closePoll, editOption, editQuestion, openPoll, removeOption, submitPoll, voteFor } from "./chat/poll-actions.js";
+import {
+  addBillLine,
+  claimBillItem,
+  closeBill,
+  editBillItem,
+  editBillTip,
+  enterBillByHand,
+  markBillPaid,
+  onBillPhotoPicked,
+  openBill,
+  removeBillLine,
+  setBillMode,
+  submitBill,
+  toggleBillWho,
+} from "./chat/bill-actions.js";
 import { cancelPhoto, discardPhoto, dropPhotos, onPhotoPicked, pickPhoto, sendStagedPhoto } from "./chat/photo-actions.js";
 import { togglePin } from "./chat/pin-actions.js";
 import { dmUnread, openInbox } from "./chat/dm-inbox.js";
@@ -68,6 +83,7 @@ export function closeChat() {
   state.chatReplyTo = null;
   state.chatGif = null;
   state.chatPoll = null;
+  state.chatBill = null;
   state.chatEdit = null;
   discardPhoto();
   state.tab = state.chatReturn || "home";
@@ -127,6 +143,7 @@ export function dropChatScreen() {
   gifSeq += 1;
   state.chatGif = null;
   state.chatPoll = null;
+  state.chatBill = null;
   state.chatEdit = null;
   dropPhotos();
   unmountChatView(host);
@@ -152,6 +169,7 @@ function syncChatSignals() {
       chatReplyTo: state.chatReplyTo,
       chatGif: state.chatGif,
       chatPoll: state.chatPoll,
+      chatBill: state.chatBill,
       chatEdit: state.chatEdit,
       chatPhoto: state.chatPhoto,
     });
@@ -841,6 +859,19 @@ const ACTIONS = {
   removeOption,
   submitPoll,
   voteFor,
+  openBill,
+  closeBill,
+  enterBillByHand,
+  onBillPhotoPicked,
+  editBillItem,
+  addBillLine,
+  removeBillLine,
+  editBillTip,
+  setBillMode,
+  toggleBillWho,
+  submitBill,
+  claimBillItem,
+  markBillPaid,
   pickPhoto,
   photoLoaded,
   onPhotoPicked,

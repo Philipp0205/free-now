@@ -56,6 +56,12 @@ export type Config = {
   giphyApiKey: string | null;
   /** GIPHY_RATING (g, pg, pg-13 or r). Defaults to pg-13. Only the operator can change it. */
   giphyRating: GiphyRating;
+  /** BILL_LLM_BASE and BILL_LLM_KEY, both or neither, turn on bill scanning. The key is a secret: never logged. */
+  billLlmBase: string | null;
+  billLlmKey: string | null;
+  billLlmModel: string;
+  /** BILL_LLM_TIMEOUT in ms. */
+  billLlmTimeoutMs: number;
 };
 
 export const GIPHY_RATINGS = ["g", "pg", "pg-13", "r"] as const;
@@ -103,6 +109,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
     footMassageUserId: env.EASTER_EGG_FOOT_MASSAGE_USER_ID?.trim() || null,
     ...readMail(env),
     ...readGiphy(env),
+    ...readBillLlm(env),
+  };
+}
+
+function readBillLlm(env: NodeJS.ProcessEnv): Pick<Config, "billLlmBase" | "billLlmKey" | "billLlmModel" | "billLlmTimeoutMs"> {
+  const base = (env.BILL_LLM_BASE?.trim() ?? "").replace(/\/+$/, "");
+  const key = env.BILL_LLM_KEY?.trim() ?? "";
+  const timeout = Number(env.BILL_LLM_TIMEOUT);
+  const on = Boolean(base && key);
+  return {
+    billLlmBase: on ? base : null,
+    billLlmKey: on ? key : null,
+    billLlmModel: env.BILL_LLM_MODEL?.trim() || "claude-haiku-5-5",
+    billLlmTimeoutMs: Number.isFinite(timeout) && timeout >= 1000 ? timeout : 25_000,
   };
 }
 

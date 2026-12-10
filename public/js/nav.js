@@ -6,6 +6,7 @@ import { endAlertsVisit, markAlertsRead } from "./alerts.js";
 import { clearReply, closeChat, closeGif, closeReactUi, openChat } from "./chat.js";
 import { closePoll } from "./chat/poll-actions.js";
 import { closeInbox, dmLayers, inboxShown } from "./chat/dm-inbox.js";
+import { closeBill } from "./chat/bill-actions.js";
 import { closeYouSection } from "./you.js";
 import { closeBusyPreview } from "./busy-preview.js";
 import { loadCalendar, refreshMapAll } from "./events.js";
@@ -40,6 +41,7 @@ function currentOverlayDepth() {
   if (!shellShown()) return depth;
   if (state.chatGif) depth += 1;
   if (state.chatPoll) depth += 1;
+  if (state.chatBill) depth += 1;
   if (state.circleMenu) depth += 1;
   if (state.chat) depth += 1;
   depth += dmLayers();
@@ -121,6 +123,10 @@ function dismissTopOverlay() {
   }
   if (state.chatPoll) {
     closePoll();
+    return;
+  }
+  if (state.chatBill) {
+    closeBill();
     return;
   }
   if (state.circleMenu) {
@@ -464,7 +470,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   // An open @ list already took this Escape in the composer. Next comes the reply preview, then the chat.
-  if (state.chat && state.chatReplyTo && !state.confirm && !state.sheet && !state.chatGif && !state.chatPoll) {
+  if (state.chat && state.chatReplyTo && !state.confirm && !state.sheet && !state.chatGif && !state.chatPoll && !state.chatBill) {
     event.preventDefault();
     clearReply();
     return;

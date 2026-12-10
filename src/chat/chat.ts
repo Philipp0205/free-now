@@ -19,6 +19,7 @@ import { isSingleEmoji } from "./emoji.js";
 import { cleanGif, gifBody, readGifBody } from "./giphy.js";
 import { fileGripe, gripeText, GOBLIN_COLOR, GOBLIN_NAME, type GoblinAsk } from "./goblin.js";
 import { cleanPoll, pollBody, pollsFor, pollText, readPollBody, type PollSummary } from "./poll.js";
+import { BILL_LABEL, billBody, billsFor, billTotal, cleanBill, goingIds, moneyText, setBillPaid, toggleClaim, type BillSummary } from "./bill.js";
 import { notifyUsers } from "../push/notify.js";
 import type { PushSender } from "../push/push.js";
 import { canSeeEventId, inviteeIds } from "../social/visibility.js";
@@ -70,9 +71,9 @@ const TEXT_MAX = 1000;
 export const GIF_LABEL = "GIF";
 /** What a photo is called wherever only words fit. The picture itself is served by /api/messages/:id/photo. */
 export const PHOTO_LABEL = "Photo";
-/** A message a person wrote: words, a GIF, a photo or a poll. The others are the Goblin and system lines. */
+/** A message a person wrote: words, a GIF, a photo, a poll or a bill. The others are the Goblin and system lines. */
 export function isPersonKind(kind: string): boolean {
-  return kind === "text" || kind === "gif" || kind === "poll" || kind === "photo";
+  return kind === "text" || kind === "gif" || kind === "poll" || kind === "photo" || kind === "bill";
 }
 /** What takes a reaction: a person's message, or a system line such as "X is in". Never the Goblin. */
 function isReactableKind(kind: string): boolean {
@@ -81,6 +82,7 @@ function isReactableKind(kind: string): boolean {
 /** The words for a message in a preview, quote or notice. A GIF is its label, not its JSON. A poll is its question. */
 export function plainText(kind: string, body: string): string {
   if (kind === "poll") return pollText(body);
+  if (kind === "bill") return BILL_LABEL;
   if (kind === "photo") return PHOTO_LABEL;
   return kind === "gif" ? GIF_LABEL : body;
 }
@@ -133,6 +135,7 @@ export async function routeChat(
   if (pathname === "/api/circles/chat") {
     if (method === "GET") return { status: 200, body: { chat: readThread(deps, user.id, "circle", "", requestedCircle) } };
     if (method === "POST" && body.poll != null) throw new ChatError(400, "Polls are for event chats.");
+    if (method === "POST" && body.bill != null) throw new ChatError(400, "Bills are for event chats.");
     if (method === "POST") return { status: 201, body: { chat: await postThread(deps, user.id, user.name, "circle", "", body.text, requestedCircle, body.replyTo, ask, body.gif) } };
   }
   if (method === "GET" && pathname === "/api/dms") return { status: 200, body: dmInbox(deps.db, user.id) };
@@ -152,6 +155,11 @@ export async function routeChat(
   if (vote && method === "POST") {
     const messageId = decodeURIComponent(vote[1]);
     return { status: 200, body: { messageId, poll: votePoll(deps, user.id, messageId, body.choice) } };
+  }
+  const billAct = /^\/api\/messages\/([^/]+)\/bill-(claim|paid)$/.exec(pathname);
+  if (billAct && method === "POST") {
+    const messageId = decodeURIComponent(billAct[1]);
+    return { status: 200, body: { messageId, bill: changeBill(deps, user.id, messageId, billAct[2] === "paid", body) } };
   }
   const react = /^\/api\/messages\/([^/]+)\/reactions$/.exec(pathname);
   if (react && method === "POST") {
@@ -179,6 +187,7 @@ export async function routeChat(
     const id = decodeURIComponent(social[1]);
     if (method === "GET") return { status: 200, body: { chat: readThread(deps, user.id, "social", id, requestedCircle) } };
     if (method === "POST" && body.poll != null) return { status: 201, body: { chat: postPoll(deps, user.id, user.name, "social", id, body.poll, requestedCircle) } };
+    if (method === "POST" && body.bill != null) return { status: 201, body: { chat: postBill(deps, user.id, user.name, "social", id, body.bill, requestedCircle) } };
     if (method === "POST") return { status: 201, body: { chat: await postThread(deps, user.id, user.name, "social", id, body.text, requestedCircle, body.replyTo, ask, body.gif) } };
   }
   const plan = /^\/api\/plans\/([^/]+)\/chat$/.exec(pathname);
@@ -186,6 +195,7 @@ export async function routeChat(
     const id = decodeURIComponent(plan[1]);
     if (method === "GET") return { status: 200, body: { chat: readThread(deps, user.id, "plan", id, requestedCircle) } };
     if (method === "POST" && body.poll != null) return { status: 201, body: { chat: postPoll(deps, user.id, user.name, "plan", id, body.poll, requestedCircle) } };
+    if (method === "POST" && body.bill != null) return { status: 201, body: { chat: postBill(deps, user.id, user.name, "plan", id, body.bill, requestedCircle) } };
     if (method === "POST") return { status: 201, body: { chat: await postThread(deps, user.id, user.name, "plan", id, body.text, requestedCircle, body.replyTo, ask, body.gif) } };
   }
   return null;
@@ -404,6 +414,51 @@ export function votePoll(deps: ChatDeps, userId: string, messageId: string, rawC
      ON CONFLICT(message_id, user_id) DO UPDATE SET choice = excluded.choice, created_at = excluded.created_at`,
   ).run(row.id, userId, rawChoice as number, deps.now());
   return pollsFor(deps.db, [row], userId).get(row.id)!;
+}
+
+/** Opens the event chat for writing and returns who is going. 403 unless this person is going (or hosting). */
+function billAccess(deps: ChatDeps, userId: string, kind: "social" | "plan", refId: string, requestedCircle: string | null) {
+  const access = accessThread(deps, userId, kind, refId, true, requestedCircle);
+  const going = goingIds(deps.db, access.chat, chatAudience(deps.db, access.chat).map((member) => member.id));
+  if (!going.includes(userId)) throw new ChatError(403, "Only people going can split a bill.");
+  return { access, going };
+}
+
+/** Throws when this person may not post a bill in the event chat. Used by the scan route, so scanning follows posting. */
+export function assertCanPostBill(deps: ChatDeps, userId: string, kind: "social" | "plan", refId: string, requestedCircle: string | null): void {
+  billAccess(deps, userId, kind, refId, requestedCircle);
+}
+
+/** Posts a bill to an event chat and tells the others in it. Only someone going may post one. */
+function postBill(deps: ChatDeps, userId: string, userName: string, kind: "social" | "plan", refId: string, raw: unknown, requestedCircle: string | null) {
+  const { access, going } = billAccess(deps, userId, kind, refId, requestedCircle);
+  const cleaned = cleanBill(raw, going);
+  if (!cleaned.ok) throw new ChatError(400, cleaned.error);
+  const now = deps.now();
+  deps.db.prepare(
+    "INSERT INTO messages (id, chat_id, user_id, body, kind, created_at) VALUES (?, ?, ?, ?, 'bill', ?)",
+  ).run(crypto.randomUUID(), access.chat.id, userId, billBody(cleaned.bill), now);
+  markRead(deps.db, access.chat.id, userId, now);
+  clearChatAlerts(deps.db, access.chat, userId);
+  const skip = new Set(chatAudience(deps.db, access.chat).map((member) => member.id).filter((id) => !cleaned.bill.people.includes(id)));
+  scheduleChatNotice(deps, access.chat.id, userId, userName, `posted a bill: ${moneyText(billTotal(cleaned.bill), cleaned.bill.currency)}`, skip);
+  return threadPayload(deps, access, userId);
+}
+
+/** Claims an item or marks someone paid, then returns the bill as this person now sees it. Same visibility rule as a vote. */
+function changeBill(deps: ChatDeps, userId: string, messageId: string, paid: boolean, body: Record<string, unknown>): BillSummary {
+  const row = one<{ id: string; chat_id: string; body: string; kind: string; user_id: string; name: string; deleted_at: number | null }>(
+    deps.db,
+    "SELECT m.id, m.chat_id, m.body, m.kind, m.user_id, u.name, m.deleted_at FROM messages m JOIN users u ON u.id = m.user_id WHERE m.id = ?",
+    messageId,
+  );
+  if (!row || row.deleted_at != null) throw new ChatError(404, "message not found");
+  const chat = one<ChatRow>(deps.db, "SELECT * FROM chats WHERE id = ?", row.chat_id);
+  if (!chat || !canSeeChat(deps, userId, chat)) throw new ChatError(404, "message not found");
+  if (row.kind !== "bill") throw new ChatError(400, "That isn't a bill.");
+  if (paid) setBillPaid(deps.db, row, userId, body.userId, body.paid, deps.now());
+  else toggleClaim(deps.db, row, userId, body.item, body.userId);
+  return billsFor(deps.db, [row], userId).get(row.id)!;
 }
 
 /** A GIF to send: only when GIFs are on, and only a well-formed Giphy one. Nothing else reaches the table. */
@@ -940,6 +995,8 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
   const reactions = reactionsFor(deps.db, messages.filter((message) => isReactableKind(message.kind)).map((message) => message.id), userId);
   const quotes = quotesFor(deps.db, access.chat.id, messages, userId);
   const polls = pollsFor(deps.db, messages.filter((message) => message.kind === "poll"), userId);
+  const bills = billsFor(deps.db, messages.filter((message) => message.kind === "bill"), userId);
+  const audience = chatAudience(deps.db, access.chat);
   return {
     id: access.chat.id,
     kind: access.chat.kind,
@@ -957,6 +1014,7 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
       gif: message.kind === "gif" ? readGifBody(message.body) : null,
       photo: message.kind === "photo",
       poll: polls.get(message.id) ?? null,
+      bill: bills.get(message.id) ?? null,
       at: message.created_at,
       system: message.kind === "system",
       goblin: message.kind === "goblin",
@@ -968,11 +1026,13 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
       reactions: reactions.get(message.id) ?? [],
       replyTo: message.reply_to ? quotes.get(message.reply_to) ?? goneQuote(message.reply_to) : null,
     })),
-    participants: chatAudience(deps.db, access.chat).map((member) => ({
+    participants: audience.map((member) => ({
       id: member.id,
       name: member.name,
       color: colorHex(member.id, member.color),
     })),
+    // Who a bill can be split between. Empty in the circle chat.
+    going: access.chat.kind === "circle" ? [] : goingIds(deps.db, access.chat, audience.map((member) => member.id)),
   };
 }
 

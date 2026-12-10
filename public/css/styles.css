@@ -1858,6 +1858,18 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
 }
 .chat-poll-btn .icon, .chat-poll-btn .icon svg { display: block; width: 22px; height: 22px; margin: auto; }
 @media (hover: hover) { .chat-poll-btn:hover { background: var(--hover); } }
+.chat-bill-btn {
+  flex: none;
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--lift);
+  color: var(--text);
+}
+.chat-bill-btn .icon, .chat-bill-btn .icon svg { display: block; width: 22px; height: 22px; margin: auto; }
+@media (hover: hover) { .chat-bill-btn:hover { background: var(--hover); } }
 /* Photos: a composer button in the action row, the staged preview above the input, and a sent photo in the log. */
 .chat-photo-btn {
   flex: none;
@@ -1935,6 +1947,59 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .chat-poll-count { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 .chat-msg .chat-poll-who { padding: 2px 12px 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .chat-msg .chat-poll .chat-poll-total { margin-top: 8px; color: var(--muted); font-size: 12px; }
+/* Split bill: the sheet (a gif-sheet in the chat host) and the bill in the thread. */
+.bill-sheet .sheet-scroll { display: flex; flex-direction: column; gap: 8px; }
+.bill-row { display: flex; align-items: center; gap: 8px; }
+.bill-name-input { flex: 1 1 0; min-width: 0; }
+.bill-amount-input { flex: 0 0 96px; min-width: 0; width: 96px; text-align: right; }
+.bill-remove { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: transparent; color: var(--muted); }
+.bill-remove .icon, .bill-remove .icon svg { display: block; width: 18px; height: 18px; margin: auto; }
+.bill-add { align-self: flex-start; min-height: 44px; }
+.bill-note { margin: 0; color: var(--danger); }
+.bill-total { margin: 0; }
+.bill-mismatch { margin: 0; color: var(--danger); }
+.bill-modes { display: flex; gap: 8px; }
+.bill-modes .btn { flex: 1 1 0; min-width: 0; }
+.bill-modes .btn[aria-pressed="true"] { background: var(--control); border-color: var(--text); color: var(--text); }
+.bill-who { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; }
+.bill-who-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.bill-who-row input { width: 22px; height: 22px; flex: none; }
+.bill-dock { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-bottom: 4px; }
+.bill-dock .btn { width: auto; min-width: 88px; }
+.chat-bill { margin: 4px 0 0; }
+.chat-msg .chat-bill p { margin: 0; }
+.chat-bill-title { font-weight: 600; }
+.chat-bill-items, .chat-bill-shares { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.chat-bill-shares { padding-top: 8px; border-top: 1px solid var(--hover); }
+.chat-bill-row { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 32px; }
+.chat-bill-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.chat-bill-amount, .chat-bill-row > span:last-child { flex: none; font-variant-numeric: tabular-nums; }
+.chat-bill-item { margin: 0; padding: 0; min-width: 0; }
+.chat-bill-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--lift);
+  color: var(--text);
+  text-align: left;
+}
+.chat-bill-pick:disabled { opacity: 1; cursor: default; }
+.chat-bill-item.mine .chat-bill-pick { border-color: color-mix(in srgb, var(--me, #8e8e93) 70%, transparent); background: color-mix(in srgb, var(--me, #8e8e93) 18%, var(--lift)); }
+.chat-msg .chat-bill-who { padding: 2px 12px 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.chat-bill-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.chat-bill-meta .chat-bill-who { flex: 1 1 auto; min-width: 0; }
+.chat-bill-assign { flex: none; margin: 4px 0 0; min-height: 32px; max-width: 50%; border-radius: 10px; border: 1px solid var(--hover); background: var(--lift); color: var(--text); font-size: 13px; }
+.chat-bill-paid { flex: none; min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 18px; background: var(--lift); color: var(--text); font-size: 13px; }
+.chat-bill-paid[aria-pressed="true"] { border-color: color-mix(in srgb, var(--me, #8e8e93) 70%, transparent); color: var(--muted); }
+.chat-bill-state { flex: none; color: var(--muted); font-size: 13px; }
+.chat-msg .chat-bill .chat-bill-unassigned, .chat-msg .chat-bill .chat-bill-owe { margin-top: 8px; font-weight: 600; }
+.chat-bill-pay { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.chat-bill-pay .chat-bill-state { margin: 0; }
 .react-gif {
   width: 40px;
   height: 40px;
