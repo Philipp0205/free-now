@@ -87,20 +87,34 @@ export function heroOpening() {
   return Boolean(active && active.opening);
 }
 
-/** Builds the stage once: a hidden, inert iframe with the page's stylesheets adopted. Returns it, or null on failure. */
+/** The stage's hidden outer box, without its iframe. Null until it is placed. */
+let layerBox = null;
+
+/** Places the empty stage box once. It holds no document, so nothing on the page can tell it is there. */
+function placeLayerBox() {
+  if (layerBox) return layerBox;
+  const layer = document.createElement("div");
+  layer.className = HERO_LAYER_CLASS;
+  layer.setAttribute("aria-hidden", "true");
+  Object.assign(layer.style, { position: "fixed", inset: "0", pointerEvents: "none", zIndex: "2000", visibility: "hidden", opacity: "0" });
+  document.body.append(layer);
+  layerBox = layer;
+  return layer;
+}
+
+/**
+ * Builds the stage once: the iframe with the page's stylesheets adopted goes into the stage box. Returns it, or null on failure.
+ * The iframe is made on the first pointer press or the first morph, never at launch.
+ */
 function buildStage() {
   if (stage) return stage;
   try {
-    const layer = document.createElement("div");
-    layer.className = HERO_LAYER_CLASS;
-    layer.setAttribute("aria-hidden", "true");
-    Object.assign(layer.style, { position: "fixed", inset: "0", pointerEvents: "none", zIndex: "2000", visibility: "hidden", opacity: "0" });
+    const layer = placeLayerBox();
     const frame = document.createElement("iframe");
     frame.tabIndex = -1;
     frame.setAttribute("aria-hidden", "true");
     Object.assign(frame.style, { position: "absolute", inset: "0", width: "100%", height: "100%", border: "0", pointerEvents: "none", background: "transparent" });
     layer.append(frame);
-    document.body.append(layer);
     const doc = frame.contentDocument;
     // Copy the rules into constructed sheets: cloned <link> elements load late and show unstyled frames.
     const sheets = [];
@@ -121,9 +135,9 @@ function buildStage() {
   return stage;
 }
 
-/** Builds the stage when the browser is idle, so the first tap already finds it. */
+/** Places the empty stage box when the browser is idle. */
 export function prewarmHero() {
-  const run = () => buildStage();
+  const run = () => placeLayerBox();
   if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 3000 });
   else setTimeout(run, 500);
 }
@@ -131,13 +145,13 @@ export function prewarmHero() {
 if (typeof document !== "undefined") {
   if (document.readyState === "complete") prewarmHero();
   else window.addEventListener("load", prewarmHero, { once: true });
+  // The first press comes before the click that opens the sheet, so the iframe is warm by the time the morph starts.
+  document.addEventListener("pointerdown", () => buildStage(), { capture: true, passive: true });
 }
 
-/** The stage when it is ready, else null (and it gets built for the next tap). */
+/** The stage, built now if it is not yet. Null only when it cannot be built. */
 function readyStage() {
-  if (stage) return stage;
-  prewarmHero();
-  return null;
+  return buildStage();
 }
 
 function setShown(on) {
