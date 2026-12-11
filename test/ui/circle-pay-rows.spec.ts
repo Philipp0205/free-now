@@ -39,25 +39,6 @@ const boxOf = async (locator: Locator): Promise<Box> => {
   return box;
 };
 
-/** Both payment rows share one layout: tag at the same x, value after it, action at the right edge, same height. */
-async function assertMatchingRows(paypal: Locator, wero: Locator, label: string) {
-  assert.equal(await paypal.locator(".wero-tag").textContent(), "PayPal", label);
-  assert.equal(await paypal.locator(".wero-email").textContent(), "paypal.me/beafriend", label);
-  assert.equal(await wero.locator(".wero-tag").textContent(), "Wero", label);
-  assert.equal(await wero.locator(".wero-email").textContent(), WERO, label);
-  const [p, w] = [await boxOf(paypal), await boxOf(wero)];
-  assert.ok(Math.abs(p.height - w.height) <= 1, `${label}: same row height, ${p.height} vs ${w.height}`);
-  assert.ok(Math.abs(p.x - w.x) <= 1, `${label}: same indent`);
-  assert.ok(Math.abs(p.width - w.width) <= 1, `${label}: same width`);
-  const [pTag, wTag] = [await boxOf(paypal.locator(".wero-tag")), await boxOf(wero.locator(".wero-tag"))];
-  assert.ok(Math.abs(pTag.x - wTag.x) <= 1, `${label}: tags start at the same x`);
-  const [pAct, wAct] = [await boxOf(paypal.locator(".text-btn")), await boxOf(wero.locator(".text-btn"))];
-  assert.ok(Math.abs(pAct.x + pAct.width - (wAct.x + wAct.width)) <= 1, `${label}: actions end at the same x`);
-  assert.ok(pAct.height >= 24 && wAct.height >= 24, `${label}: tappable height`);
-  const [pFont, wFont] = await Promise.all([paypal, wero].map((row) => row.locator(".wero-tag").evaluate((node) => getComputedStyle(node).fontSize)));
-  assert.equal(pFont, wFont, `${label}: same tag type size`);
-}
-
 /** A list row has no payment rows, only a pay icon that opens a menu with both methods. */
 async function assertPayMenu(page: Page, row: Locator) {
   assert.equal(await row.locator(".paypal-entry, .wero-entry").count(), 0, "no payment rows in the list");
@@ -72,17 +53,8 @@ async function assertPayMenu(page: Page, row: Locator) {
   await page.locator(".pay-menu").waitFor({ state: "detached" });
 }
 
-async function assertPayAndCopy(paypal: Locator, wero: Locator) {
-  const pay = paypal.getByRole("link", { name: "Pay Bea" });
-  assert.equal(await pay.textContent(), "Pay");
-  assert.equal(await pay.getAttribute("href"), LINK);
-  assert.equal(await pay.getAttribute("target"), "_blank");
-  assert.match((await pay.getAttribute("rel")) ?? "", /noopener/);
-  assert.equal(await wero.getByRole("button", { name: "Copy Wero email for Bea" }).textContent(), "Copy");
-  assert.equal(await paypal.getByRole("button").count(), 0, "PayPal has no copy button");
-}
 
-test("PayPal and Wero rows match on the member sheet, and lists only show a pay icon with a menu", async () => {
+test("the member sheet and lists show a pay icon with a menu, and no payment rows", async () => {
   const phil = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Philipp" });
   const circle = (await hangry.call("POST", "/api/circles", phil.token, { name: "Tennis" })).circle;
   const bea = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Bea", code: circle.inviteCode });
@@ -104,13 +76,18 @@ test("PayPal and Wero rows match on the member sheet, and lists only show a pay 
 
       await row.getByRole("button", { name: "Details for Bea" }).click();
       const sheet = page.locator(".sheet[aria-label='Bea']");
-      const sheetPaypal = sheet.locator(".paypal-entry");
-      const sheetWero = sheet.locator(".wero-entry", { hasText: "Wero" });
-      await sheetPaypal.waitFor();
+      // The member sheet has no payment rows either, only the pay icon beside the name, which opens the same menu.
+      await sheet.locator(".member-sheet-title h2", { hasText: "Bea" }).waitFor();
+      assert.equal(await sheet.locator(".paypal-entry, .wero-entry").count(), 0, "no payment rows on the member sheet");
+      assert.equal(await sheet.getByRole("button", { name: "Message" }).count(), 1, "Message stays on the sheet");
       await settle(page);
-      await assertMatchingRows(sheetPaypal, sheetWero, `sheet @${width}`);
-      await assertPayAndCopy(sheetPaypal, sheetWero);
-      await sheetWero.getByRole("button", { name: "Copy Wero email for Bea" }).click();
+      await assertPayMenu(page, sheet.locator(".member-sheet-title"));
+      const title = await boxOf(sheet.locator(".member-sheet-title"));
+      const icon = await boxOf(sheet.locator(".member-sheet-title").getByRole("button", { name: "Pay Bea" }));
+      assert.ok(icon.height >= 44 && icon.width >= 44, `sheet pay icon is 44px at ${width}`);
+      assert.ok(icon.x + icon.width <= title.x + title.width + 1, `sheet pay icon stays inside the sheet at ${width}`);
+      await sheet.locator(".member-sheet-title").getByRole("button", { name: "Pay Bea" }).click();
+      await page.locator(".pay-menu").getByRole("menuitem", { name: /Wero/ }).click();
       await page.locator(".toast", { hasText: "Copied" }).waitFor();
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), WERO);
       await page.locator(".toast").waitFor({ state: "detached" });

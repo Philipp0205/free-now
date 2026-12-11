@@ -2508,6 +2508,11 @@ form.sheet,
 .pay-item:active { background: var(--wash); }
 .pay-item:focus-visible, .guest-row .icon-btn:focus-visible, .member-row .icon-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .member-row .icon-btn { flex: none; }
+/* The member sheet: the pay icon sits beside the name, like in the lists. */
+.member-sheet-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.member-sheet-title h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-sheet-title .icon-btn { flex: none; }
+.member-sheet-title .icon-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .where { margin-top: 0; }
 .where-field {
   position: relative;

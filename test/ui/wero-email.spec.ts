@@ -92,9 +92,11 @@ test("set a Wero email, circle mates get it with a copy button, bad values are r
 
       await row.getByRole("button", { name: "Details for Bea" }).click();
       const sheet = friend.page.locator(".sheet[aria-label='Bea']");
-      await sheet.locator(".wero-entry .wero-email", { hasText: WERO }).waitFor();
+      const sheetCopy = sheet.locator(".member-sheet-title").getByRole("button", { name: "Pay Bea" });
+      await sheetCopy.waitFor();
+      assert.equal(await sheet.locator(".wero-entry").count(), 0, "no Wero row on the member sheet");
       await settle(friend.page);
-      await sheet.getByRole("button", { name: "Copy Wero email for Bea" }).click();
+      await sheetCopy.click();
       await friend.page.locator(".toast", { hasText: "Copied" }).waitFor();
       assert.equal(await friend.page.evaluate(() => navigator.clipboard.readText()), WERO);
       await shot(friend.page, "member-sheet-copied", width, height);

@@ -4,7 +4,7 @@ import { state } from "./state.js";
 import { api, refresh } from "./session.js";
 import { render } from "./render.js";
 import { onDeleteCircle, onRenameCircle, openCircleSheet, rotateInvite, screenHeader } from "./circles.js";
-import { el, field, paypalEntry, run, viewerTz, weroEntry } from "./lib.js";
+import { el, field, run, viewerTz } from "./lib.js";
 import { payButton } from "./plans/pay-button.js";
 import { rowLine } from "./plans/pay-methods.js";
 import { shareInvite } from "./plan-share.js";
@@ -163,15 +163,13 @@ export function memberSheet() {
     el("div", { class: "sheet", role: "dialog", "aria-label": member.name, "data-snap": `member:${member.id}` }, [
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
-        el("h2", { text: member.name }),
+        el("div", { class: "member-sheet-title" }, [el("h2", { text: member.name }), payButton(member)]),
         el("p", { class: "help", text: [member.admin ? "Admin" : "Member", reachText(member.reach)].filter(Boolean).join(" · ") }),
       ]),
       statusCard(member),
       manage
         ? el("div", { class: "actions" }, [
             messageAction(member),
-            paypalEntry(member, "wero-entry full"),
-            weroEntry(member, "wero-entry full"),
             member.admin
               ? el("button", { class: "action", type: "button", text: "Remove admin", onclick: () => setMemberAdmin(member, false) })
               : el("button", { class: "action", type: "button", text: "Make admin", onclick: () => setMemberAdmin(member, true) }),
@@ -184,8 +182,6 @@ export function memberSheet() {
           ])
         : el("div", { class: "actions" }, [
             messageAction(member),
-            paypalEntry(member, "wero-entry full"),
-            weroEntry(member, "wero-entry full"),
             el("button", { class: "action", type: "button", text: "Close", onclick: closeSheet }),
           ]),
     ]),

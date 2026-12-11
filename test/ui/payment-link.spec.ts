@@ -83,7 +83,8 @@ test("set a payment link, circle mates get a Pay link, bad links are refused, cl
 
       await row.getByRole("button", { name: "Details for Bea" }).click();
       const sheet = friend.page.locator(".sheet[aria-label='Bea']");
-      const sheetPay = sheet.locator(".paypal-entry").getByRole("link", { name: "Pay Bea" });
+      assert.equal(await sheet.locator(".paypal-entry").count(), 0, "no PayPal row on the member sheet");
+      const sheetPay = sheet.locator(".member-sheet-title").getByRole("link", { name: "Pay Bea" });
       await sheetPay.waitFor();
       await friend.page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
       assert.equal(await sheetPay.getAttribute("href"), LINK);

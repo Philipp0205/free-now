@@ -36,7 +36,7 @@ function menuItem(method) {
 function placeMenu(menu, trigger) {
   const rect = trigger.getBoundingClientRect();
   // Right edge lines up with the row's edge, so the menu also covers the remove icon beside it.
-  const rowRight = (trigger.closest(".guest-row, .member-row") || trigger).getBoundingClientRect().right;
+  const rowRight = (trigger.closest(".guest-row, .member-row, .member-sheet-title") || trigger).getBoundingClientRect().right;
   const width = menu.offsetWidth;
   const height = menu.offsetHeight;
   const left = Math.max(8, Math.min(rowRight - width, window.innerWidth - width - 8));
