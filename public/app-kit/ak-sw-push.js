@@ -20,6 +20,13 @@
  * { id } is POSTed there. The ack is retried after 1 s, 3 s and 9 s on a network
  * error or a 5xx, never on a 4xx, and never rejects. A failed show sends no ack.
  *
+ * Counted pushes (chat batches): the payload may also carry { count, preview, add }.
+ * With a positive count the worker reads the delivered notification for the tag
+ * first; total = count, plus that note's data.count when add is true. A total above
+ * 1 shows "<total> new messages" and, with a preview, a second line with it. The
+ * total is stored in data.count. A push without count keeps the delivered note's
+ * data.count, so the running count survives a mention.
+ *
  * notificationclick: closes the notification and the others with the same
  * data.url, syncs the badge, then focuses an open same-origin window (navigating
  * it when it shows another URL) or opens one.
@@ -53,6 +60,35 @@
         } catch (e) { /* best effort */ }
       }
     }).catch(function () { /* getNotifications is best effort on iOS */ });
+  }
+
+  /* The data.count of the first delivered notification with this tag, else 0. Best effort, never rejects. */
+  function deliveredCount(tag) {
+    if (!tag) {
+      return Promise.resolve(0);
+    }
+    return Promise.resolve().then(function () {
+      return self.registration.getNotifications({ tag: tag });
+    }).then(function (list) {
+      var n = list && list[0] && list[0].data && list[0].data.count;
+      return typeof n === 'number' && n > 0 ? n : 0;
+    }).catch(function () { return 0; });
+  }
+
+  /* Sets shown.data.count and, for a counted push, the "N new messages" body with the preview line. */
+  function applyCount(shown, data, shownCount) {
+    var count = typeof data.count === 'number' && data.count > 0 ? data.count : 0;
+    if (!count) {
+      if (shownCount) {
+        shown.data.count = shownCount;
+      }
+      return;
+    }
+    var total = (data.add === true ? shownCount : 0) + count;
+    shown.data.count = total;
+    if (total > 1) {
+      shown.body = total + ' new messages' + (str(data.preview, '') ? '\n' + data.preview : '');
+    }
   }
 
   /* Badge = delivered notifications left (not counting `closing`), cleared when none. Never rejects. */
@@ -170,7 +206,10 @@
       }
       // Ack only a notification that was actually shown: a rejected show sends nothing.
       event.waitUntil(
-        (tag ? closeDelivered({ tag: tag }, function () { return true; }) : Promise.resolve())
+        deliveredCount(tag).then(function (shownCount) {
+          applyCount(shown, data, shownCount);
+          return tag ? closeDelivered({ tag: tag }, function () { return true; }) : undefined;
+        })
           .then(function () { return self.registration.showNotification(title, shown); })
           .then(function () { return syncBadge(); })
           .then(function () {

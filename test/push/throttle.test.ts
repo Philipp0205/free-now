@@ -91,3 +91,23 @@ test("notifyUsers stops pushing at the hourly cap but a critical kind always goe
   assert.equal(sent.length, MAX_PUSH_PER_HOUR + 2, "critical pushes are never collapsed or capped");
   assert.equal(alerts(), MAX_PUSH_PER_HOUR + 4);
 });
+
+test("skipCollapse ignores the collapse window but the hourly cap still holds", () => {
+  const throttle = createThrottle();
+  assert.equal(throttle.check("u", "chat", "circle", T0), "ok");
+  assert.equal(throttle.check("u", "chat", "circle", T0 + 1), "collapse");
+  assert.equal(throttle.check("u", "chat", "circle", T0 + 2, true), "ok", "a chat batch push is not collapsed");
+  for (let i = 0; i < MAX_PUSH_PER_HOUR; i += 1) throttle.check("v", "chat", `c${i}`, T0 + i, true);
+  assert.equal(throttle.check("v", "chat", "extra", T0 + 100, true), "cap");
+});
+
+test("notifyUsers sends a break-through notice inside the collapse window and a collapse-skipping one too", async () => {
+  const { db, push, sent } = seed();
+  const now = T0 + 40 * CAP_WINDOW_MS;
+  await notifyUsers(db, push, now, [notice("chat", "circle")]);
+  await notifyUsers(db, push, now + 1000, [notice("chat", "circle")]);
+  assert.equal(sent.length, 1, "a plain repeat is collapsed");
+  await notifyUsers(db, push, now + 2000, [{ ...notice("chat", "circle"), breakThrough: true }]);
+  await notifyUsers(db, push, now + 3000, [{ ...notice("chat", "circle"), skipCollapse: true }]);
+  assert.equal(sent.length, 3);
+});

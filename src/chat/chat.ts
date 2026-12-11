@@ -108,6 +108,9 @@ export function nextChatPushDelay(lastPushAt: number, now: number): number {
 type Slot = {
   windowStart: number;
   firstBody: string;
+  /** Latest message line, same shape as firstBody. */
+  lastBody: string;
+  /** Messages since the last push; it keeps counting while the slot waits out the cooldown. */
   count: number;
   busy: boolean;
   timer: ReturnType<typeof setTimeout>;
@@ -119,6 +122,12 @@ type Job = {
 };
 
 const jobs = new Map<string, Job>();
+
+/** After a batch push, the next one for the same (chat, user) waits this long. Reading the chat clears it. */
+export const CHAT_COOLDOWN_MS = 2 * 60_000;
+/** When each (chat, user) last got a batch push. */
+const pushCooldown = new Map<string, number>();
+const cooldownKey = (chatId: string, userId: string) => `${chatId}:${userId}`;
 
 export function chatWindowRemaining(windowStart: number, now: number): number {
   return Math.max(0, windowStart + CHAT_BATCH_MS - now);
@@ -536,7 +545,7 @@ async function notifyMentions(deps: ChatDeps, chat: ChatRow, messageId: string, 
   const recipients = audience
     .filter((member) => named.has(member.name.trim().toLowerCase()) && member.id !== senderId && !isMuted(deps.db, chat.id, member.id))
     .map((member) => member.id);
-  await pingNow(deps, chat, recipients, `${senderName} mentioned you: ${text}`, `chat-mention:${messageId}`);
+  await pingNow(deps, chat, recipients, `${senderName} mentioned you: ${text}`, `chat:${chat.id}`, true);
   return new Set(recipients);
 }
 
@@ -553,7 +562,7 @@ async function notifyReply(
 ): Promise<string[]> {
   if (authorId === senderId || already.has(authorId) || isMuted(deps.db, chat.id, authorId)) return [];
   if (!chatAudience(deps.db, chat).some((member) => member.id === authorId)) return [];
-  await pingNow(deps, chat, [authorId], `${senderName} replied to you: ${text}`, `chat-reply:${messageId}`);
+  await pingNow(deps, chat, [authorId], `${senderName} replied to you: ${text}`, `chat:${chat.id}`, true);
   return [authorId];
 }
 
@@ -590,7 +599,7 @@ async function notifyReaction(
 }
 
 /** One immediate chat push plus alert per person, deep-linked into the chat. Never throws. */
-async function pingNow(deps: ChatDeps, chat: ChatRow, recipients: string[], text: string, tag: string): Promise<void> {
+async function pingNow(deps: ChatDeps, chat: ChatRow, recipients: string[], text: string, tag: string, breakThrough = false): Promise<void> {
   if (recipients.length === 0) return;
   const body = text.slice(0, MENTION_BODY_MAX);
   try {
@@ -605,6 +614,7 @@ async function pingNow(deps: ChatDeps, chat: ChatRow, recipients: string[], text
         tag,
         url: `/?chat=${encodeURIComponent(chatRef(chat, userId))}`,
         namesCircle: chat.kind === "dm",
+        breakThrough,
       })), circle ? { id: circleId, name: circle.name } : null);
     }
   } catch (error) {
@@ -811,6 +821,7 @@ export function scheduleChatNotice(deps: ChatDeps, chatId: string, senderId: str
       const created: Slot = {
         windowStart: now,
         firstBody: body,
+        lastBody: body,
         count: 1,
         busy: false,
         timer: armSlot(chatId, member.id, CHAT_BATCH_MS),
@@ -819,6 +830,7 @@ export function scheduleChatNotice(deps: ChatDeps, chatId: string, senderId: str
       continue;
     }
     slot.count += 1;
+    slot.lastBody = body;
   }
   if (job.slots.size === 0) jobs.delete(chatId);
 }
@@ -858,7 +870,11 @@ async function fireSlot(chatId: string, userId: string, force: boolean): Promise
   const job = jobs.get(chatId);
   const slot = job?.slots.get(userId);
   if (!job || !slot || slot.busy) return;
-  const remain = chatWindowRemaining(slot.windowStart, job.deps.now());
+  const now = job.deps.now();
+  const remain = Math.max(
+    chatWindowRemaining(slot.windowStart, now),
+    force ? 0 : (pushCooldown.get(cooldownKey(chatId, userId)) ?? 0) + CHAT_COOLDOWN_MS - now,
+  );
   if (!force && remain > 0) {
     clearTimeout(slot.timer);
     slot.timer = armSlot(chatId, userId, remain);
@@ -876,14 +892,21 @@ async function fireSlot(chatId: string, userId: string, force: boolean): Promise
     }
     const count = slot.count;
     const body = count <= 1 ? slot.firstBody : `${count} new messages`;
+    const key = cooldownKey(chatId, userId);
+    // A cooldown entry still there means the chat was not read since the last push.
+    const add = pushCooldown.has(key);
     dropSlot(chatId, userId);
-    await deliverChatPush(job.deps, chat, [userId], body);
+    pushCooldown.set(key, now);
+    for (const [other, at] of pushCooldown) if (now - at >= CHAT_COOLDOWN_MS) pushCooldown.delete(other);
+    await deliverChatPush(job.deps, chat, [userId], body, { count, preview: slot.lastBody, add });
   } finally {
     slot.busy = false;
   }
 }
 
-async function deliverChatPush(deps: ChatDeps, chat: ChatRow, userIds: string[], body: string): Promise<void> {
+type ChatPushInfo = { count: number; preview: string; add: boolean };
+
+async function deliverChatPush(deps: ChatDeps, chat: ChatRow, userIds: string[], body: string, info: ChatPushInfo): Promise<void> {
   const allowed = new Set(chatAudience(deps.db, chat).map((member) => member.id));
   const recipients = userIds.filter((id) => allowed.has(id) && !isMuted(deps.db, chat.id, id));
   if (recipients.length === 0) return;
@@ -901,6 +924,8 @@ async function deliverChatPush(deps: ChatDeps, chat: ChatRow, userIds: string[],
       namesCircle: chat.kind === "dm",
       // Plan and free-post chats land in Alerts. Circle chat has its own tab, so it stays out.
       skipAlert: chat.kind === "circle",
+      skipCollapse: true,
+      ...info,
     })), named ? { id: circleId, name: named.name } : null);
   }
 }
@@ -1253,6 +1278,7 @@ function findChat(db: DatabaseSync, circleId: string, kind: string, refId: strin
 }
 
 function markRead(db: DatabaseSync, chatId: string, userId: string, now: number): void {
+  pushCooldown.delete(cooldownKey(chatId, userId));
   db.prepare(
     `INSERT INTO chat_reads (user_id, chat_id, read_at) VALUES (?, ?, ?)
      ON CONFLICT(user_id, chat_id) DO UPDATE SET read_at = excluded.read_at`,
