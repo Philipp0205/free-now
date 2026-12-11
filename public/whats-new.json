@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-11-chat-no-avatars",
+    "date": "2026-12-11",
+    "title": "Chat goes back to no sender avatars",
+    "bullets": [
+      "Chat messages no longer show sender avatars for now, and the colored line next to each message is back.",
+      "Level rings stay on avatars everywhere else in the app."
+    ]
+  },
+  {
     "id": "2026-12-11-compact-poll",
     "date": "2026-12-11",
     "title": "A more compact date poll",

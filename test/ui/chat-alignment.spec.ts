@@ -76,8 +76,8 @@ async function checkAll(page: Page, name: string, count: number) {
       assert.equal(row.headerHeight, first.headerHeight, `${where}: header stays one line`);
       assert.ok(row.textRight <= box.logRight, `${where}: text wraps inside the log`);
     }
-    assert.equal(box.backLeft + 40, first.textLeft, `${label}: message text starts 40px in, past the avatar gutter; Back stays on the 16px edge`);
-    assert.equal(box.inputLeft + 40, first.textLeft, `${label}: message text starts 40px in, past the avatar gutter; the composer stays on the 16px edge`);
+    assert.equal(box.backLeft, first.textLeft, `${label}: Back lines up with message text`);
+    assert.equal(box.inputLeft, first.textLeft, `${label}: composer lines up with message text`);
     assert.equal(box.sendRight, first.timeRight, `${label}: Send lines up with timestamps`);
     assert.ok(box.muteRight <= first.timeRight, `${label}: Mute sits inside the timestamp edge`);
     assert.ok(box.inputTop + box.inputHeight <= box.sendTop, `${label}: Send sits in the row below the composer input`);
