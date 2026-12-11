@@ -55,7 +55,10 @@ export function moodReason({ me, plans, socials, now }) {
   return all.some((event) => maybeToday(event, uid, now)) ? "maybe" : "quiet";
 }
 
-const MOOD_OF = { today: "excited", joined: "excited", late: "sleepy", maybe: "neutral", quiet: "hungry", sad: "sad" };
+const MOOD_OF = { today: "excited", joined: "excited", late: "sleepy", maybe: "neutral", quiet: "hungry", cosy: "sleepy", sad: "sad" };
+
+/** At heat 0 a quiet day is cosy, not hungry: the circle taco naps. Every other reason keeps its own mood. */
+export const heatReason = (reason, heatLevel) => (reason === "quiet" && heatLevel === 0 ? "cosy" : reason);
 
 /** The mood a reason gives; unknown reasons are neutral. */
 export const moodOfReason = (reason) => MOOD_OF[reason] ?? "neutral";

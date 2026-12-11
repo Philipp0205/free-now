@@ -16,6 +16,7 @@ import { navigate } from "./native.js";
 import { mascotAlive } from "./home/mascot-alive.js";
 import { flairTaco } from "./home/taco-flair-ui.js";
 import { armTacoBubble, tacoBubble } from "./home/taco-bubble-ui.js";
+import { tummyMeter } from "./home/taco-pet-ui.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
 import { momentBlock } from "./plans/moment-ui.js";
 import { pollCards } from "./plans/availability-poll-ui.js";
@@ -46,6 +47,7 @@ export function home() {
             el("br"),
             document.createTextNode("know you're free now"),
           ]),
+      tummyMeter(),
       tacoBubble(),
     ]),
   );

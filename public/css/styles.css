@@ -1038,41 +1038,8 @@ img.avatar { object-fit: cover; display: block; flex: none; }
 .avatar-wrap { position: relative; display: inline-flex; flex: none; margin-left: -8px; }
 .avatars .avatar-wrap:first-child { margin-left: 0; }
 .avatar-wrap > .avatar { margin: 0; }
-/* Level ring: an SVG overlay drawn over the face, so the face keeps its size and classes. Glow, flame tips and sparkles may poke out past the circle. */
-.avatar-wrap.avatar-ring { border-radius: 50%; }
-.taco-frame {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-.avatar-ring > .avatar:not(.cal-face) { border-color: transparent; }
-.taco-frame-glow { filter: blur(1.6px); }
-.taco-frame-sheen, .taco-frame-flame, .taco-frame-orbit, .taco-frame-spark { transform-box: fill-box; transform-origin: center; }
-.taco-frame-sheen { transform: rotate(-50deg); animation: taco-sweep 7s linear infinite; }
-.taco-frame-sheen.taco-frame-rev { animation-direction: reverse; animation-duration: 9s; }
-.taco-frame-sheen.taco-frame-fast { animation-duration: 3.2s; }
-.taco-frame-flame { animation: taco-spin 12s linear infinite; }
-.taco-frame-orbit { animation: taco-spin 9s linear infinite; }
-.taco-frame-pulse { animation: taco-pulse 2.6s ease-in-out infinite; }
-.taco-frame-lava.taco-frame-pulse { animation-duration: 1.6s; }
-.taco-frame-spark { animation: taco-twinkle 1.8s ease-in-out infinite; }
-.taco-frame-flicker { transform-box: fill-box; transform-origin: 50% 100%; animation: taco-flicker 1.1s ease-in-out infinite; }
-.taco-frame[data-frame="small"] .taco-frame-flame { animation-duration: 24s; }
-.taco-frame[data-frame="small"] .taco-frame-pulse,
-.taco-frame[data-frame="small"] .taco-frame-spark,
-.taco-frame[data-frame="small"] .taco-frame-flicker { animation: none; }
-.taco-frame[data-frame="small"] .taco-frame-sheen { animation-duration: 8s; }
-@keyframes taco-spin { to { transform: rotate(360deg); } }
-@keyframes taco-sweep { from { transform: rotate(-50deg); } to { transform: rotate(310deg); } }
-@keyframes taco-pulse { 50% { opacity: 0.3; } }
-@keyframes taco-twinkle { 50% { transform: scale(0.35); opacity: 0.4; } }
-@keyframes taco-flicker { 50% { transform: scale(0.8, 0.65); opacity: 0.7; } }
-@media (prefers-reduced-motion: reduce) {
-  .taco-frame-sheen, .taco-frame-flame, .taco-frame-orbit, .taco-frame-pulse, .taco-frame-spark, .taco-frame-flicker { animation: none !important; }
-}
+.avatar-wrap { border-radius: 50%; }
+.avatar-wrap > .avatar:not(.cal-face) { border-color: transparent; }
 .profile-hero .avatar-wrap { margin: 0; }
 .status-badge {
   position: absolute;
@@ -1302,7 +1269,7 @@ button.row {
 .members-title { margin: 18px 12px 4px; font-size: 13px; font-weight: 650; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
 .member-row h3 { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; white-space: nowrap; overflow: hidden; }
 .member-row .member-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.member-row h3 .admin-badge, .member-row h3 .taco-badge { flex: none; }
+.member-row h3 .admin-badge { flex: none; }
 /* Name and secondary text share one line; the secondary text gives way first so names stay readable. */
 .member-row .member-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 400; color: var(--muted); }
 /* Name and face open the details sheet for everyone; Manage stays beside it for admins. */
@@ -1373,6 +1340,7 @@ button.row {
 .taco-card h3 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .taco-card .taco-level { margin: 0; font-size: 20px; font-weight: 700; color: var(--ak-text); }
 .taco-card p { margin: 0; }
+.taco-card .taco-circle { align-self: stretch; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--hairline); text-align: left; display: flex; flex-direction: column; gap: 6px; }
 .taco-level-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; background: transparent; font: inherit; cursor: pointer; border-radius: 999px; }
 .taco-level-btn::after { content: "?"; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font-size: 12px; font-weight: 600; }
 .taco-sheet h3 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
@@ -1406,10 +1374,10 @@ button.row {
   font-weight: 700;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .taco-layer { animation: taco-pop 0.35s ease-out both; transform-origin: 60px 40px; }
+  .taco-layer { animation: taco-layer-pop 0.35s ease-out both; transform-origin: 60px 40px; }
   .taco-bar > span { transition: width 0.4s ease-out; }
 }
-@keyframes taco-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+@keyframes taco-layer-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
 .photo-actions .text-btn { padding: 8px 4px; }
 /* Event cover photo: the composer and edit slot, the card and sheet image, the compact thumb, the lightbox. */
 .event-photo-field .event-photo-actions { display: flex; gap: 20px; align-items: center; min-height: 44px; }
@@ -4250,6 +4218,24 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 .taco-shell .t-glint { transform-box: fill-box; transform-origin: 50% 50%; animation: gear-twinkle 2.4s ease-in-out infinite; }
 @keyframes gear-shake { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 @keyframes gear-twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1); } }
+/* Circle heat (data-heat 0..6 on the button): pale and cosy when cold, more colour and glow as the circle warms up, flames and sparkles at 5 and 6. */
+.taco-shell[data-heat="0"] .t-art { filter: saturate(0.4) brightness(1.08) drop-shadow(0 0 8px rgba(255, 255, 255, 0.22)); }
+.taco-shell[data-heat="1"] .t-art { filter: saturate(0.75) drop-shadow(0 0 10px rgba(255, 150, 120, 0.45)); }
+.taco-shell[data-heat="3"] .t-art, .taco-shell[data-heat="4"] .t-art { filter: saturate(1.15) drop-shadow(0 0 12px rgba(255, 110, 60, 0.65)) drop-shadow(0 0 26px rgba(255, 70, 40, 0.4)); }
+.taco-shell[data-heat="5"] .t-art, .taco-shell[data-heat="6"] .t-art { filter: saturate(1.3) drop-shadow(0 0 14px rgba(255, 120, 30, 0.8)) drop-shadow(0 0 32px rgba(255, 60, 20, 0.55)); }
+.taco-shell .t-heat-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: heat-flicker 1.1s ease-in-out infinite; }
+.taco-shell .t-heat-spark { transform-box: fill-box; transform-origin: 50% 50%; animation: heat-twinkle 1.8s ease-in-out infinite; }
+@keyframes heat-flicker { 50% { transform: scale(0.8, 0.7); opacity: 0.75; } }
+@keyframes heat-twinkle { 0%, 100% { opacity: 0.4; transform: scale(0.5); } 50% { opacity: 1; transform: scale(1); } }
+/* Pet mood (data-pet-mood from the circle's tummy): sleepy is pale with half-closed eyes, ecstatic is brighter. */
+.taco-shell[data-pet-mood="sleepy"] .t-body { opacity: 0.8; }
+.taco-shell[data-pet-mood="sleepy"] .t-eyes-open ellipse, .taco-shell[data-pet-mood="sleepy"] .t-eyes-dots ellipse, .taco-shell[data-pet-mood="sleepy"] .t-eyes-big ellipse {
+  transform-box: fill-box; transform-origin: 50% 0; transform: scaleY(0.5);
+}
+.taco-shell[data-pet-mood="ecstatic"] .t-body { filter: brightness(1.1) saturate(1.15); }
+/* The tummy bar under the taco. */
+.taco-tummy { position: absolute; z-index: 2; left: 42px; bottom: -6px; width: 84px; height: 6px; border-radius: 3px; background: var(--hairline); box-shadow: 0 0 0 2px var(--bg); overflow: hidden; }
+.taco-tummy-fill { display: block; height: 100%; border-radius: 3px; background: #ffb13d; }
 /* The speech bubble beside the taco. */
 /* Always on while Now is open. Absolute with a fixed box, so a longer line never moves anything. The row keeps
    a fixed strip above the taco for it. The fill is white in dark and near black in light (--fill / --ink). */
@@ -4274,6 +4260,12 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
   overflow-wrap: anywhere;
   z-index: 2;
   cursor: pointer;
+}
+/* Long lines (the taco explaining circle heat) are set smaller so up to three lines stay above the hint. */
+.taco-bubble.long {
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 1.15;
 }
 /* The tail points left and down at the taco. */
 .taco-bubble::after {

@@ -81,7 +81,7 @@ for (const [width, height] of SIZES) {
       await bubble.waitFor({ timeout: 5000 });
       const taught = `tacos are edible hugs ${width} \u2013 Alex${width}`;
       // The bubble always talks and a tap skips ahead, so tap through the rotation to the taught line.
-      for (let i = 0; i < 8 && (await bubble.textContent()) !== taught; i++) await bubble.click();
+      for (let i = 0; i < 24 && (await bubble.textContent()) !== taught; i++) await bubble.click();
       assert.equal(await bubble.textContent(), taught);
       await shot("bubble");
 

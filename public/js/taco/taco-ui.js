@@ -3,6 +3,7 @@ import { el, scheduleErrorClear } from "../lib.js";
 import { TACO_COPY } from "./taco-copy.js";
 import { openSheet } from "../sheets.js";
 import { tacoArt } from "./taco-art.js";
+import { circleTacoSection } from "./taco-circle-ui.js";
 import { levelUpMessage, readSeenLevel, shouldCelebrate, writeSeenLevel } from "./taco-logic.js";
 
 function nextLine(taco) {
@@ -33,6 +34,7 @@ export function tacoCard(me) {
       "aria-valuenow": percent,
     }, [el("span", { style: `width:${percent}%` })]),
     el("p", { class: "help taco-next", text: nextLine(taco) }),
+    circleTacoSection(me),
   ]);
 }
 

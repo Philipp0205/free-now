@@ -7,10 +7,9 @@ export const TACO_COPY = {
   levelUp: (name) => `Level up! Your taco got ${name}`,
   artLabel: (level, name) => `Taco level ${level}: ${name}`,
   progressLabel: "Progress to the next taco level",
-  badge: (level) => `Lv ${level}`,
   howButton: "How taco levels work",
   sheetTitle: "How taco levels work",
-  sheetIntro: (days) => `Your taco follows what you have been up to in the last ${days} days.`,
+  sheetIntro: (days) => `Your own level is private: only you see it, here. It follows what you have been up to in the last ${days} days. Friends see the circle's taco, not yours.`,
   levelsHeading: "Levels",
   levelAt: (at) => (at === 0 ? "Where you start" : `${at} points`),
   currentTag: "You are here",
@@ -21,4 +20,10 @@ export const TACO_COPY = {
   loseLine: (days) => `Only the last ${days} days count, so a quiet stretch lowers your taco. Join or host again to bring it back.`,
   expiring: (n) => `${n} ${n === 1 ? "point expires" : "points expire"} in the next 7 days`,
   done: "Done",
+  // The circle taco on the Now screen: what feeds its heat. Numbers come from heat.rules on the server.
+  circleHeading: "How the circle taco works",
+  circleIntro: "The taco on the Now screen belongs to your whole circle. The more your circle gets up to, the hotter and fancier it gets.",
+  circleFeeds: ({ meetup, plan, poll }) => `Meetups that happened feed it most (${meetup}), then new plans (${plan}), poll answers (${poll}) and a little chat.`,
+  circleNames: (names) => `Its heat goes ${names.join(", ")}.`,
+  circleCools: (days) => `It cools gently when it's quiet (the last ${days} days count) and everyone counts the same. Tap and hold it to hear more.`,
 };

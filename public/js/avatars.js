@@ -3,9 +3,6 @@ import { state } from "./state.js";
 import { api, friendlyMessage, refresh } from "./session.js";
 import { render } from "./render.js";
 import { colorFor, el, initial, run } from "./lib.js";
-import { chatThread } from "./chat-store.js";
-import { levelOf } from "./taco/ring-logic.js";
-import { tacoFrame } from "./taco/taco-frame.js";
 
 /** Blob URLs for photos, by `${id}:${rev}`. A string is ready, a Promise is loading, null failed. */
 export const avatarUrls = new Map();
@@ -57,15 +54,9 @@ function avatarImg(url, person, size, extra) {
   return node;
 }
 
-/** The face inside a taco frame, with a small Away / Busy badge on it while that status is on. One path for every avatar. */
+/** The face in a wrap, with a small Away / Busy badge on it while that status is on. One path for every avatar. Plain: no level, ring or badge of anyone's taco. */
 export function avatar(person, size = 28, extra = "") {
-  const level = levelOf(person, { me: state.me, members: state.me?.circle?.members, participants: chatThread.value.thread?.participants });
-  const wrap = el("span", {
-    class: "avatar-wrap avatar-ring",
-    "data-frame": size < 48 ? "small" : "large",
-    "data-level": String(level),
-  }, [avatarFace(person, size, extra)]);
-  wrap.insertAdjacentHTML("beforeend", tacoFrame(level, size));
+  const wrap = el("span", { class: "avatar-wrap" }, [avatarFace(person, size, extra)]);
   const status = activeStatus(person?.status);
   if (!status) return wrap;
   const badge = el("span", {
