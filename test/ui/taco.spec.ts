@@ -45,13 +45,13 @@ async function open(who: { token: string; circleId: string }, width = 360, heigh
 }
 
 const LEVELS = [
-  { points: 0, level: 0, name: "Empty shell", percent: 0, line: "3 more points to Meat" },
-  { points: 4, level: 1, name: "Meat", percent: 20, line: "4 more points to Lettuce" },
-  { points: 10, level: 2, name: "Lettuce", percent: 29, line: "5 more points to Cheese" },
-  { points: 17, level: 3, name: "Cheese", percent: 13, line: "13 more points to Tomato" },
-  { points: 40, level: 4, name: "Tomato", percent: 33, line: "20 more points to Salsa" },
-  { points: 90, level: 5, name: "Salsa", percent: 50, line: "30 more points to Fully loaded" },
-  { points: 120, level: 6, name: "Fully loaded", percent: 100, line: "Your taco is fully loaded. Nice." },
+  { points: 0, level: 0, name: "Tortilla", percent: 0, line: "3 more points to Mild" },
+  { points: 4, level: 1, name: "Mild", percent: 20, line: "4 more points to Medium" },
+  { points: 10, level: 2, name: "Medium", percent: 29, line: "5 more points to Spicy" },
+  { points: 17, level: 3, name: "Spicy", percent: 13, line: "13 more points to Hot" },
+  { points: 40, level: 4, name: "Hot", percent: 33, line: "20 more points to Fuego" },
+  { points: 90, level: 5, name: "Fuego", percent: 50, line: "30 more points to Volcán" },
+  { points: 120, level: 6, name: "Volcán", percent: 100, line: "Your taco is at full heat. Nice." },
 ];
 
 test("each level shows its taco, name, points and progress on You, and the card is in Profile too", async () => {
@@ -73,7 +73,7 @@ test("each level shows its taco, name, points and progress on You, and the card 
     await shot(page, `level-${spec.level}-you.png`);
     if (spec.level === 3) {
       await openYouSection(page, "Profile");
-      await expect(page.locator(".taco-card .taco-level")).toHaveText("Cheese");
+      await expect(page.locator(".taco-card .taco-level")).toHaveText("Spicy");
       await shot(page, "level-3-profile.png");
     }
     await page.context().close();
@@ -85,7 +85,7 @@ test("the taco fits every phone size and the desktop width", async () => {
   for (const [width, height] of [...SIZES, [1280, 800]] as const) {
     const page = await open(who, width, height);
     await openYou(page);
-    await expect(page.locator(".taco-card .taco-level")).toHaveText("Fully loaded");
+    await expect(page.locator(".taco-card .taco-level")).toHaveText("Volcán");
     const box = await page.locator(".taco-card").boundingBox();
     assert.ok(box && box.x >= 0 && box.x + box.width <= width, `${width}px card inside the screen`);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -100,22 +100,22 @@ test("joining an event that has started levels you up once, with a toast that do
   const guest = await person("Guesty", 2, host.inviteCode);
   const page = await open(guest);
   await openYou(page);
-  await expect(page.locator(".taco-card .taco-level")).toHaveText("Empty shell");
+  await expect(page.locator(".taco-card .taco-level")).toHaveText("Tortilla");
   await expect(page.locator(".toast")).toHaveCount(0);
 
   const social = await hangry.call("POST", "/api/socials", host.token, { note: "Coffee on the steps" });
   await hangry.call("POST", `/api/socials/${social.social.id}/reply`, guest.token, { reply: "in" });
 
   const toast = page.locator(".toast", { hasText: "Level up" });
-  await expect(toast).toHaveText("Level up! Your taco got Meat", { timeout: 15_000 });
-  await expect(page.locator(".taco-card .taco-level")).toHaveText("Meat");
+  await expect(toast).toHaveText("Level up! Your taco got Mild", { timeout: 15_000 });
+  await expect(page.locator(".taco-card .taco-level")).toHaveText("Mild");
   await shot(page, "level-up-toast.png");
   await expect(toast).toHaveCount(0, { timeout: 8_000 });
 
   await page.reload();
   await page.locator(".tabbar").waitFor();
   await openYou(page);
-  await expect(page.locator(".taco-card .taco-level")).toHaveText("Meat");
+  await expect(page.locator(".taco-card .taco-level")).toHaveText("Mild");
   await page.waitForTimeout(4_000);
   await expect(page.locator(".toast", { hasText: "Level up" })).toHaveCount(0);
   await page.context().close();
@@ -126,7 +126,7 @@ test("a first load at a high level is silent", async () => {
   const veteran = await person("Veteran", 20, host.inviteCode);
   const page = await open(veteran);
   await openYou(page);
-  await expect(page.locator(".taco-card .taco-level")).toHaveText("Cheese");
+  await expect(page.locator(".taco-card .taco-level")).toHaveText("Spicy");
   await page.waitForTimeout(1_500);
   await expect(page.locator(".toast", { hasText: "Level up" })).toHaveCount(0);
   await page.context().close();
@@ -137,12 +137,12 @@ test("a level drop as old points leave the window shows no toast and stores the 
   const slipper = await person("Slipper", 9, host.inviteCode);
   const page = await open(slipper);
   await openYou(page);
-  await expect(page.locator(".taco-card .taco-level")).toHaveText("Lettuce");
+  await expect(page.locator(".taco-card .taco-level")).toHaveText("Medium");
   hangry.db.prepare("UPDATE taco_points SET earned_at = ? WHERE user_id = ?").run(Date.now() - 90 * 24 * 60 * 60 * 1000, slipper.id);
   await page.reload();
   await page.locator(".tabbar").waitFor();
   await openYou(page);
-  await expect(page.locator(".taco-card .taco-level")).toHaveText("Empty shell");
+  await expect(page.locator(".taco-card .taco-level")).toHaveText("Tortilla");
   await page.waitForTimeout(1_500);
   await expect(page.locator(".toast")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("fn_taco_level_seen"))).toBe("0");
@@ -156,7 +156,7 @@ test("the circle member list shows a level badge next to people with a taco", as
   await page.locator(".tabbar").getByRole("button", { name: "Circle", exact: true }).click();
   const row = page.locator(".member-row", { hasText: "Badge friend" });
   await expect(row.locator(".taco-badge")).toHaveText("Lv 2");
-  await expect(row.locator(".taco-badge")).toHaveAttribute("aria-label", "Taco level 2: Lettuce");
+  await expect(row.locator(".taco-badge")).toHaveAttribute("aria-label", "Taco level 2: Medium");
   await expect(page.locator(".member-row", { hasText: "Badge host" }).locator(".taco-badge")).toHaveCount(0);
   await row.scrollIntoViewIfNeeded();
   await shot(page, "circle-badge.png");

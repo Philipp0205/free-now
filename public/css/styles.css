@@ -1349,7 +1349,7 @@ button.row {
 .taco-level-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .taco-level-name { font-weight: 600; color: var(--ak-text); }
 .taco-art { display: block; max-width: 100%; height: auto; }
-.taco-form-art { flex: none; }
+.taco-still { flex: none; }
 .taco-bar {
   width: 100%;
   max-width: 280px;
@@ -4169,18 +4169,12 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
   .taco-shell.live .t-arm { transform: rotate(-40deg); }
   .taco-shell.live .t-sparkle { opacity: 1; }
 }
-/* Mascot flair: level look and outfit layers, and the speech bubble beside the taco. */
-.taco-shell .t-aura-spark, .taco-shell .t-evolve-spark { transform-box: fill-box; transform-origin: 50% 50%; }
-.taco-shell .t-aura-spark { animation: flair-twinkle 2.4s ease-in-out infinite; }
-@keyframes flair-twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1); } }
-.taco-shell .t-evolve-spark { opacity: 0; }
-.taco-shell.t-evolving .t-evolve-glow { opacity: 0.8; }
-@media (prefers-reduced-motion: no-preference) {
-  .taco-shell.t-evolving .t-art { animation: taco-evolve-flash 1.4s ease-out; }
-  .taco-shell.t-evolving .t-evolve-spark { animation: taco-evolve-burst 1.2s ease-out; }
-}
-@keyframes taco-evolve-flash { 0%, 35% { filter: brightness(2.6) drop-shadow(0 0 10px #ffe680); } 100% { filter: none; } }
-@keyframes taco-evolve-burst { from { opacity: 1; transform: translate(0, 0) scale(0.4); } to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.2); } }
+/* Level gear: the maracas shake slowly, the gold glints twinkle. Reduced motion stops both (see above). */
+.taco-shell .t-maracas { transform-box: fill-box; transform-origin: 50% 100%; animation: gear-shake 2.2s ease-in-out infinite; }
+.taco-shell .t-glint { transform-box: fill-box; transform-origin: 50% 50%; animation: gear-twinkle 2.4s ease-in-out infinite; }
+@keyframes gear-shake { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes gear-twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1); } }
+/* The speech bubble beside the taco. */
 .taco-bubble {
   position: absolute;
   top: 4px;

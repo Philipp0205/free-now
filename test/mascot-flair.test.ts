@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FORMS, formIndexForLevel, parseStoredForm, shouldEvolve, tacoLevel } from "../public/js/home/taco-form.js";
-import { formAnchors, formLayers } from "../public/js/home/taco-form-art.js";
-import { fillLayer } from "../public/js/home/taco-fill-art.js";
+import { GEAR } from "../public/js/home/taco-gear-art.js";
+import { gearFor, gearMarkup, tacoLevel } from "../public/js/home/taco-gear.js";
 import { isBirthdayUser, outfitsFor } from "../public/js/home/taco-outfit.js";
 import { outfitLayer } from "../public/js/home/taco-outfit-art.js";
 import { moodFor, moodOfReason, moodReason } from "../public/js/home/mascot-mood.js";
@@ -13,21 +12,27 @@ import {
 const live = (s: any) => s.live === true;
 const base = { loaded: true, meId: "me", socials: [] as any[], plans: [] as any[], taco: undefined as any };
 
-test("levels map to five forms and bad levels are baby", () => {
-  const forms = [0, 1, 2, 3, 4, 5, 6].map((l) => FORMS[formIndexForLevel(l)]);
-  assert.deepEqual(forms, ["baby", "kid", "kid", "teen", "teen", "hero", "legendary"]);
+test("each level wears its own gear plus every lower piece, and bad levels wear none", () => {
+  const ids = (level: number) => gearFor(level).map((piece) => piece.id);
+  assert.deepEqual(ids(0), []);
+  assert.deepEqual(ids(1), ["lime"]);
+  assert.deepEqual(ids(2), ["lime", "bandana"]);
+  assert.deepEqual(ids(3), ["lime", "bandana", "maracas"]);
+  assert.deepEqual(ids(4), ["lime", "bandana", "maracas", "sauce"]);
+  assert.deepEqual(ids(5), ["lime", "bandana", "maracas", "sauce", "poncho"]);
+  assert.deepEqual(ids(6), ["lime", "bandana", "maracas", "sauce", "poncho", "chain", "glints", "podium"]);
+  assert.deepEqual(ids(99), ids(6));
   assert.equal(tacoLevel({ level: 99 }), 6);
   for (const bad of [undefined, null, { level: "x" }, { level: -2 }]) assert.equal(tacoLevel(bad), 0);
+  for (const piece of GEAR) assert.ok(piece.svg.length > 0 && !piece.svg.includes("\u2014"), piece.id);
 });
 
-test("the evolve moment needs a stored lower form; first load and bad values are silent", () => {
-  assert.equal(shouldEvolve(parseStoredForm(null), 2), false);
-  assert.equal(shouldEvolve(parseStoredForm("junk"), 2), false);
-  assert.equal(parseStoredForm("9"), -1);
-  assert.equal(parseStoredForm("3"), 3);
-  assert.equal(shouldEvolve(1, 2), true);
-  assert.equal(shouldEvolve(2, 2), false);
-  assert.equal(shouldEvolve(3, 2), false);
+test("gear markup puts one t-gear group per piece on its layer", () => {
+  assert.equal(gearMarkup(0, "on"), "");
+  assert.equal(gearMarkup(6, "beside").match(/class="t-gear t-gear-/g)?.length, 2);
+  assert.ok(gearMarkup(6, "beside").includes("t-gear-podium") && gearMarkup(6, "beside").includes("t-gear-sauce"));
+  assert.ok(!gearMarkup(3, "beside").includes("t-gear-sauce"), "the sauce bottle waits for level 4");
+  assert.ok(gearMarkup(3, "on").includes("t-maracas"));
 });
 
 test("outfits follow the local date and the birthday flag", () => {
@@ -41,6 +46,12 @@ test("outfits follow the local date and the birthday flag", () => {
   assert.equal(isBirthdayUser(undefined), false);
 });
 
+test("outfits sit at one fixed anchor", () => {
+  const layer = outfitLayer(["santa", "shades"]);
+  assert.ok(layer.includes("translate(96 34) rotate(18)"));
+  assert.ok(layer.includes("translate(83 66) rotate(-28)"));
+});
+
 test("bubble lines come only from data the client has", () => {
   assert.deepEqual(bubbleLines({ ...base, loaded: false }, live), []);
   assert.deepEqual(bubbleLines({ ...base, socials: undefined, plans: undefined }, live), []);
@@ -48,22 +59,22 @@ test("bubble lines come only from data the client has", () => {
   const socials = [{ live: true, creator: { id: "a" } }, { live: true, creator: { id: "b" } }, { live: true, creator: { id: "me" } }];
   assert.deepEqual(bubbleLines({ ...base, socials: socials.slice(0, 1), plans: [{}, {}] }, live), ["1 friend is free now", "2 plans coming up"]);
   assert.equal(bubbleLines({ ...base, socials }, live)[0], "2 friends are free now");
-  const taco = { pointsToNext: 2, next: { name: "Salsa" } };
-  assert.deepEqual(bubbleLines({ ...base, plans: [{}], taco }, live), ["1 plan coming up", "2 more points to Salsa"]);
+  const taco = { pointsToNext: 2, next: { name: "Fuego" } };
+  assert.deepEqual(bubbleLines({ ...base, plans: [{}], taco }, live), ["1 plan coming up", "2 more points to Fuego"]);
   assert.deepEqual(bubbleLines({ ...base, plans: [{}], taco: { pointsToNext: 2 } }, live), ["1 plan coming up"]);
 });
 
 test("pickBubbleLine uses the pick value and returns null without lines", () => {
-  const data = { ...base, plans: [{}], taco: { pointsToNext: 1, next: { name: "Cheese" } } };
+  const data = { ...base, plans: [{}], taco: { pointsToNext: 1, next: { name: "Spicy" } } };
   assert.equal(pickBubbleLine(data, live, 0), "1 plan coming up");
-  assert.equal(pickBubbleLine(data, live, 0.99), "1 more point to Cheese");
+  assert.equal(pickBubbleLine(data, live, 0.99), "1 more point to Spicy");
   assert.equal(pickBubbleLine({ ...base, loaded: false }, live, 0.5), null);
 });
 
 test("the level line counts points", () => {
-  const lines = (n: number) => bubbleLines({ ...base, plans: [{}], taco: { pointsToNext: n, next: { name: "Salsa" } } }, live);
-  assert.equal(lines(1)[1], "1 more point to Salsa");
-  assert.equal(lines(4)[1], "4 more points to Salsa");
+  const lines = (n: number) => bubbleLines({ ...base, plans: [{}], taco: { pointsToNext: n, next: { name: "Fuego" } } }, live);
+  assert.equal(lines(1)[1], "1 more point to Fuego");
+  assert.equal(lines(4)[1], "4 more points to Fuego");
 });
 
 const NOW = new Date(2026, 11, 10, 14).getTime();
@@ -107,50 +118,6 @@ test("a pet shows the mood line at most once every 20 seconds", () => {
   assert.equal(petLineAllowed(null, 5), true);
   assert.equal(petLineAllowed(1000, 20_999), false);
   assert.equal(petLineAllowed(1000, 21_000), true);
-});
-
-test("each form has its own silhouette, anchors and accessories", () => {
-  const shells = new Set<string>();
-  const accessory: Record<string, string> = { baby: "t-pleats", kid: "t-sprout", teen: "t-mohawk", hero: "t-cape", legendary: "t-wings" };
-  for (const form of FORMS) {
-    const svg = formLayers(form, 6, true);
-    shells.add(svg.slice(svg.indexOf('class="t-back"'), svg.indexOf('class="t-front"')));
-    assert.ok(svg.includes(accessory[form]), `${form} ${accessory[form]}`);
-    assert.equal((svg.match(/class="t-back"/g) ?? []).length, 1);
-    assert.equal((svg.match(/class="t-front"/g) ?? []).length, 1);
-    const { face, hat } = formAnchors(form);
-    assert.ok(face.s > 0 && hat.s > 0, form);
-  }
-  assert.equal(shells.size, FORMS.length, "five different shells");
-  assert.ok(formLayers("legendary", 6, true).includes("t-aura"));
-  assert.ok(!formLayers("legendary", 6).includes("t-aura"), "the glow is for the home taco only");
-  assert.ok(formLayers("legendary", 6).includes("t-outer-shell"));
-});
-
-test("fillings add one ingredient per level and baby has none", () => {
-  const names = ["meat", "lettuce", "cheese", "tomato", "salsa", "guac"];
-  for (let level = 1; level <= 6; level++) {
-    const svg = formLayers(FORMS[formIndexForLevel(level)], level);
-    const found = [...svg.matchAll(/t-fill-(\w+)/g)].map((m) => m[1]);
-    assert.deepEqual(found, names.slice(0, level), `level ${level}`);
-  }
-  assert.ok(!formLayers("baby", 0).includes("t-fill"));
-  assert.ok(!formLayers("baby", 3).includes("t-fill"), "baby has no band");
-  assert.equal(fillLayer(0, { x: 0, y: 0, w: 10, h: 10, r: 1 }), "");
-  assert.notEqual(formLayers("kid", 1), formLayers("kid", 2));
-  assert.notEqual(formLayers("teen", 3), formLayers("teen", 4));
-});
-
-test("hats and sunglasses use each form's own anchors", () => {
-  const spots = new Set<string>();
-  for (const form of FORMS) {
-    const layer = outfitLayer(["santa", "shades"], formAnchors(form));
-    const { face, hat } = formAnchors(form);
-    assert.ok(layer.includes(`translate(${hat.x} ${hat.y}) rotate(${hat.r}) scale(${hat.s})`), form);
-    assert.ok(layer.includes(`translate(${face.x} ${face.y}) rotate(-28) scale(${face.s})`), form);
-    spots.add(`${hat.x},${hat.y}`);
-  }
-  assert.equal(spots.size, FORMS.length);
 });
 
 test("the bubble is capped at three a day and tolerates bad saved data", () => {

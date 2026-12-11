@@ -1,11 +1,25 @@
-// The Now button taco: one shared face and effects, built on the art of the current evolution form.
-import { formAnchors, formArm, formLayers } from "./taco-form-art.js";
-import { outfitLayer } from "./taco-outfit-art.js";
-
+// Art: Noto Emoji taco (Apache 2.0, see THIRD_PARTY.md), optimized: rounded, merged by fill.
+export const BACK_PATHS = [
+  ["#FFB803", "M44.6,106l-4,7.2c0,0,6.8-1.8,13.5-6.2s12.3-11.4,25-19.6c14-9.1,31.7-10.8,40.8-20.9c7.2-7.9,6.8-19,3.2-28.2c-4-10-9.9-13.8-9.9-13.8L44.6,106z"],
+  ["#FFAA00", "M96.2,32.6c.8-.6-10.4-12.3-10.4-12.3S67.7,6.8,42,17.8S.9,60,3.9,85c2.7,22.2,12.8,29.7,23.5,29.3c16.6-.7,24.9-11.8,24.9-11.8L96.2,32.6z"],
+  ["#FFE265", "M84.1,21.3c0,0-10.6-9.6-34.5-3.1S5,54.7,6.5,81.2c1.5,25.8,12.9,23.3,12.9,23.3s32.4-50.9,33.4-51.6C53.7,52.1,84.1,21.3,84.1,21.3z"],
+  ["#DA8119", "M31.4,109.8c0,0-6.7,2.5-11.4,.6s-7.5-7.4-7.3-10.5c.4-4.8,4.2-5.3,4.2-5.3L24,81.5l-8.6-18.4c0,0-.6-3.6,.7-5.2c1.2-1.6,2.8-2.4,4.9-2.8s13.3-7.8,13.3-7.8S32,40.5,35.6,35.8s7.1-5.2,7.1-5.2s2.5-.7,5.7-.1c3.2,.7,4.7,1.6,4.7,1.6l5.7-3.7l9.3-.6c0,0,1.1-1.9,1.2-2.6c.2-.6,.2-3.2,4.3-5.8s7.3-1.9,8.4-1.6c2.1,.4,3.5,1.4,4.2,3.1c.9,2.4-.7,11.4-.7,11.4l-43.9,68.5L31.4,109.8z"],
+  ["#714C40", "M31.9,54.7l-12.9,3.3c0,0-.1,5.9,3.7,8.4s6.4,1.7,12.2,.8c5.8-.8,12.1-1.5,13.3-4c1.3-2.4,0-5.2-1.9-7.4c-1.9-2.2-5.3-5.5-5.3-5.5L31.9,54.7zM16.2,85.3l-2-1.1c0,0-.4,2.4-.4,3.9c-.1,2.8,1.7,5.4,1.7,5.4s-.5,5.7-.2,6.6s16.7,4,16.7,4l5.3-1.8l5.1-17.4l-13.9-1.5C28.3,83.2,16.4,84.8,16.2,85.3zM71.4,30.1l-6.1,4.7c0,0,.5,2.6,3.2,3.3c2.7,.6,6.1-2.4,8.1-4.1s6.2-6.4,5.7-7c-.5-.6-5.8-1.3-5.8-1.3L71.4,30.1z"],
+  ["#AC5832", "M69.1,34.6c1.8-.3,9.1-8.6,9.2-9.1c.1-.5-6.3-2.2-8.5-1.1s-5.3,3.4-5.4,5.6c-.1,2.3-.1,4.4,.9,4.8C66.2,35.1,67.7,34.8,69.1,34.6zM26.6,63.8c3.4,.1,10.7-1.9,14-4.9s1.7-6.9,1.2-7.8s-3.5-4.5-6.8-4.6s-14.8,6.1-15.8,9.5s1.2,4.7,2.6,5.7C23.2,62.8,24.6,63.8,26.6,63.8zM41.5,77.5c0,0,.7-1.8,.7-2.9c0-1.1-1.1-3.6-2.4-3.1s-5.2,6.5-5.2,6.5s-4.5-3.1-9.4-2.7s-8.4,4.4-9.7,6.2s-1.4,2.9-1.3,4.2c.1,1.2,3.6,5.1,5,6.1s9.7,1.1,10.7,.5c1.1-.6,5.8-5.3,6.6-6.9S41.5,77.5,41.5,77.5zM25.9,96.6c0,0-2.9-2.2-4.3-2.6c-1.4-.4-5.8,.2-6.2,1.5c-.4,1.3-.5,3.2-.3,4.5c.2,1.3,2.4,5.4,3.2,6.5c.7,1.1,5.7,3.4,6.9,3.4s4.8-.1,5.3-.6c.6-.5,.6-3.3-.2-5.6C29.5,101,25.9,96.6,25.9,96.6z"],
+  ["#4E8F34", "M26.2,43.5c-.2,.7-.7,6.1,.4,6.9c1.1,.8,7.4-1.9,7.6-2.7c.2-.8-.2-5.5-1-6.8S26.7,41.9,26.2,43.5zM37.1,28.5c-1.8,.6-3.2,8-2.3,8.8s7.8,1.9,8.8,1.1c1.1-.8,1.4-6.3,.7-7C43.6,30.7,39,27.9,37.1,28.5zM98.7,22.5c0,0,.5-3.9-1.4-4.4c-1.9-.4-3,2.2-3,2.2s-1.1-4.4-3.2-4.7c-1.4-.2-4.5,1.5-5.1,3.3s-.7,3.6-.7,3.6s-2.6-.6-1.8,2c.8,2.7,1.6,5.4,1.6,5.4S98.7,22.4,98.7,22.5zM50.7,31c.4,1.6,2.7,4.4,3.6,4.5c.9,.1,6.9-4.4,6.8-5.7s-2.4-6.2-4.2-6.6S50.3,29.2,50.7,31zM64.1,22.9c-2.4-.6-4,4.8-3.5,5.8s3.6,1.6,5,.6S66.3,23.5,64.1,22.9zM46.8,75.9c2.1,.7,6.2-8.8,6.2-11c0-2.3-4.4-4.6-5.7-3.9c-1.3,.7-5.5,6.7-5.5,8.2C41.8,70.7,45.1,75.4,46.8,75.9zM48.8,85.2c0,0-4.7-8.6-5.4-9.4s-2-1.9-3.7-.2s-3.9,7.4-3.5,9s3.2,4.2,3.1,4.5s-5.2,1.8-5.6,4c-.5,2.3,1.2,8.6,2.5,9.5c1.3,.9,4.4,.1,4.4,.1L48.8,85.2zM13.7,63.2c-1.8,0-1,2.9-.8,4.5c.2,1.6-.3,3.7,1.8,3.9c2.1,.2,6.8-1.2,6.8-1.2s-.2-1.8-1.2-3.9c-1-2.2-1.3-3.5-2.4-3.3C16.6,63.3,13.7,63.2,13.7,63.2z"],
+  ["#FCECC8", "M26.1,75.3c.7,2.3-6,6.9-8.1,6.1c-3.4-1.3-5.2-5.8-4.6-8.5c.7-2.7,7.3-4.2,8.4-4.2C22.9,68.8,25.5,73.3,26.1,75.3zM24.6,70.7c.2,3.4,2.5,7.4,4.7,7.5c1.5,.1,4-1.9,6-3.2c2-1.4,3.6-2.8,4.4-3.8c.8-1-1.2-3.7-2.4-5.2c-1.2-1.4-2.6-2.3-3.6-2c-1.8,.5-2.7,1.1-5,2.6C27.2,67.5,24.5,68.9,24.6,70.7zM22.9,85.1c.1,2.1,1.5,2.3,3.2,3.2s3.4,1.3,4.4,.2s1.9-6.7,1.4-8.2c-.5-1.5-4-2.3-5.5-1.8C25.4,78.9,22.9,82.9,22.9,85.1zM35.2,42.6c.6,1.8,4.4,3.9,5.9,3.3c1.5-.6,2.3-7.2,1.9-8.7c-.4-1.5-6.4-.9-7.1,.1C35.2,38.3,34.7,41.3,35.2,42.6zM43.7,42.8c-.3,1.6,2.3,3.7,3,4c.7,.3,1.9,.3,1.9,.3s-1.3,2.7-1.9,4.3s-1.9,5.6-.6,6.1c1.2,.6,7.5,1.5,8.6-.1c1.1-1.5,2.7-8.8,1.8-9.9c-.9-1.1-6.3-1.2-6.3-1.2s1.7-.9,2.1-1.8s-1.9-4.1-3.5-4.4C47.1,40,44,41.2,43.7,42.8zM46.3,37c.2,1.4,2.3,2.7,4.3,2.4c1.9-.3,2.5-5.2,2-5.7s-3.1-1.3-3.9-.8C47.8,33.3,46.2,35.9,46.3,37zM56.3,36.4c-.7,2.3,1.5,6.3,3.7,6.7c2,.3,7.3-3.2,8-4.7c.7-1.4-3.5-5.9-4.7-6c-1.2-.2-3.3,1.4-4.1,1.9C58.4,34.9,56.6,35.3,56.3,36.4zM77.3,20.6c-1.1,.7-1.6,6.4-.7,7.9c.9,1.5,5.8,1,7.5-1.4c.9-1.2,.7-6.4-.2-6.8C83.1,20,78.4,20,77.3,20.6zM39,104.1c0,0-.9-2.4-2.7-2.9c-1.8-.5-5.3,1.9-5.3,1.9s-.5-5.6-1.7-6.7c-1.1-1.1-4.2-.6-4.9-.2c-.7,.4-3,1.8-3.1,2.7s.1,7.1,1.6,7.6s2.7,.9,3.8,.7s2.9-.9,2.9-.9s-.5,2.4,.3,3.3c.9,.9,3.8-.1,4-.2C34.1,109.1,39,104.1,39,104.1z"],
+  ["#FFAA00", "M36.1,113.1l-7.2-2.6c0,0,3.3-.3,6.5-3.8c4.8-5.2,9.7-16.7,13-25.4c3.3-8.7,6.6-17.9,11.2-27s13.8-20.8,23.5-27.9c11.9-8.7,24.3-4.3,24.3-4.3l-3.2,28l-55.6,56.7L36.1,113.1z"],
+];
+export const FRONT_PATHS = [
+  ["#FFE265", "M112.8,58.5c8.2-9.4,8.7-21.8,5.1-28.9c-3.9-7.6-14.6-9.2-21.4-7.3c-6.7,1.9-19.6,8.1-29.5,26.1S47.5,96.8,42.5,104.2c-3.4,5.1-7.1,7.7-10.2,8.9c-3.7,1.5-7.5,1-7.5,1s11.1,2,18.9-2.3s13.2-10.9,19.5-18.2c2.5-3,10.4-11.3,18.9-16.7C90.6,71.5,105.3,67.2,112.8,58.5z"],
+  ["#FFB700", "M58.1,83.3c2.1,.1,2.7-1.7,2.9-3.2c.2-1.5-.2-3.4-2-3.6c-1.4-.2-2.6,.8-2.9,3C55.8,81.5,56.6,83.2,58.1,83.3zM57.7,91.1c-1.2-.6-2.7,.3-3.3,1.5c-.6,1.3-.6,2.9,.5,3.5s2.5,.1,3.3-1.5C59,93.2,58.8,91.7,57.7,91.1zM62.9,88.7c-1.9-1.2-1.1-3.4,0-5.1c1.1-1.7,2.9-3,4.4-2.1c1.5,1,.9,3.3-.1,4.9C66.4,87.7,64.7,89.8,62.9,88.7z"],
+];
+const paths = (list) => list.map(([fill, d]) => `<path fill="${fill}" d="${d}"/>`).join("");
 export const STAR = "M0-7L2 -2 7 0 2 2 0 7-2 2-7 0-2-2Z";
 export const TEAR = "M0-7C3.5-2 6 1.5 6 4.5a6 6 0 0 1-12 0C-6 1.5-3.5-2 0-7Z";
 
 const INK = 'stroke="#4a2208" stroke-width="2.2" stroke-linecap="round" fill="none"';
+export const ARM = '<rect class="t-arm" x="104" y="57" width="22" height="10" rx="5" fill="#FFD54A" stroke="#FFAA00" stroke-width="1.5"/>';
 const CHEEKS = '<g class="t-cheeks" fill="#ff8fb1"><ellipse cx="-16" cy="0" rx="3.6" ry="2.4"/><ellipse cx="16" cy="0" rx="3.6" ry="2.4"/></g>';
 const EYES_CLOSED = `<g class="t-eyes-closed"><path d="M-12-6q3 3.5 6 0M6-6q3 3.5 6 0M-4 4q4 3.5 8 0" ${INK}/></g>`;
 const EYES_OPEN =
@@ -18,36 +32,27 @@ const EYES_DOTS = `<g class="t-eyes-dots"><ellipse cx="-9" cy="-7" rx="2.6" ry="
 const EYES_BIG =
   '<g class="t-eyes-big"><ellipse cx="-9" cy="-7" rx="3.6" ry="4.8" fill="#1c0e04"/><ellipse cx="9" cy="-7" rx="3.6" ry="4.8" fill="#1c0e04"/>' +
   `<circle class="t-hl" cx="-7.8" cy="-9" r="1.4" fill="#fff"/><circle class="t-hl" cx="10.2" cy="-9" r="1.4" fill="#fff"/><path d="${STAR}" transform="translate(17 -16) scale(.55)" fill="#fff6b0"/></g>`;
-const SMILE = `<path class="t-mouth t-m-smile" d="M-5 5q5 4 10 0" ${INK}/>`;
 const MOUTHS =
-  SMILE +
+  `<path class="t-mouth t-m-smile" d="M-5 5q5 4 10 0" ${INK}/>` +
   '<g class="t-mouth t-m-hungry"><ellipse cx="0" cy="7" rx="3" ry="3.4" fill="#5b2a10"/><path class="t-drool" d="M2.4 9.5q1.8 2.4 0 4q-1.8-1.6 0-4z" fill="#8fd3f5"/></g>' +
   '<path class="t-mouth t-m-wide" d="M-9 2h18c0 7-4 11-9 11s-9-4-9-11z" fill="#5b2a10"/>' +
   `<path class="t-mouth t-m-sad" d="M-5 11q5-5 10 0" ${INK}/>`;
 const SAD_BITS = `<path class="t-brows" d="M-13-12l8 3M13-12l-8 3" ${INK}/><path class="t-tear" transform="translate(-14 1) scale(.7)" fill="#6cc7f0" d="${TEAR}"/>`;
-const FACE_PARTS = CHEEKS + EYES_CLOSED + EYES_OPEN + EYES_DOTS + EYES_BIG + MOUTHS + SAD_BITS;
+const FACE = `<g class="t-face" transform="translate(88 57) rotate(-28) scale(1.15)">${CHEEKS}${EYES_CLOSED}${EYES_OPEN}${EYES_DOTS}${EYES_BIG}${MOUTHS}${SAD_BITS}</g>`;
 
 const ZS = [[98, 24, 11], [105, 15, 13], [111, 6, 15]]
   .map(([x, y, size]) => `<text class="t-z" x="${x}" y="${y}" font-size="${size}" font-weight="800" fill="#e3166b">z</text>`).join("");
 const SPARKLES = [[10, 26], [34, 6], [10, 56]]
   .map(([x, y]) => `<g transform="translate(${x} ${y})"><path class="t-sparkle" d="${STAR}" fill="#fff6b0"/></g>`).join("");
 
-// The face keeps its own -28 degree tilt; each form only moves and scales it (translate and scale).
-const faceAt = ({ x, y, s }, parts) => `<g class="t-face" transform="translate(${x} ${y}) rotate(-28) scale(${s})">${parts}</g>`;
+// The arm sits on the front flap at the right edge so the wave stays visible; the face rides on the flap.
+const MASCOT =
+  `<g class="t-fx"><g class="t-body"><g transform="translate(6 16) scale(.88)"><g class="t-back">${paths(BACK_PATHS)}</g>` +
+  `<g class="t-front">${paths(FRONT_PATHS)}</g>${ARM}${FACE}</g></g>${ZS}${SPARKLES}</g>`;
 
-/** A quiet face (dot eyes, smile) for still pictures such as the level sheet. */
-export const plainFace = (anchor) => faceAt(anchor, CHEEKS + EYES_DOTS + SMILE);
-
-/** One form's body (shell, fillings, accessories, arm, shared face, outfit) inside the effects wrapper. */
-function mascot(form, level, outfits) {
-  const anchors = formAnchors(form);
-  const body = formLayers(form, level, true) + formArm(form) + faceAt(anchors.face, FACE_PARTS) + outfitLayer(outfits, anchors);
-  return `<g class="t-fx"><g class="t-body t-form-${form}">${body}</g>${ZS}${SPARKLES}</g>`;
-}
-
-/** Turn the home Now button into the sleepy taco mascot of a form and level (art is aria-hidden). */
-export function tacoShell(btn, form = "baby", level = 0, outfits = []) {
+/** Turn the home Now button into the sleepy taco mascot (art is aria-hidden). */
+export function tacoShell(btn) {
   btn.classList.add("taco-shell");
-  btn.insertAdjacentHTML("beforeend", `<svg class="t-art" viewBox="0 0 124 124" aria-hidden="true">${mascot(form, level, outfits)}</svg>`);
+  btn.insertAdjacentHTML("beforeend", `<svg class="t-art" viewBox="0 0 124 124" aria-hidden="true">${MASCOT}</svg>`);
   return btn;
 }

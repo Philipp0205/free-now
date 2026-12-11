@@ -9,8 +9,8 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 const SHOT_DIR = path.resolve("test/ui/screenshots/taco-explainer");
 const hangry = useHangry();
 const DAY = 24 * 60 * 60 * 1000;
-const NAMES = ["Empty shell", "Meat", "Lettuce", "Cheese", "Tomato", "Salsa", "Fully loaded"];
-const FORMS = ["baby", "kid", "kid", "teen", "teen", "hero", "legendary"];
+const NAMES = ["Tortilla", "Mild", "Medium", "Spicy", "Hot", "Fuego", "Volcán"];
+const GEAR_BY_LEVEL = [[], ["lime"], ["bandana"], ["maracas"], ["sauce"], ["poncho"], ["chain", "glints", "podium"]];
 
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -45,7 +45,7 @@ async function open(who: { token: string; circleId: string }, width: number, hei
 }
 
 for (const scheme of ["dark", "light"] as const) {
-  test(`each level row shows its evolution form with that level's fillings (${scheme})`, async () => {
+  test(`each level row shows the still taco with that level's gear and its heat name (${scheme})`, async () => {
     const who = await seeded();
     const page = await open(who, 360, 740, scheme);
     try {
@@ -55,19 +55,22 @@ for (const scheme of ["dark", "light"] as const) {
       await expect(sheet).toBeVisible();
       for (let level = 0; level <= 6; level += 1) {
         const row = sheet.locator(".taco-level-row").nth(level);
-        const art = row.locator("svg.taco-form-art");
+        const art = row.locator("svg.taco-still");
         await expect(art).toHaveCount(1);
-        await expect(art).toHaveAttribute("data-form", FORMS[level]);
+        await expect(row.locator(".taco-level-name")).toHaveText(NAMES[level]);
         await expect(art).toHaveAttribute("role", "img");
         await expect(art).toHaveAttribute("aria-label", `Taco level ${level}: ${NAMES[level]}`);
-        await expect(art.locator(".t-fill")).toHaveCount(level);
-        await expect(art.locator(".t-face")).toHaveCount(1);
-        await expect(art.locator('[class*="mood-"], .t-eyes-closed, .t-sparkle, .t-aura, .t-z')).toHaveCount(0);
+        const shown = GEAR_BY_LEVEL.slice(0, level + 1).flat();
+        await expect(art.locator(".t-gear")).toHaveCount(shown.length);
+        for (const id of shown) await expect(art.locator(`.t-gear-${id}`)).toHaveCount(1);
+        await expect(art.locator(".t-face, .t-body, .t-outfit")).toHaveCount(0);
+        await expect(art.locator('[class*="mood-"], .t-eyes-closed, .t-sparkle, .t-z')).toHaveCount(0);
+        assert.equal(await art.locator("ellipse").count() >= 2, true, "dot eyes");
         const box = (await art.boundingBox())!;
         assert.equal(Math.round(box.width), 56);
         assert.equal(Math.round(box.height), 56);
       }
-      await expect(sheet.locator(".taco-level-row svg.taco-art:not(.taco-form-art)")).toHaveCount(0);
+      await expect(sheet.locator(".taco-level-row svg.taco-art:not(.taco-still)")).toHaveCount(0);
       fs.mkdirSync(path.resolve("test/ui/screenshots/mascot-flair"), { recursive: true });
       await page.screenshot({ path: path.resolve(`test/ui/screenshots/mascot-flair/sheet-${scheme}.png`), animations: "disabled" });
     } finally {
@@ -87,8 +90,8 @@ for (const scheme of ["dark", "light"] as const) {
       await expect(sheet).toBeVisible();
       for (const name of NAMES) await expect(sheet.locator(".taco-level-name", { hasText: name })).toHaveCount(1);
       await expect(sheet.locator(".taco-level-row")).toHaveCount(7);
-      await expect(sheet.locator(".taco-level-row.current .taco-level-name")).toHaveText("Lettuce");
-      await expect(sheet.locator(".taco-mine")).toHaveText("10 points. 5 more points to Cheese");
+      await expect(sheet.locator(".taco-level-row.current .taco-level-name")).toHaveText("Medium");
+      await expect(sheet.locator(".taco-mine")).toHaveText("10 points. 5 more points to Spicy");
       await expect(sheet.getByText("Join an event that happened: 1", { exact: true })).toBeVisible();
       await expect(sheet.getByText("Host an event: 3, plus 1 for each friend who joins, up to 5", { exact: true })).toBeVisible();
       await expect(sheet.getByText(/Only the last 60 days count, so a quiet stretch lowers your taco/)).toBeVisible();

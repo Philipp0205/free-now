@@ -2,9 +2,9 @@ import { el } from "../lib.js";
 import { state } from "../state.js";
 import { closeSheet } from "../sheets.js";
 import { TACO_COPY } from "./taco-copy.js";
-import { stillTaco } from "../home/taco-form-static.js";
+import { stillTaco } from "../home/taco-gear-still.js";
 
-/** The still evolution form of a level at 56 px: its fillings, labelled like the plain taco art. */
+/** The still taco with a level's gear at 56 px, labelled like the plain taco art. */
 function formArt(entry) {
   const holder = el("span");
   holder.innerHTML = stillTaco(entry.level, 56);
@@ -14,7 +14,7 @@ function formArt(entry) {
   return svg;
 }
 
-/** One row of the level list: the taco form at that level, its name and the points it needs. */
+/** One row of the level list: the taco with that level's gear, its name and the points it needs. */
 function levelRow(entry, current) {
   const here = entry.level === current;
   return el("li", { class: `taco-level-row${here ? " current" : ""}`, "aria-current": here ? "true" : null }, [

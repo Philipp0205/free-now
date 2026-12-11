@@ -88,7 +88,7 @@ function putPointsLine(db: DatabaseSync, circleId: string, row: NewTacoRow, line
 
 /**
  * Posts "Kruno +3 for hosting Taco night" into every circle of the event the person is in, and, when their level
- * went up in this pass, "Amanda reached level 4 · Tomato" into those same circles. Silent: no push, no unread.
+ * went up in this pass, "Amanda reached level 4 · Hot" into those same circles. Silent: no push, no unread.
  */
 export function postTacoNotices(db: DatabaseSync, rows: NewTacoRow[], levels: Map<string, LevelChange>, now: number): void {
   const reached = new Map<string, Set<string>>();

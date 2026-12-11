@@ -1,7 +1,7 @@
 /** All user-facing taco words. Level names come from the server. */
 export const TACO_COPY = {
   title: "Your taco",
-  maxedLine: "Your taco is fully loaded. Nice.",
+  maxedLine: "Your taco is at full heat. Nice.",
   points: (n) => (n === 1 ? "1 point" : `${n} points`),
   toNext: (more, name) => `${more} more ${more === 1 ? "point" : "points"} to ${name}`,
   levelUp: (name) => `Level up! Your taco got ${name}`,

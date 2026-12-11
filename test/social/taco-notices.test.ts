@@ -105,7 +105,7 @@ test("a level line follows when the level goes up, and none when points only exp
   }
   awardTacoPoints(db, NOW, TODAY);
   const levels = lines(db, "c1", "level");
-  assert.deepEqual(levels.map((line) => [line[0], line[2]]), [["ben reached level 1 · Meat", "ben"], ["ana reached level 2 · Lettuce", "ana"]]);
+  assert.deepEqual(levels.map((line) => [line[0], line[2]]), [["ben reached level 1 · Mild", "ben"], ["ana reached level 2 · Medium", "ana"]]);
 
   const later = NOW + 70 * DAY;
   social(db, "z", "cy", later - HOUR, "Late", "c2");
@@ -141,9 +141,9 @@ test("the circle chat thread flags taco lines, they stay unread-free and silent,
     const level = thread.messages.find((m: { taco: { type: string } | null }) => m.taco?.type === "level");
     assert.equal(points.system, true);
     assert.equal(points.text, "Ana +3 for hosting Taco night");
-    assert.deepEqual(points.taco, { type: "points", level: 2, name: "Lettuce", points: 3 });
-    assert.equal(level.text, "Ana reached level 2 · Lettuce");
-    assert.deepEqual(level.taco, { type: "level", level: 2, name: "Lettuce", points: 0 });
+    assert.deepEqual(points.taco, { type: "points", level: 2, name: "Medium", points: 3 });
+    assert.equal(level.text, "Ana reached level 2 · Medium");
+    assert.deepEqual(level.taco, { type: "level", level: 2, name: "Medium", points: 0 });
 
     await api(port, "POST", `/api/messages/${points.id}/reactions`, { token: ben.token, body: { emoji: "🔥" }, status: 200 });
     await api(port, "POST", "/api/circles/chat", { token: ben.token, body: { text: "nice", replyTo: points.id }, status: 400 });

@@ -63,10 +63,10 @@ for (const scheme of ["dark", "light"] as const) {
     await page.locator(".tabbar").getByRole("button", { name: "Chat", exact: true }).click();
     const log = page.locator("#chat-log");
     const points = log.locator(".chat-sys-row", { hasText: "Ana +4 for hosting Taco night" });
-    const level = log.locator(".chat-sys-row", { hasText: "Ana reached level 1 · Meat" });
+    const level = log.locator(".chat-sys-row", { hasText: "Ana reached level 1 · Mild" });
     await expect(points).toBeVisible();
     await expect(level).toBeVisible();
-    await expect(level.locator(".chat-taco-badge svg.taco-art")).toHaveAttribute("aria-label", "Taco level 1: Meat");
+    await expect(level.locator(".chat-taco-badge svg.taco-art")).toHaveAttribute("aria-label", "Taco level 1: Mild");
     await expect(points.locator(".chat-taco-badge")).toHaveCount(0);
     await shot(page, `chat-lines-${scheme}.png`);
 

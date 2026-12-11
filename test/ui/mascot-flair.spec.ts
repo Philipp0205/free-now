@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
-import { UA, useHangry } from "./harness.js";
+import { UA, openYou, useHangry } from "./harness.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { testEmail } from "../http.js";
 
@@ -10,18 +10,11 @@ const ADMIN = "a".repeat(32);
 const hangry = useHangry({ env: { ADMIN_TOKEN: ADMIN } });
 const SHOTS = new URL("./screenshots/mascot-flair/", import.meta.url);
 const NAME = "Let friends know you're free now";
-const FORMS = ["baby", "kid", "kid", "teen", "teen", "hero", "legendary"];
-const FILLS = ["meat", "lettuce", "cheese", "tomato", "salsa", "guac"];
-// Every hook the mood PR needs must exist exactly once inside .t-body on every form.
-const HOOKS = [".t-face", ".t-eyes-open", ".t-eyes-closed", ".t-eyes-dots", ".t-eyes-big", ".t-cheeks", ".t-brows", ".t-tear", ".t-arm", ".t-back", ".t-front", ".t-deco"];
-const ACCESSORIES: Record<string, string[]> = {
-  baby: ["t-pleats", "t-twist"],
-  kid: ["t-feet", "t-sprout"],
-  teen: ["t-mohawk", "t-sweatband", "t-sneakers", "t-arm-l"],
-  hero: ["t-cape", "t-belt", "t-legs", "t-arm-l"],
-  legendary: ["t-wings", "t-crown", "t-outer-shell", "t-aura", "t-shadow"],
-};
-const ALL_ACCESSORIES = [...new Set(Object.values(ACCESSORIES).flat())];
+const GEAR_IDS = ["lime", "bandana", "maracas", "sauce", "poncho", "chain", "glints", "podium"];
+const GEAR_LEVEL: Record<string, number> = { lime: 1, bandana: 2, maracas: 3, sauce: 4, poncho: 5, chain: 6, glints: 6, podium: 6 };
+const HEAT = ["Tortilla", "Mild", "Medium", "Spicy", "Hot", "Fuego", "Volcán"];
+// Every mood hook must exist exactly once inside .t-body at every level.
+const HOOKS = [".t-face", ".t-eyes-open", ".t-eyes-closed", ".t-eyes-dots", ".t-eyes-big", ".t-cheeks", ".t-brows", ".t-tear", ".t-arm", ".t-back", ".t-front"];
 const MOOD_QUIET = "Quiet day, I'm hungry for plans";
 const LINE = new RegExp(`^(${MOOD_QUIET}|It's late, I'm sleepy .*|\\d+ friends? (is|are) free now|\\d+ plans? coming up|Nothing planned yet .*|\\d+ more points? to .+)$`);
 const DAY2 = "2026-12-10T14:00:00";
@@ -97,90 +90,141 @@ const orb = (page: Page) => page.locator(".orb.taco-shell");
 const attr = (page: Page, name: string) => orb(page).getAttribute(name);
 const bodyBox = (page: Page, sel = "") => page.locator(`.orb.taco-shell .t-body ${sel}`.trim()).first().boundingBox();
 
-test("every level shows its own form: one of each hook, its own accessories and fillings", { timeout: 120_000 }, async () => {
+type Rect = { x: number; y: number; width: number; height: number };
+const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/** Client rects of every shape in each gear group by id (a group box would span its far apart pieces), and of the outfit and face spots. */
+async function rects(page: Page) {
+  return page.evaluate(() => {
+    const rect = (n: Element) => {
+      const r = n.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    };
+    const gear: Record<string, Rect[]> = {};
+    // The face group box also holds the hidden brows and tear, so its core is 70 percent of it.
+    const shrunk = (r: Rect) => ({ x: r.x + r.width * 0.15, y: r.y + r.height * 0.15, width: r.width * 0.7, height: r.height * 0.7 });
+    document.querySelectorAll(".orb.taco-shell .t-gear").forEach((n) => {
+      gear[n.getAttribute("class")!.replace("t-gear t-gear-", "")] = [...n.querySelectorAll("path, rect, ellipse, circle, text")].map(rect);
+    });
+    const spots: Record<string, Rect> = {};
+    for (const sel of [".t-outfit-santa", ".t-outfit-party", ".t-outfit-shades", ".t-face"]) {
+      const n = document.querySelector(`.orb.taco-shell ${sel}`);
+      if (n) spots[sel.slice(1)] = sel === ".t-face" ? shrunk(rect(n)) : rect(n);
+    }
+    return { gear, spots };
+  });
+}
+
+test("every level wears exactly its own gear and the lower pieces, with every mood hook once", { timeout: 120_000 }, async () => {
   const who = await fakeUser();
-  const areas: number[] = [];
-  const shells = new Set<string>();
   for (let level = 0; level <= 6; level++) {
     const page = await open(who, { level });
     try {
-      const form = FORMS[level];
-      assert.equal(await attr(page, "data-taco-form"), form);
       assert.equal(await attr(page, "data-taco-level"), String(level));
-      assert.equal(await page.locator(`.orb.taco-shell .t-fx > .t-body.t-form-${form}`).count(), 1);
-      for (const hook of HOOKS) assert.equal(await page.locator(`.orb.taco-shell .t-body ${hook}`).count(), 1, `${form} ${hook}`);
+      assert.equal(await attr(page, "data-taco-form"), null);
+      assert.equal(await page.locator("[class*='t-form-'], .t-evolving, .t-aura, .t-deco").count(), 0, "no creature forms");
+      for (const hook of HOOKS) assert.equal(await page.locator(`.orb.taco-shell .t-body ${hook}`).count(), 1, `level ${level} ${hook}`);
       assert.equal(await page.locator(".orb.taco-shell .t-z").count(), 3);
       assert.equal(await page.locator(".orb.taco-shell .t-sparkle").count(), 3);
-      for (const cls of ALL_ACCESSORIES) {
-        const want = ACCESSORIES[form].includes(cls) ? 1 : 0;
-        assert.equal(await page.locator(`.orb.taco-shell .t-body .${cls}`).count(), want, `${form} .${cls}`);
+      for (const id of GEAR_IDS) {
+        const want = GEAR_LEVEL[id] <= level ? 1 : 0;
+        assert.equal(await page.locator(`.orb.taco-shell .t-gear.t-gear-${id}`).count(), want, `level ${level} ${id}`);
       }
-      const fills = await page.locator(".orb.taco-shell .t-fill").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("class")!.replace("t-fill t-fill-", "")));
-      assert.deepEqual(fills, level === 0 ? [] : FILLS.slice(0, level), `${form} fillings`);
-      assert.equal(await page.locator(".orb.taco-shell .t-aura-spark").count(), form === "legendary" ? 4 : 0);
-      assert.equal(await page.locator(".orb.taco-shell .t-evolve").count(), 0, "first load is silent");
+      assert.equal(await page.locator(".orb.taco-shell .t-gear").count(), GEAR_IDS.filter((id) => GEAR_LEVEL[id] <= level).length);
+      assert.equal(await page.locator(".orb.taco-shell .t-fx > .t-gear-sauce, .orb.taco-shell .t-fx > .t-gear-podium").count(), level >= 6 ? 2 : level >= 4 ? 1 : 0);
+      assert.equal(await page.locator(".orb.taco-shell .t-body .t-gear-sauce, .orb.taco-shell .t-body .t-gear-podium").count(), 0, "sauce and podium stay outside the body");
+      assert.equal(await page.locator(".orb.taco-shell .t-body .t-gear-poncho, .orb.taco-shell .t-body .t-gear-lime").count(), level >= 5 ? 2 : level >= 1 ? 1 : 0);
       assert.equal(await page.getByRole("button", { name: NAME }).count(), 1);
-      shells.add((await page.locator(".orb.taco-shell .t-back path").first().getAttribute("d"))!);
-      const body = (await bodyBox(page))!;
-      areas.push(body.width * body.height);
-      if (level === 0) assert.ok((await bodyBox(page, ".t-back"))!.y >= (await orb(page).boundingBox())!.y + 0.38 * 124, "baby sits in the lower part");
-      await shot(page, `level-${level}-${form}`);
+      await shot(page, `level-${level}`);
     } finally {
       await page.context().close();
     }
   }
-  assert.equal(shells.size, 7 - 2, "five different shell silhouettes");
-  assert.ok(areas[0] < areas[1] && areas[2] < areas[3] && areas[4] < areas[5] && areas[5] < areas[6], `areas ${areas}`);
 });
 
-test("evolving: a tier up flashes for a moment and stores the form, first load is silent", { timeout: 90_000 }, async () => {
+test("no gear covers the hat spot or the face, with every outfit on at level 6", { timeout: 90_000 }, async () => {
+  const cases: [string, string, boolean][] = [["santa", "2026-12-10T12:00:00", false], ["party-shades", "2026-07-10T12:00:00", true]];
+  for (const [label, date, birthday] of cases) {
+    const page = await open(await fakeUser(birthday), { level: 6, date, reduced: true });
+    try {
+      await page.locator(".orb.taco-shell .t-gear-podium").waitFor({ state: "attached" });
+      const { gear, spots } = await rects(page);
+      assert.deepEqual(Object.keys(gear).sort(), [...GEAR_IDS].sort());
+      assert.ok(spots["t-face"], "face");
+      assert.ok(Object.keys(spots).length >= 2, `${label} has an outfit`);
+      for (const [spot, spotRect] of Object.entries(spots)) {
+        for (const [id, parts] of Object.entries(gear)) assert.ok(!parts.some((part) => overlaps(part, spotRect)), `${label}: ${id} overlaps ${spot}`);
+      }
+      await shot(page, `level-6-${label}`);
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
+test("the gear stays beside the taco inside the Now row and the layout does not move", { timeout: 90_000 }, async () => {
   const who = await fakeUser();
-  const silent = await open(who, { level: 3 });
-  assert.equal(await silent.locator(".orb.taco-shell.t-evolving").count(), 0);
-  assert.equal(await silent.evaluate(() => localStorage.getItem("fn_taco_form_seen")), "2");
-  await silent.context().close();
-
-  const page = await open(who, { level: 5, seed: { fn_taco_form_seen: "1" } });
+  const plain = await open(who, { level: 0, date: DAY2, reduced: true });
+  await plain.locator(".now-row .hint").waitFor();
+  const hintPlain = await plain.locator(".now-row .hint").boundingBox();
+  const rowPlain = await plain.locator(".now-row").boundingBox();
+  await plain.context().close();
+  const page = await open(who, { level: 6, date: DAY2, reduced: true });
   try {
-    await page.locator(".orb.taco-shell.t-evolving").waitFor();
-    assert.equal(await page.locator(".orb.taco-shell .t-evolve-spark").count(), 8);
-    assert.equal(await orb(page).getAttribute("data-taco-form"), "hero");
-    assert.equal(await page.evaluate(() => localStorage.getItem("fn_taco_form_seen")), "3");
-    await shot(page, "evolve-flash");
-    await page.locator(".orb.taco-shell.t-evolving").waitFor({ state: "detached", timeout: 4000 });
-  } finally {
-    await page.context().close();
-  }
-  const same = await open(who, { level: 5, seed: { fn_taco_form_seen: "3" } });
-  assert.equal(await same.locator(".orb.taco-shell.t-evolving").count(), 0);
-  await same.context().close();
-  const junk = await open(who, { level: 5, seed: { fn_taco_form_seen: "bad" } });
-  assert.equal(await junk.locator(".orb.taco-shell.t-evolving").count(), 0);
-  await junk.context().close();
-});
-
-test("evolving under reduced motion is a static glow ring with no animation", { timeout: 60_000 }, async () => {
-  const page = await open(await fakeUser(), { level: 6, reduced: true, seed: { fn_taco_form_seen: "0" } });
-  try {
-    await page.locator(".orb.taco-shell.t-evolving").waitFor();
-    const style = (sel: string, prop: string) =>
-      page.locator(`.orb.taco-shell ${sel}`).first().evaluate((n, p) => getComputedStyle(n)[p as "opacity"], prop);
-    assert.equal(await style(".t-evolve-glow", "opacity"), "0.8");
-    assert.equal(await style(".t-art", "animationName"), "none");
-    assert.equal(await style(".t-evolve-spark", "animationName"), "none");
-    assert.equal(await style(".t-evolve-spark", "opacity"), "0");
-    assert.equal(await style(".t-aura-spark", "animationName"), "none");
-    await shot(page, "evolve-reduced-motion");
-    await page.locator(".orb.taco-shell.t-evolving").waitFor({ state: "detached", timeout: 4000 });
+    await page.locator(".now-row .hint").waitFor();
+    const row = (await page.locator(".now-row").boundingBox())!;
+    const art = (await page.locator(".orb.taco-shell .t-art").boundingBox())!;
+    const { gear } = await rects(page);
+    for (const [id, parts] of Object.entries(gear)) {
+      for (const box of parts) assert.ok(box.x >= art.x - 12 && box.x + box.width <= art.x + art.width + 12, `${id} stays beside the taco ${JSON.stringify([box, art])}`);
+    }
+    assert.deepEqual(await page.locator(".now-row .hint").boundingBox(), hintPlain);
+    assert.deepEqual(row, rowPlain);
   } finally {
     await page.context().close();
   }
 });
 
-test("the legendary sparkles twinkle with motion on", { timeout: 60_000 }, async () => {
+test("the maracas shake slowly with motion on from level 3, and hold still under reduced motion", { timeout: 60_000 }, async () => {
+  const who = await fakeUser();
+  const moving = await open(who, { level: 3 });
+  try {
+    await moving.waitForFunction(() => {
+      const nodes = [...document.querySelectorAll(".orb.taco-shell .t-maracas")];
+      return nodes.length === 2 && nodes.every((n) => n.getAnimations().some((a) => (a as CSSAnimation).animationName === "gear-shake"));
+    });
+  } finally {
+    await moving.context().close();
+  }
+  const still = await open(who, { level: 6, reduced: true });
+  try {
+    const name = (sel: string) => still.locator(`.orb.taco-shell ${sel}`).first().evaluate((n) => getComputedStyle(n).animationName);
+    assert.equal(await name(".t-maracas"), "none");
+    assert.equal(await name(".t-glint"), "none");
+    assert.equal(await still.locator(".orb.taco-shell .t-glint").count(), 3);
+    assert.equal(await still.locator(".orb.taco-shell .t-art *").evaluateAll((nodes) => nodes.filter((n) => n.getAnimations().length > 0).length), 0);
+  } finally {
+    await still.context().close();
+  }
+});
+
+test("the level 6 glints twinkle with motion on", { timeout: 60_000 }, async () => {
   const page = await open(await fakeUser(), { level: 6 });
   try {
-    await page.waitForFunction(() => document.querySelector(".orb.taco-shell .t-aura-spark")?.getAnimations().some((a) => (a as CSSAnimation).animationName === "flair-twinkle"));
+    await page.waitForFunction(() => document.querySelector(".orb.taco-shell .t-glint")?.getAnimations().some((a) => (a as CSSAnimation).animationName === "gear-twinkle"));
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("the You screen names the next level with its heat name", { timeout: 60_000 }, async () => {
+  const page = await open(await fakeUser(), { level: 2 });
+  try {
+    await openYou(page);
+    const next = page.locator(".taco-card .taco-next");
+    await next.waitFor();
+    assert.match((await next.textContent())!, new RegExp(`^\\d+ more points? to ${HEAT[1]}$`));
+    assert.equal(await page.locator(".taco-card .taco-level").textContent(), HEAT[0]);
   } finally {
     await page.context().close();
   }
@@ -195,11 +239,10 @@ const OUTFIT_CASES: [string, string, boolean, string][] = [
 ];
 
 for (const [label, date, birthday, expected] of OUTFIT_CASES) {
-  test(`outfits: ${label} gives "${expected}" on the hero form`, { timeout: 60_000 }, async () => {
+  test(`outfits: ${label} gives "${expected}" on the one taco`, { timeout: 60_000 }, async () => {
     const page = await open(await fakeUser(birthday), { level: 5, date });
     try {
       assert.equal(await attr(page, "data-taco-outfit"), expected);
-      assert.equal(await attr(page, "data-taco-form"), "hero");
       for (const name of ["santa", "party", "shades"]) {
         const count = await page.locator(`.orb.taco-shell .t-body > .t-outfit .t-outfit-${name}`).count();
         assert.equal(count, expected.split(" ").includes(name) ? 1 : 0, name);
@@ -211,35 +254,6 @@ for (const [label, date, birthday, expected] of OUTFIT_CASES) {
     }
   });
 }
-
-test("hats and sunglasses sit on the head and eyes of every form", { timeout: 180_000 }, async () => {
-  const who = await fakeUser(true);
-  for (const level of [0, 1, 3, 5, 6]) {
-    const form = FORMS[level];
-    for (const [name, date, selector] of [["party-shades", "2026-07-10T12:00:00", ".t-outfit-party"], ["santa", "2026-12-10T12:00:00", ".t-outfit-santa"]]) {
-      const user = name === "santa" ? await fakeUser(false) : who;
-      const page = await open(user, { level, date });
-      try {
-        await page.locator(`.orb.taco-shell .t-body .t-outfit ${selector}`).waitFor({ state: "attached" });
-        const hat = (await bodyBox(page, `.t-outfit ${selector}`))!;
-        const shell = (await bodyBox(page, ".t-back"))!;
-        const centre = hat.x + hat.width / 2;
-        assert.ok(centre >= shell.x && centre <= shell.x + shell.width, `${form} ${name} hat is over the body`);
-        const bottom = hat.y + hat.height;
-        assert.ok(bottom >= shell.y - 4 && bottom <= shell.y + 0.45 * shell.height, `${form} ${name} hat sits on the top: ${bottom} vs ${shell.y}`);
-        if (name === "party-shades") {
-          const shades = (await bodyBox(page, ".t-outfit .t-outfit-shades"))!;
-          const face = (await bodyBox(page, ".t-face"))!;
-          const mid = { x: shades.x + shades.width / 2, y: shades.y + shades.height / 2 };
-          assert.ok(mid.x > face.x && mid.x < face.x + face.width && mid.y > face.y && mid.y < face.y + face.height / 2 + 4, `${form} shades are on the eyes`);
-        }
-        await shot(page, `outfit-${form}-${name}`);
-      } finally {
-        await page.context().close();
-      }
-    }
-  }
-});
 
 test("the speech bubble shows the mood line, keeps the layout, is dismissed by a tap and counts for the day", { timeout: 60_000 }, async () => {
   const page = await open(await fakeUser(), { keepBubble: true, date: DAY2, random: 0 });
@@ -292,7 +306,7 @@ test("the speech bubble hides by itself after about six seconds", { timeout: 60_
   }
 });
 
-test("a pet shows the mood line even past the daily cap, at most once every 20 seconds, clear of the big forms", { timeout: 90_000 }, async () => {
+test("a pet shows the mood line even past the daily cap, at most once every 20 seconds, clear of the geared taco", { timeout: 90_000 }, async () => {
   const capped = { fn_taco_bubble: JSON.stringify({ day: "2026-12-10", count: 3 }) };
   const page = await open(await fakeUser(), { level: 6, date: DAY2, keepBubble: true, seed: capped });
   try {
@@ -312,7 +326,7 @@ test("a pet shows the mood line even past the daily cap, at most once every 20 s
     assert.equal(await bubble.textContent(), MOOD_QUIET);
     const talk = (await bubble.boundingBox())!;
     const body = (await bodyBox(page))!;
-    assert.ok(talk.x >= body.x + body.width, "the bubble does not overlap the legendary form");
+    assert.ok(talk.x >= body.x + body.width, "the bubble does not overlap the taco and its gear");
     await shot(page, "bubble-after-pet");
     await bubble.click();
     await bubble.waitFor({ state: "detached" });

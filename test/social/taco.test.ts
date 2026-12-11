@@ -39,21 +39,21 @@ const points = (db: DatabaseSync, userId: string, now = NOW) => tacoFor(db, user
 
 test("tacoStatus: every threshold and the step just below it", () => {
   const expected = [
-    [0, 0, "Empty shell"],
-    [2, 0, "Empty shell"],
-    [3, 1, "Meat"],
-    [7, 1, "Meat"],
-    [8, 2, "Lettuce"],
-    [14, 2, "Lettuce"],
-    [15, 3, "Cheese"],
-    [24, 3, "Cheese"],
-    [29, 3, "Cheese"],
-    [30, 4, "Tomato"],
-    [59, 4, "Tomato"],
-    [60, 5, "Salsa"],
-    [119, 5, "Salsa"],
-    [120, 6, "Fully loaded"],
-    [500, 6, "Fully loaded"],
+    [0, 0, "Tortilla"],
+    [2, 0, "Tortilla"],
+    [3, 1, "Mild"],
+    [7, 1, "Mild"],
+    [8, 2, "Medium"],
+    [14, 2, "Medium"],
+    [15, 3, "Spicy"],
+    [24, 3, "Spicy"],
+    [29, 3, "Spicy"],
+    [30, 4, "Hot"],
+    [59, 4, "Hot"],
+    [60, 5, "Fuego"],
+    [119, 5, "Fuego"],
+    [120, 6, "Volcán"],
+    [500, 6, "Volcán"],
   ] as const;
   for (const [total, level, name] of expected) {
     const status = tacoStatus(total);
@@ -65,9 +65,9 @@ test("tacoStatus: every threshold and the step just below it", () => {
 });
 
 test("tacoStatus: next step, points to next and progress", () => {
-  assert.deepEqual(tacoStatus(0), { points: 0, level: 0, name: "Empty shell", next: { name: "Meat", at: 3 }, pointsToNext: 3, progress: 0 });
+  assert.deepEqual(tacoStatus(0), { points: 0, level: 0, name: "Tortilla", next: { name: "Mild", at: 3 }, pointsToNext: 3, progress: 0 });
   const mid = tacoStatus(6);
-  assert.deepEqual(mid.next, { name: "Lettuce", at: 8 });
+  assert.deepEqual(mid.next, { name: "Medium", at: 8 });
   assert.equal(mid.pointsToNext, 2);
   assert.equal(mid.progress, 0.6);
   assert.equal(tacoStatus(8).progress, 0);
@@ -275,8 +275,8 @@ test("one person's points are not counted for another, and circle levels come fr
   assert.equal(points(db, "cy"), 0);
   assert.equal(points(db, "ben"), 3);
   const levels = tacoLevelsForCircle(db, "c1", NOW);
-  assert.deepEqual(levels.get("ben"), { level: 1, name: "Meat" });
-  assert.deepEqual(levels.get("ana"), { level: 2, name: "Lettuce" }, "three hosted events at 3 plus 1 guest");
+  assert.deepEqual(levels.get("ben"), { level: 1, name: "Mild" });
+  assert.deepEqual(levels.get("ana"), { level: 2, name: "Medium" }, "three hosted events at 3 plus 1 guest");
   assert.equal(levels.has("cy"), false);
 });
 
