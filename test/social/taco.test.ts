@@ -47,11 +47,12 @@ test("tacoStatus: every threshold and the step just below it", () => {
     [14, 2, "Lettuce"],
     [15, 3, "Cheese"],
     [24, 3, "Cheese"],
-    [25, 4, "Tomato"],
-    [39, 4, "Tomato"],
-    [40, 5, "Salsa"],
-    [59, 5, "Salsa"],
-    [60, 6, "Fully loaded"],
+    [29, 3, "Cheese"],
+    [30, 4, "Tomato"],
+    [59, 4, "Tomato"],
+    [60, 5, "Salsa"],
+    [119, 5, "Salsa"],
+    [120, 6, "Fully loaded"],
     [500, 6, "Fully loaded"],
   ] as const;
   for (const [total, level, name] of expected) {
@@ -70,7 +71,7 @@ test("tacoStatus: next step, points to next and progress", () => {
   assert.equal(mid.pointsToNext, 2);
   assert.equal(mid.progress, 0.6);
   assert.equal(tacoStatus(8).progress, 0);
-  const maxed = tacoStatus(60);
+  const maxed = tacoStatus(120);
   assert.equal(maxed.next, null);
   assert.equal(maxed.pointsToNext, 0);
   assert.equal(maxed.progress, 1);
