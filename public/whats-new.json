@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-11-compact-poll",
+    "date": "2026-12-11",
+    "title": "A more compact date poll",
+    "bullets": [
+      "Each day in a poll is now a slimmer row, with the faces of who voted right inside it.",
+      "Hover or long-press a row to see the names. The card has tighter spacing, so more fits on Now.",
+      "Once you vote, the poll folds into one line with your pick and the vote count. Tap it to change your vote."
+    ]
+  },
+  {
     "id": "2026-12-11-live-pin-view",
     "date": "2026-12-11",
     "title": "Live pins no longer land off screen",

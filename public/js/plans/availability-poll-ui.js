@@ -105,30 +105,54 @@ function makePlan(poll, option) {
   render();
 }
 
+const AP_FACES = 4;
+
+/** A small overlapping stack of voter faces for the row, up to AP_FACES then "+N". Null with no votes. */
 function voters(option) {
-  if (!option.count) return el("p", { class: "ap-voters ap-none", text: AP_COPY.noVotes });
-  return el("div", { class: "ap-voters" }, [
-    el("div", { class: "avatars" }, option.voters.map((person) => avatar(person, 22))),
-    el("span", { class: "ap-names", text: option.voters.map((person) => person.name).join(", ") }),
-  ]);
+  if (!option.count) return null;
+  const faces = option.voters.slice(0, AP_FACES).map((person) => avatar(person, 20));
+  const extra = option.voters.length - AP_FACES;
+  if (extra > 0) faces.push(el("span", { class: "avatar avatar-more", text: `+${extra}` }));
+  return el("span", { class: "avatars ap-voters", "aria-hidden": "true" }, faces);
 }
 
 function optionBlock(poll, option) {
   const when = option.time ? `${option.whenLabel} · ${option.time}` : option.whenLabel;
+  const names = option.voters.map((person) => person.name);
   return el("div", { class: "ap-option", "data-option": String(option.id) }, [
     el("button", {
       class: option.mine ? "ap-pick on" : "ap-pick", type: "button", "aria-pressed": option.mine ? "true" : "false",
+      "aria-label": AP_COPY.rowLabel(when, option.count, names), title: names.join(", ") || null,
       onclick: () => { void onVote(poll, option); },
     }, [
       el("span", { class: "ap-when", text: when }),
-      el("span", { class: "ap-count", text: AP_COPY.votes(option.count) }),
+      el("span", { class: "ap-tally" }, [voters(option), el("span", { class: "ap-count", text: AP_COPY.votes(option.count) })]),
     ]),
-    voters(option),
     poll.mine ? el("button", { class: "btn secondary ap-plan", type: "button", text: AP_COPY.makePlan, onclick: () => makePlan(poll, option) }) : null,
   ]);
 }
 
+const optionWhen = (option) => (option.time ? `${option.whenLabel} · ${option.time}` : option.whenLabel);
+
+/** The slim row of a voted poll: title, the user's picked dates and the total votes. Tap to expand. */
+function pollSummary(poll) {
+  const title = poll.title || AP_COPY.cardTitle;
+  const picked = poll.options.filter((option) => option.mine).map(optionWhen).join(", ");
+  const votes = AP_COPY.votes(poll.options.reduce((sum, option) => sum + option.count, 0));
+  return el("article", { class: "ap-card ap-collapsed", "data-poll": poll.id }, [
+    el("button", {
+      class: "ap-summary", type: "button", "aria-expanded": "false", "aria-label": AP_COPY.summaryLabel(title, picked, votes),
+      onclick: () => { state.expandedPolls.add(poll.id); render(); },
+    }, [
+      el("strong", { class: "ap-summary-title", text: title }),
+      el("span", { class: "ap-summary-picked", text: picked }),
+      el("span", { class: "ap-summary-votes", text: votes }),
+    ]),
+  ]);
+}
+
 function pollCard(poll) {
+  if (poll.options.some((option) => option.mine) && !state.expandedPolls.has(poll.id)) return pollSummary(poll);
   const name = poll.mine ? "You ask" : AP_COPY.cardKicker(state.me.circle?.members?.find((member) => member.id === poll.creatorId)?.name || "Someone");
   return el("article", { class: "ap-card", "data-poll": poll.id }, [
     el("p", { class: "ap-kicker", text: name }),

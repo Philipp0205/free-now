@@ -676,9 +676,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v228 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v229 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v228");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v229");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
@@ -698,9 +698,9 @@ test("the build label is hangry-v228 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is live-pin-view, in plain words, and the fancy-rings entry follows it", () => {
+test("the live-pin-view entry follows compact-poll, in plain words, and the fancy-rings entry follows it", () => {
   const top = byId("2026-12-11-live-pin-view");
-  assert.equal(RAW[0].id, top.id);
+  assert.equal(RAW.findIndex((e) => e.id === top.id), RAW.findIndex((e) => e.id === "2026-12-11-compact-poll") + 1);
   assert.equal(top.date, "2026-12-11");
   assert.equal(top.bullets.length, 2);
   assert.ok(top.title.length <= 60);
@@ -2299,4 +2299,15 @@ test("the mute by title entry is plain, within limits, and newest", () => {
   for (const text of [entry.title, ...entry.bullets]) assert.ok(!text.includes("\u2014"), text);
   for (const bullet of entry.bullets) assert.ok(bullet.length <= 140, bullet);
   assert.ok(RAW.findIndex((item) => item.id === "2026-12-11-mute-by-title") < RAW.findIndex((item) => item.id === "2026-12-10-taco-activity"), "newest first");
+});
+
+test("the compact poll entry is plain, within limits, and above the taco gear entry", () => {
+  const entry = byId("2026-12-11-compact-poll");
+  assert.ok(entry, "the compact poll entry exists");
+  assert.equal(entry.date, "2026-12-11");
+  assert.ok(entry.title.length <= 60);
+  assert.ok(entry.bullets.length >= 2 && entry.bullets.length <= 4);
+  for (const text of [entry.title, ...entry.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of entry.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.ok(RAW.findIndex((item) => item.id === "2026-12-11-compact-poll") < RAW.findIndex((item) => item.id === "2026-12-11-taco-gear"), "newest first");
 });
