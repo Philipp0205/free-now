@@ -11,7 +11,7 @@ import { type MailMessage, stubMailer } from "../../src/app-kit/mailer.ts";
 import { testEmail } from "../http.js";
 import type { CalendarNet } from "../../src/calendar/freebusy.js";
 import type { GiphyFetch } from "../../src/chat/giphy.js";
-import { createNoopPushSender, type PushSender } from "../../src/push/push.js";
+import { createNoopPushSender, type PushSender } from "../../src/app-kit/web-push.ts";
 
 export { testEmail };
 
@@ -47,6 +47,9 @@ export async function waitForEventChat(page: Page, title: string): Promise<void>
 
 /** The three phone sizes we check UI at. */
 export const SIZES = [[320, 568], [360, 640], [412, 915]] as const;
+
+/** How long the app waits after a field gets focus before it scrolls the field into view (400 ms in the kit and the app). */
+export const FIELD_REVEAL_MS = 400;
 
 /** A viewer who owes money gets the payment reminder on a cold start. Specs about something else close it with Later. */
 export async function dismissPaymentReminder(page: Page, wait = 2500): Promise<void> {

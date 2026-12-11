@@ -1,4 +1,4 @@
-import { generateVapidKeys } from "./push.js";
+import { generateVapidKeys } from "../app-kit/web-push.ts";
 
 const keys = generateVapidKeys();
 console.log("Add these to the environment (Railway variables, or a local .env):");

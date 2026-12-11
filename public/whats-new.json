@@ -1,11 +1,33 @@
 [
   {
-    "id": "2026-12-10-level-rings",
-    "date": "2026-12-10",
-    "title": "Level rings and faces in chat",
+    "id": "2026-12-11-taco-frames",
+    "date": "2026-12-11",
+    "title": "Taco frames around every face",
     "bullets": [
-      "Every avatar now wears a round ring that gets fancier as the taco level goes up.",
+      "Every avatar now sits in a toasted tortilla frame that gains a topping with each taco level.",
+      "Top levels curl the shell up, and Fully loaded gets a gold rim with a wisp of steam.",
       "Chat shows who wrote a message with their face next to it."
+    ]
+  },
+  {
+    "id": "2026-12-10-taco-activity",
+    "date": "2026-12-10",
+    "title": "Your taco follows your activity",
+    "bullets": [
+      "Taco levels now follow your last 60 days, so a quiet stretch lowers your taco.",
+      "Hosting an event counts extra, with a bonus for each friend who joins.",
+      "Tap your level on You to see how every level and point works.",
+      "The circle chat now shows when friends earn points or reach a new level."
+    ]
+  },
+  {
+    "id": "2026-12-10-taco-mascot",
+    "date": "2026-12-10",
+    "title": "Your taco mascot reacts to your day",
+    "bullets": [
+      "The taco on Now gets hungry, excited, sleepy or sad depending on your plans.",
+      "It blinks, wobbles when you tap it and follows your finger with its eyes.",
+      "Hold it to pet it, and watch it dance when everyone invited says they are in."
     ]
   },
   {

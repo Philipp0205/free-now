@@ -7,7 +7,7 @@ import { sendInstallReminders } from "./accounts/install-reminder.js";
 import { installGracefulShutdown } from "./app-kit/shutdown.ts";
 import { syncCalendarFeeds } from "./calendar/freebusy.js";
 import { startPmtilesFetch } from "./map/pmtiles-fetch.js";
-import { createNoopPushSender, createWebPushSender } from "./push/push.js";
+import { createNoopPushSender, createWebPushSender } from "./app-kit/web-push.ts";
 import { sweepOrphanPhotos } from "./social/event-photo.js";
 import { scheduleMoments, sendDueMoments } from "./social/moment.js";
 import { materializeRecurringPlans } from "./social/recurring-plans.js";
@@ -17,7 +17,7 @@ import { addDays, isoDate } from "./lib/time.js";
 
 const config = loadConfig();
 const db = openDb(config.dbPath);
-const push = config.vapid ? createWebPushSender(config.vapid) : createNoopPushSender();
+const push = config.vapid ? createWebPushSender({ ...config.vapid, ttl: 2 * 60 * 60, urgency: "high" }) : createNoopPushSender();
 const mailer = createMailer(config);
 
 function sweepNow(): void {

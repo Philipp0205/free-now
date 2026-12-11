@@ -2,20 +2,20 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import type http from "node:http";
 import path from "node:path";
+import { type ImageKind, sniffImage } from "../app-kit/images.ts";
 
 /** The client sends ≤50 KB. A little headroom, nothing more. */
 export const AVATAR_MAX_BYTES = 80 * 1024;
 
-type AvatarKind = { ext: ".webp" | ".jpg"; mime: "image/webp" | "image/jpeg" };
+type AvatarKind = ImageKind & { ext: ".webp" | ".jpg"; mime: "image/webp" | "image/jpeg" };
 
-const WEBP: AvatarKind = { ext: ".webp", mime: "image/webp" };
-const JPEG: AvatarKind = { ext: ".jpg", mime: "image/jpeg" };
+const WEBP = { ext: ".webp", mime: "image/webp" } as const;
+const JPEG = { ext: ".jpg", mime: "image/jpeg" } as const;
 
-/** By magic bytes only: RIFF….WEBP or FF D8 FF. Anything else is not a photo we keep. */
+/** By magic bytes only (the kit's sniffImage): WebP or JPEG. A PNG, or anything else, is not a photo we keep for an avatar. */
 export function avatarKind(data: Buffer): AvatarKind | null {
-  if (data.length >= 12 && data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP") return WEBP;
-  if (data.length >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return JPEG;
-  return null;
+  const kind = sniffImage(data);
+  return kind?.ext === ".webp" || kind?.ext === ".jpg" ? (kind as AvatarKind) : null;
 }
 
 export function avatarMime(data: Buffer): string | null {
@@ -70,7 +70,7 @@ export async function writeAvatarFile(dir: string, userId: string, data: Buffer)
     await fs.promises.rm(temp, { force: true });
     throw error;
   }
-  const other = kind === WEBP ? JPEG : WEBP;
+  const other = kind.ext === WEBP.ext ? JPEG : WEBP;
   await fs.promises.rm(fileFor(dir, userId, other), { force: true });
 }
 

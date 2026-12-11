@@ -4,7 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import test, { type TestContext } from "node:test";
 import { CHAT_BATCH_MS, flushChatNotices, postThread, type ChatDeps } from "../../src/chat/chat.js";
 import { addMember, insertCircle, insertUser, openDb, upsertPushSub } from "../../src/db.js";
-import type { PushPayload, PushSender } from "../../src/push/push.js";
+import type { PushPayload, PushSender } from "../../src/app-kit/web-push.ts";
 import { REPLY_PUSH_WAIT_MS, scheduleReplyPush } from "../../src/chat/reply-push.js";
 import { START } from "../http.js";
 

@@ -1,12 +1,12 @@
 import type http from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import type { AppDeps } from "../app.js";
+import { sniffImage } from "../app-kit/images.ts";
 import { sweepOrphanChatPhotos } from "../chat/chat-photo.js";
 import { type UserRow, bumpEventPhotoRev, clearEventPhotoRev, listEventsWithPhoto } from "../db.js";
 import { readAvatarBody } from "../lib/avatar.js";
 import {
   EVENT_PHOTO_MAX_BYTES,
-  eventPhotoKind,
   readEventPhoto,
   removeEventPhoto,
   sweepEventPhotos,
@@ -73,7 +73,7 @@ export async function handleEventPhoto(
 async function storePhoto(req: http.IncomingMessage, res: http.ServerResponse, deps: AppDeps, target: Target): Promise<void> {
   const data = await readAvatarBody(req, EVENT_PHOTO_MAX_BYTES);
   if (!data) throw new HttpError(413, "That photo is too big.");
-  if (!eventPhotoKind(data)) throw new HttpError(415, "Send a JPEG, PNG or WebP photo.");
+  if (!sniffImage(data)) throw new HttpError(415, "Send a JPEG, PNG or WebP photo.");
   await writeEventPhoto(deps.config.eventPhotosDir, target.kind, target.id, data);
   const photoRev = bumpEventPhotoRev(deps.db, target.kind, target.id, deps.now());
   sendJson(res, 200, { photoRev });

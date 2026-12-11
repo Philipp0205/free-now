@@ -7,7 +7,7 @@ import { flushChatNotices } from "../../src/chat/chat.js";
 import { api, START, withApp, testEmail } from "../http.js";
 
 const ADMIN = "a".repeat(32);
-const CIRCLE_ID_TABLES = ["availability_polls", "buzz_circles", "calendar_share", "chats", "circle_removals", "feedback", "memberships", "notifications", "plan_circles", "plans", "push_deliveries", "socials"];
+const CIRCLE_ID_TABLES = ["availability_polls", "buzz_circles", "calendar_share", "chats", "circle_removals", "feedback", "memberships", "notifications", "plan_circles", "plans", "push_deliveries", "socials", "taco_notices"];
 
 test("deleting a circle leaves no orphan rows", async () => {
   const logs: string[] = [];

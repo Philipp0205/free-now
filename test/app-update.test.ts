@@ -1,15 +1,8 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
-import {
-  UPDATE_CHECK_MS,
-  canReloadNow,
-  createReloadOnce,
-  createUpdater,
-  hasUnsentInput,
-  isTypingTarget,
-  readGuard,
-  shouldCheckNow,
-} from "../public/js/app-update.js";
+import vm from "node:vm";
+import { canReloadNow, hasUnsentInput, isTypingTarget, readGuard } from "../public/js/app-update.js";
 
 test("typing in a text field, a textarea or an editable element blocks a reload", () => {
   assert.equal(isTypingTarget({ tagName: "TEXTAREA" }), true);
@@ -74,33 +67,19 @@ test("readGuard holds the reload while the What's New sheet is open, not for oth
   assert.equal(readGuard({ chatDraft: "", sheet: null }, fakeDoc()).chatOpen, false);
 });
 
-test("the visibility check is throttled: a second one inside the window is skipped, a later one is not", () => {
-  assert.equal(UPDATE_CHECK_MS, 60_000);
-  assert.equal(shouldCheckNow(null, 1_000), true);
-  assert.equal(shouldCheckNow(undefined, 1_000), true);
-  assert.equal(shouldCheckNow(1_000, 1_000 + UPDATE_CHECK_MS - 1), false);
-  assert.equal(shouldCheckNow(1_000, 1_000 + UPDATE_CHECK_MS), true);
-  assert.equal(shouldCheckNow(1_000, 1_000 + 10 * UPDATE_CHECK_MS), true);
-  assert.equal(shouldCheckNow(5_000, 1_000), true, "a clock that went back does not block checks");
-});
-
-test("the reload flag is one shot", () => {
-  const once = createReloadOnce();
-  assert.equal(once.used, false);
-  assert.equal(once.take(), true);
-  assert.equal(once.used, true);
-  assert.equal(once.take(), false);
-  assert.equal(once.take(), false);
-});
+/** The kit's default check window, which the app keeps. */
+const CHECK_MS = 60_000;
+const KIT = fs.readFileSync("public/app-kit/ak-sw-register.js", "utf8");
 
 type Worker = { state: string; addEventListener: (type: string, fn: () => void) => void };
 
-/** A service worker container, a registration and a clock, all fake. */
+/** The kit's autoReload with Spontaco's canReload, over a fake service worker container, registration, clock and timers. */
 function rig(options: { controller?: boolean; guard?: { typing: boolean; unsent: boolean }; found?: "none" | "activates" | "redundant" | "hangs" } = {}) {
   const listeners: Record<string, Array<() => void>> = {};
   const sw = {
     controller: options.controller === false ? null : {},
     addEventListener: (type: string, fn: () => void) => { (listeners[type] ||= []).push(fn); },
+    removeEventListener: () => {},
     getRegistration: async () => registration,
   };
   const worker: Worker & { fire: () => void } = {
@@ -109,9 +88,10 @@ function rig(options: { controller?: boolean; guard?: { typing: boolean; unsent:
     fire: () => (listeners.statechange || []).forEach((fn) => fn()),
   };
   const calls = { update: 0, reload: 0 };
-  const registration: { installing: Worker | null; waiting: null; update: () => Promise<void> } = {
+  const registration: { installing: Worker | null; waiting: null; update: () => Promise<void>; addEventListener: () => void } = {
     installing: null,
     waiting: null,
+    addEventListener: () => {},
     update: async () => {
       calls.update += 1;
       if (options.found && options.found !== "none") {
@@ -122,16 +102,20 @@ function rig(options: { controller?: boolean; guard?: { typing: boolean; unsent:
     },
   };
   let clock = 1_000_000;
-  const timers: Array<{ at: number; fn: () => void }> = [];
+  let nextId = 1;
+  let timers: Array<{ id: number; at: number; fn: () => void }> = [];
   const guard = { typing: options.guard?.typing ?? false, unsent: options.guard?.unsent ?? false };
-  const updater = createUpdater({
-    sw,
-    register: async () => registration,
-    guard: () => guard,
-    reload: () => { calls.reload += 1; },
-    now: () => clock,
-    later: (fn, ms) => { timers.push({ at: clock + ms, fn }); return 0; },
+  const win: any = {};
+  vm.runInNewContext(KIT, {
+    window: win,
+    navigator: { serviceWorker: sw },
+    document: { activeElement: null, addEventListener: () => {}, removeEventListener: () => {}, visibilityState: "visible" },
+    location: { reload: () => { calls.reload += 1; } },
+    Date: { now: () => clock },
+    setTimeout: (fn: () => void, ms: number) => { const id = nextId++; timers.push({ id, at: clock + ms, fn }); return id; },
+    clearTimeout: (id: number) => { timers = timers.filter((timer) => timer.id !== id); },
   });
+  const updater = win.AppKit.sw.autoReload({ canReload: () => canReloadNow(guard) });
   return {
     updater,
     calls,
@@ -139,10 +123,9 @@ function rig(options: { controller?: boolean; guard?: { typing: boolean; unsent:
     controllerChange: () => (listeners.controllerchange || []).forEach((fn) => fn()),
     advance(ms: number) {
       clock += ms;
-      for (const timer of timers.splice(0)) {
-        if (timer.at <= clock) timer.fn();
-        else timers.push(timer);
-      }
+      const due = timers.filter((timer) => timer.at <= clock);
+      timers = timers.filter((timer) => timer.at > clock);
+      due.forEach((timer) => timer.fn());
     },
     settle: () => new Promise((resolve) => setTimeout(resolve, 5)),
   };
@@ -150,7 +133,6 @@ function rig(options: { controller?: boolean; guard?: { typing: boolean; unsent:
 
 test("a new build that takes over reloads once, and a second controllerchange does not reload again", async () => {
   const t = rig();
-  await t.updater.register();
   t.controllerChange();
   assert.equal(t.calls.reload, 1);
   t.controllerChange();
@@ -161,7 +143,6 @@ test("a new build that takes over reloads once, and a second controllerchange do
 
 test("the first worker claiming a page that had none is an install, not an update, and does not reload", async () => {
   const t = rig({ controller: false });
-  await t.updater.register();
   t.controllerChange();
   assert.equal(t.calls.reload, 0);
   t.controllerChange();
@@ -170,7 +151,6 @@ test("the first worker claiming a page that had none is an install, not an updat
 
 test("while the person is typing the reload waits, and applies once the field is left", async () => {
   const t = rig({ guard: { typing: true, unsent: false } });
-  await t.updater.register();
   t.controllerChange();
   assert.equal(t.calls.reload, 0);
   t.advance(1_000);
@@ -184,7 +164,6 @@ test("while the person is typing the reload waits, and applies once the field is
 
 test("unsent composer or sheet text holds the reload until it is gone, found by the retry timer too", async () => {
   const t = rig({ guard: { typing: false, unsent: true } });
-  await t.updater.register();
   t.controllerChange();
   assert.equal(t.calls.reload, 0);
   t.advance(1_000);
@@ -198,7 +177,6 @@ test("unsent composer or sheet text holds the reload until it is gone, found by 
 
 test("a held reload also applies on the next pull", async () => {
   const t = rig({ guard: { typing: false, unsent: true }, found: "none" });
-  await t.updater.register();
   t.controllerChange();
   assert.equal(t.calls.reload, 0);
   t.guard.unsent = false;
@@ -210,7 +188,6 @@ test("a held reload also applies on the next pull", async () => {
 
 test("a pull checks for a new worker every time, and reloads after the hold is released, not before", async () => {
   const t = rig({ found: "activates" });
-  await t.updater.register();
   const release = t.updater.holdReload();
   const found = t.updater.checkNow({ force: true });
   await t.settle();
@@ -230,10 +207,9 @@ test("a pull checks for a new worker every time, and reloads after the hold is r
 
 test("coming back to the app checks at most once a minute", async () => {
   const t = rig();
-  await t.updater.register();
   await t.updater.checkNow();
-  assert.equal(t.calls.update, 0, "register just looked, so the first visible is inside the window");
-  t.advance(UPDATE_CHECK_MS - 1);
+  assert.equal(t.calls.update, 0, "the watch just started, so the first visible is inside the window");
+  t.advance(CHECK_MS - 1);
   await t.updater.checkNow();
   assert.equal(t.calls.update, 0);
   t.advance(1);
@@ -241,32 +217,21 @@ test("coming back to the app checks at most once a minute", async () => {
   assert.equal(t.calls.update, 1);
   await t.updater.checkNow();
   assert.equal(t.calls.update, 1, "the check just made starts a new window");
-  t.advance(UPDATE_CHECK_MS);
+  t.advance(CHECK_MS);
   await t.updater.checkNow();
   assert.equal(t.calls.update, 2);
   await t.updater.checkNow({ force: true });
   assert.equal(t.calls.update, 3, "a pull ignores the window");
 });
 
-test("a failed or redundant worker does not reload, and a missing registration is quiet", async () => {
+test("a failed or redundant worker does not reload, and a worker that never activates does not hold a pull", async () => {
   const redundant = rig({ found: "redundant" });
-  await redundant.updater.register();
   assert.equal(await redundant.updater.checkNow({ force: true }), false);
   assert.equal(redundant.calls.reload, 0);
 
   const hangs = rig({ found: "hangs" });
-  await hangs.updater.register();
   const waiting = hangs.updater.checkNow({ force: true });
   await hangs.settle();
   hangs.advance(10_000);
   assert.equal(await waiting, false, "a worker that never activates does not hold the pull");
-
-  const bare = createUpdater({
-    sw: { controller: {}, addEventListener: () => {}, getRegistration: async () => undefined },
-    register: async () => { throw new Error("no worker"); },
-    guard: () => ({ typing: false, unsent: false }),
-    reload: () => assert.fail("no reload"),
-  });
-  assert.equal(await bare.register(), null);
-  assert.equal(await bare.checkNow({ force: true }), false);
 });

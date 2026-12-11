@@ -3,7 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { type PlanRow, getCircleById, getPlan, listPlanJoins } from "../db.js";
 import { isoDate, zonedDateTime } from "../lib/time.js";
 import { notifyUsers } from "../push/notify.js";
-import type { PushSender } from "../push/push.js";
+import type { PushSender } from "../app-kit/web-push.ts";
 import { canViewEventPhoto } from "./event-photo-access.js";
 import { MOMENT_PUSH_BODY, MOMENT_PUSH_TITLE } from "./moment-copy.js";
 import { isPlanCancelled, isPlanOver, isPlanOverOn } from "./over.js";

@@ -30,6 +30,7 @@ async function fakeUser() {
   return { token: me.token as string, circleId: circle.id as string };
 }
 
+/** The Now screen as a phone. The clock is set to 02:00 UTC: at night the idle taco is asleep (by day it is awake, see mascot-alive.spec.ts). */
 async function phone(who: { token: string; circleId: string }, reducedMotion: "reduce" | "no-preference") {
   const context = await hangry.browser.newContext({
     viewport: { width: 360, height: 740 },
@@ -46,6 +47,7 @@ async function phone(who: { token: string; circleId: string }, reducedMotion: "r
     localStorage.setItem("fn_circle", circle);
   }, [who.token, who.circleId]);
   const page = await context.newPage();
+  await page.clock.install({ time: new Date(`${new Date().toISOString().slice(0, 10)}T02:00:00Z`) });
   await page.goto(hangry.baseUrl);
   await page.getByRole("button", { name: NAME }).waitFor();
   return page;

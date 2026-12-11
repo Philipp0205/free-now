@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { findMentions, GOBLIN, REACTIONS } from "./mentions.js";
-import { messageParts } from "./links.js";
+import { messageParts } from "./chat/message-parts.js";
 import { clockText, zonedParts } from "./when.js";
 import { ICONS } from "./lib.js";
 import { avatar } from "./avatars.js";
@@ -30,6 +30,7 @@ import { BILL_START_LABEL } from "./chat/bill-copy.js";
 import { MUTE_COPY } from "./plans/mute-copy.js";
 import { POLL_START_LABEL } from "./chat/poll-copy.js";
 import { chatPhotoSignal } from "./chat/photo-cache.js";
+import { tacoLevelBadge } from "./taco/taco-art.js";
 import { openLightbox } from "./plans/event-photo-ui.js";
 import { PHOTO_COPY } from "./plans/event-photo-copy.js";
 import {
@@ -196,7 +197,7 @@ function messageWhen(ms) {
   return `${part.day.slice(5)} ${hm}`;
 }
 
-/** A system line such as "Ada is in": still a quiet line, with the same react bar (smile or long-press) and pills as a message. No reply, edit or delete. */
+/** A system line such as "Ada is in": still a quiet line, with the same react bar (smile or long-press) and pills as a message. No reply, edit or delete. Taco lines ("Kruno +3 for hosting Taco night", "Amanda reached level 4") use it too; the level one gets a badge. */
 function SystemLine({ message }) {
   const live = canReact() && Boolean(message.id);
   const barOpen = chatReactFor.value === message.id;
@@ -210,7 +211,13 @@ function SystemLine({ message }) {
       onPointerCancel={live ? () => A.rowCancel() : undefined}
       onContextMenu={live ? (event) => A.rowMenu(event) : undefined}
     >
-      <p class="chat-system">
+      <p class={message.taco ? `chat-system chat-taco chat-taco-${message.taco.type}` : "chat-system"}>
+        {message.taco?.type === "level" ? (
+          <span
+            class="chat-taco-badge"
+            ref={(node) => node?.replaceChildren(tacoLevelBadge(message.taco.level, message.taco.name))}
+          />
+        ) : null}
         <span>{message.text}</span>
         {live ? (
           <button

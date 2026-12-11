@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
-import { SCHEME_ATTR, THEME_KEY, parseTheme, readTheme, schemeFor, writeTheme } from "../public/js/app-meta/theme.js";
-import { applyTheme } from "../public/js/app-meta/theme-apply.js";
+import vm from "node:vm";
 import { THEME_COPY } from "../public/js/app-meta/theme-copy.js";
+
+const KIT = fs.readFileSync("public/app-kit/ak-theme.js", "utf8");
+const ATTR = "data-ak-scheme";
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -13,90 +16,86 @@ function fakeStorage(initial: Record<string, string> = {}) {
   };
 }
 
-function fakeRoot() {
+/** The kit's theme over a fake storage, root element and themeColor, configured the way index.html does it. */
+function kit(storage: unknown = fakeStorage(), withThemeColor = true) {
   const attrs = new Map<string, string>();
-  return {
-    attrs,
-    setAttribute: (name: string, value: string) => { attrs.set(name, value); },
-    removeAttribute: (name: string) => { attrs.delete(name); },
-  };
+  const colorCalls: unknown[][] = [];
+  const win: any = { localStorage: storage };
+  if (withThemeColor) win.AppKit = { themeColor: { start: (...args: unknown[]) => { colorCalls.push(args); } } };
+  const document = { documentElement: { setAttribute: (name: string, value: string) => { attrs.set(name, value); }, removeAttribute: (name: string) => { attrs.delete(name); } } };
+  vm.runInNewContext(KIT, { window: win, document });
+  win.AppKit.theme.configure({ storageKey: "fn_theme" });
+  return { theme: win.AppKit.theme, attrs, colorCalls };
 }
 
-function fakeKit() {
-  const calls: unknown[] = [];
-  return { calls, start: (options: unknown) => { calls.push(options); } };
-}
+test("the key is the one saved choices already use, and the kit sets the attribute the stylesheet reads", () => {
+  const store = fakeStorage();
+  const { theme, attrs } = kit(store);
+  theme.set("dark");
+  assert.equal(store.data.get("fn_theme"), "dark");
+  assert.equal(attrs.get(ATTR), "dark");
+  assert.equal(store.data.has("ak-theme"), false, "no second key");
+});
 
-test("the key and the attribute are the ones the page and the kit read", () => {
-  assert.equal(THEME_KEY, "fn_theme");
-  assert.equal(SCHEME_ATTR, "data-ak-scheme");
+test("a choice saved before the move still applies", () => {
+  for (const saved of ["dark", "light"]) {
+    const { theme, attrs } = kit(fakeStorage({ fn_theme: saved }));
+    assert.equal(theme.get(), saved);
+    theme.apply();
+    assert.equal(attrs.get(ATTR), saved);
+  }
 });
 
 test("missing or invalid storage is System", () => {
-  assert.equal(readTheme(fakeStorage()), "system");
-  assert.equal(readTheme(null), "system");
+  assert.equal(kit(fakeStorage()).theme.get(), "system");
+  assert.equal(kit(null).theme.get(), "system");
   for (const bad of ["", "DARK", "auto", "1", " light", "null", "undefined"]) {
-    assert.equal(readTheme(fakeStorage({ [THEME_KEY]: bad })), "system", `"${bad}"`);
-    assert.equal(parseTheme(bad), "system");
+    assert.equal(kit(fakeStorage({ fn_theme: bad })).theme.get(), "system", `"${bad}"`);
   }
-  assert.equal(parseTheme(null), "system");
-  assert.equal(parseTheme(undefined), "system");
-  assert.equal(parseTheme(7), "system");
   const broken = { getItem: () => { throw new Error("denied"); } };
-  assert.equal(readTheme(broken as never), "system");
+  assert.equal(kit(broken).theme.get(), "system");
 });
 
 test("a choice is saved and read back, and a bad one is saved as System", () => {
   const store = fakeStorage();
+  const { theme } = kit(store);
   for (const choice of ["dark", "light", "system"]) {
-    writeTheme(choice, store);
-    assert.equal(store.data.get(THEME_KEY), choice);
-    assert.equal(readTheme(store), choice);
+    theme.set(choice);
+    assert.equal(store.data.get("fn_theme"), choice);
+    assert.equal(theme.get(), choice);
   }
-  writeTheme("neon", store);
-  assert.equal(store.data.get(THEME_KEY), "system");
-  assert.doesNotThrow(() => writeTheme("dark", { setItem: () => { throw new Error("full"); } } as never));
+  theme.set("neon");
+  assert.equal(store.data.get("fn_theme"), "system");
+  assert.doesNotThrow(() => kit({ getItem: () => null, setItem: () => { throw new Error("full"); } }).theme.set("dark"));
 });
 
-test("System forces nothing, Dark and Light force their own scheme", () => {
-  assert.equal(schemeFor("system"), null);
-  assert.equal(schemeFor("dark"), "dark");
-  assert.equal(schemeFor("light"), "light");
-  assert.equal(schemeFor("junk"), null);
-  assert.equal(schemeFor(undefined), null);
-});
-
-test("applying System leaves data-ak-scheme unset", () => {
-  const root = fakeRoot();
-  applyTheme("system", root as never, fakeKit());
-  assert.equal(root.attrs.has(SCHEME_ATTR), false);
-});
-
-test("applying Dark or Light sets the matching attribute", () => {
-  const root = fakeRoot();
-  applyTheme("dark", root as never, fakeKit());
-  assert.equal(root.attrs.get(SCHEME_ATTR), "dark");
-  applyTheme("light", root as never, fakeKit());
-  assert.equal(root.attrs.get(SCHEME_ATTR), "light");
-});
-
-test("applying System after a forced value clears the attribute", () => {
-  const root = fakeRoot();
+test("System forces nothing, Dark and Light force their own scheme, and System after a forced value clears it", () => {
+  const { theme, attrs } = kit();
+  theme.apply();
+  assert.equal(attrs.has(ATTR), false);
   for (const forced of ["dark", "light"]) {
-    applyTheme(forced, root as never, fakeKit());
-    assert.equal(root.attrs.get(SCHEME_ATTR), forced);
-    applyTheme("system", root as never, fakeKit());
-    assert.equal(root.attrs.has(SCHEME_ATTR), false, `after ${forced}`);
+    theme.set(forced);
+    assert.equal(attrs.get(ATTR), forced);
+    theme.set("system");
+    assert.equal(attrs.has(ATTR), false, `after ${forced}`);
   }
 });
 
-test("a change asks the kit to read the browser bar colour again, for the phone width", () => {
-  const root = fakeRoot();
-  const kit = fakeKit();
-  applyTheme("light", root as never, kit);
-  applyTheme("system", root as never, kit);
-  assert.deepEqual(kit.calls, [{ media: ["(max-width: 719px)"] }, { media: ["(max-width: 719px)"] }]);
-  assert.doesNotThrow(() => applyTheme("dark", root as never, undefined));
+test("a change asks the kit to read the browser bar colour again, and works without it", () => {
+  const { theme, colorCalls } = kit();
+  theme.set("light");
+  theme.set("system");
+  assert.equal(colorCalls.length, 2);
+  assert.doesNotThrow(() => kit(fakeStorage(), false).theme.set("dark"));
+});
+
+test("index.html applies the saved theme in the head, before the stylesheets, so the first paint is right", () => {
+  const html = fs.readFileSync("public/index.html", "utf8");
+  const script = html.indexOf('src="/app-kit/ak-theme.js"');
+  const apply = html.indexOf("AppKit.theme.apply()");
+  assert.ok(script > 0 && apply > script, "the kit script comes first, then apply()");
+  assert.ok(html.indexOf('storageKey: "fn_theme"') > script && html.indexOf('storageKey: "fn_theme"') < apply);
+  assert.ok(apply < html.indexOf('rel="stylesheet"'), "before the first stylesheet");
 });
 
 test("the words for the three choices", () => {

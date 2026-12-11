@@ -30,6 +30,11 @@ const LAYERS = [
   () => [svgEl("path", { d: "M44 22 Q50 8 64 12 Q78 8 80 22 Q70 28 60 24 Q50 28 44 22Z", fill: "#8bc34a", stroke: "#558b2f", "stroke-width": 1.2 })],
 ];
 
+/** The small level badge of a chat level line: the taco at that level. One place to change its look later. */
+export function tacoLevelBadge(level, name) {
+  return tacoArt({ level, name }, 36);
+}
+
 /** An inline taco: empty shell at level 0, one more ingredient per level up to guac at level 6. */
 export function tacoArt(taco, size = 120) {
   const level = Math.max(0, Math.min(LAYERS.length, taco?.level ?? 0));
