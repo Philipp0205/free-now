@@ -10,6 +10,15 @@
     ]
   },
   {
+    "id": "2026-12-11-harder-top-levels",
+    "date": "2026-12-11",
+    "title": "Top taco levels take more",
+    "bullets": [
+      "Tomato, Salsa and Fully loaded now need more points: 30, 60 and 120.",
+      "Fully loaded takes 120 points in the last 60 days, so it rewards steady, heavy activity."
+    ]
+  },
+  {
     "id": "2026-12-10-taco-activity",
     "date": "2026-12-10",
     "title": "Your taco follows your activity",

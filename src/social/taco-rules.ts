@@ -12,7 +12,7 @@ export const LEVELS = [
   { name: "Meat", at: 3 },
   { name: "Lettuce", at: 8 },
   { name: "Cheese", at: 15 },
-  { name: "Tomato", at: 25 },
-  { name: "Salsa", at: 40 },
-  { name: "Fully loaded", at: 60 },
+  { name: "Tomato", at: 30 },
+  { name: "Salsa", at: 60 },
+  { name: "Fully loaded", at: 120 },
 ] as const;
