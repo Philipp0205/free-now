@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-11-taco-bubble-loud",
+    "date": "2026-12-11",
+    "title": "The taco never stops talking",
+    "bullets": [
+      "The taco's speech bubble is now big and always on while you are on Now, with a new line every few seconds.",
+      "Tap the bubble to hear the next line right away.",
+      "Petting still shows how the taco feels."
+    ]
+  },
+  {
     "id": "2026-12-11-chat-no-avatars",
     "date": "2026-12-11",
     "title": "Chat goes back to no sender avatars",
