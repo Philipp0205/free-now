@@ -20,7 +20,7 @@ const LINE = new RegExp(`^(${MOOD_QUIET}|It's late, I'm sleepy .*|\\d+ friends? 
 const DAY2 = "2026-12-10T14:00:00";
 
 type Who = { token: string; circleId: string; userId: string };
-type Opts = { level?: number; seed?: Record<string, string>; date?: string; reduced?: boolean; keepBubble?: boolean; random?: number };
+type Opts = { level?: number; seed?: Record<string, string>; date?: string; reduced?: boolean; clock?: boolean; width?: number };
 
 /** Fake user over the API, in a fresh circle. */
 async function fakeUser(birthday = false): Promise<Who> {
@@ -33,7 +33,7 @@ async function fakeUser(birthday = false): Promise<Who> {
 /** Opens Now with seeded localStorage, an optional faked taco level and an optional faked local date. */
 async function open(who: Who, opts: Opts = {}): Promise<Page> {
   const context = await hangry.browser.newContext({
-    viewport: { width: 360, height: 740 },
+    viewport: { width: opts.width ?? 360, height: opts.width && opts.width < 360 ? 568 : 740 },
     deviceScaleFactor: 3,
     isMobile: true,
     hasTouch: true,
@@ -41,7 +41,6 @@ async function open(who: Who, opts: Opts = {}): Promise<Page> {
     reducedMotion: opts.reduced ? "reduce" : "no-preference",
   });
   await skipWhatsNew(context);
-  if (opts.random !== undefined) await context.addInitScript((value) => { Math.random = () => value; }, opts.random);
   if (opts.date) {
     await context.addInitScript((iso) => {
       const Real = Date;
@@ -67,15 +66,15 @@ async function open(who: Who, opts: Opts = {}): Promise<Page> {
     });
   }
   const page = await context.newPage();
+  if (opts.clock) await page.clock.install({ time: new Date(opts.date ?? DAY2) });
   await page.goto(`${hangry.baseUrl}/robots.txt`);
-  await page.evaluate(([token, circle, seed, keep]) => {
+  await page.evaluate(([token, circle, seed]) => {
     localStorage.clear();
     localStorage.setItem("fn_token", token as string);
     localStorage.setItem("fn_circle", circle as string);
     localStorage.setItem("fn_install_later", String(Date.now()));
-    if (!keep) localStorage.setItem("fn_taco_bubble", JSON.stringify({ day: "1999-01-01", count: 0 }));
     for (const [k, v] of Object.entries(seed as Record<string, string>)) localStorage.setItem(k, v);
-  }, [who.token, who.circleId, opts.seed ?? {}, !!opts.keepBubble] as const);
+  }, [who.token, who.circleId, opts.seed ?? {}] as const);
   await page.goto(hangry.baseUrl);
   await page.getByRole("button", { name: NAME }).waitFor();
   return page;
@@ -259,64 +258,128 @@ for (const [label, date, birthday, expected] of OUTFIT_CASES) {
   });
 }
 
-test("the speech bubble shows the mood line, keeps the layout, is dismissed by a tap and counts for the day", { timeout: 60_000 }, async () => {
-  const page = await open(await fakeUser(), { keepBubble: true, date: DAY2, random: 0 });
+const bubbleText = (page: Page) => page.locator(".now-row .taco-bubble").textContent();
+/** A tap on the bubble, sent straight to it so Playwright never scrolls the page to reach it. */
+const tapBubble = (page: Page) => page.locator(".now-row .taco-bubble").dispatchEvent("click");
+/** boundingBox, retried while a re-render swaps the element out (it returns null for a detached node). */
+async function boxOf(locator: ReturnType<Page["locator"]>): Promise<Rect> {
+  for (let i = 0; i < 20; i++) {
+    const box = await locator.boundingBox().catch(() => null);
+    if (box) return box;
+    await locator.page().waitForTimeout(100);
+  }
+  throw new Error("no bounding box");
+}
+/** Where an element sits inside the Now row, so a page scroll does not count as a layout move. */
+async function inRow(page: Page, selector: string) {
+  const row = await boxOf(page.locator(".now-row"));
+  const box = await boxOf(page.locator(selector).first());
+  return { x: box.x - row.x, y: box.y - row.y, width: box.width, height: box.height };
+}
+const POINTS = /^\d+ more points? to .+$/;
+
+test("the speech bubble is always on, starts with the mood line, rotates on the clock, and a tap skips ahead", { timeout: 60_000 }, async () => {
+  const page = await open(await fakeUser(), { clock: true });
   try {
-    const hint = page.locator(".now-row .hint");
-    const before = await hint.boundingBox();
-    const orbBefore = await orb(page).boundingBox();
     const bubble = page.locator(".now-row .taco-bubble");
     await bubble.waitFor({ timeout: 5000 });
+    const hint = await inRow(page, ".now-row .hint");
+    const orbBox = await inRow(page, ".orb.taco-shell");
     assert.equal(await bubble.getAttribute("role"), "status");
-    assert.equal(await bubble.getAttribute("aria-live"), "polite");
+    assert.equal(await bubble.getAttribute("aria-live"), "off", "the automatic rotation is silent");
     assert.equal(await bubble.textContent(), MOOD_QUIET);
-    assert.deepEqual(await hint.boundingBox(), before);
-    assert.deepEqual(await orb(page).boundingBox(), orbBefore);
-    assert.equal(await page.getByRole("button", { name: NAME }).count(), 1);
-    assert.equal(await page.locator(".taco-bubble").evaluate((n) => getComputedStyle(n).animationName), "taco-bubble-pop");
+    const style = await bubble.evaluate((n) => ({ size: getComputedStyle(n).fontSize, weight: getComputedStyle(n).fontWeight, position: getComputedStyle(n).position }));
+    assert.deepEqual(style, { size: "15px", weight: "600", position: "absolute" });
     await shot(page, "bubble");
-    const saved = JSON.parse((await page.evaluate(() => localStorage.getItem("fn_taco_bubble")))!);
-    assert.equal(saved.count, 1);
-    await bubble.click();
-    await bubble.waitFor({ state: "detached" });
+    const seen = [MOOD_QUIET];
+    for (let i = 0; i < 3; i++) {
+      await page.clock.runFor(7100);
+      const text = (await bubbleText(page))!;
+      assert.notEqual(text, seen[seen.length - 1], "no immediate repeat");
+      assert.match(text, LINE);
+      assert.equal(await bubble.getAttribute("aria-live"), "off");
+      seen.push(text);
+    }
+    assert.equal(seen[1], "Nothing planned yet 👀");
+    assert.match(seen[2], POINTS);
+    assert.equal(seen[3], MOOD_QUIET, "the mood line comes round again");
+    await tapBubble(page);
+    assert.equal(await bubble.textContent(), "Nothing planned yet 👀", "a tap skips to the next line");
+    assert.equal(await bubble.getAttribute("aria-live"), "polite", "a tap may be announced");
+    assert.equal(await bubble.count(), 1, "a tap does not dismiss it");
+    assert.deepEqual(await inRow(page, ".now-row .hint"), hint, "the layout stays put");
+    assert.deepEqual(await inRow(page, ".orb.taco-shell"), orbBox);
+    await page.clock.runFor(7100);
+    assert.equal(await bubble.getAttribute("aria-live"), "off", "the next automatic line is silent again");
   } finally {
     await page.context().close();
   }
 });
 
-test("a high pick shows a data line instead of the mood line", { timeout: 60_000 }, async () => {
-  const page = await open(await fakeUser(), { keepBubble: true, date: DAY2, random: 0.99 });
+test("the bubble keeps its size and place across lines, clear of the taco and the screen edge at 320 and 360", { timeout: 90_000 }, async () => {
+  const who = await fakeUser();
+  for (const width of [320, 360]) {
+    const page = await open(who, { clock: true, level: 6, width });
+    try {
+      const bubble = page.locator(".now-row .taco-bubble");
+      await bubble.waitFor({ timeout: 5000 });
+      const hint = await inRow(page, ".now-row .hint");
+      const body = (await bodyBox(page))!;
+      const { gear } = await rects(page);
+      const boxes: Rect[] = [];
+      for (let i = 0; i < 3; i++) {
+        await bubble.evaluate((n) => Promise.all(n.getAnimations().map((a) => a.finished)));
+        const box = await inRow(page, ".now-row .taco-bubble");
+        boxes.push(box);
+        const rowBox = await boxOf(page.locator(".now-row"));
+        const onScreen = { ...box, x: box.x + rowBox.x, y: box.y + rowBox.y };
+        assert.ok(onScreen.x >= body.x + body.width, `${width}: clear of the taco`);
+        assert.ok(onScreen.x + onScreen.width <= width, `${width}: inside the screen`);
+        assert.ok(box.y + box.height <= hint.y, `${width}: above the hint ${JSON.stringify([box, hint])}`);
+        for (const [id, parts] of Object.entries(gear)) assert.ok(!parts.some((part) => overlaps(part, onScreen)), `${width}: ${id} is clear of the bubble`);
+        if (i === 0) await shot(page, `bubble-${width}`);
+        await page.clock.runFor(7100);
+      }
+      assert.ok(boxes.every((b) => b.x === boxes[0].x && b.y === boxes[0].y && b.width === boxes[0].width), "same place and width for every line");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, `${width}: no sideways scroll`);
+      assert.deepEqual(await inRow(page, ".now-row .hint"), hint, "the hint does not move");
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
+test("the rotation stops off the Now tab and resumes when you come back, with one timer", { timeout: 60_000 }, async () => {
+  const page = await open(await fakeUser(), { clock: true });
   try {
+    const tab = (name: string) => page.locator(".tabbar").getByRole("button", { name, exact: true }).click();
     await page.locator(".now-row .taco-bubble").waitFor({ timeout: 5000 });
-    const text = (await page.locator(".now-row .taco-bubble").textContent())!;
-    assert.notEqual(text, MOOD_QUIET);
-    assert.match(text, /^(Nothing planned yet .*|\d+ more points? to .+)$/);
+    await page.clock.runFor(7100);
+    const before = (await bubbleText(page))!;
+    await tab("Events");
+    await page.clock.runFor(30_000);
+    await tab("Now");
+    assert.equal(await bubbleText(page), before, "nothing rotated while away");
+    await page.clock.runFor(7100);
+    assert.notEqual(await bubbleText(page), before, "the rotation is back");
+    // Re-renders must not stack timers: a few round trips still move one line per interval.
+    for (let i = 0; i < 3; i++) { await tab("Events"); await tab("Now"); }
+    const start = (await bubbleText(page))!;
+    await page.clock.runFor(7100);
+    const after = (await bubbleText(page))!;
+    assert.notEqual(after, start);
+    await page.clock.runFor(7100);
+    assert.notEqual(await bubbleText(page), after);
+    assert.equal(await page.locator(".taco-bubble").count(), 1);
   } finally {
     await page.context().close();
   }
 });
 
-test("the speech bubble hides by itself after about six seconds", { timeout: 60_000 }, async () => {
-  const page = await open(await fakeUser(), { keepBubble: true });
+test("a pet shows the mood line right away, at most once every 20 seconds, polite, clear of the geared taco", { timeout: 90_000 }, async () => {
+  const page = await open(await fakeUser(), { level: 6, date: DAY2 });
   try {
-    const bubble = page.locator(".now-row .taco-bubble");
-    await bubble.waitFor({ timeout: 5000 });
-    const shownAt = Date.now();
-    await bubble.waitFor({ state: "detached", timeout: 9000 });
-    const lasted = Date.now() - shownAt;
-    assert.ok(lasted >= 4500 && lasted <= 8000, `lasted ${lasted}ms`);
-  } finally {
-    await page.context().close();
-  }
-});
-
-test("a pet shows the mood line even past the daily cap, at most once every 20 seconds, clear of the geared taco", { timeout: 90_000 }, async () => {
-  const capped = { fn_taco_bubble: JSON.stringify({ day: "2026-12-10", count: 3 }) };
-  const page = await open(await fakeUser(), { level: 6, date: DAY2, keepBubble: true, seed: capped });
-  try {
-    await page.waitForTimeout(2500);
-    assert.equal(await page.locator(".taco-bubble").count(), 0, "the cap blocks the automatic bubble");
-    const box = (await orb(page).boundingBox())!;
+    let box = await boxOf(orb(page));
     const press = async () => {
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down();
@@ -324,46 +387,60 @@ test("a pet shows the mood line even past the daily cap, at most once every 20 s
       await page.mouse.up();
     };
     const bubble = page.locator(".now-row .taco-bubble");
+    await bubble.waitFor({ timeout: 5000 });
+    // Move off the mood line first, so the pet is seen to bring it back.
+    while ((await bubble.textContent()) === MOOD_QUIET) await tapBubble(page);
+    box = await boxOf(orb(page));
     const firstAt = Date.now();
     await press();
-    await bubble.waitFor({ timeout: 3000 });
-    assert.equal(await bubble.textContent(), MOOD_QUIET);
+    await page.waitForFunction((mood) => document.querySelector(".taco-bubble")?.textContent === mood, MOOD_QUIET, { timeout: 3000 });
+    assert.equal(await bubble.getAttribute("aria-live"), "polite");
     const talk = (await bubble.boundingBox())!;
     const body = (await bodyBox(page))!;
     assert.ok(talk.x >= body.x + body.width, "the bubble does not overlap the taco and its gear");
     await shot(page, "bubble-after-pet");
-    await bubble.click();
-    await bubble.waitFor({ state: "detached" });
-    await page.waitForTimeout(1600);
+    await tapBubble(page);
+    const moved = await bubble.textContent();
+    assert.notEqual(moved, MOOD_QUIET);
     await press();
-    await page.waitForTimeout(800);
-    assert.equal(await bubble.count(), 0, "a second pet inside 20 seconds stays quiet");
+    await page.waitForTimeout(500);
+    assert.equal(await bubble.textContent(), moved, "a second pet inside 20 seconds changes nothing");
     await page.waitForTimeout(Math.max(0, 21_000 - (Date.now() - firstAt)));
+    while ((await bubble.textContent()) === MOOD_QUIET) await tapBubble(page);
+    box = await boxOf(orb(page));
     await press();
-    await bubble.waitFor({ timeout: 3000 });
-    assert.equal(await bubble.textContent(), MOOD_QUIET);
+    await page.waitForFunction((mood) => document.querySelector(".taco-bubble")?.textContent === mood, MOOD_QUIET, { timeout: 3000 });
   } finally {
     await page.context().close();
   }
 });
 
-test("the speech bubble stops at three a day, tolerates bad saved data and has no pop under reduced motion", { timeout: 60_000 }, async () => {
-  const who = await fakeUser();
-  const day = new Date();
-  const local = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-  const capped = await open(who, { keepBubble: true, seed: { fn_taco_bubble: JSON.stringify({ day: local, count: 3 }) } });
-  await capped.waitForTimeout(3000);
-  assert.equal(await capped.locator(".taco-bubble").count(), 0);
-  await capped.context().close();
-
-  const bad = await open(who, { keepBubble: true, reduced: true, seed: { fn_taco_bubble: "{not json" } });
+test("under reduced motion the bubble swaps lines instantly with no pop", { timeout: 60_000 }, async () => {
+  const page = await open(await fakeUser(), { reduced: true, date: DAY2 });
   try {
-    const bubble = bad.locator(".now-row .taco-bubble");
+    const bubble = page.locator(".now-row .taco-bubble");
     await bubble.waitFor({ timeout: 5000 });
+    assert.equal(await bubble.evaluate((n) => getComputedStyle(n).animationName), "none");
+    const first = await bubble.textContent();
+    await tapBubble(page);
+    assert.notEqual(await bubble.textContent(), first);
     assert.match((await bubble.textContent())!, LINE);
     assert.equal(await bubble.evaluate((n) => getComputedStyle(n).animationName), "none");
-    await shot(bad, "bubble-reduced-motion");
+    assert.equal(await bubble.evaluate((n) => n.getAnimations().length), 0);
+    await shot(page, "bubble-reduced-motion");
   } finally {
-    await bad.context().close();
+    await page.context().close();
+  }
+});
+
+test("with motion on the bubble pops when the line changes", { timeout: 60_000 }, async () => {
+  const page = await open(await fakeUser(), { date: DAY2 });
+  try {
+    const bubble = page.locator(".now-row .taco-bubble");
+    await bubble.waitFor({ timeout: 5000 });
+    await tapBubble(page);
+    assert.equal(await bubble.evaluate((n) => getComputedStyle(n).animationName), "taco-bubble-pop");
+  } finally {
+    await page.context().close();
   }
 });

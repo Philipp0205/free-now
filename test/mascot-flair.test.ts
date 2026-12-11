@@ -6,7 +6,7 @@ import { isBirthdayUser, outfitsFor } from "../public/js/home/taco-outfit.js";
 import { outfitLayer } from "../public/js/home/taco-outfit-art.js";
 import { moodFor, moodOfReason, moodReason } from "../public/js/home/mascot-mood.js";
 import {
-  autoBubbleLine, bubbleLines, canShowToday, localDay, moodLine, petLineAllowed, pickBubbleLine, readShown,
+  ROTATE_MS, bubbleLines, moodLine, nextLine, petLineAllowed, rotationLines,
 } from "../public/js/home/taco-bubble.js";
 
 const live = (s: any) => s.live === true;
@@ -64,13 +64,6 @@ test("bubble lines come only from data the client has", () => {
   assert.deepEqual(bubbleLines({ ...base, plans: [{}], taco: { pointsToNext: 2 } }, live), ["1 plan coming up"]);
 });
 
-test("pickBubbleLine uses the pick value and returns null without lines", () => {
-  const data = { ...base, plans: [{}], taco: { pointsToNext: 1, next: { name: "Spicy" } } };
-  assert.equal(pickBubbleLine(data, live, 0), "1 plan coming up");
-  assert.equal(pickBubbleLine(data, live, 0.99), "1 more point to Spicy");
-  assert.equal(pickBubbleLine({ ...base, loaded: false }, live, 0.5), null);
-});
-
 test("the level line counts points", () => {
   const lines = (n: number) => bubbleLines({ ...base, plans: [{}], taco: { pointsToNext: n, next: { name: "Fuego" } } }, live);
   assert.equal(lines(1)[1], "1 more point to Fuego");
@@ -97,21 +90,35 @@ test("mood reasons match the mood that moodFor gives", () => {
   assert.equal(moodFor({ me: ME, plans: [], socials: [], now: NOW }), "hungry");
 });
 
-test("the bubble prefers the mood line and falls back to data lines", () => {
-  const data = { ...base, plans: [{}], reason: "quiet" };
-  assert.equal(autoBubbleLine(data, live, 0), "Quiet day, I'm hungry for plans");
-  assert.equal(autoBubbleLine(data, live, 0.69), "Quiet day, I'm hungry for plans");
-  assert.equal(autoBubbleLine(data, live, 0.9), "1 plan coming up");
-  assert.equal(autoBubbleLine({ ...data, reason: "none" }, live, 0.1), "1 plan coming up");
-  assert.equal(autoBubbleLine({ ...base, reason: "late" }, live, 0.95), "Nothing planned yet 👀");
-  assert.equal(autoBubbleLine({ ...base, loaded: false, reason: "quiet" }, live, 0.1), null);
-  assert.equal(autoBubbleLine({ ...base, socials: undefined, plans: undefined, reason: "late" }, live, 0.95), "It's late, I'm sleepy 😴");
-  assert.equal(autoBubbleLine({ ...base, loaded: false, reason: "none" }, live, 0.5), null);
+test("the rotation starts with the mood line, then the data lines, and falls back without a mood", () => {
+  const data = { ...base, plans: [{}], taco: { pointsToNext: 2, next: { name: "Fuego" } }, reason: "quiet" };
+  assert.deepEqual(rotationLines(data, live), ["Quiet day, I'm hungry for plans", "1 plan coming up", "2 more points to Fuego"]);
+  assert.deepEqual(rotationLines({ ...data, reason: "none" }, live), ["1 plan coming up", "2 more points to Fuego"]);
+  assert.deepEqual(rotationLines({ ...base, reason: "late" }, live), ["It's late, I'm sleepy 😴", "Nothing planned yet 👀"]);
+  assert.deepEqual(rotationLines({ ...base, loaded: false, reason: "quiet" }, live), []);
+  assert.deepEqual(rotationLines({ ...base, socials: undefined, plans: undefined, reason: "late" }, live), ["It's late, I'm sleepy 😴"]);
   for (const reason of ["today", "joined", "late", "maybe", "quiet", "sad"]) {
     const text = moodLine(reason)!;
     assert.ok(text.length > 0 && !text.includes("\u2014"), reason);
   }
   assert.equal(moodLine("none"), null);
+});
+
+test("the next line walks the cycle and never repeats the current one unless it is alone", () => {
+  const lines = ["mood", "a", "b"];
+  assert.equal(nextLine(lines, "mood"), "a");
+  assert.equal(nextLine(lines, "a"), "b");
+  assert.equal(nextLine(lines, "b"), "mood");
+  assert.equal(nextLine(lines, "gone"), "mood");
+  assert.equal(nextLine(lines, ""), "mood");
+  assert.equal(nextLine(["only"], "only"), "only");
+  assert.equal(nextLine([], "x"), null);
+  let at = "mood";
+  for (let i = 0; i < 10; i++) {
+    const next = nextLine(lines, at)!;
+    assert.notEqual(next, at);
+    at = next;
+  }
 });
 
 test("a pet shows the mood line at most once every 20 seconds", () => {
@@ -120,12 +127,6 @@ test("a pet shows the mood line at most once every 20 seconds", () => {
   assert.equal(petLineAllowed(1000, 21_000), true);
 });
 
-test("the bubble is capped at three a day and tolerates bad saved data", () => {
-  const now = new Date(2026, 11, 10, 9);
-  const day = localDay(now);
-  assert.equal(day, "2026-12-10");
-  assert.equal(canShowToday(readShown(JSON.stringify({ day, count: 2 }), now)), true);
-  assert.equal(canShowToday(readShown(JSON.stringify({ day, count: 3 }), now)), false);
-  assert.equal(canShowToday(readShown(JSON.stringify({ day: "2026-12-09", count: 3 }), now)), true);
-  for (const bad of ["{", null, "7", '{"day":1,"count":"x"}']) assert.equal(readShown(bad, now).count, 0);
+test("the bubble rotates every seven seconds", () => {
+  assert.equal(ROTATE_MS, 7000);
 });
