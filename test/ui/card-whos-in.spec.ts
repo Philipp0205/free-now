@@ -51,7 +51,7 @@ const body = (card: Locator) => card.locator(".card-body");
 
 /** Initials in the card's avatar stack, in order. */
 async function faces(card: Locator) {
-  return card.locator(".avatars > .avatar").evaluateAll((nodes) => nodes.map((node) => (node.textContent || "").trim()));
+  return card.locator(".avatars > .avatar, .avatars > .avatar-wrap > .avatar").evaluateAll((nodes) => nodes.map((node) => (node.textContent || "").trim()));
 }
 
 /** The detail sheet, split into the Who's in, Maybe and Can't make it lists. */

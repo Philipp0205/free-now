@@ -46,7 +46,7 @@ async function openAs(token: string, width: number, height: number, mobile = tru
 }
 
 const faces = (card: Locator) =>
-  card.locator(".avatars > .avatar").evaluateAll((nodes) => nodes.map((node) => (node.textContent || "").trim()));
+  card.locator(".avatars > .avatar, .avatars > .avatar-wrap > .avatar").evaluateAll((nodes) => nodes.map((node) => (node.textContent || "").trim()));
 
 /** The sheet's lists as plain text, so a test can say who sits where. */
 async function lists(details: Locator) {

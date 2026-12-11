@@ -95,7 +95,7 @@ test("the members list, an event card and the profile draw the ring for each lev
         assert.equal(Math.round(box.width), 40);
         assert.equal(Math.round(box.height), 40);
         const face = (await ring.locator(".avatar").boundingBox())!;
-        assert.equal(Math.round(face.width), 36, "the face is inset by the 2px ring");
+        assert.equal(Math.round(face.width), 40, "the ring is drawn on the face, which keeps its size");
       }
       await page.locator(".member-row").filter({ hasText: "Lv6" }).scrollIntoViewIfNeeded();
       await shot(page, `members-${width}`);
@@ -129,7 +129,7 @@ test("the top ring animates, and stands still under reduced motion", { timeout: 
       await page.getByRole("button", { name: "Circle", exact: true }).click();
       const ring = page.locator(".member-row").filter({ hasText: "Lv6" }).locator(".avatar-ring").first();
       await ring.waitFor();
-      return await ring.evaluate((node) => getComputedStyle(node, "::before").animationName);
+      return await ring.evaluate((node) => getComputedStyle(node.querySelector(".level-ring")!).animationName);
     } finally {
       await page.context().close();
     }

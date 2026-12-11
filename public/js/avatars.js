@@ -59,14 +59,13 @@ function avatarImg(url, person, size, extra) {
 /** The face inside a level ring, with a small Away / Busy badge on it while that status is on. One path for every avatar. */
 export function avatar(person, size = 28, extra = "") {
   const level = levelOf(person, { me: state.me, members: state.me?.circle?.members, participants: chatThread.value.thread?.participants });
-  const rw = size < 28 ? 1.5 : 2;
-  const face = avatarFace(person, size - rw * 2, extra);
+  const ring = el("span", { class: "level-ring", "aria-hidden": "true" });
   const wrap = el("span", {
-    class: `avatar-wrap avatar-ring ${extra}`.trim(),
+    class: "avatar-wrap avatar-ring",
     "data-ring": ringTier(level),
     "data-level": String(level),
-    style: `width:${size}px;height:${size}px;--rw:${rw}px`,
-  }, [face]);
+    style: `--rw:${size < 28 ? 1.5 : 2}px`,
+  }, [avatarFace(person, size, extra), ring]);
   const status = activeStatus(person?.status);
   if (!status) return wrap;
   const badge = el("span", {

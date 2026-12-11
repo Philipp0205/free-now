@@ -1037,23 +1037,35 @@ img.avatar { object-fit: cover; display: block; flex: none; }
 .avatar-wrap { position: relative; display: inline-flex; flex: none; margin-left: -8px; }
 .avatars .avatar-wrap:first-child { margin-left: 0; }
 .avatar-wrap > .avatar { margin: 0; }
-/* Level ring: the wrapper is the requested size, the face sits inset by --rw. Tiers: plain, color, metal, glow, legend. */
+/* Level ring: an overlay band of width --rw just inside the face edge, so the face keeps its size and classes.
+   Tiers: plain, color, metal, glow, legend. */
 @property --ring-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.avatar-wrap.avatar-ring { box-sizing: border-box; border-radius: 50%; padding: var(--rw, 2px); }
-.avatar-wrap.avatar-ring > .avatar { position: relative; margin: 0; border: 0; }
-.avatar-ring::before { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
-.avatar-ring[data-ring="plain"]::before { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--muted) 55%, transparent); }
-.avatar-ring[data-ring="color"]::before { background: var(--ring); }
-.avatar-ring[data-ring="metal"]::before { background: linear-gradient(135deg, #f5f7fa, #9aa3ad 35%, #e6eaee 55%, #747d88); }
+.avatar-wrap.avatar-ring { border-radius: 50%; }
+.level-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: var(--rw, 2px);
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.avatar-ring > .avatar:not(.cal-face) { border-color: transparent; }
+.avatar-ring[data-ring="plain"] > .level-ring { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.avatar-ring[data-ring="color"] > .level-ring { background: var(--ring); }
+.avatar-ring[data-ring="metal"] > .level-ring { background: linear-gradient(135deg, #f5f7fa, #9aa3ad 35%, #e6eaee 55%, #747d88); }
+/* The glow sits on the wrapper: the mask on .level-ring would clip it. */
 .avatar-ring[data-ring="glow"], .avatar-ring[data-ring="legend"] { box-shadow: 0 0 6px color-mix(in srgb, #ffc83d 65%, transparent); }
-.avatar-ring[data-ring="glow"]::before { background: linear-gradient(135deg, #fff3b0, #f2b01e 40%, #ffe27a 60%, #c98a0a); }
-.avatar-ring[data-ring="legend"]::before {
+.avatar-ring[data-ring="glow"] > .level-ring { background: linear-gradient(135deg, #fff3b0, #f2b01e 40%, #ffe27a 60%, #c98a0a); }
+.avatar-ring[data-ring="legend"] > .level-ring {
   background: conic-gradient(from var(--ring-angle), #c98a0a, #fff3b0, #f2b01e, #fffbe0, #f2b01e, #c98a0a);
   animation: ring-sweep 3s linear infinite;
 }
 @keyframes ring-sweep { to { --ring-angle: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
-  .avatar-ring[data-ring="legend"]::before { animation: none; }
+  .avatar-ring[data-ring="legend"] > .level-ring { animation: none; }
 }
 .profile-hero .avatar-wrap { margin: 0; }
 .status-badge {
@@ -1630,6 +1642,8 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
 /* The sender's face sits in the 40px gutter and lets every touch through to the row (swipe, long press). */
 .chat-msg-avatar { position: absolute; left: 4px; top: 0; pointer-events: none; }
 .chat-msg-avatar * { pointer-events: none; }
+/* The reaction bar keeps the full width: it reaches back into the avatar gutter. */
+.chat-msg > .react-bar { margin-left: -40px; max-width: calc(100% + 40px); }
 /* Same layout for everyone's messages, own or not; only the colour differs. */
 .chat-msg[data-color]::before { content: ""; position: absolute; top: 0; bottom: 0; left: -9px; width: 3px; border-radius: 2px; background: var(--person); }
 .chat-msg[data-color] strong { color: var(--person); }
