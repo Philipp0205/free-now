@@ -80,6 +80,7 @@ test("ended and over events leave alerts, Past (cancelled only) and chat badges,
     await api(port, "DELETE", `/api/plans/${run}`, { token: bea.token, status: 204 });
     await api(port, "DELETE", `/api/socials/${coffee}`, { token: bea.token, status: 204 });
     db.prepare("UPDATE plans SET for_date = '2026-05-30' WHERE id = ?").run(hike);
+    db.prepare("UPDATE plans SET created_at = created_at + 1 WHERE id = ?").run(ski);
     advance(DAY);
     await api(port, "POST", "/api/socials", { token: bea.token, body: { note: "Walk" }, status: 201 });
 
