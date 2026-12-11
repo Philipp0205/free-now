@@ -19,7 +19,7 @@ export const STAR = "M0-7L2 -2 7 0 2 2 0 7-2 2-7 0-2-2Z";
 export const TEAR = "M0-7C3.5-2 6 1.5 6 4.5a6 6 0 0 1-12 0C-6 1.5-3.5-2 0-7Z";
 
 const INK = 'stroke="#4a2208" stroke-width="2.2" stroke-linecap="round" fill="none"';
-const ARM = '<rect class="t-arm" x="104" y="57" width="22" height="10" rx="5" fill="#FFD54A" stroke="#FFAA00" stroke-width="1.5"/>';
+export const ARM = '<rect class="t-arm" x="104" y="57" width="22" height="10" rx="5" fill="#FFD54A" stroke="#FFAA00" stroke-width="1.5"/>';
 const CHEEKS = '<g class="t-cheeks" fill="#ff8fb1"><ellipse cx="-16" cy="0" rx="3.6" ry="2.4"/><ellipse cx="16" cy="0" rx="3.6" ry="2.4"/></g>';
 const EYES_CLOSED = `<g class="t-eyes-closed"><path d="M-12-6q3 3.5 6 0M6-6q3 3.5 6 0M-4 4q4 3.5 8 0" ${INK}/></g>`;
 const EYES_OPEN =

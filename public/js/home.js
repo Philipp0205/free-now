@@ -13,19 +13,21 @@ import { chatChip } from "./chat.js";
 import { clock, el, icon, isLiveSocial, mySocial, run, skeletonList } from "./lib.js";
 import { openSheet } from "./sheets.js";
 import { navigate } from "./native.js";
-import { tacoShell } from "./home/taco-shell.js";
 import { mascotAlive } from "./home/mascot-alive.js";
+import { flairTaco } from "./home/taco-flair-ui.js";
+import { armTacoBubble, tacoBubble } from "./home/taco-bubble-ui.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
 import { momentBlock } from "./plans/moment-ui.js";
 import { pollCards } from "./plans/availability-poll-ui.js";
 import { wrappedHomeCard } from "./wrapped/wrapped-ui.js";
 
 export function home() {
+  armTacoBubble();
   const mine = mySocial();
   const parts = [homeChatBanner(), pushReminderBanner(), screenHeader("Now"), wrappedHomeCard()];
   parts.push(
     el("div", { class: "now-row" }, [
-      mascotAlive(tacoShell(
+      mascotAlive(flairTaco(
         el("button", {
           class: mine && isLiveSocial(mine) ? "orb live" : "orb",
           type: "button",
@@ -44,6 +46,7 @@ export function home() {
             el("br"),
             document.createTextNode("know you're free now"),
           ]),
+      tacoBubble(),
     ]),
   );
   const away = awayLine();

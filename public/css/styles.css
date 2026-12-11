@@ -364,6 +364,7 @@ html.ak-native .tabbar { view-transition-name: ak-tabbar; }
   align-items: center;
   gap: 18px;
   padding: 18px 22px 8px;
+  position: relative;
 }
 .hint {
   margin: 0;
@@ -1348,6 +1349,7 @@ button.row {
 .taco-level-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .taco-level-name { font-weight: 600; color: var(--ak-text); }
 .taco-art { display: block; max-width: 100%; height: auto; }
+.taco-still { flex: none; }
 .taco-bar {
   width: 100%;
   max-width: 280px;
@@ -4199,3 +4201,31 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
   .taco-shell.live .t-arm { transform: rotate(-40deg); }
   .taco-shell.live .t-sparkle { opacity: 1; }
 }
+/* Level gear: the maracas shake slowly, the gold glints twinkle. Reduced motion stops both (see above). */
+.taco-shell .t-maracas { transform-box: fill-box; transform-origin: 50% 100%; animation: gear-shake 2.2s ease-in-out infinite; }
+.taco-shell .t-glint { transform-box: fill-box; transform-origin: 50% 50%; animation: gear-twinkle 2.4s ease-in-out infinite; }
+@keyframes gear-shake { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes gear-twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1); } }
+/* The speech bubble beside the taco. */
+.taco-bubble {
+  position: absolute;
+  top: 4px;
+  left: 164px;
+  right: 22px;
+  max-width: max-content;
+  padding: 5px 10px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--lift);
+  color: var(--text);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  z-index: 2;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .taco-bubble { animation: taco-bubble-pop 220ms ease-out; transform-origin: 0 100%; }
+}
+@keyframes taco-bubble-pop { from { opacity: 0; transform: scale(0.8); } }

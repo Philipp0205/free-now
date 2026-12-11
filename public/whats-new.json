@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-11-taco-gear",
+    "date": "2026-12-11",
+    "title": "Your taco earns gear and heat names",
+    "bullets": [
+      "Your taco gets gear as you level up: a lime, a bandana, maracas, a hot sauce sidekick, a poncho, then a chain and a podium.",
+      "Levels are now Tortilla, Mild, Medium, Spicy, Hot, Fuego and Volcán.",
+      "It wears a santa hat, party hat or sunglasses on top, and sometimes tells you why it feels the way it does."
+    ]
+  },
+  {
     "id": "2026-12-11-mute-by-title",
     "date": "2026-12-11",
     "title": "Mute sits next to the chat title",

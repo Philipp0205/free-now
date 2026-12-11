@@ -1,5 +1,6 @@
 // Long-press to pet the mascot: hold 500 ms without moving more than 10 px. The click that follows is swallowed.
 import { pulse } from "./mascot-fx.js";
+import { petBubble } from "./taco-bubble-ui.js";
 
 const HOLD_MS = 500;
 const SLOP_PX = 10;
@@ -16,6 +17,7 @@ export function wirePet(btn) {
     timer = setTimeout(() => {
       swallow = true;
       pulse("pet", PET_MS);
+      petBubble();
       navigator.vibrate?.(30);
     }, HOLD_MS);
   });
