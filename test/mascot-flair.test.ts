@@ -16,11 +16,11 @@ test("each level wears its own gear plus every lower piece, and bad levels wear 
   const ids = (level: number) => gearFor(level).map((piece) => piece.id);
   assert.deepEqual(ids(0), []);
   assert.deepEqual(ids(1), ["lime"]);
-  assert.deepEqual(ids(2), ["lime", "bandana"]);
-  assert.deepEqual(ids(3), ["lime", "bandana", "maracas"]);
-  assert.deepEqual(ids(4), ["lime", "bandana", "maracas", "sauce"]);
-  assert.deepEqual(ids(5), ["lime", "bandana", "maracas", "sauce", "poncho"]);
-  assert.deepEqual(ids(6), ["lime", "bandana", "maracas", "sauce", "poncho", "chain", "glints", "podium"]);
+  assert.deepEqual(ids(2), ["bandana", "lime"]);
+  assert.deepEqual(ids(3), ["bandana", "lime", "maracas"]);
+  assert.deepEqual(ids(4), ["bandana", "lime", "maracas", "sauce"]);
+  assert.deepEqual(ids(5), ["poncho", "bandana", "lime", "maracas", "sauce"]);
+  assert.deepEqual(ids(6), ["poncho", "bandana", "lime", "maracas", "sauce", "chain", "glints", "podium"]);
   assert.deepEqual(ids(99), ids(6));
   assert.equal(tacoLevel({ level: 99 }), 6);
   for (const bad of [undefined, null, { level: "x" }, { level: -2 }]) assert.equal(tacoLevel(bad), 0);
