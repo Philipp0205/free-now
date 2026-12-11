@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10-taco-mascot",
+    "date": "2026-12-10",
+    "title": "Your taco mascot reacts to your day",
+    "bullets": [
+      "The taco on Now gets hungry, excited, sleepy or sad depending on your plans.",
+      "It blinks, wobbles when you tap it and follows your finger with its eyes.",
+      "Hold it to pet it, and watch it dance when everyone invited says they are in."
+    ]
+  },
+  {
     "id": "2026-12-10-layout-toggle",
     "date": "2026-12-10",
     "title": "One button for the list layout",
