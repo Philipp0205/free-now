@@ -1337,6 +1337,16 @@ button.row {
 .taco-card h3 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .taco-card .taco-level { margin: 0; font-size: 20px; font-weight: 700; color: var(--ak-text); }
 .taco-card p { margin: 0; }
+.taco-level-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; background: transparent; font: inherit; cursor: pointer; border-radius: 999px; }
+.taco-level-btn::after { content: "?"; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font-size: 12px; font-weight: 600; }
+.taco-sheet h3 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.taco-sheet .taco-mine { margin: 0; font-weight: 600; color: var(--ak-text); }
+.taco-sheet .taco-rule p { margin: 0 0 4px; }
+.taco-levels { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.taco-level-row { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 12px; }
+.taco-level-row.current { background: color-mix(in srgb, var(--ak-text) 10%, transparent); }
+.taco-level-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.taco-level-name { font-weight: 600; color: var(--ak-text); }
 .taco-art { display: block; max-width: 100%; height: auto; }
 .taco-bar {
   width: 100%;
@@ -1608,6 +1618,9 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
 .chat-system { margin: 8px 0; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
 .chat-system span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .chat-system time { flex: none; }
+.chat-taco-level { align-items: center; justify-content: flex-start; margin: 12px 0; padding: 6px 10px; border-radius: 12px; font-size: 15px; font-weight: 600; color: var(--ak-text); background: color-mix(in srgb, var(--ak-text) 8%, transparent); }
+.chat-taco-level span.chat-taco-badge { flex: none; min-width: 0; line-height: 0; }
+.chat-taco-level time { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 13px; }
 /* The react smile on a system line sits before the time, as on a message; its margin is tuned for the line's 13px text. */
 .chat-system .chat-react-btn { margin: -6px 0; align-self: center; }
 .chat-sys-row .chat-reacts { margin: -4px 0 8px; }

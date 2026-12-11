@@ -45,12 +45,12 @@ async function open(who: { token: string; circleId: string }, width = 360, heigh
 }
 
 const LEVELS = [
-  { points: 0, level: 0, name: "Empty shell", percent: 0, line: "3 more events to Meat" },
-  { points: 4, level: 1, name: "Meat", percent: 20, line: "4 more events to Lettuce" },
-  { points: 10, level: 2, name: "Lettuce", percent: 29, line: "5 more events to Cheese" },
-  { points: 17, level: 3, name: "Cheese", percent: 20, line: "8 more events to Tomato" },
-  { points: 30, level: 4, name: "Tomato", percent: 33, line: "10 more events to Salsa" },
-  { points: 50, level: 5, name: "Salsa", percent: 50, line: "10 more events to Fully loaded" },
+  { points: 0, level: 0, name: "Empty shell", percent: 0, line: "3 more points to Meat" },
+  { points: 4, level: 1, name: "Meat", percent: 20, line: "4 more points to Lettuce" },
+  { points: 10, level: 2, name: "Lettuce", percent: 29, line: "5 more points to Cheese" },
+  { points: 17, level: 3, name: "Cheese", percent: 20, line: "8 more points to Tomato" },
+  { points: 30, level: 4, name: "Tomato", percent: 33, line: "10 more points to Salsa" },
+  { points: 50, level: 5, name: "Salsa", percent: 50, line: "10 more points to Fully loaded" },
   { points: 60, level: 6, name: "Fully loaded", percent: 100, line: "Your taco is fully loaded. Nice." },
 ];
 
@@ -129,6 +129,23 @@ test("a first load at a high level is silent", async () => {
   await expect(page.locator(".taco-card .taco-level")).toHaveText("Cheese");
   await page.waitForTimeout(1_500);
   await expect(page.locator(".toast", { hasText: "Level up" })).toHaveCount(0);
+  await page.context().close();
+});
+
+test("a level drop as old points leave the window shows no toast and stores the lower level", async () => {
+  const host = await person("Drop host", 0);
+  const slipper = await person("Slipper", 9, host.inviteCode);
+  const page = await open(slipper);
+  await openYou(page);
+  await expect(page.locator(".taco-card .taco-level")).toHaveText("Lettuce");
+  hangry.db.prepare("UPDATE taco_points SET earned_at = ? WHERE user_id = ?").run(Date.now() - 90 * 24 * 60 * 60 * 1000, slipper.id);
+  await page.reload();
+  await page.locator(".tabbar").waitFor();
+  await openYou(page);
+  await expect(page.locator(".taco-card .taco-level")).toHaveText("Empty shell");
+  await page.waitForTimeout(1_500);
+  await expect(page.locator(".toast")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("fn_taco_level_seen"))).toBe("0");
   await page.context().close();
 });
 

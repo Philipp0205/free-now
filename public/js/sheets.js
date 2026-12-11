@@ -22,6 +22,7 @@ import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
 import { moreOptions } from "./plans/more-options-ui.js";
 import { planSummaryGroup } from "./plans/plan-summary-ui.js";
 import { askSheet } from "./plans/availability-poll-ui.js";
+import { tacoSheet } from "./taco/taco-sheet.js";
 
 export function sheet() {
   if (state.sheet === "new-circle") return circleNameSheet();
@@ -37,6 +38,7 @@ export function sheet() {
   if (state.sheet === "feedback") return feedbackSheet();
   if (state.sheet === "payment-reminder") return paymentReminderSheet();
   if (state.sheet === "availability-poll") return askSheet();
+  if (state.sheet === "taco") return tacoSheet();
   if (state.sheet === "action") {
     return el("div", {}, [
       el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
