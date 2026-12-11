@@ -2,13 +2,23 @@ import { el } from "../lib.js";
 import { state } from "../state.js";
 import { closeSheet } from "../sheets.js";
 import { TACO_COPY } from "./taco-copy.js";
-import { tacoArt } from "./taco-art.js";
+import { stillTaco } from "../home/taco-form-static.js";
 
-/** One row of the level list: the taco at that level, its name and the points it needs. */
+/** The still evolution form of a level at 56 px: its fillings, labelled like the plain taco art. */
+function formArt(entry) {
+  const holder = el("span");
+  holder.innerHTML = stillTaco(entry.level, 56);
+  const svg = holder.firstElementChild;
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", TACO_COPY.artLabel(entry.level, entry.name));
+  return svg;
+}
+
+/** One row of the level list: the taco form at that level, its name and the points it needs. */
 function levelRow(entry, current) {
   const here = entry.level === current;
   return el("li", { class: `taco-level-row${here ? " current" : ""}`, "aria-current": here ? "true" : null }, [
-    tacoArt({ level: entry.level, name: entry.name }, 56),
+    formArt(entry),
     el("div", { class: "taco-level-text" }, [
       el("span", { class: "taco-level-name", text: entry.name }),
       el("span", { class: "help", text: TACO_COPY.levelAt(entry.at) }),

@@ -10,6 +10,7 @@ const SHOT_DIR = path.resolve("test/ui/screenshots/taco-explainer");
 const hangry = useHangry();
 const DAY = 24 * 60 * 60 * 1000;
 const NAMES = ["Empty shell", "Meat", "Lettuce", "Cheese", "Tomato", "Salsa", "Fully loaded"];
+const FORMS = ["baby", "kid", "kid", "teen", "teen", "hero", "legendary"];
 
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -41,6 +42,38 @@ async function open(who: { token: string; circleId: string }, width: number, hei
   await page.goto(hangry.baseUrl);
   await page.locator(".tabbar").waitFor();
   return page;
+}
+
+for (const scheme of ["dark", "light"] as const) {
+  test(`each level row shows its evolution form with that level's fillings (${scheme})`, async () => {
+    const who = await seeded();
+    const page = await open(who, 360, 740, scheme);
+    try {
+      await openYou(page);
+      await page.locator(".taco-card").getByRole("button", { name: "How taco levels work", exact: true }).click();
+      const sheet = page.getByRole("dialog", { name: "How taco levels work", exact: true });
+      await expect(sheet).toBeVisible();
+      for (let level = 0; level <= 6; level += 1) {
+        const row = sheet.locator(".taco-level-row").nth(level);
+        const art = row.locator("svg.taco-form-art");
+        await expect(art).toHaveCount(1);
+        await expect(art).toHaveAttribute("data-form", FORMS[level]);
+        await expect(art).toHaveAttribute("role", "img");
+        await expect(art).toHaveAttribute("aria-label", `Taco level ${level}: ${NAMES[level]}`);
+        await expect(art.locator(".t-fill")).toHaveCount(level);
+        await expect(art.locator(".t-face")).toHaveCount(1);
+        await expect(art.locator('[class*="mood-"], .t-eyes-closed, .t-sparkle, .t-aura, .t-z')).toHaveCount(0);
+        const box = (await art.boundingBox())!;
+        assert.equal(Math.round(box.width), 56);
+        assert.equal(Math.round(box.height), 56);
+      }
+      await expect(sheet.locator(".taco-level-row svg.taco-art:not(.taco-form-art)")).toHaveCount(0);
+      fs.mkdirSync(path.resolve("test/ui/screenshots/mascot-flair"), { recursive: true });
+      await page.screenshot({ path: path.resolve(`test/ui/screenshots/mascot-flair/sheet-${scheme}.png`), animations: "disabled" });
+    } finally {
+      await page.context().close();
+    }
+  });
 }
 
 for (const scheme of ["dark", "light"] as const) {

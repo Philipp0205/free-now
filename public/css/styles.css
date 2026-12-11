@@ -1349,6 +1349,7 @@ button.row {
 .taco-level-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .taco-level-name { font-weight: 600; color: var(--ak-text); }
 .taco-art { display: block; max-width: 100%; height: auto; }
+.taco-form-art { flex: none; }
 .taco-bar {
   width: 100%;
   max-width: 280px;

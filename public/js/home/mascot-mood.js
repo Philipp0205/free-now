@@ -43,18 +43,25 @@ function freshJoin(events, uid, now) {
   ));
 }
 
-/** "sad" is added by the caller (it is transient). Order: excited, sleepy, hungry, neutral. */
-export function moodFor({ me, plans, socials, now }) {
+/** Why the mascot feels what it feels: today, joined, late, maybe, quiet, or none (not signed in). "sad" is added by the caller. */
+export function moodReason({ me, plans, socials, now }) {
   const uid = me?.user?.id;
-  if (!uid) return "neutral";
+  if (!uid) return "none";
   const all = [...(plans || []), ...(socials || [])];
-  const todays = all.filter((event) => isIn(event, uid) && isToday(event, now));
-  if (todays.length || freshJoin(all, uid, now)) return "excited";
+  if (all.some((event) => isIn(event, uid) && isToday(event, now))) return "today";
+  if (freshJoin(all, uid, now)) return "joined";
   const hour = new Date(now).getHours();
-  if ((hour >= 23 || hour < 6) && !(socials || []).some((social) => isLive(social, uid, now))) return "sleepy";
-  const maybe = all.some((event) => maybeToday(event, uid, now));
-  return maybe ? "neutral" : "hungry";
+  if ((hour >= 23 || hour < 6) && !(socials || []).some((social) => isLive(social, uid, now))) return "late";
+  return all.some((event) => maybeToday(event, uid, now)) ? "maybe" : "quiet";
 }
+
+const MOOD_OF = { today: "excited", joined: "excited", late: "sleepy", maybe: "neutral", quiet: "hungry", sad: "sad" };
+
+/** The mood a reason gives; unknown reasons are neutral. */
+export const moodOfReason = (reason) => MOOD_OF[reason] ?? "neutral";
+
+/** "sad" is added by the caller (it is transient). Order: excited, sleepy, hungry, neutral. */
+export const moodFor = (args) => moodOfReason(moodReason(args));
 
 /** A "maybe" on an event today: not in, not hungry either. */
 const maybeToday = (event, uid, now) => isToday(event, now) && (event.joined || []).some((join) => join.id === uid && join.reply === "maybe");

@@ -1,12 +1,14 @@
 import { state } from "../state.js";
 import { el, isLiveSocial } from "../lib.js";
-import { BUBBLE_KEY, canShowToday, pickBubbleLine, readShown } from "./taco-bubble.js";
+import { BUBBLE_KEY, autoBubbleLine, canShowToday, moodLine, petLineAllowed, readShown } from "./taco-bubble.js";
+import { currentReason } from "./mascot.js";
 
 const SHOW_AFTER_MS = 1500;
 const HIDE_AFTER_MS = 6000;
 let armed = false;
 let line = "";
 let hideTimer = 0;
+let lastPetAt = null;
 
 function readSaved(now) {
   try {
@@ -39,13 +41,29 @@ function show() {
     armed = false;
     return;
   }
-  const data = { loaded: !state.booting && !!state.me, meId: state.me?.user?.id, socials: state.socials, plans: state.plans, taco: state.me?.taco };
-  const next = canShowToday(shown) ? pickBubbleLine(data, isLiveSocial, Math.random()) : null;
+  const data = {
+    loaded: !state.booting && !!state.me, meId: state.me?.user?.id, socials: state.socials, plans: state.plans, taco: state.me?.taco, reason: currentReason(),
+  };
+  const next = canShowToday(shown) ? autoBubbleLine(data, isLiveSocial, Math.random()) : null;
   if (!next) return;
   saveShown(shown);
-  line = next;
+  place(next);
+}
+
+/** Show a line in the one bubble, replacing any bubble on screen, and hide it after a while. */
+function place(text) {
+  hide();
+  line = text;
   document.querySelector(".now-row")?.append(tacoBubble());
   hideTimer = setTimeout(hide, HIDE_AFTER_MS);
+}
+
+/** After a pet: show the mood line, whatever today's count, at most once every 20 seconds. */
+export function petBubble(now = Date.now()) {
+  const text = moodLine(currentReason(now));
+  if (!text || !petLineAllowed(lastPetAt, now)) return;
+  lastPetAt = now;
+  place(text);
 }
 
 /** Called on every home render: arms the one bubble of this app open. */

@@ -1,4 +1,5 @@
-import { BACK_PATHS, FRONT_PATHS, STAR, TEAR } from "./taco-shell.js";
+import { BACK_PATHS, FRONT_PATHS } from "./taco-noto-paths.js";
+import { STAR, TEAR } from "./taco-shell.js";
 
 // A simplified Noto taco (see THIRD_PARTY.md): the shell, the inner shell, the filling and the greens, then the front flap.
 const MINI_PATHS = [BACK_PATHS[1], BACK_PATHS[2], BACK_PATHS[3], BACK_PATHS[6], FRONT_PATHS[0]];

@@ -2,7 +2,7 @@
 import { state } from "../state.js";
 import { playRsvpTaco } from "../plans/rsvp-taco.js";
 import { celebrateKeys, lostKeys } from "./mascot-events.js";
-import { moodFor } from "./mascot-mood.js";
+import { moodOfReason, moodReason } from "./mascot-mood.js";
 import { MOOD_TEXT } from "./mascot-copy.js";
 import { nowButton, pulse } from "./mascot-fx.js";
 
@@ -13,11 +13,14 @@ let previous = null;
 let sadUntil = 0;
 const celebrated = new Set();
 
-/** The mood right now: sad while its spell lasts, else from the data on screen. */
-export function currentMood(now = Date.now()) {
+/** The reason behind the mood right now: "sad" while its spell lasts, else from the data on screen. */
+export function currentReason(now = Date.now()) {
   if (now < sadUntil) return "sad";
-  return moodFor({ me: state.me, plans: state.plans, socials: state.socials, now });
+  return moodReason({ me: state.me, plans: state.plans, socials: state.socials, now });
 }
+
+/** The mood right now: sad while its spell lasts, else from the data on screen. */
+export const currentMood = (now = Date.now()) => moodOfReason(currentReason(now));
 
 /** Set the mood-* class and the spoken description on a button. */
 export function applyMood(btn) {
