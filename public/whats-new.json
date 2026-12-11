@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-11-calendar-past",
+    "date": "2026-12-11",
+    "title": "Past events show in the calendar",
+    "bullets": [
+      "The Events calendar now lists events from past days and earlier today.",
+      "Past events look dimmed, and you can still tap them for details."
+    ]
+  },
+  {
     "id": "2026-12-11-compact-rows",
     "date": "2026-12-11",
     "title": "One-line people lists",
