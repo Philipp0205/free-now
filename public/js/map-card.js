@@ -12,7 +12,9 @@ import { memberAvailability } from "./members.js";
 import { mapsUrl, openEventDetail, planCirclesLine } from "./event-sheets.js";
 import { collectPins, mapCircleLine, mapEvents } from "./events.js";
 import { recentPlace, scheduleReverse, whereBag } from "./where.js";
-import { el, icon, paypalEntry, run, viewerTz, weroEntry } from "./lib.js";
+import { el, icon, run, viewerTz } from "./lib.js";
+import { payButton, removeButton } from "./plans/pay-button.js";
+import { rowLine } from "./plans/pay-methods.js";
 import { inReply, paintSummary } from "./composer.js";
 import { arriveClock, maybeLine, replySummary, whoRow, whoRowLine, whoRowPeople } from "./replies.js";
 import { cardActions } from "./plan-share.js";
@@ -120,30 +122,19 @@ export function guestDetailRow(text, person, kind, event) {
   const status = statusLine(person?.status, Date.now(), viewerTz());
   const availability = person.id === state.me.user.id ? null : memberAvailability(person.id);
   const busyText = availability ? availabilityText(availability, Date.now(), viewerTz()) : "";
-  const reply = busyText
-    ? el("div", { class: "reply-line" }, [
-        el("span", { text }),
-        el("span", { class: `avail-tag ${availability.state}`, text: busyText }),
-      ])
-    : el("p", { class: "reply-line", text });
-  const line = status
-    ? el("div", { class: "guest-text" }, [reply, el("p", { class: "guest-status", "data-status": person.status.type, text: status })])
-    : reply;
-  if (!canRemoveGuest(event) || !inReply(person) || person.id === state.me.user.id) {
-    return el("div", { class: "guest-row" }, [avatar(person), line, paypalEntry(person), weroEntry(person)]);
-  }
+  const parts = [text, busyText, status].filter(Boolean);
+  const line = el("p", { class: "reply-line guest-line", title: rowLine(...parts) }, parts.flatMap((part, index) => [
+    index ? " · " : null,
+    part === busyText ? el("span", { class: `avail-tag ${availability.state}`, text: part })
+      : part === status ? el("span", { class: "guest-status", "data-status": person.status.type, text: part })
+        : part,
+  ]));
+  const removable = canRemoveGuest(event) && inReply(person) && person.id !== state.me.user.id;
   return el("div", { class: "guest-row" }, [
     avatar(person),
     line,
-    el("button", {
-      class: "text-btn",
-      type: "button",
-      text: "Remove",
-      "aria-label": `Remove ${person.name}`,
-      onclick: () => confirmRemoveGuest(kind, event, person),
-    }),
-    paypalEntry(person),
-    weroEntry(person),
+    payButton(person),
+    removable ? removeButton(person, () => confirmRemoveGuest(kind, event, person)) : null,
   ]);
 }
 

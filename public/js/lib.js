@@ -1,6 +1,7 @@
 import { state } from "./state.js";
 import { isNetworkFailure, noteConnectionProblem, scheduleOfflineRetry } from "./session.js";
 import { render } from "./render.js";
+import { paypalHandle } from "./plans/pay-methods.js";
 
 export const ICONS = {
   home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.2 10.6 12 4l7.8 6.6V20a1 1 0 0 1-1 1h-4.6v-6.2H9.8V21H5.2a1 1 0 0 1-1-1z"/></svg>',
@@ -22,6 +23,7 @@ export const ICONS = {
   list: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   cards: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="4.5" width="16" height="6.5" rx="2.2" stroke="currentColor" stroke-width="1.8"/><rect x="4" y="13" width="16" height="6.5" rx="2.2" stroke="currentColor" stroke-width="1.8"/></svg>',
   bill: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 3.5h12v17l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8.5h6M9 12h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  wallet: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5.5 7.5h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-9.5a2.5 2.5 0 0 1 2.5-2.5h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15.8" cy="13.5" r="1.2" fill="currentColor"/></svg>',
   photo: '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.6" fill="currentColor"/><path d="m5.5 17 4-4 3 3 2-2 4 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -144,12 +146,6 @@ export function paymentUrlError(value) {
   const path = url.hostname === "www.paypal.com" ? /^\/paypalme\/[^/]/ : /^\/[^/]/;
   const host = ["paypal.me", "www.paypal.me", "www.paypal.com"].includes(url.hostname);
   return url.username || url.password || url.port || hasPort || !host || !path.test(url.pathname) ? bad : "";
-}
-
-/** Short display form of a paypal.me link, like "paypal.me/beafriend". */
-function paypalHandle(url) {
-  const path = new URL(url).pathname.replace(/^\/paypalme\//i, "/").replace(/\/+$/, "");
-  return `paypal.me${path}`;
 }
 
 /** Another member's PayPal row: tag, short handle and a Pay link. Nothing for yourself or without an https link. */
