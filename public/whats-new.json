@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-11-mute-by-title",
+    "date": "2026-12-11",
+    "title": "Mute sits next to the chat title",
+    "bullets": [
+      "Mute and Unmute now sit right after the chat title in every chat.",
+      "Messages stays on the far right of the circle chat.",
+      "Long titles shorten with an ellipsis so Mute always stays in view."
+    ]
+  },
+  {
     "id": "2026-12-11-calendar-past",
     "date": "2026-12-11",
     "title": "Past events show in the calendar",

@@ -79,7 +79,7 @@ async function checkAll(page: Page, name: string, count: number) {
     assert.equal(box.backLeft, first.textLeft, `${label}: Back lines up with message text`);
     assert.equal(box.inputLeft, first.textLeft, `${label}: composer lines up with message text`);
     assert.equal(box.sendRight, first.timeRight, `${label}: Send lines up with timestamps`);
-    assert.equal(box.muteRight, first.timeRight, `${label}: Mute lines up with timestamps`);
+    assert.ok(box.muteRight <= first.timeRight, `${label}: Mute sits inside the timestamp edge`);
     assert.ok(box.inputTop + box.inputHeight <= box.sendTop, `${label}: Send sits in the row below the composer input`);
     assert.equal(box.inputRight, box.sendRight, `${label}: composer input and Send share a right edge`);
     assert.ok(box.scrollWidth <= box.clientWidth, `${label}: no sideways scroll`);
@@ -123,7 +123,7 @@ function measure(page: Page) {
       };
     });
     const back = document.querySelector(".chat-back")!.getBoundingClientRect();
-    const mute = document.querySelector(".chat-head .text-btn:last-child")!.getBoundingClientRect();
+    const mute = document.querySelector(".chat-head .chat-mute")!.getBoundingClientRect();
     const input = document.querySelector("#chat-input")!.getBoundingClientRect();
     const send = document.querySelector(".chat-send")!.getBoundingClientRect();
     return {
