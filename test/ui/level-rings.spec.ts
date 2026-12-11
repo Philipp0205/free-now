@@ -173,7 +173,7 @@ test("every level from 1 to 6 draws a different ring colour set", { timeout: 120
   }
 });
 
-test("chat shows a face on the first message of a run only, keeps one text edge, and still swipes to reply", { timeout: 120_000 }, async () => {
+test("chat shows no sender avatars, keeps one text edge flush with the row and the colored lines, and still swipes to reply", { timeout: 120_000 }, async () => {
   const { people } = await crew();
   const [alex, , , , , , lv6] = people;
   const lv3 = people[3];
@@ -188,29 +188,26 @@ test("chat shows a face on the first message of a run only, keeps one text edge,
     await page.locator(".tabbar").getByRole("button", { name: /^Chat/ }).click();
     await page.locator(".chat-msg", { hasText: "b three" }).waitFor();
     const rows = await page.locator(".chat-msg").evaluateAll((nodes) => nodes.map((row) => {
-      const face = row.querySelector(".chat-msg-avatar .avatar-ring");
+      const text = row.querySelector("p")!.getBoundingClientRect().left;
       return {
         text: row.querySelector("p")?.textContent,
-        level: face?.getAttribute("data-level") ?? null,
-        size: face ? Math.round(face.getBoundingClientRect().width) : 0,
-        initial: face?.querySelector(".avatar")?.textContent ?? null,
-        photo: Boolean(face?.querySelector("img")),
-        edge: Math.round(row.querySelector("p")!.getBoundingClientRect().left),
+        faces: row.querySelectorAll(".chat-msg-avatar, .avatar").length,
+        flush: Math.round(text) === Math.round(row.getBoundingClientRect().left),
+        edge: Math.round(text),
+        line: getComputedStyle(row, "::before").content !== "none",
       };
     }));
-    const by = (text: string) => rows.find((row) => row.text === text)!;
-    assert.equal(by("b one").level, "6");
-    assert.equal(by("b one").size, 32);
-    assert.equal(by("b one").initial, "L", "no photo falls back to initials");
-    assert.equal(by("b one").photo, false);
-    assert.equal(by("b two").level, null, "same sender, no second face");
-    assert.equal(by("own line").level, null, "no face on your own message");
-    assert.equal(by("c one").level, "3");
-    assert.equal(by("b three").level, "6", "a new run after someone else spoke");
+    assert.equal(rows.length, 5);
+    assert.equal(await page.locator(".chat-msg-avatar").count(), 0, "no sender avatars in chat");
+    for (const row of rows) {
+      assert.equal(row.faces, 0, `no face on ${row.text}`);
+      assert.ok(row.flush, `${row.text} starts flush with its row`);
+      assert.ok(row.line, `${row.text} keeps its colored line`);
+    }
     assert.equal(new Set(rows.map((row) => row.edge)).size, 1, "every row starts text on the same edge");
     await shot(page, "chat");
 
-    // A swipe that starts on the face still starts a reply.
+    // A swipe on the row still starts a reply.
     const box = (await page.locator(".chat-msg", { hasText: "b one" }).boundingBox())!;
     const x = Math.round(box.x + 20);
     const y = Math.round(box.y + 12);

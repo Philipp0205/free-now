@@ -1674,12 +1674,7 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
 /* The react smile on a system line sits before the time, as on a message; its margin is tuned for the line's 13px text. */
 .chat-system .chat-react-btn { margin: -6px 0; align-self: center; }
 .chat-sys-row .chat-reacts { margin: -4px 0 8px; }
-.chat-msg { position: relative; margin: 0 0 12px; padding-left: 40px; }
-/* The sender's face sits in the 40px gutter and lets every touch through to the row (swipe, long press). */
-.chat-msg-avatar { position: absolute; left: 4px; top: 0; pointer-events: none; }
-.chat-msg-avatar * { pointer-events: none; }
-/* The reaction bar keeps the full width: it reaches back into the avatar gutter. */
-.chat-msg > .react-bar { margin-left: -40px; max-width: calc(100% + 40px); }
+.chat-msg { position: relative; margin: 0 0 12px; }
 /* Same layout for everyone's messages, own or not; only the colour differs. */
 .chat-msg[data-color]::before { content: ""; position: absolute; top: 0; bottom: 0; left: -9px; width: 3px; border-radius: 2px; background: var(--person); }
 .chat-msg[data-color] strong { color: var(--person); }
