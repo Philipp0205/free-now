@@ -11,6 +11,7 @@ const RAILWAY_DIR = "/workspace/hangry-railway";
 // Tue 10 Nov 2026, 12:00 in Berlin. Server and browser share this clock.
 const NOW = Date.parse("2026-11-10T11:00:00Z");
 const SHOT_DIR = path.resolve("test/ui/screenshots/calendar-month");
+const PAST_SHOT_DIR = path.resolve("test/ui/screenshots/calendar-events");
 const EXTRA_DIR = process.env.CALENDAR_SHOT_DIR ? path.resolve(process.env.CALENDAR_SHOT_DIR) : "";
 const BUSY = "2026-11-14";
 const PARTY_DAY = "2026-11-21";
@@ -332,12 +333,22 @@ test("calendar: the Events tab opens on a month of events, This circle and All c
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "detached", timeout: 5000 });
 
-      // A plan whose day is over is left out of the month, not muted.
+      // A plan whose day is over is listed, dimmed, and still opens its details.
       await cell(page, PAST).click();
-      await page.locator(".cal-quiet").waitFor();
-      assert.equal(await page.locator(".cal-event", { hasText: "Old hike" }).count(), 0, `${tag} no past plan`);
-      assert.equal(await cell(page, PAST).locator(".cal-stacks").count(), 0, `${tag} no stack on the past day`);
+      const oldRow = page.locator(".cal-event", { hasText: "Old hike" });
+      await oldRow.waitFor();
+      assert.match((await oldRow.getAttribute("class")) || "", /\bpast\b/, `${tag} past row class`);
+      assert.ok(Number(await oldRow.evaluate((node) => getComputedStyle(node).opacity)) < 1, `${tag} past row is dimmed`);
+      assert.equal(await cell(page, PAST).locator(".cal-stacks .cal-stack.past").count(), 1, `${tag} dimmed stack on the past day`);
+      await page.locator(".cal-day").scrollIntoViewIfNeeded();
+      fs.mkdirSync(PAST_SHOT_DIR, { recursive: true });
+      await page.screenshot({ path: path.join(PAST_SHOT_DIR, `calendar-past-${tag}.png`), animations: "disabled" });
       await shot(page, `calendar-past-${tag}.png`);
+      await oldRow.click();
+      await sheet.waitFor();
+      assert.equal((await sheet.locator("h2").first().textContent())?.trim(), "Old hike", `${tag} details of the past plan`);
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached", timeout: 5000 });
       // The party in the day list: four faces, then +2, each row still fits.
       await cell(page, PARTY_DAY).click();
       const partyRow = page.locator(".cal-event", { hasText: PARTY });
