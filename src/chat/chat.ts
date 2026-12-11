@@ -21,7 +21,7 @@ import { fileGripe, gripeText, GOBLIN_COLOR, GOBLIN_NAME, type GoblinAsk } from 
 import { cleanPoll, pollBody, pollsFor, pollText, readPollBody, type PollSummary } from "./poll.js";
 import { BILL_LABEL, billBody, billsFor, billTotal, cleanBill, goingIds, moneyText, setBillPaid, toggleClaim, type BillSummary } from "./bill.js";
 import { notifyUsers } from "../push/notify.js";
-import type { PushSender } from "../push/push.js";
+import type { PushSender } from "../app-kit/web-push.ts";
 import { canSeeEventId, inviteeIds } from "../social/visibility.js";
 import { isPlanCancelled, isRemoved, isSocialCancelled } from "../social/over.js";
 

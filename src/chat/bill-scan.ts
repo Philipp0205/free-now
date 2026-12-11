@@ -1,9 +1,9 @@
 import type http from "node:http";
 import type { AppDeps } from "../app.js";
+import { sniffImage } from "../app-kit/images.ts";
 import type { Config } from "../config.js";
 import type { UserRow } from "../db.js";
 import { readAvatarBody } from "../lib/avatar.js";
-import { eventPhotoKind } from "../lib/event-photo.js";
 import { HttpError, sendJson } from "../lib/http.js";
 import { parseId, readRequestedCircle } from "../lib/validate.js";
 import { BILL_CENTS_MAX, BILL_MAX_ITEMS, BILL_NAME_MAX, oneLine, wholeCents, type BillItem } from "./bill.js";
@@ -110,7 +110,7 @@ export async function handleBillScan(
     if (!deps.config.billLlmBase || !deps.config.billLlmKey) throw new HttpError(503, "Bill scanning is not set up. Enter it by hand.");
     const data = await readAvatarBody(req, SCAN_MAX_BYTES);
     if (!data) throw new HttpError(413, "That photo is too big.");
-    const kind = eventPhotoKind(data);
+    const kind = sniffImage(data);
     if (!kind) throw new HttpError(415, "Send a JPEG, PNG or WebP photo.");
     sendJson(res, 200, await scanBill(deps.config, data, kind.mime));
   } catch (error) {

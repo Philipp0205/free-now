@@ -17,7 +17,7 @@ import {
   upsertPushSub,
 } from "../../src/db.js";
 import { reachOf, statusFor, summarizePush } from "../../src/push/push-status.js";
-import type { PushSender } from "../../src/push/push.js";
+import type { PushSender } from "../../src/app-kit/web-push.ts";
 import { api, withApp, type AppCtx, type SentPush, testEmail } from "../http.js";
 
 const NOW = 1_700_000_000_000;

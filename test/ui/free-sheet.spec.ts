@@ -3,9 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Locator, Page } from "playwright-core";
-import { FIELD_REVEAL_MS } from "../../public/js/keyboard.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { UA as CHROME_UA, openYouSection, testEmail, useHangry, waitForEventChat } from "./harness.js";
+import { FIELD_REVEAL_MS, UA as CHROME_UA, openYouSection, testEmail, useHangry, waitForEventChat } from "./harness.js";
 
 const SHOT_DIR = process.env.HANG_SHOT_DIR || path.join(process.cwd(), "test-results");
 

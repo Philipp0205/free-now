@@ -7,7 +7,7 @@ import { openDb } from "../src/db.js";
 import { type MailMessage, stubMailer } from "../src/app-kit/mailer.ts";
 import type { CalendarNet } from "../src/calendar/freebusy.js";
 import type { GiphyFetch } from "../src/chat/giphy.js";
-import type { PushPayload, PushSender } from "../src/push/push.js";
+import type { PushPayload, PushSender } from "../src/app-kit/web-push.ts";
 
 // Shared by the route tests. Not a test file: `npm test` only runs `test/*.test.ts`.
 

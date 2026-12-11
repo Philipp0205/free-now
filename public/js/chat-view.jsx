@@ -1,6 +1,6 @@
 import { render } from "preact";
 import { findMentions, GOBLIN, REACTIONS } from "./mentions.js";
-import { messageParts } from "./links.js";
+import { messageParts } from "./chat/message-parts.js";
 import { clockText, zonedParts } from "./when.js";
 import { ICONS } from "./lib.js";
 import {

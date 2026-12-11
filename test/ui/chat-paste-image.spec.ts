@@ -6,6 +6,7 @@ import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { UA, useHangry } from "./harness.js";
+import { pasteImage, pasteText } from "./helpers/playwright.mjs";
 import { testEmail } from "../http.js";
 
 // Fake people and a generated picture only. Screenshots go to test/ui/screenshots (gitignored).
@@ -92,20 +93,9 @@ async function phone(token: string, circleId: string): Promise<Page> {
   return page;
 }
 
-/** Fires a real paste event on the composer. Returns whether the page cancelled it. */
-async function paste(page: Page, kind: "image" | "text"): Promise<boolean> {
-  return page.evaluate(([mode, base64]) => {
-    const data = new DataTransfer();
-    if (mode === "image") {
-      const bytes = Uint8Array.from(atob(base64!), (c) => c.charCodeAt(0));
-      data.items.add(new File([bytes], "shot.png", { type: "image/png" }));
-    } else {
-      data.setData("text/plain", "just words");
-    }
-    const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
-    document.getElementById("chat-input")!.dispatchEvent(event);
-    return event.defaultPrevented;
-  }, [kind, PNG_BASE64] as const);
+/** Fires a real paste event on the composer (the kit's helper). Returns whether the page cancelled it. */
+function paste(page: Page, kind: "image" | "text"): Promise<boolean> {
+  return kind === "image" ? pasteImage(page, "#chat-input", PNG_BASE64) : pasteText(page, "#chat-input", "just words");
 }
 
 async function openCircleChat(page: Page) {

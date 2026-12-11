@@ -5,9 +5,8 @@ import { test } from "@playwright/test";
 import type { Locator, Page } from "playwright-core";
 import type { GiphyFetch } from "../../src/chat/giphy.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { SIZES, UA, useHangry } from "./harness.js";
+import { FIELD_REVEAL_MS, SIZES, UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
-import { FIELD_REVEAL_MS } from "../../public/js/keyboard.js";
 
 // Fake people, a fake key and a fake Giphy. The server gets a stub fetch and the browser gets mocked images, so
 // nothing here reaches giphy.com. Screenshots go to test/ui/screenshots (gitignored).

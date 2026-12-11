@@ -10,7 +10,7 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
 import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { openDb } from "../../src/db.js";
-import { createNoopPushSender } from "../../src/push/push.js";
+import { createNoopPushSender } from "../../src/app-kit/web-push.ts";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { launchChrome, openYouSection } from "./harness.js";
 import { testEmail } from "../http.js";

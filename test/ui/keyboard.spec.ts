@@ -3,10 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import { devices, type Page } from "playwright-core";
-import { FIELD_REVEAL_MS, keyboardOffset } from "../../public/js/keyboard.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { openPlanSheet } from "./plan-sheet.js";
-import { testEmail, useHangry } from "./harness.js";
+import { FIELD_REVEAL_MS, testEmail, useHangry } from "./harness.js";
 
 type Measure = {
   kb: number;
@@ -364,7 +363,7 @@ async function measure(page: Page): Promise<Measure> {
 }
 
 function assertSheetAboveKeyboard(data: Measure) {
-  assert.equal(data.kb, keyboardOffset(data.innerHeight, data.vvHeight, data.offsetTop));
+  assert.equal(data.kb, Math.max(0, Math.round(data.innerHeight - data.vvHeight - data.offsetTop)));
   assert.ok(data.kb >= 80, JSON.stringify(data));
   assert.ok(Math.abs(data.sheetBottom - (data.innerHeight - data.kb)) <= 2, JSON.stringify(data));
   assert.ok(data.inputBottom <= data.visibleBottom + 1, JSON.stringify(data));

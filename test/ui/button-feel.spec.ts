@@ -9,7 +9,7 @@ import type { Browser, Page } from "playwright-core";
 import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { openDb } from "../../src/db.js";
-import type { PushPayload, PushSender, PushSubscription } from "../../src/push/push.js";
+import type { PushPayload, PushSender, PushSubscription } from "../../src/app-kit/web-push.ts";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { launchChrome } from "./harness.js";
 import { testEmail } from "../http.js";

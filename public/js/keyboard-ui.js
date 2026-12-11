@@ -1,11 +1,10 @@
-import { keyboardOffset, KEYBOARD_OFFSET_MIN, keyboardIsOpen, tabbarOverlapsKeyboard, FIELD_REVEAL_MS } from "./keyboard.js";
 import { state } from "./state.js";
-import { isTyping } from "./lib.js";
 import { stickChatLog } from "./chat.js";
 import { liftSheetToast } from "./sheets.js";
 
-let restingHeight = 0;
-let restingWidth = 0;
+/** Wait for the keyboard animation before scrolling the focused field into view (the kit's own reveal delay). */
+const FIELD_REVEAL_MS = 400;
+
 let revealTimer = 0;
 
 function isTextField(node) {
@@ -17,65 +16,28 @@ export function prefersTouchUi() {
   return navigator.maxTouchPoints > 0 && !!window.matchMedia?.("(hover: none)")?.matches;
 }
 
-function readVirtualKeyboard() {
-  const empty = { height: 0, top: null, bottom: null };
-  if (!prefersTouchUi()) return empty;
-  const rect = navigator.virtualKeyboard?.boundingRect;
-  if (!rect || !Number.isFinite(rect.height) || rect.height <= 0) return empty;
-  return { height: rect.height, top: rect.top, bottom: rect.bottom };
+/** The kit's measurements as one string, so the observer reacts to a viewport change and not to the app's own style writes. */
+function kitReading() {
+  const root = document.documentElement;
+  const vars = ["--ak-kb-offset", "--ak-vv-height", "--ak-vv-top"].map((name) => root.style.getPropertyValue(name));
+  return `${vars.join("|")}|${root.classList.contains("ak-kb-open")}`;
 }
 
-function syncKeyboardInset() {
-  const vv = window.visualViewport;
-  const layoutHeight = window.innerHeight;
-  if (!vv) {
-    document.documentElement.style.setProperty("--kb-offset", "0px");
-    document.documentElement.style.setProperty("--vv-height", `${layoutHeight}px`);
-    document.documentElement.classList.remove("kb-open");
-    return;
-  }
-  const viewportHeight = vv.height;
-  const offset = keyboardOffset(layoutHeight, viewportHeight, vv.offsetTop);
-  const focused = isTyping();
-  const width = window.innerWidth;
-  if (!restingHeight) {
-    restingHeight = viewportHeight;
-    restingWidth = width;
-  } else if (Math.abs(width - restingWidth) > 80) {
-    restingHeight = viewportHeight;
-    restingWidth = width;
-  } else if (!focused && offset < KEYBOARD_OFFSET_MIN && viewportHeight >= restingHeight - 40) {
-    restingHeight = viewportHeight;
-    restingWidth = width;
-  }
-  const touchUi = prefersTouchUi();
-  const vk = readVirtualKeyboard();
-  const open = keyboardIsOpen({
-    offset,
-    focused,
-    restingHeight,
-    viewportHeight,
-    virtualKeyboardHeight: vk.height,
-    touchUi,
-  });
-  document.documentElement.style.setProperty("--kb-offset", `${offset}px`);
-  document.documentElement.style.setProperty("--vv-top", `${Math.max(0, Math.round(vv.offsetTop || 0))}px`);
-  document.documentElement.style.setProperty("--vv-height", `${Math.max(0, Math.round(viewportHeight))}px`);
+let lastReading = "";
+
+/** The kit measured again: drop the sheet docking override, mirror kb-open (only with a tab bar), then dock, lift and reveal. */
+function onKeyboardChange() {
+  const reading = kitReading();
+  if (reading === lastReading) return;
+  lastReading = reading;
+  const root = document.documentElement;
+  root.style.removeProperty("--kb-offset");
+  root.classList.toggle("kb-open", root.classList.contains("ak-kb-open") && !!document.querySelector(".tabbar"));
   if (state.chat) stickChatLog();
-  const bar = document.querySelector(".tabbar");
-  const rect = bar?.getBoundingClientRect();
-  const overlaps = rect
-    ? tabbarOverlapsKeyboard({
-        barTop: rect.top,
-        barBottom: rect.bottom,
-        layoutHeight,
-        offset,
-        shrunk: restingHeight - viewportHeight,
-        virtualKeyboardTop: vk.top,
-        virtualKeyboardBottom: vk.bottom,
-      })
-    : false;
-  document.documentElement.classList.toggle("kb-open", open && overlaps);
+  anchorOpenSheet();
+  liftSheetToast();
+  const active = document.activeElement;
+  if (isTextField(active)) scheduleReveal(active);
 }
 
 /** Pull a sheet down when bottom offset and a resized visual viewport both lift it. */
@@ -206,37 +168,17 @@ function scrollParent(element) {
   return document.scrollingElement || document.documentElement;
 }
 
-function onViewportResize() {
-  syncKeyboardInset();
-  anchorOpenSheet();
-  liftSheetToast();
-  const active = document.activeElement;
-  if (isTextField(active)) scheduleReveal(active);
-}
-
-function onViewportScroll() {
-  syncKeyboardInset();
-}
-
+/**
+ * The kit owns the visualViewport, resize, orientation and VirtualKeyboard listeners and the variables.
+ * The app listens only to the kit's result (its style and class on <html>) and to focusin for its own field reveal.
+ * hideTabbar is off: the kit's class stays set after the tab bar leaves the page (a chat), which would hide the
+ * bar when it comes back, so the app mirrors it into kb-open (CSS hides .tabbar) only while a bar is on the page.
+ */
 export function bindKeyboard() {
   document.addEventListener("focusin", (event) => {
     if (isTextField(event.target)) scheduleReveal(event.target);
   });
-  document.addEventListener("focusout", () => {
-    window.setTimeout(syncKeyboardInset, 60);
-  });
-  const vv = window.visualViewport;
-  if (vv) {
-    vv.addEventListener("resize", onViewportResize);
-    vv.addEventListener("scroll", onViewportScroll, { passive: true });
-  }
-  window.addEventListener("resize", onViewportResize);
-  window.addEventListener("orientationchange", () => {
-    restingHeight = 0;
-    syncKeyboardInset();
-  });
-  // Optional. overlaysContent stays off so interactive-widget=resizes-content can still shrink the layout.
-  const vk = navigator.virtualKeyboard;
-  if (vk?.addEventListener) vk.addEventListener("geometrychange", onViewportResize);
-  syncKeyboardInset();
+  window.AppKit.keyboard.start({ tabbar: ".tabbar", hideTabbar: false, reveal: false });
+  new MutationObserver(onKeyboardChange).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+  onKeyboardChange();
 }

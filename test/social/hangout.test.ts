@@ -9,7 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { addMember, insertCircle, insertSocial, insertUser, openDb, setSocialReply } from "../../src/db.js";
-import type { PushSender } from "../../src/push/push.js";
+import type { PushSender } from "../../src/app-kit/web-push.ts";
 import { sendStartReminders } from "../../src/push/remind.js";
 import { START, api, withApp, testEmail } from "../http.js";
 
