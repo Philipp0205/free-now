@@ -1,32 +1,32 @@
 import { el } from "../lib.js";
 import { render } from "../render.js";
-import { THEME_CHOICES, readTheme, writeTheme } from "./theme.js";
-import { applyTheme } from "./theme-apply.js";
 import { THEME_COPY } from "./theme-copy.js";
 
-/** The choice in use. Kept here so it still shows when the device store cannot be written. */
-let chosen = readTheme();
+/** The choices in the order of the segment. The kit (ak-theme.js) saves the choice under fn_theme and applies it. */
+const THEME_CHOICES = ["system", "dark", "light"];
+
+/** The choice in use, as the kit has it. */
+const chosen = () => window.AppKit.theme.get();
 
 /** The words for the current choice, shown under the Appearance row. */
 export function themeSummary() {
-  return THEME_COPY.options[chosen];
+  return THEME_COPY.options[chosen()];
 }
 
 /** Saves and applies a new choice, then redraws. */
 function chooseTheme(choice) {
-  if (choice === chosen) return;
-  chosen = choice;
-  writeTheme(choice);
-  applyTheme(choice);
+  if (choice === chosen()) return;
+  window.AppKit.theme.set(choice);
   render();
 }
 
 function option(choice) {
+  const on = chosen() === choice;
   return el("button", {
     id: `theme-${choice}`,
     type: "button",
-    class: chosen === choice ? "on" : "",
-    "aria-pressed": chosen === choice ? "true" : "false",
+    class: on ? "on" : "",
+    "aria-pressed": on ? "true" : "false",
     text: THEME_COPY.options[choice],
     onclick: () => chooseTheme(choice),
   });

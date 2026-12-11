@@ -12,7 +12,7 @@ import { createApp } from "../../src/app.js";
 import { writeAvatarFile } from "../../src/lib/avatar.js";
 import { loadConfig } from "../../src/config.js";
 import { bumpAvatarRev, openDb } from "../../src/db.js";
-import type { PushSender } from "../../src/push/push.js";
+import type { PushSender } from "../../src/app-kit/web-push.ts";
 
 const START = Date.parse("2026-06-01T15:00:00.000Z");
 const TOKEN = "a".repeat(32);

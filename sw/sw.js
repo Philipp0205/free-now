@@ -1,7 +1,16 @@
 import { cleanupOutdatedCaches, matchPrecache, precache } from "workbox-precaching";
 
-/** Wait before each ack retry. One first try, then up to three more. */
-const ACK_DELAYS = [1000, 3000, 9000];
+// The kit's push worker: show, badge, ack and click. It adds its listeners right here, while the worker script first runs.
+// /app-kit/ak-sw-push.js is a classic script that the build copies and precaches (globPatterns app-kit/**/*.js).
+importScripts("/app-kit/ak-sw-push.js");
+self.AppKitSW.push({
+  fallback: { title: "Spontaco", body: "Someone is free", url: "/", tag: "hangry" },
+  icon: "/icons/icon-192.png",
+  badge: "/icons/badge-96.png",
+  ackUrl: "/api/push/ack",
+  renotify: true,
+});
+
 /** Pages and files fetched after the install. Workbox owns the precache; this one is ours. */
 const RUNTIME = "hangry-runtime";
 /** Caches of the hand-written worker (hangry-v103 and older). Deleted on activate so phones do not keep them. */
@@ -59,62 +68,6 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-self.addEventListener("push", (event) => {
-  let data = { title: "Spontaco", body: "Someone is free", url: "/", tag: "hangry", id: "" };
-  try {
-    if (event.data) data = { ...data, ...event.data.json() };
-  } catch {
-    /* keep the fallback copy */
-  }
-  // Ack only a notification that was actually shown. A rejected show sends nothing.
-  event.waitUntil(
-    closeSameTag(data.tag)
-      .then(() => self.registration.showNotification(data.title, {
-        body: data.body,
-        icon: "/icons/icon-192.png",
-        badge: "/icons/badge-96.png",
-        tag: data.tag,
-        renotify: Boolean(data.tag),
-        data: { url: data.url || "/", tag: data.tag },
-      }))
-      .then(() => syncBadge().catch(() => {}))
-      .then(() => ackPush(data.id)),
-  );
-});
-
-/** Best effort: close delivered notifications that match. Never rejects. */
-async function closeDelivered(filter, keep) {
-  try {
-    const list = await self.registration.getNotifications(filter);
-    for (const note of list) {
-      try {
-        if (note !== keep) note.close();
-      } catch {
-        /* best effort */
-      }
-    }
-  } catch {
-    /* getNotifications is best effort on iOS */
-  }
-}
-
-/** Close the delivered notifications that carry this tag, before a new one shows. */
-function closeSameTag(tag) {
-  return tag ? closeDelivered({ tag }) : Promise.resolve();
-}
-
-/** Best effort: badge = delivered notifications left, cleared when none. Never rejects. */
-async function syncBadge(closing) {
-  try {
-    const list = await self.registration.getNotifications();
-    const left = list.filter((note) => note !== closing).length;
-    if (left > 0) await self.navigator.setAppBadge?.(left);
-    else await self.navigator.clearAppBadge?.();
-  } catch {
-    /* badge is best effort */
-  }
-}
-
 /** The whole sound from the runtime cache or a Range-less fetch (kept for offline), answered as a 206 slice. */
 async function soundSlice(request) {
   try {
@@ -149,73 +102,5 @@ function sliceOf(bytes, header, type) {
       "Content-Length": String(end - start + 1),
       "Accept-Ranges": "bytes",
     },
-  });
-}
-
-function ackPush(id) {
-  if (!id) return Promise.resolve("skipped");
-  const send = () => fetch("/api/push/ack", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id }),
-  });
-  return retryAck(send, (ms) => new Promise((resolve) => setTimeout(resolve, ms)), ACK_DELAYS);
-}
-
-/**
- * Retry on a network error or a 5xx, never on a 4xx. Never rejects.
- * Resolves "ok", "rejected" (4xx), or "gave_up" after the last delay.
- */
-async function retryAck(send, wait, delays) {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      const response = await send();
-      if (response.status < 400) return "ok";
-      if (response.status < 500) return "rejected";
-    } catch {
-      /* offline or dropped. Try again. */
-    }
-    if (attempt >= delays.length) return "gave_up";
-    await wait(delays[attempt]);
-  }
-}
-
-self.addEventListener("notificationclick", (event) => {
-  const clicked = event.notification;
-  clicked.close();
-  const target = new URL(clicked.data?.url || "/", self.location.origin).href;
-  event.waitUntil(
-    closeSameUrl(clicked).then(() => Promise.all([openTarget(target), syncBadge(clicked)])),
-  );
-});
-
-/** Best effort: close every delivered notification for the same chat, plan or social. */
-async function closeSameUrl(clicked) {
-  const url = clicked.data?.url;
-  if (!url) return;
-  try {
-    const list = await self.registration.getNotifications();
-    for (const note of list) {
-      try {
-        if (note.data?.url === url) note.close();
-      } catch {
-        /* best effort */
-      }
-    }
-  } catch {
-    /* best effort */
-  }
-}
-
-/** Focus an open window on the target, else open one. */
-function openTarget(target) {
-  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
-    for (const client of clients) {
-      if (client.url.startsWith(self.location.origin) && "focus" in client) {
-        if ("navigate" in client) client.navigate(target);
-        return client.focus();
-      }
-    }
-    return self.clients.openWindow(target);
   });
 }

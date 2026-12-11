@@ -35,8 +35,10 @@
   --pk-input-line: #48484a;
   --phone: 480px;
   --tab: calc(64px + env(safe-area-inset-bottom));
-  --kb-offset: 0px;
-  --vv-height: 100dvh;
+  /* The kit (ak-keyboard.js) measures --ak-*; the app reads these names, and sheet docking may override --kb-offset. */
+  --kb-offset: var(--ak-kb-offset, 0px);
+  --vv-height: var(--ak-vv-height, 100dvh);
+  --vv-top: var(--ak-vv-top, 0px);
   --sheet-margin: 12px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
@@ -288,10 +290,11 @@ html.ak-native .tabbar { view-transition-name: ak-tabbar; }
   min-height: 72px;
   padding: 12px 14px;
 }
-.alert-row { position: relative; margin: 0 16px 10px; touch-action: pan-y; }
+/* Sliding is the kit's (ak-swipe-dismiss.css); the card keeps the app's 160 ms ease when it snaps back. */
+.alert-row { position: relative; margin: 0 16px 10px; }
 .alert-row .alert-card { width: 100%; margin: 0; padding-right: 44px; transition: transform 0.16s ease, opacity 0.16s ease; }
-.alert-row.swiping .alert-card { transform: translateX(var(--swipe, 0px)); transition: none; }
-.alert-row.alert-leaving .alert-card { transform: translateX(-100%); opacity: 0; }
+.alert-row.ak-swipe-active .alert-card { transition: none; }
+.alert-row.ak-swipe-leaving .alert-card { transition: transform 160ms ease-in, opacity 160ms ease-in; }
 .alert-dismiss {
   position: absolute;
   top: 8px;
@@ -308,8 +311,8 @@ html.ak-native .tabbar { view-transition-name: ak-tabbar; }
 }
 .alert-dismiss svg { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: reduce) {
-  .alert-row .alert-card { transition: none; }
-  .alert-row.alert-leaving .alert-card { transform: none; }
+  .alert-row .alert-card,
+  .alert-row.ak-swipe-leaving .alert-card { transition: none; }
 }
 .alerts-pad { height: calc(var(--tab) + 24px); }
 .personal-alerts { margin-top: 28px; }
@@ -1335,6 +1338,16 @@ button.row {
 .taco-card h3 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .taco-card .taco-level { margin: 0; font-size: 20px; font-weight: 700; color: var(--ak-text); }
 .taco-card p { margin: 0; }
+.taco-level-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; background: transparent; font: inherit; cursor: pointer; border-radius: 999px; }
+.taco-level-btn::after { content: "?"; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font-size: 12px; font-weight: 600; }
+.taco-sheet h3 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.taco-sheet .taco-mine { margin: 0; font-weight: 600; color: var(--ak-text); }
+.taco-sheet .taco-rule p { margin: 0 0 4px; }
+.taco-levels { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.taco-level-row { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 12px; }
+.taco-level-row.current { background: color-mix(in srgb, var(--ak-text) 10%, transparent); }
+.taco-level-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.taco-level-name { font-weight: 600; color: var(--ak-text); }
 .taco-art { display: block; max-width: 100%; height: auto; }
 .taco-bar {
   width: 100%;
@@ -1606,6 +1619,9 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
 .chat-system { margin: 8px 0; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; gap: 8px; }
 .chat-system span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .chat-system time { flex: none; }
+.chat-taco-level { align-items: center; justify-content: flex-start; margin: 12px 0; padding: 6px 10px; border-radius: 12px; font-size: 15px; font-weight: 600; color: var(--ak-text); background: color-mix(in srgb, var(--ak-text) 8%, transparent); }
+.chat-taco-level span.chat-taco-badge { flex: none; min-width: 0; line-height: 0; }
+.chat-taco-level time { margin-left: auto; font-weight: 400; color: var(--muted); font-size: 13px; }
 /* The react smile on a system line sits before the time, as on a message; its margin is tuned for the line's 13px text. */
 .chat-system .chat-react-btn { margin: -6px 0; align-self: center; }
 .chat-sys-row .chat-reacts { margin: -4px 0 8px; }
@@ -2332,6 +2348,7 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .past-card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
 .past-card .text-btn { min-height: 44px; padding-left: 0; }
 
+/* The tab bar hides while the keyboard covers it. kb-open is kept from the kit's ak-kb-open, and only when a tab bar was on the page. */
 html.kb-open .tabbar {
   visibility: hidden;
   pointer-events: none;
@@ -4091,10 +4108,63 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 @keyframes taco-wave { 50% { transform: rotate(-50deg); } }
 @keyframes taco-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4); } 50% { opacity: 1; transform: scale(1); } }
 .taco-shell:active .t-body { animation: taco-squash 120ms ease-out forwards; }
+/* Taco mood faces: the mood-* class comes from home/mascot.js. Live keeps its own face; sad wins over it. */
+.taco-shell .t-fx { transform-box: fill-box; transform-origin: 50% 100%; }
+.taco-shell .t-eyes-dots, .taco-shell .t-eyes-big, .taco-shell .t-mouth, .taco-shell .t-brows, .taco-shell .t-tear { opacity: 0; }
+.taco-shell:not(.mood-sleepy) .t-eyes-closed, .taco-shell:not(.mood-sleepy) .t-z { opacity: 0; animation: none; }
+.taco-shell.mood-neutral:not(.live) .t-eyes-dots, .taco-shell.mood-neutral:not(.live) .t-m-smile,
+.taco-shell.mood-hungry:not(.live) .t-eyes-dots, .taco-shell.mood-hungry:not(.live) .t-m-hungry,
+.taco-shell.mood-excited:not(.live) .t-eyes-big, .taco-shell.mood-excited:not(.live) .t-m-wide { opacity: 1; }
+.taco-shell.mood-hungry:not(.live) .t-fx { animation: taco-rumble 2.6s ease-in-out infinite; }
+.taco-shell.mood-excited:not(.live) .t-fx { animation: taco-hop 1.6s ease-in-out infinite; }
+.taco-shell .t-drool { transform-box: fill-box; transform-origin: 50% 0; animation: taco-drool 2.2s ease-in infinite; }
+@keyframes taco-rumble {
+  0%, 70%, 100% { transform: none; }
+  74%, 82%, 90% { transform: rotate(-3deg) translateX(-1px); }
+  78%, 86%, 94% { transform: rotate(3deg) translateX(1px); }
+}
+@keyframes taco-hop { 0%, 60%, 100% { transform: none; } 75% { transform: translateY(-4px); } 88% { transform: translateY(0) scale(1.03, 0.97); } }
+@keyframes taco-drool { 0% { transform: translateY(-1px) scaleY(0.6); } 100% { transform: translateY(3px) scaleY(1); opacity: 0.2; } }
+/* Sad: drooped and tilted, one tear. */
+.taco-shell.mood-sad .t-eyes-open, .taco-shell.mood-sad .t-eyes-closed, .taco-shell.mood-sad .t-z { opacity: 0; animation: none; }
+.taco-shell.mood-sad .t-eyes-dots, .taco-shell.mood-sad .t-brows, .taco-shell.mood-sad .t-m-sad, .taco-shell.mood-sad .t-tear { opacity: 1; }
+.taco-shell.mood-sad .t-fx { transform: translateY(5px) rotate(7deg) scale(1, 0.94); }
+.taco-shell.mood-sad .t-tear { animation: taco-tear 2.4s ease-in infinite; }
+@keyframes taco-tear { 0% { transform: translate(-14px, 0) scale(0.5); } 100% { transform: translate(-14px, 9px) scale(0.7); opacity: 0; } }
+/* Blink: the eyes squash flat for a moment. */
+.taco-shell.blink .t-eyes-dots ellipse, .taco-shell.blink .t-eyes-big ellipse, .taco-shell.blink .t-eyes-open ellipse {
+  transform-box: fill-box; transform-origin: 50% 50%; transform: scaleY(0.1);
+}
+.taco-shell.blink .t-hl { opacity: 0; }
+/* Eyes follow a finger: --eye-x and --eye-y are svg units set on the face group. */
+.taco-shell .t-face > g:not(.t-cheeks) {
+  transform: translate(calc(var(--eye-x, 0) * 1px), calc(var(--eye-y, 0) * 1px));
+  transition: transform 260ms ease-out;
+}
+/* Effects: tap wobble, a hold-to-pet purr, and the dance. They sit on .t-fx and beat the mood motion. */
+.orb.taco-shell { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.taco-shell.fx-wobble .t-art .t-fx { animation: taco-wobble 450ms ease-in-out; }
+.taco-shell.fx-pet .t-art .t-fx { animation: taco-purr 220ms ease-in-out infinite; }
+.taco-shell.fx-dance .t-art .t-fx { animation: taco-dance 2s ease-in-out; }
+.taco-shell.fx-pet .t-art .t-eyes-dots, .taco-shell.fx-pet .t-art .t-eyes-big, .taco-shell.fx-pet .t-art .t-eyes-open,
+.taco-shell.fx-pet .t-art .t-mouth, .taco-shell.fx-pet .t-art .t-brows, .taco-shell.fx-pet .t-art .t-tear { opacity: 0; }
+.taco-shell.fx-pet .t-art .t-eyes-closed { opacity: 1; animation: none; }
+.taco-shell.fx-pet .t-art .t-z { opacity: 0; animation: none; }
+.taco-shell.fx-pet .t-art .t-sparkle { animation: taco-twinkle 0.9s ease-in-out infinite; }
+@keyframes taco-wobble { 20% { transform: rotate(-7deg); } 45% { transform: rotate(6deg); } 70% { transform: rotate(-3deg); } }
+@keyframes taco-purr { 50% { transform: scale(1.05, 0.93) rotate(2deg); } }
+@keyframes taco-dance {
+  0%, 100% { transform: none; }
+  15% { transform: translateY(-9px) rotate(-12deg); }
+  30% { transform: translateY(0) rotate(10deg); }
+  45% { transform: translateY(-9px) rotate(-10deg); }
+  60% { transform: translateY(0) rotate(12deg); }
+  80% { transform: translateY(-6px) rotate(360deg); }
+}
 /* Reduced motion: no animation at all, static states only. */
 @media (prefers-reduced-motion: reduce) {
-  .taco-shell .t-art, .taco-shell .t-art * { animation: none !important; }
-  .taco-shell .t-z { opacity: 0.8; }
+  .taco-shell .t-art, .taco-shell .t-art * { animation: none !important; transition: none !important; }
+  .taco-shell.mood-sleepy:not(.live) .t-z { opacity: 0.8; }
   .taco-shell.live .t-arm { transform: rotate(-40deg); }
   .taco-shell.live .t-sparkle { opacity: 1; }
 }

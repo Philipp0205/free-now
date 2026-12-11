@@ -4,7 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { loadConfig } from "../../src/config.js";
 import { clockLabel, zonedDateTime } from "../../src/lib/time.js";
-import type { PushPayload, PushSender } from "../../src/push/push.js";
+import type { PushPayload, PushSender } from "../../src/app-kit/web-push.ts";
 import { materializeRecurringPlans } from "../../src/social/recurring-plans.js";
 import { api, testEmail, withApp, type AppCtx } from "../http.js";
 

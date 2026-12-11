@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Locator, Page } from "playwright-core";
-import type { PushPayload, PushSender, PushSubscription } from "../../src/push/push.js";
+import type { PushPayload, PushSender, PushSubscription } from "../../src/app-kit/web-push.ts";
 import { flushChatNotices } from "../../src/chat/chat.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { openPlanSheet } from "./plan-sheet.js";

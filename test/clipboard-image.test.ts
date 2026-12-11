@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-// @ts-expect-error plain browser module without types
-import { clipboardImage } from "../public/js/chat/clipboard-image.js";
+import vm from "node:vm";
+
+// The kit script is a classic script: run it against a stub window and use AppKit.clipboardImage.
+const win: any = {};
+vm.runInNewContext(readFileSync("public/app-kit/ak-clipboard.js", "utf8"), { window: win });
+const { clipboardImage } = win.AppKit;
 
 const png = { type: "image/png", name: "a.png" };
 const txt = { type: "text/plain", name: "a.txt" };

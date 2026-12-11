@@ -1,12 +1,33 @@
 [
   {
-    "id": "2026-12-10-taco-flair",
-    "date": "2026-12-10",
-    "title": "Your taco grows and dresses up",
+    "id": "2026-12-11-taco-evolves",
+    "date": "2026-12-11",
+    "title": "Your taco evolves and dresses up",
     "bullets": [
-      "The taco on Now evolves as you level up: baby, kid, teen, hero, then a legendary gold one.",
+      "The taco on Now evolves as you level up, from a baby taco to a legendary one, each a whole new stage.",
       "It wears a santa hat in December, a party hat on your birthday and sunglasses in summer.",
-      "Now and then it says something short, like who is free now. Tap it to dismiss."
+      "Now and then, and right after you pet it, it tells you why it feels the way it does."
+    ]
+  },
+  {
+    "id": "2026-12-10-taco-activity",
+    "date": "2026-12-10",
+    "title": "Your taco follows your activity",
+    "bullets": [
+      "Taco levels now follow your last 60 days, so a quiet stretch lowers your taco.",
+      "Hosting an event counts extra, with a bonus for each friend who joins.",
+      "Tap your level on You to see how every level and point works.",
+      "The circle chat now shows when friends earn points or reach a new level."
+    ]
+  },
+  {
+    "id": "2026-12-10-taco-mascot",
+    "date": "2026-12-10",
+    "title": "Your taco mascot reacts to your day",
+    "bullets": [
+      "The taco on Now gets hungry, excited, sleepy or sad depending on your plans.",
+      "It blinks, wobbles when you tap it and follows your finger with its eyes.",
+      "Hold it to pet it, and watch it dance when everyone invited says they are in."
     ]
   },
   {

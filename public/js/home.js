@@ -13,6 +13,7 @@ import { chatChip } from "./chat.js";
 import { clock, el, icon, isLiveSocial, mySocial, run, skeletonList } from "./lib.js";
 import { openSheet } from "./sheets.js";
 import { navigate } from "./native.js";
+import { mascotAlive } from "./home/mascot-alive.js";
 import { flairTaco } from "./home/taco-flair-ui.js";
 import { armTacoBubble, tacoBubble } from "./home/taco-bubble-ui.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
@@ -26,7 +27,7 @@ export function home() {
   const parts = [homeChatBanner(), pushReminderBanner(), screenHeader("Now"), wrappedHomeCard()];
   parts.push(
     el("div", { class: "now-row" }, [
-      flairTaco(
+      mascotAlive(flairTaco(
         el("button", {
           class: mine && isLiveSocial(mine) ? "orb live" : "orb",
           type: "button",
@@ -34,7 +35,7 @@ export function home() {
           "aria-pressed": mine ? "true" : "false",
           onclick: () => openSheet("free"),
         }),
-      ),
+      )),
       mine
         ? el("p", { class: "hint" }, [
             el("strong", { text: mine.startsAt && mine.startsAt > Date.now() ? `Free from ${clock(mine.startsAt)}` : "You're free now" }),

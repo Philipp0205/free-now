@@ -1,5 +1,8 @@
+import { createPushThrottle } from "../app-kit/push-throttle.ts";
+
 /**
- * Push anti-spam. In-memory, one server process, keyed by user id.
+ * Push anti-spam. In-memory, one server process, keyed by user id. The rules are the kit's (createPushThrottle);
+ * this file keeps Hangry's critical kinds, the one live throttle and the PUSH_THROTTLE=off switch the kit leaves out.
  * "No push for what the user is looking at" is covered for chat only (unread check in chat.ts).
  * The server has no other presence signal and none is added here.
  */
@@ -31,29 +34,7 @@ export type Throttle = { check(userId: string, kind: string, refId: string | nul
 
 /** A throttle with its own state. Allowed pushes are recorded; skipped ones are not. */
 export function createThrottle(): Throttle {
-  const sent = new Map<string, Array<{ at: number; key: string }>>();
-  return {
-    check(userId, kind, refId, now) {
-      if (CRITICAL_KINDS.has(kind)) return "ok";
-      const recent = (sent.get(userId) ?? []).filter((entry) => now - entry.at < CAP_WINDOW_MS);
-      const key = `${kind}:${refId ?? ""}`;
-      let verdict: "ok" | "collapse" | "cap" = "ok";
-      if (recent.some((entry) => entry.key === key && now - entry.at < COLLAPSE_MS)) verdict = "collapse";
-      else if (recent.length >= MAX_PUSH_PER_HOUR) verdict = "cap";
-      else recent.push({ at: now, key });
-      if (recent.length === 0) sent.delete(userId);
-      else sent.set(userId, recent);
-      prune(sent, now);
-      return verdict;
-    },
-  };
-}
-
-/** Drop users whose newest push is out of the window, so the map cannot grow without bound. */
-function prune(sent: Map<string, Array<{ at: number; key: string }>>, now: number): void {
-  for (const [userId, entries] of sent) {
-    if (entries.length === 0 || now - entries[entries.length - 1].at >= CAP_WINDOW_MS) sent.delete(userId);
-  }
+  return createPushThrottle({ collapseMs: COLLAPSE_MS, maxPerHour: MAX_PUSH_PER_HOUR, capWindowMs: CAP_WINDOW_MS, criticalKinds: CRITICAL_KINDS });
 }
 
 /** The throttle notifyUsers uses. */

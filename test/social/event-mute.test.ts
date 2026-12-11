@@ -3,7 +3,7 @@ import test from "node:test";
 import { loadConfig } from "../../src/config.js";
 import { type Notice, notifyUsers } from "../../src/push/notify.js";
 import { sendStartReminders } from "../../src/push/remind.js";
-import type { PushPayload, PushSender } from "../../src/push/push.js";
+import type { PushPayload, PushSender } from "../../src/app-kit/web-push.ts";
 import { materializeRecurringPlans } from "../../src/social/recurring-plans.js";
 import { api, withApp, type AppCtx, type SentPush, START, testEmail } from "../http.js";
 
