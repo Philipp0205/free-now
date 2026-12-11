@@ -1040,35 +1040,27 @@ img.avatar { object-fit: cover; display: block; flex: none; }
 .avatar-wrap { position: relative; display: inline-flex; flex: none; margin-left: -8px; }
 .avatars .avatar-wrap:first-child { margin-left: 0; }
 .avatar-wrap > .avatar { margin: 0; }
-/* Level ring: an overlay band of width --rw just inside the face edge, so the face keeps its size and classes.
-   Tiers: plain, color, metal, glow, legend. */
-@property --ring-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+/* Taco frame: an SVG overlay drawn over the face, so the face keeps its size and classes. Curls may poke out past the circle. */
 .avatar-wrap.avatar-ring { border-radius: 50%; }
-.level-ring {
+.taco-frame {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  padding: var(--rw, 2px);
+  width: 100%;
+  height: 100%;
+  overflow: visible;
   pointer-events: none;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
 }
 .avatar-ring > .avatar:not(.cal-face) { border-color: transparent; }
-.avatar-ring[data-ring="plain"] > .level-ring { background: color-mix(in srgb, var(--muted) 55%, transparent); }
-.avatar-ring[data-ring="color"] > .level-ring { background: var(--ring); }
-.avatar-ring[data-ring="metal"] > .level-ring { background: linear-gradient(135deg, #f5f7fa, #9aa3ad 35%, #e6eaee 55%, #747d88); }
-/* The glow sits on the wrapper: the mask on .level-ring would clip it. */
-.avatar-ring[data-ring="glow"], .avatar-ring[data-ring="legend"] { box-shadow: 0 0 6px color-mix(in srgb, #ffc83d 65%, transparent); }
-.avatar-ring[data-ring="glow"] > .level-ring { background: linear-gradient(135deg, #fff3b0, #f2b01e 40%, #ffe27a 60%, #c98a0a); }
-.avatar-ring[data-ring="legend"] > .level-ring {
-  background: conic-gradient(from var(--ring-angle), #c98a0a, #fff3b0, #f2b01e, #fffbe0, #f2b01e, #c98a0a);
-  animation: ring-sweep 3s linear infinite;
+.taco-frame-gold { animation: taco-gold 3s ease-in-out infinite; }
+.taco-frame-steam { animation: taco-steam 3.2s ease-out infinite; }
+@keyframes taco-gold { 50% { stroke: #fff3b0; } }
+@keyframes taco-steam {
+  from { transform: translateY(3px); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: translateY(-5px); opacity: 0; }
 }
-@keyframes ring-sweep { to { --ring-angle: 360deg; } }
 @media (prefers-reduced-motion: reduce) {
-  .avatar-ring[data-ring="legend"] > .level-ring { animation: none; }
+  .taco-frame-gold, .taco-frame-steam { animation: none; }
 }
 .profile-hero .avatar-wrap { margin: 0; }
 .status-badge {

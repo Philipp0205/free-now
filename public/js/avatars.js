@@ -4,7 +4,8 @@ import { api, friendlyMessage, refresh } from "./session.js";
 import { render } from "./render.js";
 import { colorFor, el, initial, run } from "./lib.js";
 import { chatThread } from "./chat-store.js";
-import { levelOf, ringTier } from "./taco/ring-logic.js";
+import { levelOf } from "./taco/ring-logic.js";
+import { tacoFrame } from "./taco/taco-frame.js";
 
 /** Blob URLs for photos, by `${id}:${rev}`. A string is ready, a Promise is loading, null failed. */
 export const avatarUrls = new Map();
@@ -56,16 +57,15 @@ function avatarImg(url, person, size, extra) {
   return node;
 }
 
-/** The face inside a level ring, with a small Away / Busy badge on it while that status is on. One path for every avatar. */
+/** The face inside a taco frame, with a small Away / Busy badge on it while that status is on. One path for every avatar. */
 export function avatar(person, size = 28, extra = "") {
   const level = levelOf(person, { me: state.me, members: state.me?.circle?.members, participants: chatThread.value.thread?.participants });
-  const ring = el("span", { class: "level-ring", "aria-hidden": "true" });
   const wrap = el("span", {
     class: "avatar-wrap avatar-ring",
-    "data-ring": ringTier(level),
+    "data-frame": size < 48 ? "small" : "large",
     "data-level": String(level),
-    style: `--rw:${size < 28 ? 1.5 : 2}px`,
-  }, [avatarFace(person, size, extra), ring]);
+  }, [avatarFace(person, size, extra)]);
+  wrap.insertAdjacentHTML("beforeend", tacoFrame(level, size));
   const status = activeStatus(person?.status);
   if (!status) return wrap;
   const badge = el("span", {

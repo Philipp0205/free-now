@@ -11,7 +11,6 @@ const SHOT_DIR = path.resolve("test/ui/screenshots/level-rings");
 const hangry = useHangry({ tz: "UTC" });
 
 const POINTS = [0, 3, 8, 15, 25, 40, 60];
-const TIERS = ["plain", "color", "color", "metal", "metal", "glow", "legend"];
 
 type Person = { token: string; id: string; name: string };
 
@@ -73,7 +72,7 @@ test("the members list, an event card and the profile draw the ring for each lev
     const page = await open(viewer, {}, width, height);
     try {
       const faces = await rings(page, ".card-now").evaluateAll((nodes) => nodes.map((node) => ({
-        ring: node.getAttribute("data-ring"),
+        frame: node.getAttribute("data-frame"),
         level: node.getAttribute("data-level"),
         id: node.querySelector(".avatar")?.getAttribute("data-person"),
         size: Math.round(node.getBoundingClientRect().width),
@@ -83,7 +82,7 @@ test("the members list, an event card and the profile draw the ring for each lev
         const index = people.findIndex((p) => p.id === face.id);
         assert.ok(index >= 0);
         assert.equal(face.level, String(index));
-        assert.equal(face.ring, TIERS[index]);
+        assert.equal(face.frame, "small");
         assert.equal(face.size, 28, "a ring does not change the requested size");
       }
       if (width === 360) await shot(page, "event-card");
@@ -91,7 +90,9 @@ test("the members list, an event card and the profile draw the ring for each lev
       await page.getByRole("button", { name: "Circle", exact: true }).click();
       for (let level = 0; level < POINTS.length; level += 1) {
         const ring = page.locator(".member-row").filter({ hasText: `Lv${level}` }).locator(".avatar-ring").first();
-        await expect(ring).toHaveAttribute("data-ring", TIERS[level]);
+        await expect(ring).toHaveAttribute("data-frame", "small");
+        await expect(ring.locator("svg.taco-frame")).toHaveAttribute("data-level", String(level));
+        await expect(ring.locator(".taco-frame-steam")).toHaveCount(level === 6 ? 1 : 0);
         await expect(ring).toHaveAttribute("data-level", String(level));
         const box = (await ring.boundingBox())!;
         assert.equal(Math.round(box.width), 40);
@@ -111,7 +112,9 @@ test("the members list, an event card and the profile draw the ring for each lev
     try {
       await openYouSection(page, "Profile");
       const ring = page.locator(".avatar-ring:has(> .avatar.lg)");
-      await expect(ring).toHaveAttribute("data-ring", TIERS[level]);
+      await expect(ring).toHaveAttribute("data-frame", "large");
+      await expect(ring).toHaveAttribute("data-level", String(level));
+      assert.equal(Math.round((await ring.locator(".avatar").boundingBox())!.width), 72, "the face keeps its size");
       const box = (await ring.boundingBox())!;
       assert.equal(Math.round(box.width), 72);
       assert.equal(Math.round(box.height), 72);
@@ -123,7 +126,7 @@ test("the members list, an event card and the profile draw the ring for each lev
   assert.ok(circleId);
 });
 
-test("the top ring animates, and stands still under reduced motion", { timeout: 120_000 }, async () => {
+test("the top frame animates its gold rim and steam, and stands still under reduced motion", { timeout: 120_000 }, async () => {
   const { people } = await crew();
   const animation = async (reducedMotion: "reduce" | "no-preference") => {
     const page = await open(people[0], { reducedMotion });
@@ -131,13 +134,17 @@ test("the top ring animates, and stands still under reduced motion", { timeout: 
       await page.getByRole("button", { name: "Circle", exact: true }).click();
       const ring = page.locator(".member-row").filter({ hasText: "Lv6" }).locator(".avatar-ring").first();
       await ring.waitFor();
-      return await ring.evaluate((node) => getComputedStyle(node.querySelector(".level-ring")!).animationName);
+      return await ring.evaluate((node) => {
+        const name = (selector: string) => getComputedStyle(node.querySelector(selector)!).animationName;
+        const steam = node.querySelector(".taco-frame-steam")!;
+        return { gold: name(".taco-frame-gold"), steam: name(".taco-frame-steam"), steamShown: getComputedStyle(steam).display !== "none" };
+      });
     } finally {
       await page.context().close();
     }
   };
-  assert.equal(await animation("no-preference"), "ring-sweep");
-  assert.equal(await animation("reduce"), "none");
+  assert.deepEqual(await animation("no-preference"), { gold: "taco-gold", steam: "taco-steam", steamShown: true });
+  assert.deepEqual(await animation("reduce"), { gold: "none", steam: "none", steamShown: true });
 });
 
 test("chat shows a face on the first message of a run only, keeps one text edge, and still swipes to reply", { timeout: 120_000 }, async () => {
@@ -158,7 +165,7 @@ test("chat shows a face on the first message of a run only, keeps one text edge,
       const face = row.querySelector(".chat-msg-avatar .avatar-ring");
       return {
         text: row.querySelector("p")?.textContent,
-        ring: face?.getAttribute("data-ring") ?? null,
+        level: face?.getAttribute("data-level") ?? null,
         size: face ? Math.round(face.getBoundingClientRect().width) : 0,
         initial: face?.querySelector(".avatar")?.textContent ?? null,
         photo: Boolean(face?.querySelector("img")),
@@ -166,14 +173,14 @@ test("chat shows a face on the first message of a run only, keeps one text edge,
       };
     }));
     const by = (text: string) => rows.find((row) => row.text === text)!;
-    assert.equal(by("b one").ring, "legend");
+    assert.equal(by("b one").level, "6");
     assert.equal(by("b one").size, 32);
     assert.equal(by("b one").initial, "L", "no photo falls back to initials");
     assert.equal(by("b one").photo, false);
-    assert.equal(by("b two").ring, null, "same sender, no second face");
-    assert.equal(by("own line").ring, null, "no face on your own message");
-    assert.equal(by("c one").ring, "metal");
-    assert.equal(by("b three").ring, "legend", "a new run after someone else spoke");
+    assert.equal(by("b two").level, null, "same sender, no second face");
+    assert.equal(by("own line").level, null, "no face on your own message");
+    assert.equal(by("c one").level, "3");
+    assert.equal(by("b three").level, "6", "a new run after someone else spoke");
     assert.equal(new Set(rows.map((row) => row.edge)).size, 1, "every row starts text on the same edge");
     await shot(page, "chat");
 

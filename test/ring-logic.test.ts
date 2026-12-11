@@ -1,15 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { levelOf, ringTier } from "../public/js/taco/ring-logic.js";
-
-test("ringTier maps the seven levels onto five tiers", () => {
-  const tiers = [0, 1, 2, 3, 4, 5, 6].map((level) => ringTier(level));
-  assert.deepEqual(tiers, ["plain", "color", "color", "metal", "metal", "glow", "legend"]);
-  assert.equal(ringTier(99), "legend");
-  assert.equal(ringTier(-1), "plain");
-  assert.equal(ringTier(undefined), "plain");
-  assert.equal(ringTier(NaN), "plain");
-});
+import { levelOf } from "../public/js/taco/ring-logic.js";
 
 test("levelOf reads the person, then the viewer, then circle members, then chat participants, else 0", () => {
   const ctx = {
