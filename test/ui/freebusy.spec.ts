@@ -206,8 +206,8 @@ for (const [width, height] of SIZES) {
     try {
       await page.locator(".tabbar").getByRole("button", { name: "Circle", exact: true }).click();
       const row = page.locator(".member-row", { hasText: "Alex" });
-      await row.locator(".avail-line.busy", { hasText: busyUntil }).waitFor();
-      assert.equal(await page.locator(".member-row", { hasText: "Bea" }).locator(".avail-line").count(), 0, "no line for yourself");
+      await row.locator(".member-sub", { hasText: busyUntil }).waitFor();
+      assert.equal(await page.locator(".member-row", { hasText: "Bea" }).locator(".member-sub", { hasText: busyUntil }).count(), 0, "no line for yourself");
       // The tab fades in and a refresh may re-render, so scroll until the row stays in view.
       await page.waitForFunction(() => {
         const node = [...document.querySelectorAll(".member-row")].find((item) => item.textContent?.includes("Alex"));
