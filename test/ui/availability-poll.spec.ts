@@ -9,6 +9,7 @@ import { testEmail } from "../http.js";
 
 // Fake people only. Screenshots go to test/ui/screenshots (gitignored).
 const SHOT_DIR = path.resolve("test/ui/screenshots/availability-poll");
+const COMPACT_DIR = path.resolve("test/ui/screenshots/compact-poll");
 // Tue 10 Nov 2026, 11:00 UTC. Server and browser share this clock.
 const NOW = Date.parse("2026-11-10T11:00:00Z");
 const hangry = useHangry({ tz: "UTC", now: () => NOW });
@@ -105,6 +106,8 @@ for (const view of VIEWPORTS) {
         await expect(theirCard.getByRole("button", { name: "Make it a plan" })).toHaveCount(0);
         const picks = theirCard.locator(".ap-pick");
         await picks.nth(0).click();
+        // The first vote collapses the card; tapping the summary brings the rows back.
+        await theirCard.getByRole("button", { expanded: false }).click();
         await picks.nth(1).click();
         await expect(picks.nth(0)).toHaveAttribute("aria-pressed", "true");
         await expect(picks.nth(1)).toHaveAttribute("aria-pressed", "true");
@@ -119,10 +122,23 @@ for (const view of VIEWPORTS) {
       }
 
       const first = mine.locator(".ap-option").nth(0);
-      await expect(first.locator(".ap-names")).toHaveText("Bea", { timeout: 15_000 });
+      const firstPick = first.locator(".ap-pick");
+      await expect(firstPick).toHaveAttribute("aria-label", "Thu 12 Nov · 19:00, 1 vote, Bea", { timeout: 15_000 });
+      await expect(firstPick).toHaveAttribute("title", "Bea");
+      await expect(firstPick.locator(".ap-voters .avatar")).toHaveCount(1);
       await expect(first.locator(".ap-count")).toHaveText("1 vote");
-      await expect(mine.locator(".ap-option").nth(1).locator(".ap-voters")).toHaveText("No votes yet");
+      const second = mine.locator(".ap-option").nth(1);
+      await expect(second.locator(".ap-pick")).toHaveAttribute("aria-label", "Fri 13 Nov, 0 votes");
+      await expect(second.locator(".ap-voters")).toHaveCount(0);
+      await expect(second.locator(".ap-count")).toHaveText("0 votes");
+      for (const pick of await mine.locator(".ap-pick").all()) {
+        const box = await pick.boundingBox();
+        assert.ok(box && box.height >= 44, "each row is a 44px tap target");
+      }
+      await assertNoSideScroll(mine);
       await shot(mine, size, "5-creator-sees-votes");
+      fs.mkdirSync(COMPACT_DIR, { recursive: true });
+      await mine.locator(".ap-card").screenshot({ path: path.join(COMPACT_DIR, `${size}-card.png`), animations: "disabled" });
 
       // Closing the plan sheet without saving leaves the poll open.
       await first.getByRole("button", { name: "Make it a plan" }).click();

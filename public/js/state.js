@@ -103,6 +103,8 @@ export const state = {
   planPollId: "",
   /** Open availability polls of the circle on screen, from GET /api/plans. */
   availabilityPolls: [],
+  /** Ids of voted polls the user expanded this page session. A voted poll not in here shows as one summary row. */
+  expandedPolls: new Set(),
   /** The ask sheet's draft: { title, options: [{ date, time }] }. Null when closed. */
   pollDraft: null,
   planWhere: emptyWhereSession(),
