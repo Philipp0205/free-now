@@ -6,6 +6,7 @@ import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
+import { seedChat } from "./heat-seed.js";
 
 // Fake people only. Screenshots go to test/ui/screenshots/mascot-alive (gitignored).
 const SHOT_DIR = path.resolve("test/ui/screenshots/mascot-alive/");
@@ -18,6 +19,8 @@ const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_00
 async function fakeHost() {
   const me = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Taco" });
   const { circle } = await call("POST", "/api/circles", me.token, { name: "Taco circle" });
+  // A circle at heat 0 naps (cosy). A few chat lines warm it to Mild, so the by-day moods below show.
+  seedChat(hangry.db, circle.id, me.user.id, 30);
   return { token: me.token as string, circleId: circle.id as string, code: circle.inviteCode as string };
 }
 

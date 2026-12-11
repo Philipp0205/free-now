@@ -5,6 +5,7 @@ import type { Page } from "playwright-core";
 import { UA, openYou, useHangry } from "./harness.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { testEmail } from "../http.js";
+import { seedChat } from "./heat-seed.js";
 
 const ADMIN = "a".repeat(32);
 const hangry = useHangry({ env: { ADMIN_TOKEN: ADMIN } });
@@ -16,21 +17,24 @@ const HEAT = ["Tortilla", "Mild", "Medium", "Spicy", "Hot", "Fuego", "Volcán"];
 // Every mood hook must exist exactly once inside .t-body at every level.
 const HOOKS = [".t-face", ".t-eyes-open", ".t-eyes-closed", ".t-eyes-dots", ".t-eyes-big", ".t-cheeks", ".t-brows", ".t-tear", ".t-arm", ".t-back", ".t-front"];
 const MOOD_QUIET = "Quiet day, I'm hungry for plans";
-const LINE = new RegExp(`^(${MOOD_QUIET}|It's late, I'm sleepy .*|\\d+ friends? (is|are) free now|\\d+ plans? coming up|Nothing planned yet .*|\\d+ more points? to .+)$`);
+const HUNGRY = "I'm getting hungry, a meetup would fill me up";
+const EXPLAINER = /^(Meetups that happen.*|Plans keep me warm.*|Everyone counts the same.*|I cool off.*|Poll answers are.*)$/;
+const LINE = new RegExp(`^(${MOOD_QUIET}|It's late, I'm sleepy .*|\\d+ friends? (is|are) free now|\\d+ plans? coming up|Nothing planned yet .*|Cosy and quiet here.*|It's been quiet lately, getting a bit cold here|I'm getting hungry.*|Meetups that happen.*|Plans keep me warm.*|Everyone counts the same.*|I cool off.*|Poll answers are.*|(One|A couple) more meetups? .*)$`);
 const DAY2 = "2026-12-10T14:00:00";
 
 type Who = { token: string; circleId: string; userId: string };
 type Opts = { level?: number; seed?: Record<string, string>; date?: string; reduced?: boolean; clock?: boolean; width?: number };
 
-/** Fake user over the API, in a fresh circle. */
-async function fakeUser(birthday = false): Promise<Who> {
+/** Fake user over the API, in a fresh circle. `warm` adds a few chat lines so the circle is at heat 1 instead of napping at 0. */
+async function fakeUser(birthday = false, warm = false): Promise<Who> {
   const me = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Taco" });
   const { circle } = await hangry.call("POST", "/api/circles", me.token, { name: "Taco circle" });
+  if (warm) seedChat(hangry.db, circle.id, me.user.id, 30);
   if (birthday) await hangry.call("POST", `/api/admin/users/${me.user.id}/buzz-animation`, ADMIN, { buzzAnimation: "birthday" });
   return { token: me.token, circleId: circle.id, userId: me.user.id };
 }
 
-/** Opens Now with seeded localStorage, an optional faked taco level and an optional faked local date. */
+/** Opens Now with seeded localStorage, an optional faked circle heat level and an optional faked local date. */
 async function open(who: Who, opts: Opts = {}): Promise<Page> {
   const context = await hangry.browser.newContext({
     viewport: { width: opts.width ?? 360, height: opts.width && opts.width < 360 ? 568 : 740 },
@@ -61,7 +65,7 @@ async function open(who: Who, opts: Opts = {}): Promise<Page> {
     await context.route("**/api/me", async (route) => {
       if (route.request().method() !== "GET") return route.continue();
       const json = await (await route.fetch()).json();
-      json.taco = { ...json.taco, level: opts.level };
+      json.circle.heat = { ...json.circle.heat, level: opts.level };
       await route.fulfill({ json });
     });
   }
@@ -122,9 +126,12 @@ test("every level wears exactly its own gear and the lower pieces, with every mo
   for (let level = 0; level <= 6; level++) {
     const page = await open(who, { level });
     try {
-      assert.equal(await attr(page, "data-taco-level"), String(level));
+      assert.equal(await attr(page, "data-heat"), String(level));
+      assert.equal(await attr(page, "data-taco-level"), null, "the button follows the circle, not a person");
       assert.equal(await attr(page, "data-taco-form"), null);
       assert.equal(await page.locator("[class*='t-form-'], .t-evolving, .t-aura, .t-deco").count(), 0, "no creature forms");
+      assert.equal(await page.locator(".orb.taco-shell .t-heat-flame").count() > 0, level >= 5, `level ${level} flames`);
+      assert.equal(await page.locator(".orb.taco-shell .t-heat-spark").count() > 0, level >= 5, `level ${level} sparkles`);
       for (const hook of HOOKS) assert.equal(await page.locator(`.orb.taco-shell .t-body ${hook}`).count(), 1, `level ${level} ${hook}`);
       assert.equal(await page.locator(".orb.taco-shell .t-z").count(), 3);
       assert.equal(await page.locator(".orb.taco-shell .t-sparkle").count(), 3);
@@ -220,8 +227,8 @@ test("the level 6 glints twinkle with motion on", { timeout: 60_000 }, async () 
   }
 });
 
-test("the You screen names the next level with its heat name", { timeout: 60_000 }, async () => {
-  const page = await open(await fakeUser(), { level: 2 });
+test("the You screen keeps your own level private and names your next level with its heat name", { timeout: 60_000 }, async () => {
+  const page = await open(await fakeUser());
   try {
     await openYou(page);
     const next = page.locator(".taco-card .taco-next");
@@ -276,10 +283,9 @@ async function inRow(page: Page, selector: string) {
   const box = await boxOf(page.locator(selector).first());
   return { x: box.x - row.x, y: box.y - row.y, width: box.width, height: box.height };
 }
-const POINTS = /^\d+ more points? to .+$/;
 
-test("the speech bubble is always on, starts with the mood line, rotates on the clock, and a tap skips ahead", { timeout: 60_000 }, async () => {
-  const page = await open(await fakeUser(), { clock: true });
+test("the speech bubble is always on, starts with the mood line, then explains circle heat while the circle is cold, rotates on the clock, and a tap skips ahead", { timeout: 60_000 }, async () => {
+  const page = await open(await fakeUser(false, true), { clock: true });
   try {
     const bubble = page.locator(".now-row .taco-bubble");
     await bubble.waitFor({ timeout: 5000 });
@@ -300,11 +306,11 @@ test("the speech bubble is always on, starts with the mood line, rotates on the 
       assert.equal(await bubble.getAttribute("aria-live"), "off");
       seen.push(text);
     }
-    assert.equal(seen[1], "Nothing planned yet 👀");
-    assert.match(seen[2], POINTS);
-    assert.equal(seen[3], MOOD_QUIET, "the mood line comes round again");
+    assert.match(seen[1], EXPLAINER, "a cold circle explains itself right after the mood line");
+    assert.match(seen[2], EXPLAINER);
     await tapBubble(page);
-    assert.equal(await bubble.textContent(), "Nothing planned yet 👀", "a tap skips to the next line");
+    assert.notEqual(await bubble.textContent(), seen[3], "a tap skips to the next line");
+    assert.match((await bubble.textContent())!, LINE);
     assert.equal(await bubble.getAttribute("aria-live"), "polite", "a tap may be announced");
     assert.equal(await bubble.count(), 1, "a tap does not dismiss it");
     assert.deepEqual(await inRow(page, ".now-row .hint"), hint, "the layout stays put");
@@ -317,7 +323,7 @@ test("the speech bubble is always on, starts with the mood line, rotates on the 
 });
 
 test("the bubble keeps its size and place across lines, clear of the taco and the screen edge at 320 and 360", { timeout: 90_000 }, async () => {
-  const who = await fakeUser();
+  const who = await fakeUser(false, true);
   for (const width of [320, 360]) {
     const page = await open(who, { clock: true, level: 6, width });
     try {
@@ -350,7 +356,7 @@ test("the bubble keeps its size and place across lines, clear of the taco and th
 });
 
 test("the rotation stops off the Now tab and resumes when you come back, with one timer", { timeout: 60_000 }, async () => {
-  const page = await open(await fakeUser(), { clock: true });
+  const page = await open(await fakeUser(false, true), { clock: true });
   try {
     const tab = (name: string) => page.locator(".tabbar").getByRole("button", { name, exact: true }).click();
     await page.locator(".now-row .taco-bubble").waitFor({ timeout: 5000 });
@@ -376,7 +382,7 @@ test("the rotation stops off the Now tab and resumes when you come back, with on
   }
 });
 
-test("a pet shows the mood line right away, at most once every 20 seconds, polite, clear of the geared taco", { timeout: 90_000 }, async () => {
+test("a pet says what the taco needs right away, at most once every 20 seconds, polite, clear of the geared taco", { timeout: 90_000 }, async () => {
   const page = await open(await fakeUser(), { level: 6, date: DAY2 });
   try {
     let box = await boxOf(orb(page));
@@ -388,12 +394,12 @@ test("a pet shows the mood line right away, at most once every 20 seconds, polit
     };
     const bubble = page.locator(".now-row .taco-bubble");
     await bubble.waitFor({ timeout: 5000 });
-    // Move off the mood line first, so the pet is seen to bring it back.
-    while ((await bubble.textContent()) === MOOD_QUIET) await tapBubble(page);
+    // Move off the hungry line first, so the pet is seen to bring it back.
+    while ((await bubble.textContent()) === HUNGRY) await tapBubble(page);
     box = await boxOf(orb(page));
     const firstAt = Date.now();
     await press();
-    await page.waitForFunction((mood) => document.querySelector(".taco-bubble")?.textContent === mood, MOOD_QUIET, { timeout: 3000 });
+    await page.waitForFunction((hungry) => document.querySelector(".taco-bubble")?.textContent === hungry, HUNGRY, { timeout: 3000 });
     assert.equal(await bubble.getAttribute("aria-live"), "polite");
     const talk = (await bubble.boundingBox())!;
     const body = (await bodyBox(page))!;
@@ -401,15 +407,15 @@ test("a pet shows the mood line right away, at most once every 20 seconds, polit
     await shot(page, "bubble-after-pet");
     await tapBubble(page);
     const moved = await bubble.textContent();
-    assert.notEqual(moved, MOOD_QUIET);
+    assert.notEqual(moved, HUNGRY);
     await press();
     await page.waitForTimeout(500);
     assert.equal(await bubble.textContent(), moved, "a second pet inside 20 seconds changes nothing");
     await page.waitForTimeout(Math.max(0, 21_000 - (Date.now() - firstAt)));
-    while ((await bubble.textContent()) === MOOD_QUIET) await tapBubble(page);
+    while ((await bubble.textContent()) === HUNGRY) await tapBubble(page);
     box = await boxOf(orb(page));
     await press();
-    await page.waitForFunction((mood) => document.querySelector(".taco-bubble")?.textContent === mood, MOOD_QUIET, { timeout: 3000 });
+    await page.waitForFunction((hungry) => document.querySelector(".taco-bubble")?.textContent === hungry, HUNGRY, { timeout: 3000 });
   } finally {
     await page.context().close();
   }

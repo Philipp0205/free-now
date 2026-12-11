@@ -4,13 +4,15 @@ import { GEAR } from "../public/js/home/taco-gear-art.js";
 import { gearFor, gearMarkup, tacoLevel } from "../public/js/home/taco-gear.js";
 import { isBirthdayUser, outfitsFor } from "../public/js/home/taco-outfit.js";
 import { outfitLayer } from "../public/js/home/taco-outfit-art.js";
-import { moodFor, moodOfReason, moodReason } from "../public/js/home/mascot-mood.js";
+import { BUBBLE_COPY } from "../public/js/home/taco-bubble-copy.js";
+import { heatReason, moodFor, moodOfReason, moodReason } from "../public/js/home/mascot-mood.js";
 import {
   ROTATE_MS, bubbleLines, moodLine, nextLine, petLineAllowed, rotationLines, taughtLineFor,
 } from "../public/js/home/taco-bubble.js";
 
 const live = (s: any) => s.live === true;
-const base = { loaded: true, meId: "me", socials: [] as any[], plans: [] as any[], taco: undefined as any };
+const base = { loaded: true, meId: "me", socials: [] as any[], plans: [] as any[] };
+const NOW = new Date(2026, 11, 10, 14).getTime();
 
 test("each level wears its own gear plus every lower piece, and bad levels wear none", () => {
   const ids = (level: number) => gearFor(level).map((piece) => piece.id);
@@ -59,15 +61,8 @@ test("bubble lines come only from data the client has", () => {
   const socials = [{ live: true, creator: { id: "a" } }, { live: true, creator: { id: "b" } }, { live: true, creator: { id: "me" } }];
   assert.deepEqual(bubbleLines({ ...base, socials: socials.slice(0, 1), plans: [{}, {}] }, live), ["1 friend is free now", "2 plans coming up"]);
   assert.equal(bubbleLines({ ...base, socials }, live)[0], "2 friends are free now");
-  const taco = { pointsToNext: 2, next: { name: "Fuego" } };
-  assert.deepEqual(bubbleLines({ ...base, plans: [{}], taco }, live), ["1 plan coming up", "2 more points to Fuego"]);
-  assert.deepEqual(bubbleLines({ ...base, plans: [{}], taco: { pointsToNext: 2 } }, live), ["1 plan coming up"]);
-});
-
-test("the level line counts points", () => {
-  const lines = (n: number) => bubbleLines({ ...base, plans: [{}], taco: { pointsToNext: n, next: { name: "Fuego" } } }, live);
-  assert.equal(lines(1)[1], "1 more point to Fuego");
-  assert.equal(lines(4)[1], "4 more points to Fuego");
+  const personal = { pointsToNext: 2, next: { name: "Fuego" } };
+  assert.deepEqual(bubbleLines({ ...base, plans: [{}], taco: personal } as any, live), ["1 plan coming up"], "a personal level makes no line");
 });
 
 test("circle lines taught to Sponti join the pool as line plus first name, and map back to the taught line", () => {
@@ -80,7 +75,20 @@ test("circle lines taught to Sponti join the pool as line plus first name, and m
   assert.deepEqual(bubbleLines({ ...base, plans: [{}] }, live), ["1 plan coming up"]);
 });
 
-const NOW = new Date(2026, 11, 10, 14).getTime();
+test("the rotation puts the heat explainers right after the mood line while the circle is cold or just changed level", () => {
+  const heat = { level: 1, plansThisWeek: 0, lastMeetupAt: NOW, next: { name: "Medium", at: 15 }, toNext: 4, praise: null };
+  const data = { ...base, plans: [{}], heat, now: NOW + 1000, reason: "quiet" };
+  const warm = { ...data, heat: { ...heat, level: 3 } };
+  const cold = rotationLines(data, live);
+  assert.equal(cold[0], "Quiet day, I'm hungry for plans");
+  assert.ok(BUBBLE_COPY.explainers.includes(cold[1]), "an explainer comes second while cold");
+  assert.equal(cold.indexOf("1 plan coming up") > cold.indexOf(cold[1]), true, "data lines follow the teaching");
+  assert.equal(new Set(cold).size, cold.length, "no line twice");
+  assert.equal(rotationLines(warm, live)[1], "1 plan coming up", "a warm circle keeps the data lines first");
+  assert.equal(rotationLines({ ...warm, levelChanged: true }, live)[1] !== "1 plan coming up", true, "a fresh level change brings the explainers first");
+  assert.ok(rotationLines(data, live).includes("One more meetup this week and I'm Medium"));
+});
+
 const ME = { user: { id: "me" } };
 const today = { creator: { id: "me" }, forDate: "2026-12-10", endsOn: "2026-12-10", joined: [] as any[] };
 const reasonOf = (plans: any[], now = NOW, socials: any[] = []) => moodReason({ me: ME, plans, socials, now });
@@ -100,14 +108,22 @@ test("mood reasons match the mood that moodFor gives", () => {
   assert.equal(moodFor({ me: ME, plans: [], socials: [], now: NOW }), "hungry");
 });
 
+test("at heat 0 a quiet day is cosy and the taco naps; warmer circles and other reasons keep their mood", () => {
+  assert.equal(heatReason("quiet", 0), "cosy");
+  assert.equal(moodOfReason("cosy"), "sleepy", "cosy is sleepy, never sad");
+  assert.equal(heatReason("quiet", 1), "quiet");
+  for (const reason of ["today", "joined", "late", "maybe", "sad", "none"]) assert.equal(heatReason(reason, 0), reason, reason);
+  assert.ok(moodLine("cosy")!.includes("Cosy"));
+});
+
 test("the rotation starts with the mood line, then the data lines, and falls back without a mood", () => {
-  const data = { ...base, plans: [{}], taco: { pointsToNext: 2, next: { name: "Fuego" } }, reason: "quiet" };
-  assert.deepEqual(rotationLines(data, live), ["Quiet day, I'm hungry for plans", "1 plan coming up", "2 more points to Fuego"]);
-  assert.deepEqual(rotationLines({ ...data, reason: "none" }, live), ["1 plan coming up", "2 more points to Fuego"]);
+  const data = { ...base, plans: [{}], reason: "quiet" };
+  assert.deepEqual(rotationLines(data, live), ["Quiet day, I'm hungry for plans", "1 plan coming up"]);
+  assert.deepEqual(rotationLines({ ...data, reason: "none" }, live), ["1 plan coming up"]);
   assert.deepEqual(rotationLines({ ...base, reason: "late" }, live), ["It's late, I'm sleepy 😴", "Nothing planned yet 👀"]);
   assert.deepEqual(rotationLines({ ...base, loaded: false, reason: "quiet" }, live), []);
   assert.deepEqual(rotationLines({ ...base, socials: undefined, plans: undefined, reason: "late" }, live), ["It's late, I'm sleepy 😴"]);
-  for (const reason of ["today", "joined", "late", "maybe", "quiet", "sad"]) {
+  for (const reason of ["today", "joined", "late", "maybe", "quiet", "cosy", "sad"]) {
     const text = moodLine(reason)!;
     assert.ok(text.length > 0 && !text.includes("\u2014"), reason);
   }

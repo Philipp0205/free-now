@@ -676,9 +676,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v234 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v235 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v234");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v235");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
@@ -698,9 +698,23 @@ test("the build label is hangry-v234 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is calmer-notifications, in plain words, and the meet-sponti entry follows it", () => {
-  const top = byId("2026-12-11-calmer-notifications");
+test("the newest entry is circle-taco, in plain words, and the calmer-notifications entry follows it", () => {
+  const top = byId("2026-12-11-circle-taco");
   assert.equal(RAW[0].id, top.id);
+  assert.equal(top.date, "2026-12-11");
+  assert.equal(top.title, "Your circle's taco grows with your plans");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /circle/);
+  assert.match(top.bullets.join(" "), /private/);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-11-calmer-notifications"), RAW.findIndex((e) => e.id === top.id) + 1);
+});
+
+test("the calmer-notifications entry is in plain words, and the meet-sponti entry follows it", () => {
+  const top = byId("2026-12-11-calmer-notifications");
+  assert.ok(RAW.findIndex((e) => e.id === top.id) > 0);
   assert.equal(top.date, "2026-12-11");
   assert.equal(top.title, "Calmer chat notifications");
   assert.ok(top.title.length <= 60);
@@ -715,14 +729,14 @@ test("the Meet Sponti entry follows calmer-notifications, in plain words without
   const top = byId("2026-12-11-meet-sponti");
   assert.ok(top, "Meet Sponti entry");
   assert.equal(top.title, "Meet Sponti");
-  assert.equal(RAW.findIndex((item) => item.id === top.id), 1);
+  assert.equal(RAW.findIndex((item) => item.id === top.id), 2);
   assert.equal(top.bullets.length, 3);
   assert.match(top.bullets.join(" "), /@Sponti/);
   for (const line of [top.title, ...top.bullets]) {
     assert.ok(line.length <= (line === top.title ? 60 : 140), line);
     assert.ok(!line.includes("\u2014"), line);
   }
-  assert.equal(RAW.findIndex((e) => e.id === "2026-12-11-taco-bubble-loud"), 2);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-11-taco-bubble-loud"), 3);
 });
 
 test("the taco-bubble-loud entry is in plain words, and the chat-no-avatars entry follows it", () => {

@@ -27,7 +27,9 @@ import { reachForCircle } from "../push/push-status.js";
 import { ownStatus, visibleStatuses } from "./status.js";
 import { alertKeeper } from "./over.js";
 import { buzzAnimationField } from "./buzz-animation.js";
-import { LEVELS, tacoFor, tacoLevelsForCircle } from "./taco.js";
+import { tacoFor } from "./taco.js";
+import { circleHeat } from "./circle-heat.js";
+import { isoDate } from "../lib/time.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -88,7 +90,6 @@ export function createCircle(deps: AppDeps, userId: string, name: string, now: n
 export function circlePayload(deps: AppDeps, req: http.IncomingMessage, circle: CircleRow, viewerId: string | null = null) {
   const members = listMembers(deps.db, circle.id);
   const reach = reachForCircle(deps.db, circle.id);
-  const tacos = tacoLevelsForCircle(deps.db, circle.id, deps.now());
   const statuses = visibleStatuses(deps.db, viewerId, deps.now());
   const payments = visiblePaymentUrls(deps.db, viewerId);
   const weroEmails = visibleWeroEmails(deps.db, viewerId);
@@ -111,9 +112,9 @@ export function circlePayload(deps: AppDeps, req: http.IncomingMessage, circle: 
       weroEmail: weroEmails.get(member.id) ?? null,
       admin: Boolean(member.is_admin),
       reach: reach.get(member.id) ?? "off",
-      taco: tacos.get(member.id) ?? { level: 0, name: LEVELS[0].name },
       availability: member.id === viewerId ? null : availability.get(member.id) ?? null,
     })),
+    heat: circleHeat(deps.db, circle.id, now, isoDate(now, deps.config.tz)),
   };
 }
 

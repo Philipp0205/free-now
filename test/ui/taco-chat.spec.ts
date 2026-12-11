@@ -15,7 +15,7 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOT_DIR, name), animations: "disabled" });
 }
 
-/** Ana hosts "Taco night" that just started and Bea is in. The points and level lines land in the circle chat. */
+/** Ana hosts "Taco night" that just started and Bea is in. Points are recorded but no new taco line is posted; two old lines (from before circle heat) are in the circle chat. */
 async function seeded() {
   const stamp = Math.random().toString(36).slice(2, 8);
   const ana = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Ana" });
@@ -25,6 +25,11 @@ async function seeded() {
   hangry.db.prepare("INSERT INTO socials (id, circle_id, creator_id, created_at, expires_at, last_notified_at, starts_at, note) VALUES (?, ?, ?, ?, ?, ?, ?, 'Taco night')")
     .run(`taco-night-${stamp}`, circle.id, ana.user.id, now - 3 * HOUR, now + 6 * HOUR, now, now - HOUR);
   hangry.db.prepare("INSERT INTO social_joins (social_id, user_id, joined_at, reply) VALUES (?, ?, ?, 'coming')").run(`taco-night-${stamp}`, bea.user.id, now);
+  hangry.db.prepare("INSERT INTO chats (id, circle_id, kind, ref_id, host_id, title, created_at, last_push_at) VALUES (?, ?, 'circle', '', NULL, 'Circle chat', ?, 0) ON CONFLICT(circle_id, kind, ref_id) DO NOTHING").run(`chat-${stamp}`, circle.id, now);
+  const chat = hangry.db.prepare("SELECT id FROM chats WHERE circle_id = ? AND kind = 'circle' AND ref_id = ''").get(circle.id) as { id: string };
+  const old = hangry.db.prepare("INSERT INTO messages (id, chat_id, user_id, body, kind, created_at) VALUES (?, ?, ?, ?, 'taco', ?)");
+  old.run(`old-points-${stamp}`, chat.id, ana.user.id, JSON.stringify({ text: "Ana +4 for hosting Taco night", type: "points", level: 1, name: "Mild", points: 4 }), now - 2 * HOUR);
+  old.run(`old-level-${stamp}`, chat.id, ana.user.id, JSON.stringify({ text: "Ana reached level 1 · Mild", type: "level", level: 1, name: "Mild", points: 0 }), now - 2 * HOUR + 1);
   awardTacoPoints(hangry.db, now, new Date(now).toISOString().slice(0, 10));
   return { bea, circleId: circle.id as string };
 }
@@ -56,7 +61,7 @@ async function longPress(page: Page, locator: ReturnType<Page["locator"]>) {
 }
 
 for (const scheme of ["dark", "light"] as const) {
-  test(`the circle chat shows points and level lines, they take a reaction and leave no unread badge (${scheme})`, async () => {
+  test(`old taco lines in the circle chat still show, take a reaction, make no new lines and leave no unread badge (${scheme})`, async () => {
     const who = await seeded();
     const page = await open(who, scheme);
     await expect(page.locator(".tabbar .badge")).toHaveCount(0);
@@ -66,6 +71,7 @@ for (const scheme of ["dark", "light"] as const) {
     const level = log.locator(".chat-sys-row", { hasText: "Ana reached level 1 · Mild" });
     await expect(points).toBeVisible();
     await expect(level).toBeVisible();
+    await expect(log.locator(".chat-taco")).toHaveCount(2, { timeout: 3000 });
     await expect(level.locator(".chat-taco-badge svg.taco-art")).toHaveAttribute("aria-label", "Taco level 1: Mild");
     await expect(points.locator(".chat-taco-badge")).toHaveCount(0);
     await shot(page, `chat-lines-${scheme}.png`);

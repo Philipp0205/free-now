@@ -2,7 +2,8 @@
 import { state } from "../state.js";
 import { playRsvpTaco } from "../plans/rsvp-taco.js";
 import { celebrateKeys, lostKeys } from "./mascot-events.js";
-import { moodOfReason, moodReason } from "./mascot-mood.js";
+import { heatReason, moodOfReason, moodReason } from "./mascot-mood.js";
+import { tacoLevel } from "./taco-gear.js";
 import { MOOD_TEXT } from "./mascot-copy.js";
 import { nowButton, pulse } from "./mascot-fx.js";
 
@@ -16,7 +17,7 @@ const celebrated = new Set();
 /** The reason behind the mood right now: "sad" while its spell lasts, else from the data on screen. */
 export function currentReason(now = Date.now()) {
   if (now < sadUntil) return "sad";
-  return moodReason({ me: state.me, plans: state.plans, socials: state.socials, now });
+  return heatReason(moodReason({ me: state.me, plans: state.plans, socials: state.socials, now }), tacoLevel(state.me?.circle?.heat));
 }
 
 /** The mood right now: sad while its spell lasts, else from the data on screen. */

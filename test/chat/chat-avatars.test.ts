@@ -5,7 +5,7 @@ import { api, withApp, testEmail } from "../http.js";
 
 // Fake people only. The db is in memory.
 
-test("chat messages carry the sender id and avatarRev, and participants carry avatarRev and level", async () => {
+test("chat messages carry the sender id and avatarRev, and participants carry avatarRev but no level", async () => {
   await withApp(async ({ port, db }) => {
     try {
       const alex = await api(port, "POST", "/api/auth/start", { body: { email: testEmail(), name: "Alex" }, status: 201 });
@@ -21,9 +21,9 @@ test("chat messages carry the sender id and avatarRev, and participants carry av
       assert.equal(message.userId, bea.user.id);
       assert.equal(message.avatarRev, 7);
       const byName = (name: string) => chat.participants.find((person: { name: string }) => person.name === name);
-      assert.equal(byName("Bea").level, 2, "9 points is level 2");
+      assert.equal("level" in byName("Bea"), false, "no personal level in the chat");
       assert.equal(byName("Bea").avatarRev, 7);
-      assert.equal(byName("Alex").level, 0);
+      assert.equal("level" in byName("Alex"), false);
       assert.equal(byName("Alex").avatarRev, null);
     } finally {
       await flushChatNotices(true);

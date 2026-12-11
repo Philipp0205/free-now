@@ -2,18 +2,29 @@ import { state } from "../state.js";
 import { el, isLiveSocial } from "../lib.js";
 import { api } from "../session.js";
 import { BUBBLE_COPY } from "./taco-bubble-copy.js";
-import { ROTATE_MS, moodLine, nextLine, petLineAllowed, rotationLines, taughtLineFor } from "./taco-bubble.js";
+import { ROTATE_MS, moodLine, nextLine, petLineAllowed, petTeachLine, rotationLines, taughtLineFor } from "./taco-bubble.js";
 import { currentReason } from "./mascot.js";
+import { pulse } from "./mascot-fx.js";
+import { fedLine } from "./taco-heat-lines.js";
+import { notePetSeen } from "./taco-pet-ui.js";
+
+const SHOW_AFTER_MS = 1500;
+/** Lines longer than this get the smaller "long" type, so three lines still fit above the hint on a 320px phone. */
+const LONG_LINE = 36;
+const bubbleClass = (text) => (text.length > LONG_LINE ? "taco-bubble long" : "taco-bubble");
 
 let line = "";
 let announce = false;
 let timer = 0;
 let lastPetAt = null;
+let checkQueued = false;
+let levelChanged = false;
+let reaction = "";
 
 /** The data the lines come from, read fresh from app state. */
 function data() {
   return {
-    loaded: !state.booting && !!state.me, meId: state.me?.user?.id, socials: state.socials, plans: state.plans, taco: state.me?.taco, reason: currentReason(), spontiLines: state.me?.spontiLines,
+    loaded: !state.booting && !!state.me, meId: state.me?.user?.id, socials: state.socials, plans: state.plans, taco: state.me?.taco, heat: state.me?.circle?.heat, now: Date.now(), levelChanged, reason: currentReason(), spontiLines: state.me?.spontiLines,
   };
 }
 
@@ -39,6 +50,7 @@ function tick() {
 
 /** Put `text` in the bubble: in place when it is on screen (so a screen reader sees a change), else on the Now row. */
 function show(text, polite) {
+  reaction = "";
   line = text;
   announce = polite;
   const node = document.querySelector(".taco-bubble");
@@ -51,6 +63,7 @@ function show(text, polite) {
 function paint(node) {
   node.setAttribute("aria-live", announce ? "polite" : "off");
   node.textContent = line;
+  node.classList.toggle("long", line.length > LONG_LINE);
   node.classList.remove("pop");
   void node.offsetWidth;
   node.classList.add("pop");
@@ -63,25 +76,49 @@ function advance(byUser) {
   else schedule();
 }
 
-/** After a pet: show the mood line right away, at most once every 20 seconds. */
+/** After a pet: show what the taco needs or an explainer, else the mood line, right away, at most once every 20 seconds. */
 export function petBubble(now = Date.now()) {
-  const text = moodLine(currentReason(now));
+  const text = petTeachLine(state.me?.circle?.heat, Math.random()) ?? moodLine(currentReason(now));
   if (!text || !petLineAllowed(lastPetAt, now)) return;
   lastPetAt = now;
   show(text, true);
 }
 
-/** Called on every home render: starts the rotation when it is not already running (never a second timer). */
+/**
+ * Once per app open, after the first paint: notes what the circle was fed since last time. A fresh feeding gets its
+ * reaction (one happy bounce, none with reduced motion, and a line) and a fresh level change puts the explainers first.
+ */
+function checkSeen() {
+  if (state.tab !== "home") {
+    checkQueued = false;
+    return;
+  }
+  const heat = state.me?.circle?.heat;
+  if (state.booting || !state.me || !heat) return;
+  const seen = notePetSeen(heat);
+  levelChanged = Boolean(seen.levelChanged);
+  const text = seen.fed ? fedLine(seen.fed, heat) : null;
+  if (!text) return;
+  pulse("dance", 1200);
+  show(text, true);
+  reaction = text;
+}
+
+/** Called on every home render: starts the rotation when it is not already running (never a second timer), and the one-off feeding check. */
 export function armTacoBubble() {
+  if (!checkQueued) {
+    checkQueued = true;
+    setTimeout(checkSeen, SHOW_AFTER_MS);
+  }
   if (!timer && state.tab === "home" && !document.hidden) schedule();
 }
 
 /** The bubble element, always while Now has a line (the mood line first), else null. A tap skips to the next line, or offers Remove on a line you taught. */
 export function tacoBubble() {
   const lines = rotationLines(data(), isLiveSocial);
-  if (!lines.includes(line)) line = lines[0] ?? "";
+  if (!(reaction && line === reaction) && !lines.includes(line)) line = lines[0] ?? "";
   if (!line) return null;
-  return el("div", { class: "taco-bubble", role: "status", "aria-live": announce ? "polite" : "off", text: line, onclick: tapBubble });
+  return el("div", { class: bubbleClass(line), role: "status", "aria-live": announce ? "polite" : "off", text: line, onclick: tapBubble });
 }
 
 /** A first tap on a line you taught adds a Remove action (and a fresh full interval to use it); any other tap skips to the next line. */

@@ -8,7 +8,6 @@ import {
   LEVELS,
   WINDOW_DAYS,
 } from "./taco-rules.js";
-import { postTacoNotices, type LevelChange, type NewTacoRow } from "./taco-notices.js";
 
 export { LEVELS };
 
@@ -79,39 +78,19 @@ function insertSql(source: Source, role: "join" | "host", scoped: boolean): stri
     RETURNING user_id, kind, event_id, role, points, earned_at`;
 }
 
-/** Windowed points of one person at `now`. */
-function windowTotal(db: DatabaseSync, userId: string, now: number): number {
-  const row = db.prepare("SELECT COALESCE(SUM(points), 0) AS total FROM taco_points WHERE user_id = ? AND earned_at > ?").get(userId, now - WINDOW_DAYS * DAY) as { total: number };
-  return Number(row.total);
-}
-
-/** Each person's level before and after the rows just inserted, counting only points inside the window. */
-function levelChanges(db: DatabaseSync, rows: NewTacoRow[], now: number): Map<string, LevelChange> {
-  const added = new Map<string, number>();
-  for (const row of rows) if (row.earned_at > now - WINDOW_DAYS * DAY) added.set(row.user_id, (added.get(row.user_id) ?? 0) + row.points);
-  const changes = new Map<string, LevelChange>();
-  for (const userId of new Set(rows.map((row) => row.user_id))) {
-    const total = windowTotal(db, userId, now);
-    changes.set(userId, { before: tacoStatus(total - (added.get(userId) ?? 0)).level, after: tacoStatus(total).level });
-  }
-  return changes;
-}
-
 /**
  * Records points for every happened event someone joined or hosted that is not recorded yet, stamped with when
  * the event happened. Idempotent, so it is also the backfill. Pass userId to scan only that person. Run it before
- * sweep() drops old events. An event deleted before it happened earns nothing. New rows post quiet circle chat lines.
+ * sweep() drops old events. An event deleted before it happened earns nothing. Points stay private: no chat lines.
  */
 export function awardTacoPoints(db: DatabaseSync, now: number, today: string, userId?: string): void {
-  const fresh: NewTacoRow[] = [];
   for (const source of SOURCES) {
     const cutoff = source.kind === "plan" ? today : now;
     for (const role of ["join", "host"] as const) {
       const args = userId === undefined ? [now, cutoff] : [now, cutoff, userId];
-      fresh.push(...(db.prepare(insertSql(source, role, userId !== undefined)).all(...args) as NewTacoRow[]));
+      db.prepare(insertSql(source, role, userId !== undefined)).run(...args);
     }
   }
-  if (fresh.length) postTacoNotices(db, fresh, levelChanges(db, fresh, now), now);
 }
 
 export type TacoMe = TacoStatus & {
@@ -151,35 +130,4 @@ export function tacoFor(db: DatabaseSync, userId: string, now: number): TacoMe {
     )
     .get(soon, userId, from) as { total: number; soon: number };
   return { ...tacoStatus(Number(row.total)), expiringSoon: Number(row.soon), windowDays: WINDOW_DAYS, rules: tacoRules() };
-}
-
-/** Taco level for each of the given people from their last WINDOW_DAYS days, in one query. People with no recent points are 0. */
-export function tacoLevelsFor(db: DatabaseSync, userIds: string[], now: number): Map<string, number> {
-  const levels = new Map<string, number>(userIds.map((id) => [id, 0]));
-  if (userIds.length === 0) return levels;
-  const rows = db
-    .prepare(
-      `SELECT user_id AS id, SUM(points) AS total
-       FROM taco_points WHERE earned_at > ? AND user_id IN (${userIds.map(() => "?").join(", ")}) GROUP BY user_id`,
-    )
-    .all(now - WINDOW_DAYS * DAY, ...userIds) as Array<{ id: string; total: number }>;
-  for (const row of rows) levels.set(row.id, tacoStatus(Number(row.total)).level);
-  return levels;
-}
-
-/** Taco level and name for every member of a circle, in one query. Members with no recent points are missing. */
-export function tacoLevelsForCircle(db: DatabaseSync, circleId: string, now: number): Map<string, { level: number; name: string }> {
-  const rows = db
-    .prepare(
-      `SELECT t.user_id AS id, SUM(t.points) AS total
-       FROM taco_points t JOIN memberships m ON m.user_id = t.user_id
-       WHERE m.circle_id = ? AND t.earned_at > ? GROUP BY t.user_id`,
-    )
-    .all(circleId, now - WINDOW_DAYS * DAY) as Array<{ id: string; total: number }>;
-  const levels = new Map<string, { level: number; name: string }>();
-  for (const row of rows) {
-    const status = tacoStatus(Number(row.total));
-    levels.set(row.id, { level: status.level, name: status.name });
-  }
-  return levels;
 }

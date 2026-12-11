@@ -3,7 +3,7 @@ import test from "node:test";
 import type { DatabaseSync } from "node:sqlite";
 import { HISTORY_DAYS, migrateTacoPoints, openDb, sweep } from "../../src/db.js";
 import { addDays } from "../../src/lib/time.js";
-import { LEVELS, awardTacoPoints, tacoFor, tacoLevelsForCircle, tacoStatus } from "../../src/social/taco.js";
+import { LEVELS, awardTacoPoints, tacoFor, tacoStatus } from "../../src/social/taco.js";
 
 const NOW = Date.parse("2026-06-10T12:00:00.000Z");
 const TODAY = "2026-06-10";
@@ -204,10 +204,8 @@ test("decay: the same person drops a level as time passes", () => {
   }
   awardTacoPoints(db, NOW, TODAY);
   assert.equal(tacoFor(db, "ben", NOW).level, 1);
-  assert.equal(tacoLevelsForCircle(db, "c1", NOW).get("ben")?.level, 1);
   const later = NOW + 51 * 24 * HOUR;
   assert.equal(tacoFor(db, "ben", later).level, 0, "the oldest point left the window");
-  assert.equal(tacoLevelsForCircle(db, "c1", later + 20 * 24 * HOUR).has("ben"), false);
 });
 
 test("expiringSoon counts points leaving the window within 7 days, and the payload carries the rules", () => {
@@ -265,7 +263,7 @@ test("backfill: one run over existing rows awards everyone, and a scoped run onl
   assert.equal(points(db, "cy"), 1);
 });
 
-test("one person's points are not counted for another, and circle levels come from one query", () => {
+test("one person's points are not counted for another", () => {
   const db = setup();
   for (let i = 0; i < 3; i += 1) {
     plan(db, `p${i}`, "ana", "2026-06-09");
@@ -274,10 +272,7 @@ test("one person's points are not counted for another, and circle levels come fr
   awardTacoPoints(db, NOW, TODAY);
   assert.equal(points(db, "cy"), 0);
   assert.equal(points(db, "ben"), 3);
-  const levels = tacoLevelsForCircle(db, "c1", NOW);
-  assert.deepEqual(levels.get("ben"), { level: 1, name: "Mild" });
-  assert.deepEqual(levels.get("ana"), { level: 2, name: "Medium" }, "three hosted events at 3 plus 1 guest");
-  assert.equal(levels.has("cy"), false);
+  assert.equal(points(db, "ana"), 12, "three hosted events at 3 plus 1 guest");
 });
 
 test("points survive the sweep that deletes the event", () => {

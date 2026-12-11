@@ -3,7 +3,7 @@ import { GEAR } from "./taco-gear-art.js";
 
 const MAX_LEVEL = 6;
 
-/** The taco level from /api/me, clamped to 0..6 (anything else is 0). */
+/** A heat or taco level from an object with `level`, clamped to 0..6 (anything else is 0). */
 export function tacoLevel(taco) {
   const level = Math.floor(Number(taco?.level));
   return level >= 1 ? Math.min(level, MAX_LEVEL) : 0;

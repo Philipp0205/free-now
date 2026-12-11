@@ -1,5 +1,16 @@
 [
   {
+    "id": "2026-12-11-circle-taco",
+    "date": "2026-12-11",
+    "title": "Your circle's taco grows with your plans",
+    "bullets": [
+      "The taco on Now is your circle's pet: meetups, plans and poll answers feed it, and a little tummy bar shows how full it is.",
+      "It talks in its own words about how circle heat works, and bounces when your circle fed it. Hold it to hear more.",
+      "Personal levels are private now: they show only on your You screen, with no rings or Lv badges on friends.",
+      "It cools gently when things are quiet, and everyone counts the same."
+    ]
+  },
+  {
     "id": "2026-12-11-calmer-notifications",
     "date": "2026-12-11",
     "title": "Calmer chat notifications",

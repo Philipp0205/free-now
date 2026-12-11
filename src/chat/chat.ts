@@ -24,7 +24,6 @@ import { BILL_LABEL, billBody, billsFor, billTotal, cleanBill, goingIds, moneyTe
 import { notifyUsers } from "../push/notify.js";
 import type { PushSender } from "../app-kit/web-push.ts";
 import { canSeeEventId, inviteeIds } from "../social/visibility.js";
-import { tacoLevelsFor } from "../social/taco.js";
 import { isPlanCancelled, isRemoved, isSocialCancelled } from "../social/over.js";
 import { readTacoBody } from "../social/taco-notices.js";
 
@@ -1048,7 +1047,6 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
   const polls = pollsFor(deps.db, messages.filter((message) => message.kind === "poll"), userId);
   const bills = billsFor(deps.db, messages.filter((message) => message.kind === "bill"), userId);
   const audience = chatAudience(deps.db, access.chat);
-  const levels = tacoLevelsFor(deps.db, audience.map((member) => member.id), deps.now());
   return {
     id: access.chat.id,
     kind: access.chat.kind,
@@ -1087,7 +1085,6 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
       name: member.name,
       color: colorHex(member.id, member.color),
       avatarRev: member.avatar_rev || null,
-      level: levels.get(member.id) ?? 0,
     })),
     // Who a bill can be split between. Empty in the circle chat.
     going: access.chat.kind === "circle" ? [] : goingIds(deps.db, access.chat, audience.map((member) => member.id)),

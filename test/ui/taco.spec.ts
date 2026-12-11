@@ -149,16 +149,17 @@ test("a level drop as old points leave the window shows no toast and stores the 
   await page.context().close();
 });
 
-test("the circle member list shows a level badge next to people with a taco", async () => {
+test("the circle member list shows no level badge, not even next to people with a taco", async () => {
   const host = await person("Badge host", 0);
   await person("Badge friend", 9, host.inviteCode);
   const page = await open(host);
   await page.locator(".tabbar").getByRole("button", { name: "Circle", exact: true }).click();
   const row = page.locator(".member-row", { hasText: "Badge friend" });
-  await expect(row.locator(".taco-badge")).toHaveText("Lv 2");
-  await expect(row.locator(".taco-badge")).toHaveAttribute("aria-label", "Taco level 2: Medium");
-  await expect(page.locator(".member-row", { hasText: "Badge host" }).locator(".taco-badge")).toHaveCount(0);
+  await expect(row).toHaveCount(1);
+  await expect(row.locator(".taco-badge")).toHaveCount(0);
+  await expect(page.locator(".member-row .taco-badge")).toHaveCount(0);
+  await expect(row).not.toContainText("Lv");
   await row.scrollIntoViewIfNeeded();
-  await shot(page, "circle-badge.png");
+  await shot(page, "circle-no-badge.png");
   await page.context().close();
 });

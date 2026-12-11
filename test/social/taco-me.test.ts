@@ -36,7 +36,6 @@ test("GET /api/me returns the viewer's own taco, counting a join to an event tha
 
     const host = await api(port, "GET", "/api/me", { token: ana.token, status: 200 });
     assert.equal(host.taco.points, 12, "the host's own points (3 + 1 per guest, three plans), not ben's");
-    const members = new Map<string, { taco: { level: number; name: string } }>(host.circle.members.map((m: { id: string; taco: { level: number; name: string } }) => [m.id, m]));
-    assert.deepEqual(members.get(benId)?.taco, { level: 1, name: "Mild" });
+    assert.equal("taco" in host.circle.members.find((m: { id: string }) => m.id === benId), false, "no member's level is public");
   });
 });

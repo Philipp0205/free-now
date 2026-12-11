@@ -10,7 +10,6 @@ import { rowLine } from "./plans/pay-methods.js";
 import { shareInvite } from "./plan-share.js";
 import { avatar } from "./avatars.js";
 import { closeSheet } from "./sheets.js";
-import { TACO_COPY } from "./taco/taco-copy.js";
 import { DM_COPY } from "./chat/dm-copy.js";
 import { openDm } from "./chat/dm-inbox.js";
 
@@ -114,7 +113,6 @@ function memberRow(member) {
         el("h3", {}, [
           el("span", { class: "member-name", text: member.name }),
           member.admin ? el("span", { class: "admin-badge", text: "Admin" }) : null,
-          member.taco?.level > 0 ? el("span", { class: "taco-badge", role: "img", "aria-label": TACO_COPY.artLabel(member.taco.level, member.taco.name), text: TACO_COPY.badge(member.taco.level) }) : null,
           subNode,
         ]),
       ]),
