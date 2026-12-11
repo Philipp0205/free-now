@@ -699,7 +699,7 @@ test("the build label is hangry-v222 and the built worker precaches the changelo
 });
 
 test("the newest entry is compact-rows, in plain words, and the harder-top-levels entry follows it", () => {
-  const top = byId("2026-12-10-compact-rows");
+  const top = byId("2026-12-11-compact-rows");
   assert.equal(RAW[0].id, top.id);
   assert.equal(top.date, "2026-12-11");
   assert.equal(top.title, "One-line people lists");
