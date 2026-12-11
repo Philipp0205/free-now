@@ -117,29 +117,43 @@ for (const kind of ["socials", "plans"] as const) {
   });
 }
 
-test("a circle member who is not in the event cannot react to its maybe line", async () => {
+test("a circle member who is not in the event can react to its maybe line, and it is stored", async () => {
   await withChat(async ({ port, db }) => {
     const [alex, ada, sam] = await circleOf(port, ["Alex", "Ada", "Sam"]);
     const path = await eventWithReply(port, "plans", alex, ada, "maybe");
     const line = systemLine(await lines(port, alex, path), "Ada is maybe");
-    await react(port, sam, line.id, "👍", 403);
-    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM message_reactions").get() as { n: number }).n, 0);
+    await react(port, sam, line.id, "👍", 200);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM message_reactions").get() as { n: number }).n, 1);
   });
 });
 
-test("a circle member who is not in the event cannot react to its in line, and nothing is stored", async () => {
+test("a circle member who is not in the event can react to its in line, plan or social", async () => {
   await withChat(async ({ port, db }) => {
     const [alex, ada, sam] = await circleOf(port, ["Alex", "Ada", "Sam"]);
     const path = await eventWithReply(port, "socials", alex, ada, "in");
     const line = systemLine(await lines(port, alex, path), "Ada is in");
-    await react(port, sam, line.id, "👍", 403);
-    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM message_reactions").get() as { n: number }).n, 0);
+    await react(port, sam, line.id, "👍", 200);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM message_reactions").get() as { n: number }).n, 1);
 
     const planPath = await eventWithReply(port, "plans", alex, ada, "in");
     const planLine = systemLine(await lines(port, alex, planPath), "Ada is in");
-    await react(port, sam, planLine.id, "👍", 403);
+    await react(port, sam, planLine.id, "👍", 200);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM message_reactions").get() as { n: number }).n, 2);
   });
 });
+
+for (const kind of ["socials", "plans"] as const) {
+  test(`${kind}: someone the host removed from the event cannot react, and nothing is stored`, async () => {
+    await withChat(async ({ port, db }) => {
+      const [alex, ada, sam] = await circleOf(port, ["Alex", "Ada", "Sam"]);
+      const path = await eventWithReply(port, kind, alex, ada, "in");
+      const line = systemLine(await lines(port, alex, path), "Ada is in");
+      await api(port, "DELETE", `${path.replace(/\/chat$/, "")}/people/${sam.user.id}`, { token: alex.token, status: 204 });
+      await react(port, sam, line.id, "👍", 403);
+      assert.equal((db.prepare("SELECT COUNT(*) AS n FROM message_reactions").get() as { n: number }).n, 0);
+    });
+  });
+}
 
 test("someone in no shared circle cannot see the event, so the line is a 404", async () => {
   await withChat(async ({ port }) => {

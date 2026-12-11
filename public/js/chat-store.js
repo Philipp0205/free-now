@@ -99,11 +99,10 @@ export function resetChatSignals() {
   });
 }
 
-/** You can react once you are one of the chat's people and were not removed. */
+/** Anyone who can see the chat may react, unless they were removed from it. */
 export function canReact() {
   const thread = chatThread.value.thread;
-  if (!thread || thread.removed) return false;
-  return (thread.participants || []).some((person) => person.id === chatMeId.value);
+  return Boolean(thread) && !thread.removed;
 }
 
 /** Reply needs an open composer too, so a closed chat only takes reactions. */
