@@ -15,6 +15,7 @@ import { emptyInvites, inviteBody } from "./plans/private-event.js";
 import { savePhotoDraft } from "./plans/event-photo.js";
 import { categoryBody } from "./plans/category-ui.js";
 import { askLink } from "./plans/availability-poll-ui.js";
+import { resetPlanOpen } from "./plans/plan-sheet-ui.js";
 
 /** Now and Later make you free. Plan for another day, a quieter link, makes a plan on a date. */
 export function whenBlock() {
@@ -34,6 +35,8 @@ export function whenBlock() {
       onclick: () => {
         if (state.error === PICK_DATE_ERROR || state.error === TIME_LATER_ERROR) state.error = "";
         enterPlanMode();
+        resetPlanOpen();
+        state.focusSheet = true;
         render();
       },
     }),
@@ -50,24 +53,35 @@ export function enterPlanMode() {
   if (!state.planDate) state.planDate = addDays(planDayRange(Date.now(), appTz()).today, PLAN_DEFAULT_DAYS);
 }
 
-export function planDateField() {
+/** The native date input of the Plan sheet's When panel. */
+export function planDateInput() {
   const range = planDayRange(Date.now(), appTz());
-  return el("label", { class: "sheet-group" }, [
-    el("span", { class: "sheet-label", text: "Date" }),
-    el("input", {
-      id: "plan-date",
-      class: "sheet-control",
-      type: "date",
-      min: range.min,
-      max: range.max,
-      value: state.planDate || "",
-      onchange: (event) => {
-        state.planDate = event.target.value;
-        if (state.error === PICK_DATE_ERROR) state.error = "";
-        render();
-      },
-    }),
-  ]);
+  return el("input", {
+    id: "plan-date",
+    class: "sheet-control",
+    type: "date",
+    "aria-label": "Date",
+    min: range.min,
+    max: range.max,
+    value: state.planDate || "",
+    onchange: (event) => {
+      state.planDate = event.target.value;
+      if (state.error === PICK_DATE_ERROR) state.error = "";
+      render();
+    },
+  });
+}
+
+/** Switches the create sheet to the Free now sheet with Now or Later chosen. */
+export function chooseWhen(mode) {
+  if (state.error === PICK_DATE_ERROR) state.error = "";
+  state.sheet = "free";
+  state.whenMode = mode;
+  if (mode === "now") {
+    state.startChoice = "";
+    if (state.error === TIME_LATER_ERROR) state.error = "";
+  } else ensureLaterTime();
+  render();
 }
 
 function whenChoice(mode, text) {
@@ -77,16 +91,7 @@ function whenChoice(mode, text) {
     class: on ? "on" : "",
     "aria-pressed": on ? "true" : "false",
     text,
-    onclick: () => {
-      if (state.error === PICK_DATE_ERROR) state.error = "";
-      state.sheet = "free";
-      state.whenMode = mode;
-      if (mode === "now") {
-        state.startChoice = "";
-        if (state.error === TIME_LATER_ERROR) state.error = "";
-      } else ensureLaterTime();
-      render();
-    },
+    onclick: () => chooseWhen(mode),
   });
 }
 
@@ -146,7 +151,7 @@ function chosenPlanDay() {
   return planDayDate(state.planDay, state.planDate, Date.now(), appTz());
 }
 
-export function planHeading() {
+function planHeading() {
   const day = chosenPlanDay();
   return day ? dayLabel(day, planDayRange(Date.now(), appTz()).today) : "Plan";
 }
@@ -371,7 +376,7 @@ function endBody(start, needsStart) {
   const error = endError(state.endDraft, start, needsStart);
   if (!error) return endPayload(state.endDraft);
   state.endDraft.error = error;
-  if (needsStart) state.planSummaryOpen = true;
+  if (needsStart) state.planOpen.end = true;
   else state.moreOpen = true;
   render();
   return null;
@@ -420,7 +425,7 @@ export async function onCreatePlan(event) {
   const date = chosenPlanDay();
   if (!date) {
     state.error = PICK_DATE_ERROR;
-    state.planSummaryOpen = true;
+    state.planOpen.when = true;
     render();
     return;
   }

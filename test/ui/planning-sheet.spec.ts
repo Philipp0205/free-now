@@ -5,11 +5,11 @@ import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { shortDate } from "../../public/js/when.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanDetails, openPlanSheet, pickPerson } from "./plan-sheet.js";
+import { openAllPlanFields, openPlanDetails, openPlanSheet, pickPerson } from "./plan-sheet.js";
 import { UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
-// The Plan sheet from Philipp's notes: day title, When, summary row, Where, Description, Photo, Repeats, Who is it for.
+// The Plan sheet: title, chips, When panel, Where, Add chips (End time, Repeat, Link, Note, Photo, Who is it for).
 // Fake people only. Screenshots go to test/ui/screenshots/planning-sheet (gitignored).
 const SHOT_DIR = path.resolve("test/ui/screenshots/planning-sheet");
 const hangry = useHangry({ tz: "UTC" });
@@ -60,17 +60,30 @@ async function open(view: (typeof VIEWS)[number], token: string, circleId: strin
   return page;
 }
 
-/** Opens the Plan sheet with the summary row still closed. */
+/** Opens the Plan sheet with every chip closed. */
 async function openClosed(page: Page) {
   await page.getByRole("button", { name: "Let friends know you're free now" }).click();
   await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
-  await page.locator("form.sheet .plan-summary-row").waitFor();
+  await page.locator("form.sheet #plan-chip-date").waitFor();
 }
 
-const summary = (page: Page) => page.locator("form.sheet").getByRole("button", { name: /^Plan details/ });
 const chips = (page: Page) => page.locator("form.sheet .invite-pick-name");
 
-test("the Plan sheet lists its fields top to bottom, with no More options", { timeout: 120_000 }, async () => {
+/** The top of each selector, relative to the scrolled sheet, in the order given. */
+async function tops(page: Page, order: string[]) {
+  return page.locator("form.sheet").evaluate((root, selectors) => selectors.map((selector) => {
+    const node = root.querySelector(selector);
+    return node ? node.getBoundingClientRect().top + (root.querySelector(".sheet-scroll")!.scrollTop) : null;
+  }), order);
+}
+
+function assertInOrder(order: string[], found: Array<number | null>) {
+  found.forEach((top, index) => assert.ok(top !== null, `${order[index]} is on the sheet`));
+  const sorted = [...found].sort((a, b) => (a as number) - (b as number));
+  assert.deepEqual(found, sorted, `field order ${order.join(" > ")}: ${found.join(", ")}`);
+}
+
+test("the Plan sheet starts with the title and chips, and every optional field opens from its chip", { timeout: 120_000 }, async () => {
   const { host, circle } = await seed();
   for (const view of VIEWS) {
     const page = await open(view, host.token, circle.id);
@@ -78,16 +91,16 @@ test("the Plan sheet lists its fields top to bottom, with no More options", { ti
       await openClosed(page);
       const sheet = page.locator("form.sheet");
       assert.equal(await sheet.getByRole("button", { name: "More options" }).count(), 0, "nothing is hidden behind More options");
-      assert.equal(await summary(page).getAttribute("aria-expanded"), "false", "the summary starts collapsed");
-      const order = ["h2", "#plan-another-day", ".plan-summary-row", ".where", "#sheet-description", ".event-photo-field", "#plan-repeat", ".invite-field"];
-      const tops = await sheet.evaluate((root, selectors) => selectors.map((selector) => {
-        const node = root.querySelector(selector);
-        return node ? node.getBoundingClientRect().top + (root.querySelector(".sheet-scroll")!.scrollTop) : null;
-      }), order);
-      tops.forEach((top, index) => assert.ok(top !== null, `${order[index]} is on the sheet`));
-      const sorted = [...tops].sort((a, b) => (a as number) - (b as number));
-      assert.deepEqual(tops, sorted, `field order ${order.join(" > ")}: ${tops.join(", ")}`);
-      await shot(page, `order-${view.name}`);
+      assert.equal((await sheet.locator("h2").innerText()).trim(), "New plan");
+      assert.equal(await sheet.locator("#plan-when-panel").count(), 0, "the When panel starts closed");
+      for (const id of ["#sheet-description", "#sheet-link", "#plan-repeat", ".event-photo-field", ".invite-field", ".where"]) assert.equal(await sheet.locator(id).count(), 0, `${id} starts closed`);
+      const closed = ["h2", "#plan-free-instead", "#sheet-note", "#plan-chip-date", "#plan-chip-place", "#plan-chip-category", ".plan-divider", "#plan-add-end"];
+      assertInOrder(closed, await tops(page, closed));
+      await shot(page, `order-closed-${view.name}`);
+      await openAllPlanFields(page);
+      const opened = ["#sheet-note", "#plan-chip-when", "#plan-when-panel", ".where", "#sheet-category", ".plan-divider", "#free-end-time", "#plan-repeat", "#sheet-link", "#sheet-description", ".event-photo-field", ".invite-field"];
+      assertInOrder(opened, await tops(page, opened));
+      await shot(page, `order-open-${view.name}`);
       await sheet.locator(".invite-field").scrollIntoViewIfNeeded();
       await shot(page, `order-bottom-${view.name}`);
     } finally {
@@ -96,30 +109,35 @@ test("the Plan sheet lists its fields top to bottom, with no More options", { ti
   }
 });
 
-test("the summary row expands, and its text follows the fields as you type", { timeout: 120_000 }, async () => {
+test("the date and time chips merge while the When panel is open, and follow the fields", { timeout: 120_000 }, async () => {
   const { host, circle } = await seed();
   for (const view of VIEWS) {
     const page = await open(view, host.token, circle.id);
     try {
       const day = daysAhead(4);
       await openClosed(page);
-      const row = summary(page);
-      assert.match((await row.getAttribute("aria-label")) ?? "", /^Plan details: Name your plan · .* · Any time$/);
-      await row.click();
-      assert.equal(await row.getAttribute("aria-expanded"), "true");
+      const dateChip = page.locator("#plan-chip-date");
+      const timeChip = page.locator("#plan-chip-time");
+      assert.equal((await dateChip.innerText()).trim(), shortDate(daysAhead(3), daysAhead(0)));
+      assert.equal((await timeChip.innerText()).trim(), "Any time");
+      await dateChip.click();
+      const merged = page.locator("#plan-chip-when");
+      assert.equal(await merged.getAttribute("aria-expanded"), "true");
+      assert.equal(await page.locator("#plan-chip-time").count(), 0, "the two chips became one");
       await page.locator("#sheet-note").fill("Tacos");
+      await openPlanDetails(page);
       await page.locator("#plan-date").fill(day);
       await page.locator("#plan-time").fill("19:00");
-      assert.equal(await row.getAttribute("aria-label"), `Plan details: Tacos · ${shortDate(day, daysAhead(0))} · 19:00`);
+      assert.equal((await merged.innerText()).trim(), `${shortDate(day, daysAhead(0))} · 19:00`);
       await page.locator("#free-end-time").fill("21:00");
-      const text = `Tacos · ${shortDate(day, daysAhead(0))} · 19:00–21:00`;
-      assert.equal(await row.getAttribute("aria-label"), `Plan details: ${text}`);
-      assert.equal((await row.innerText()).replace(/\s+/g, " ").trim(), text);
-      await shot(page, `summary-open-${view.name}`);
-      await row.click();
-      assert.equal(await row.getAttribute("aria-expanded"), "false");
-      assert.equal(await page.locator("#sheet-note").count(), 0, "collapsed again");
-      await shot(page, `summary-closed-${view.name}`);
+      assert.equal(await page.locator("#plan-add-end").getAttribute("aria-expanded"), "true");
+      await shot(page, `chips-open-${view.name}`);
+      await merged.click();
+      assert.equal(await page.locator("#plan-when-panel").count(), 0, "closed again");
+      assert.equal((await page.locator("#plan-chip-date").innerText()).trim(), shortDate(day, daysAhead(0)));
+      assert.equal((await page.locator("#plan-chip-time").innerText()).trim(), "19:00");
+      assert.equal(await page.locator("#sheet-note").inputValue(), "Tacos");
+      await shot(page, `chips-closed-${view.name}`);
     } finally {
       await page.context().close();
     }
@@ -203,20 +221,20 @@ test("saving creates a plan with the note, date, time, end, description, repeat 
   }
 });
 
-test("a time error opens the summary row so it is never hidden", { timeout: 120_000 }, async () => {
+test("an end time error opens the End time field so it is never hidden", { timeout: 120_000 }, async () => {
   const { host, circle } = await seed();
   const page = await open(VIEWS[0], host.token, circle.id);
   try {
     await openClosed(page);
-    await page.locator("#plan-another-day").scrollIntoViewIfNeeded();
-    await summary(page).click();
+    const end = page.locator("#plan-add-end");
+    await end.click();
     await page.locator("#free-end-time").fill("21:00");
-    await summary(page).click();
-    assert.equal(await summary(page).getAttribute("aria-expanded"), "false");
+    await end.click();
+    assert.equal(await end.getAttribute("aria-expanded"), "false");
     await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
-    assert.equal(await summary(page).getAttribute("aria-expanded"), "true", "the error opened the row");
+    assert.equal(await end.getAttribute("aria-expanded"), "true", "the error opened the field");
     await page.getByText("Pick a start time to set an end.").waitFor();
-    await shot(page, "error-opens-summary");
+    await shot(page, "error-opens-end");
   } finally {
     await page.context().close();
   }

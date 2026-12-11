@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet } from "./plan-sheet.js";
+import { openPlanDetails, openPlanSheet } from "./plan-sheet.js";
 import { SIZES, UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 // Tue 10 Nov 2026, 12:00 in Berlin. Server and browser share this clock.
@@ -71,12 +71,12 @@ test("at 390x844: Plan for this day is visible above the tab bar without scrolli
 });
 
 for (const [width, height] of SIZES) {
-  test(`at ${width}: the plan note placeholder suggests the tacos`, { timeout: 90_000 }, async () => {
+  test(`at ${width}: the plan title asks for a name`, { timeout: 90_000 }, async () => {
     const { host, circle } = await signUp("Tess");
     const page = await phone(width, height, host.token, circle.id);
     try {
       await openPlanSheet(page);
-      assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), "Amanda's inviting everyone for free tacos");
+      assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), "Name your plan");
       await shot(page, "plan-placeholder");
     } finally {
       await page.context().close();
@@ -105,6 +105,7 @@ for (const [width, height] of SIZES) {
       assert.ok(box.height >= 44, `button is ${box.height}px tall`);
       await shot(page, "calendar-day-button");
       await add.click();
+      await openPlanDetails(page);
       await page.locator("#plan-date").waitFor();
       assert.equal(await page.locator("#plan-date").inputValue(), "2026-11-12");
       assert.equal(await page.locator("#plan-time").inputValue(), "");

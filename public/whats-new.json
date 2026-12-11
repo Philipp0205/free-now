@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-11-plan-chips",
+    "date": "2026-12-11",
+    "title": "A quicker plan sheet",
+    "bullets": [
+      "Name your plan first, then tap chips for the day, time, place and category.",
+      "Pick a day and a time in one small panel. The category is guessed from the name.",
+      "Add an end time, repeat, link, note or photo with the + chips, only when you need them."
+    ]
+  },
+  {
     "id": "2026-12-11-circle-taco",
     "date": "2026-12-11",
     "title": "Your circle's taco grows with your plans",
