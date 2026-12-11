@@ -1,71 +1,97 @@
-// Taco frame for an avatar: one inline SVG string (viewBox 0 0 100 100) drawn over the face. Pure, no DOM.
-const SHELL = "#e6a93c";
-const SHELL_EDGE = "#8a5a12";
+// Level ring for an avatar: one inline SVG string (viewBox 0 0 100 100) drawn over the face. Pure, no DOM.
+// Heat levels: 0 none, 1 dotted lime, 2 double yellow, 3 orange glow, 4 red-orange sheen, 5 flame, 6 gold lava.
+const LIME = "#a6e22e";
+const YELLOW = "#ffc83d";
+const ORANGE = "#ff7a1a";
 const GOLD = "#ffd23f";
-
-// Angles in degrees, 0 at the top and clockwise, per topping. Small has fewer, bigger marks.
-const ANGLES = {
-  small: { toast: [20, 130, 240], lettuce: [45, 225], tomato: [100, 280], cheese: [155, 335], salsa: [190, 10], jalapeno: [75], lime: [255] },
-  large: {
-    toast: [10, 35, 70, 95, 120, 145, 175, 200, 230, 255, 285, 310, 345],
-    lettuce: [25, 85, 205, 265, 325], tomato: [50, 130, 220, 300], cheese: [65, 155, 245, 335],
-    salsa: [105, 190, 275, 355], jalapeno: [40, 160, 295], lime: [235],
-  },
-};
+const FLAME = ["#ff2d2d", "#ff7a1a", "#ffd23f"];
 
 const fmt = (n) => Math.round(n * 10) / 10;
 
-/** One mark at an angle on the band: its svg markup comes from `shape(x, y, rotation)`. */
-const at = (angles, radius, shape) => angles.map((deg) => {
+/** A ring stroke: a circle with no fill. `extra` adds attributes. */
+const ring = (cls, r, width, stroke, extra = "") =>
+  `<circle class="${cls}" cx="50" cy="50" r="${fmt(r)}" fill="none" stroke="${stroke}" stroke-width="${fmt(width)}" ${extra}/>`;
+
+/** A short light arc that CSS rotates around the ring (parked at a fixed angle when still). */
+const sheen = (cls, r, width) => ring(`taco-frame-sheen ${cls}`.trim(), r, width, "#fff4d6", 'pathLength="100" stroke-dasharray="14 86" stroke-linecap="round" stroke-opacity="0.9"');
+
+/** Coloured arcs that tile the full circle, one per colour in `colors`. */
+function segments(cls, r, width, colors) {
+  const n = colors.length;
+  const arcs = colors.map((c, i) => ring("", r, width, c, `pathLength="${n}" stroke-dasharray="1 ${n - 1}" stroke-dashoffset="${-i}"`).replace('class="" ', ""));
+  return `<g class="${cls}">${arcs.join("")}</g>`;
+}
+
+const mix = (a, b, t) => {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return `#${pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
+};
+
+/** Red to orange and back, so the segments make a seamless gradient ring. */
+const heat = () => [0, 0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25].map((t) => mix("#ff1f3d", "#ff8a1a", t));
+
+/** A flame tip pointing outward at `deg`, with its base inside the ring. */
+function tip(deg, h, half, color, delay) {
+  const d = `M${50 - half} 3Q${50 - half / 2} ${fmt(-h / 3)} 50 ${-h}Q${50 + half / 2} ${fmt(-h / 3)} ${50 + half} 3Z`;
+  return `<g transform="rotate(${deg} 50 50)"><path class="taco-frame-flicker" d="${d}" fill="${color}" style="animation-delay:${delay}s"/></g>`;
+}
+
+function tips(small) {
+  const n = small ? 4 : 10;
+  const out = Array.from({ length: n }, (_, i) => tip(fmt((360 / n) * i + (small ? 45 : 18)), small ? 8 : 10, small ? 5 : 3.4, FLAME[(i + 1) % 3], fmt(-0.37 * i)));
+  return `<g class="taco-frame-tips">${out.join("")}</g>`;
+}
+
+/** A 4-pointed star centred at an angle on the radius `r`. */
+function star(deg, r, s, delay) {
   const rad = (deg * Math.PI) / 180;
-  return shape(fmt(50 + radius * Math.sin(rad)), fmt(50 - radius * Math.cos(rad)), deg);
-}).join("");
-
-const turn = (x, y, deg) => `transform="rotate(${deg} ${x} ${y})"`;
-
-function toppings(small, band) {
-  const s = small ? 1.5 : 1;
-  const shapes = {
-    toast: (x, y) => `<circle cx="${x}" cy="${y}" r="${small ? 2.6 : 1.6}" fill="${SHELL_EDGE}"/>`,
-    lettuce: (x, y, d) => `<ellipse cx="${x}" cy="${y}" rx="${5 * s}" ry="${2.6 * s}" fill="#5fb84a" stroke="#3d8a2e" stroke-width="0.8" ${turn(x, y, d + 90)}/>`,
-    tomato: (x, y, d) => `<rect x="${fmt(x - 2.6 * s)}" y="${fmt(y - 2.6 * s)}" width="${5.2 * s}" height="${5.2 * s}" rx="1" fill="#e03c31" ${turn(x, y, d)}/>`,
-    cheese: (x, y, d) => `<rect x="${fmt(x - 3 * s)}" y="${fmt(y - 2 * s)}" width="${6 * s}" height="${4 * s}" rx="0.8" fill="#ffd23f" stroke="#c98a22" stroke-width="0.6" ${turn(x, y, d)}/>`,
-    salsa: (x, y, d) => `<circle cx="${x}" cy="${y}" r="${2.6 * s}" fill="#ff6a2b"/><path d="M${fmt(x - 1.6 * s)} ${y}L${x} ${fmt(y + 6 * s)}L${fmt(x + 1.6 * s)} ${y}Z" fill="#ff6a2b" ${turn(x, y, d)}/>`,
-    jalapeno: (x, y) => `<circle cx="${x}" cy="${y}" r="${3.4 * s}" fill="#8bc34a" stroke="#558b2f" stroke-width="1"/><circle cx="${x}" cy="${y}" r="${1.2 * s}" fill="#e8f5c8"/>`,
-    lime: (x, y, d) => `<path d="M${fmt(x - 4.5 * s)} ${y}A${4.5 * s} ${4.5 * s} 0 0 0 ${fmt(x + 4.5 * s)} ${y}Z" fill="#8bc34a" stroke="#558b2f" stroke-width="0.8" ${turn(x, y, d + 180)}/>`,
-  };
-  return Object.entries(shapes).map(([name, shape]) => ({ name, shape, angles: band[name] }));
+  const x = fmt(50 + r * Math.sin(rad));
+  const y = fmt(50 - r * Math.cos(rad));
+  const k = fmt(s * 0.25);
+  const pts = [[0, -s], [k, -k], [s, 0], [k, k], [0, s], [-k, k], [-s, 0], [-k, -k]].map(([dx, dy]) => `${fmt(x + dx)} ${fmt(y + dy)}`);
+  return `<path class="taco-frame-spark" d="M${pts.join("L")}Z" fill="#ffe066" stroke="#ff8a00" stroke-width="0.6" style="animation-delay:${delay}s"/>`;
 }
 
-/** The level at which each topping appears; every level keeps those below it. Level 0 is the plain toasted edge. */
-const FROM = { toast: 0, lettuce: 1, tomato: 2, cheese: 3, salsa: 4, jalapeno: 5, lime: 5 };
-
-function curls(level, small) {
-  if (level < 5) return "";
-  const out = level >= 6 ? 7 : 3.5;
-  const width = small ? 6 : 4.5;
-  const side = (x0, x1) => `<path d="M${x0} 28Q${x1} 50 ${x0} 72" fill="none" stroke="${SHELL}" stroke-width="${width}" stroke-linecap="round"/>`;
-  return `<g class="taco-frame-curl">${side(5, 5 - out)}${side(95, 95 + out)}</g>`;
+function sparkles(small) {
+  const list = small ? [[0, 3.2], [180, 3.2]] : [[0, 7], [90, 5.5], [180, 7], [270, 5.5]];
+  return `<g class="taco-frame-orbit">${list.map(([deg, s], i) => star(deg, 54, s, fmt(-0.6 * i))).join("")}</g>`;
 }
 
-function extras(level, small) {
-  if (level < 6) return "";
-  const rim = `<circle class="taco-frame-gold" cx="50" cy="50" r="${small ? 48.6 : 49.2}" fill="none" stroke="${GOLD}" stroke-width="${small ? 2.8 : 1.8}"/>`;
-  const steam = `<path class="taco-frame-steam" d="M50 -1Q44 -6 50 -11T50 -21" fill="none" stroke="#c9a15a" stroke-opacity="0.9" stroke-width="${small ? 3 : 2}" stroke-linecap="round"/>`;
-  return rim + steam;
+const glow = (r, width, color, pulse) => ring(`taco-frame-glow${pulse ? " taco-frame-pulse" : ""}`, r, width, color, 'stroke-opacity="0.75"');
+
+/** The marks for one level; `u` thickens strokes on the small variant. */
+function marks(level, small) {
+  const u = small ? 1.3 : 1;
+  const r = (w) => 50 - w / 2;
+  if (level === 1) return ring("taco-frame-ring", r(4 * u), 4 * u, LIME, `pathLength="${small ? 20 : 36}" stroke-dasharray="0.01 0.99" stroke-linecap="round"`);
+  if (level === 2) {
+    const w = 2.4 * u;
+    const inner = r(w) - w - 2.2 * u;
+    return ring("taco-frame-ring", r(w), w, YELLOW) + ring("taco-frame-ring", inner, w, YELLOW) + ring("taco-frame-hi", inner, 0.7, "#fff0b8");
+  }
+  if (level === 3) {
+    const w = 6 * u;
+    return glow(r(w), w + 3, ORANGE, false) + ring("taco-frame-ring", r(w), w, ORANGE) + ring("taco-frame-hi", r(w) - w * 0.25, 1, "#ffc58a");
+  }
+  if (level === 4) {
+    const w = 5.5 * u;
+    return glow(r(w), w + 3, "#ff2d3d", true) + segments("taco-frame-ring", r(w), w, heat()) + sheen("", r(w) - w * 0.2, 1.6);
+  }
+  if (level === 5) {
+    const w = 5 * u;
+    return segments("taco-frame-flame", r(w), w, [...FLAME, ...FLAME]) + sheen("taco-frame-rev", r(w) - w * 0.2, 1.4) + tips(small);
+  }
+  const w = 5 * u;
+  const rim = ring("taco-frame-lava taco-frame-pulse", r(w) + w / 2 - 0.8, 1.6, "#ff6a00");
+  return glow(r(w), w + 3, "#ff8a00", true) + ring("taco-frame-ring", r(w), w, GOLD) + rim
+    + ring("taco-frame-hi", r(w) - w * 0.2, 1, "#fffbe0") + sheen("taco-frame-fast", r(w), 2) + sparkles(small);
 }
 
 /** The frame as an SVG string. `size` is the avatar size in px: under 48 gets the small variant. */
 export function tacoFrame(level, size) {
   const n = Math.max(0, Math.min(6, Number.isFinite(level) ? Math.floor(level) : 0));
   const variant = size < 48 ? "small" : "large";
-  const small = variant === "small";
-  const width = small ? 12 : 9;
-  const radius = 50 - width / 2;
-  const band = ANGLES[variant];
-  const groups = toppings(small, band).filter((t) => FROM[t.name] <= n);
-  const marks = groups.map((t) => `<g class="taco-frame-${t.name}">${at(t.angles, radius, t.shape)}</g>`).join("");
-  const edge = small ? "" : `<circle cx="50" cy="50" r="${50 - 0.4}" fill="none" stroke="${SHELL_EDGE}" stroke-width="0.8" opacity="0.7"/>`;
-  return `<svg class="taco-frame" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true" focusable="false" data-frame="${variant}" data-level="${n}">`
-    + `<circle class="taco-frame-band" cx="50" cy="50" r="${radius}" fill="none" stroke="${SHELL}" stroke-width="${width}"/>${edge}${marks}${curls(n, small)}${extras(n, small)}</svg>`;
+  const body = n === 0 ? "" : marks(n, variant === "small");
+  return `<svg class="taco-frame" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true" focusable="false" data-frame="${variant}" data-level="${n}">${body}</svg>`;
 }

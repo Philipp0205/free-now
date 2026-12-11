@@ -1038,7 +1038,7 @@ img.avatar { object-fit: cover; display: block; flex: none; }
 .avatar-wrap { position: relative; display: inline-flex; flex: none; margin-left: -8px; }
 .avatars .avatar-wrap:first-child { margin-left: 0; }
 .avatar-wrap > .avatar { margin: 0; }
-/* Taco frame: an SVG overlay drawn over the face, so the face keeps its size and classes. Curls may poke out past the circle. */
+/* Level ring: an SVG overlay drawn over the face, so the face keeps its size and classes. Glow, flame tips and sparkles may poke out past the circle. */
 .avatar-wrap.avatar-ring { border-radius: 50%; }
 .taco-frame {
   position: absolute;
@@ -1049,16 +1049,29 @@ img.avatar { object-fit: cover; display: block; flex: none; }
   pointer-events: none;
 }
 .avatar-ring > .avatar:not(.cal-face) { border-color: transparent; }
-.taco-frame-gold { animation: taco-gold 3s ease-in-out infinite; }
-.taco-frame-steam { animation: taco-steam 3.2s ease-out infinite; }
-@keyframes taco-gold { 50% { stroke: #fff3b0; } }
-@keyframes taco-steam {
-  from { transform: translateY(3px); opacity: 0; }
-  30% { opacity: 1; }
-  to { transform: translateY(-5px); opacity: 0; }
-}
+.taco-frame-glow { filter: blur(1.6px); }
+.taco-frame-sheen, .taco-frame-flame, .taco-frame-orbit, .taco-frame-spark { transform-box: fill-box; transform-origin: center; }
+.taco-frame-sheen { transform: rotate(-50deg); animation: taco-sweep 7s linear infinite; }
+.taco-frame-sheen.taco-frame-rev { animation-direction: reverse; animation-duration: 9s; }
+.taco-frame-sheen.taco-frame-fast { animation-duration: 3.2s; }
+.taco-frame-flame { animation: taco-spin 12s linear infinite; }
+.taco-frame-orbit { animation: taco-spin 9s linear infinite; }
+.taco-frame-pulse { animation: taco-pulse 2.6s ease-in-out infinite; }
+.taco-frame-lava.taco-frame-pulse { animation-duration: 1.6s; }
+.taco-frame-spark { animation: taco-twinkle 1.8s ease-in-out infinite; }
+.taco-frame-flicker { transform-box: fill-box; transform-origin: 50% 100%; animation: taco-flicker 1.1s ease-in-out infinite; }
+.taco-frame[data-frame="small"] .taco-frame-flame { animation-duration: 24s; }
+.taco-frame[data-frame="small"] .taco-frame-pulse,
+.taco-frame[data-frame="small"] .taco-frame-spark,
+.taco-frame[data-frame="small"] .taco-frame-flicker { animation: none; }
+.taco-frame[data-frame="small"] .taco-frame-sheen { animation-duration: 8s; }
+@keyframes taco-spin { to { transform: rotate(360deg); } }
+@keyframes taco-sweep { from { transform: rotate(-50deg); } to { transform: rotate(310deg); } }
+@keyframes taco-pulse { 50% { opacity: 0.3; } }
+@keyframes taco-twinkle { 50% { transform: scale(0.35); opacity: 0.4; } }
+@keyframes taco-flicker { 50% { transform: scale(0.8, 0.65); opacity: 0.7; } }
 @media (prefers-reduced-motion: reduce) {
-  .taco-frame-gold, .taco-frame-steam { animation: none; }
+  .taco-frame-sheen, .taco-frame-flame, .taco-frame-orbit, .taco-frame-pulse, .taco-frame-spark, .taco-frame-flicker { animation: none !important; }
 }
 .profile-hero .avatar-wrap { margin: 0; }
 .status-badge {

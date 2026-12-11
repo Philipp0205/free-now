@@ -10,7 +10,7 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 const SHOT_DIR = path.resolve("test/ui/screenshots/level-rings");
 const hangry = useHangry({ tz: "UTC" });
 
-const POINTS = [0, 3, 8, 15, 25, 40, 60];
+const POINTS = [0, 3, 8, 15, 30, 60, 120];
 
 type Person = { token: string; id: string; name: string };
 
@@ -92,7 +92,8 @@ test("the members list, an event card and the profile draw the ring for each lev
         const ring = page.locator(".member-row").filter({ hasText: `Lv${level}` }).locator(".avatar-ring").first();
         await expect(ring).toHaveAttribute("data-frame", "small");
         await expect(ring.locator("svg.taco-frame")).toHaveAttribute("data-level", String(level));
-        await expect(ring.locator(".taco-frame-steam")).toHaveCount(level === 6 ? 1 : 0);
+        await expect(ring.locator(".taco-frame-sheen")).toHaveCount(level >= 4 ? 1 : 0);
+        await expect(ring.locator(".taco-frame-orbit")).toHaveCount(level === 6 ? 1 : 0);
         await expect(ring).toHaveAttribute("data-level", String(level));
         const box = (await ring.boundingBox())!;
         assert.equal(Math.round(box.width), 40);
@@ -107,7 +108,7 @@ test("the members list, an event card and the profile draw the ring for each lev
     }
   }
 
-  for (const level of [0, 3, 6]) {
+  for (const level of [0, 3, 4, 5, 6]) {
     const page = await open(people[level]);
     try {
       await openYouSection(page, "Profile");
@@ -126,25 +127,50 @@ test("the members list, an event card and the profile draw the ring for each lev
   assert.ok(circleId);
 });
 
-test("the top frame animates its gold rim and steam, and stands still under reduced motion", { timeout: 120_000 }, async () => {
+// Animated parts per level on the large profile face: selector -> running animation name.
+const MOTION: Record<number, Record<string, string>> = {
+  4: { ".taco-frame-pulse": "taco-pulse", ".taco-frame-sheen": "taco-sweep" },
+  5: { ".taco-frame-flame": "taco-spin", ".taco-frame-flicker": "taco-flicker", ".taco-frame-sheen": "taco-sweep" },
+  6: { ".taco-frame-pulse": "taco-pulse", ".taco-frame-spark": "taco-twinkle", ".taco-frame-orbit": "taco-spin" },
+};
+
+test("the animated rings run their animation, and stand still under reduced motion", { timeout: 120_000 }, async () => {
   const { people } = await crew();
-  const animation = async (reducedMotion: "reduce" | "no-preference") => {
-    const page = await open(people[0], { reducedMotion });
+  const animation = async (level: number, reducedMotion: "reduce" | "no-preference") => {
+    const page = await open(people[level], { reducedMotion });
     try {
-      await page.getByRole("button", { name: "Circle", exact: true }).click();
-      const ring = page.locator(".member-row").filter({ hasText: "Lv6" }).locator(".avatar-ring").first();
+      await openYouSection(page, "Profile");
+      const ring = page.locator(".avatar-ring:has(> .avatar.lg)");
       await ring.waitFor();
-      return await ring.evaluate((node) => {
-        const name = (selector: string) => getComputedStyle(node.querySelector(selector)!).animationName;
-        const steam = node.querySelector(".taco-frame-steam")!;
-        return { gold: name(".taco-frame-gold"), steam: name(".taco-frame-steam"), steamShown: getComputedStyle(steam).display !== "none" };
-      });
+      return await ring.evaluate((node, selectors) => Object.fromEntries(selectors.map((selector) =>
+        [selector, getComputedStyle(node.querySelector(selector)!).animationName])), Object.keys(MOTION[level]));
     } finally {
       await page.context().close();
     }
   };
-  assert.deepEqual(await animation("no-preference"), { gold: "taco-gold", steam: "taco-steam", steamShown: true });
-  assert.deepEqual(await animation("reduce"), { gold: "none", steam: "none", steamShown: true });
+  for (const level of [4, 5, 6]) {
+    assert.deepEqual(await animation(level, "no-preference"), MOTION[level], `level ${level} animates`);
+    const still = Object.fromEntries(Object.keys(MOTION[level]).map((selector) => [selector, "none"]));
+    assert.deepEqual(await animation(level, "reduce"), still, `level ${level} is still with reduced motion`);
+  }
+});
+
+test("every level from 1 to 6 draws a different ring colour set", { timeout: 120_000 }, async () => {
+  const { people } = await crew();
+  const page = await open(people[0]);
+  try {
+    await page.getByRole("button", { name: "Circle", exact: true }).click();
+    const looks = new Set<string>();
+    for (let level = 1; level < POINTS.length; level += 1) {
+      const ring = page.locator(".member-row").filter({ hasText: `Lv${level}` }).locator(".avatar-ring").first();
+      await ring.waitFor();
+      looks.add(await ring.evaluate((node) => [...new Set([...node.querySelectorAll("svg.taco-frame circle, svg.taco-frame path")]
+        .map((mark) => getComputedStyle(mark).stroke + getComputedStyle(mark).fill))].join("|")));
+    }
+    assert.equal(looks.size, 6, "no two levels share their ring colours");
+  } finally {
+    await page.context().close();
+  }
 });
 
 test("chat shows a face on the first message of a run only, keeps one text edge, and still swipes to reply", { timeout: 120_000 }, async () => {
