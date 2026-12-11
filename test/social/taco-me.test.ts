@@ -15,8 +15,8 @@ test("GET /api/me returns the viewer's own taco, counting a join to an event tha
       rules: {
         levels: [
           { level: 0, name: "Empty shell", at: 0 }, { level: 1, name: "Meat", at: 3 }, { level: 2, name: "Lettuce", at: 8 },
-          { level: 3, name: "Cheese", at: 15 }, { level: 4, name: "Tomato", at: 25 }, { level: 5, name: "Salsa", at: 40 },
-          { level: 6, name: "Fully loaded", at: 60 },
+          { level: 3, name: "Cheese", at: 15 }, { level: 4, name: "Tomato", at: 30 }, { level: 5, name: "Salsa", at: 60 },
+          { level: 6, name: "Fully loaded", at: 120 },
         ],
         join: 1, host: 3, hostBonusPerGuest: 1, hostBonusCap: 5, windowDays: 60,
       },

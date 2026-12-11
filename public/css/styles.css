@@ -998,9 +998,6 @@ a.btn.pay-paypal { display: flex; align-items: center; justify-content: center; 
 .mark-all-row .text-btn:disabled { opacity: 0.45; }
 a.text-btn, a.action { display: inline-flex; align-items: center; text-decoration: none; }
 .wero-entry { display: flex; align-items: center; gap: 6px; flex: 1 0 100%; min-width: 0; font-size: 13px; }
-.member-row:has(.wero-entry), .guest-row:has(.wero-entry) { flex-wrap: wrap; }
-.member-row .wero-entry { padding-left: 52px; }
-.guest-row .wero-entry { padding-left: 36px; }
 .wero-tag { flex: none; color: var(--text); font-weight: 600; }
 .wero-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .wero-entry .text-btn { flex: none; margin-left: auto; padding-left: 8px; padding-right: 8px; color: var(--text); font-weight: 600; }
@@ -1267,7 +1264,11 @@ button.row {
 .row h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .row p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 .members-title { margin: 18px 12px 4px; font-size: 13px; font-weight: 650; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
-.member-row h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.member-row h3 { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; white-space: nowrap; overflow: hidden; }
+.member-row .member-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.member-row h3 .admin-badge, .member-row h3 .taco-badge { flex: none; }
+/* Name and secondary text share one line; the secondary text gives way first so names stay readable. */
+.member-row .member-sub { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 400; color: var(--muted); }
 /* Name and face open the details sheet for everyone; Manage stays beside it for admins. */
 .member-open {
   flex: 1;
@@ -1283,7 +1284,6 @@ button.row {
   font: inherit;
   text-align: left;
 }
-.member-row p.status-line { color: color-mix(in srgb, var(--ak-text) 86%, transparent); overflow-wrap: anywhere; }
 .admin-badge {
   display: inline-flex;
   align-items: center;
@@ -2475,16 +2475,44 @@ form.sheet,
 .chip.on { background: var(--ak-btn-fill); color: var(--ak-btn-ink); }
 .reply-line { margin: 4px 0 0; color: var(--soft); font-size: 14px; }
 .removed-note { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
-.guest-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.guest-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .guest-row .reply-line { margin: 0; flex: 1; min-width: 0; }
+.guest-row .guest-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .guest-row .avatar { margin: 0; flex: none; border: 0; }
 .guest-row .avatar-wrap { margin: 0; }
-.guest-text { flex: 1; min-width: 0; }
-.guest-text .reply-line { margin: 0; }
-.guest-status { margin: 2px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.guest-line .avail-tag { display: inline; }
+.guest-status { color: var(--muted); font-size: 13px; }
 .cant-list .guest-row .avatar { opacity: 0.6; }
 .cant-list .guest-row .reply-line { color: var(--muted); }
-.guest-row .text-btn { min-height: 44px; padding-left: 12px; padding-right: 12px; }
+.guest-row .icon-btn { flex: none; }
+.pay-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: min(220px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  /* Raised above the sheet it floats over: in dark the sheet colour is the same as the list behind it. */
+  background: var(--control);
+  border-radius: 14px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--hairline);
+}
+.pay-item {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px;
+  border: 0; border-radius: 10px; background: transparent; color: var(--text);
+  font: inherit; font-size: 16px; text-align: left; text-decoration: none;
+}
+.pay-item .wero-email { flex: 1; }
+.pay-item-action { flex: none; margin-left: auto; font-weight: 600; }
+.pay-item:active { background: var(--wash); }
+.pay-item:focus-visible, .guest-row .icon-btn:focus-visible, .member-row .icon-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.member-row .icon-btn { flex: none; }
+/* The member sheet: the pay icon sits beside the name, like in the lists. */
+.member-sheet-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.member-sheet-title h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-sheet-title .icon-btn { flex: none; }
+.member-sheet-title .icon-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .where { margin-top: 0; }
 .where-field {
   position: relative;
@@ -3970,10 +3998,8 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 .calendar-sync a { color: var(--text); text-decoration: underline; overflow-wrap: anywhere; }
 .calendar-sync .feed-manage { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 8px; }
 .calendar-sync .feed-manage .text-btn { min-height: 44px; padding: 8px 4px; }
-.avail-line { display: flex; align-items: center; gap: 6px; }
 .avail-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ak-success); }
-.avail-line.busy .avail-dot, .busy-at .avail-dot { background: #ff9f0a; }
-.avail-line.busy { color: var(--warn-text); }
+.busy-at .avail-dot { background: #ff9f0a; }
 .avail-tag { display: block; font-size: 13px; color: var(--muted); }
 .avail-tag.busy { color: var(--warn-text); }
 .busy-at:empty { display: none; }

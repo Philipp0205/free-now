@@ -4,7 +4,9 @@ import { state } from "./state.js";
 import { api, refresh } from "./session.js";
 import { render } from "./render.js";
 import { onDeleteCircle, onRenameCircle, openCircleSheet, rotateInvite, screenHeader } from "./circles.js";
-import { el, field, paypalEntry, run, viewerTz, weroEntry } from "./lib.js";
+import { el, field, run, viewerTz } from "./lib.js";
+import { payButton } from "./plans/pay-button.js";
+import { rowLine } from "./plans/pay-methods.js";
 import { shareInvite } from "./plan-share.js";
 import { avatar } from "./avatars.js";
 import { closeSheet } from "./sheets.js";
@@ -77,15 +79,6 @@ export function memberAvailability(id) {
   return state.me?.circle?.members?.find((member) => member.id === id)?.availability || null;
 }
 
-function availabilityLine(availability, from = Date.now()) {
-  const text = availabilityText(availability, from, viewerTz());
-  if (!text) return null;
-  return el("p", { class: `avail-line ${availability.state}` }, [
-    el("span", { class: "avail-dot", "aria-hidden": "true" }),
-    el("span", { text }),
-  ]);
-}
-
 export function youAreAdmin() {
   return Boolean(state.me?.circle?.youAreAdmin);
 }
@@ -99,9 +92,16 @@ function reachText(reach) {
 
 function memberRow(member) {
   const self = member.id === state.me.user.id;
-  const reach = reachText(member.reach);
-  const line = [self ? "You" : "", reach].filter(Boolean).join(" · ");
   const status = statusLine(member.status, Date.now(), viewerTz());
+  const free = self ? "" : availabilityText(member.availability, Date.now(), viewerTz());
+  // Away/busy and free/busy come before the notification reach, so the ellipsis cuts the least useful part first.
+  const rest = rowLine(self ? "You" : "", free, reachText(member.reach));
+  const sub = rowLine(status, rest);
+  const subNode = sub ? el("span", { class: "member-sub", title: sub }, [
+    status ? el("span", { class: "status-line", "data-status": member.status.type, text: status }) : null,
+    status && rest ? " · " : null,
+    rest,
+  ]) : null;
   return el("div", { class: "row member-row" }, [
     el("button", {
       class: "member-open",
@@ -112,15 +112,14 @@ function memberRow(member) {
       avatar(member, 40),
       el("div", { class: "grow" }, [
         el("h3", {}, [
-          el("span", { text: member.name }),
+          el("span", { class: "member-name", text: member.name }),
           member.admin ? el("span", { class: "admin-badge", text: "Admin" }) : null,
           member.taco?.level > 0 ? el("span", { class: "taco-badge", role: "img", "aria-label": TACO_COPY.artLabel(member.taco.level, member.taco.name), text: TACO_COPY.badge(member.taco.level) }) : null,
+          subNode,
         ]),
-        status ? el("p", { class: "status-line", "data-status": member.status.type, text: status }) : null,
-        line ? el("p", { text: line }) : null,
-        self ? null : availabilityLine(member.availability),
       ]),
     ]),
+    payButton(member),
     youAreAdmin() && !self
       ? el("button", {
           class: "text-btn",
@@ -130,8 +129,6 @@ function memberRow(member) {
           onclick: () => openMemberMenu(member),
         })
       : null,
-    paypalEntry(member),
-    weroEntry(member),
   ]);
 }
 
@@ -166,15 +163,13 @@ export function memberSheet() {
     el("div", { class: "sheet", role: "dialog", "aria-label": member.name, "data-snap": `member:${member.id}` }, [
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
-        el("h2", { text: member.name }),
+        el("div", { class: "member-sheet-title" }, [el("h2", { text: member.name }), payButton(member)]),
         el("p", { class: "help", text: [member.admin ? "Admin" : "Member", reachText(member.reach)].filter(Boolean).join(" · ") }),
       ]),
       statusCard(member),
       manage
         ? el("div", { class: "actions" }, [
             messageAction(member),
-            paypalEntry(member, "wero-entry full"),
-            weroEntry(member, "wero-entry full"),
             member.admin
               ? el("button", { class: "action", type: "button", text: "Remove admin", onclick: () => setMemberAdmin(member, false) })
               : el("button", { class: "action", type: "button", text: "Make admin", onclick: () => setMemberAdmin(member, true) }),
@@ -187,8 +182,6 @@ export function memberSheet() {
           ])
         : el("div", { class: "actions" }, [
             messageAction(member),
-            paypalEntry(member, "wero-entry full"),
-            weroEntry(member, "wero-entry full"),
             el("button", { class: "action", type: "button", text: "Close", onclick: closeSheet }),
           ]),
     ]),
