@@ -613,6 +613,13 @@ async function pingNow(deps: ChatDeps, chat: ChatRow, recipients: string[], text
   }
 }
 
+/** True when the host removed this user from the plan or social behind the chat. */
+function removedFromEvent(deps: ChatDeps, userId: string, chat: ChatRow): boolean {
+  if (chat.kind === "social") return Boolean(getSocialReply(deps.db, chat.ref_id, userId)?.blocked);
+  if (chat.kind === "plan") return Boolean(getPlanReply(deps.db, chat.ref_id, userId)?.blocked);
+  return false;
+}
+
 /** Adds or removes your emoji on a message. `on` null flips it; true or false sets it, so a repeat is a no-op. `added` is set only for a new reaction. */
 export function toggleReaction(deps: ChatDeps, userId: string, messageId: string, raw: unknown, on: boolean | null = null) {
   const emoji = canonicalEmoji(raw);
@@ -626,7 +633,7 @@ export function toggleReaction(deps: ChatDeps, userId: string, messageId: string
   const chat = one<ChatRow>(deps.db, "SELECT * FROM chats WHERE id = ?", row.chat_id);
   if (!chat || !canSeeChat(deps, userId, chat)) throw new ChatError(404, "message not found");
   if (!isReactableKind(row.kind)) throw new ChatError(400, "You can't react to that.");
-  if (!chatAudience(deps.db, chat).some((member) => member.id === userId)) throw new ChatError(403, "You can't react in this chat.");
+  if (removedFromEvent(deps, userId, chat)) throw new ChatError(403, "You can't react in this chat.");
   const gone = on === true
     ? 0
     : Number(deps.db.prepare("DELETE FROM message_reactions WHERE message_id = ? AND user_id = ? AND emoji = ?").run(row.id, userId, emoji).changes);

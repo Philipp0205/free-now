@@ -69,7 +69,7 @@ test("a reaction toggles on and off, a second person adds to the count, and a re
   });
 });
 
-test("only one emoji, only real messages, and only the chat's people may react", async () => {
+test("only one emoji, only real messages, and only people the host removed may not react", async () => {
   await withChat(async ({ port }) => {
     const [alex, ada, sam] = await circleOf(port, ["Alex", "Ada", "Sam"]);
     const outsider: Person = await api(port, "POST", "/api/auth/start", { body: { email: testEmail(), name: "Out" }, status: 201 });
@@ -89,7 +89,7 @@ test("only one emoji, only real messages, and only the chat's people may react",
     const system = chat.chat.messages.find((item: { system: boolean }) => item.system);
     assert.deepEqual(system.reactions, []);
     await react(port, ada, system.id, "👍");
-    await react(port, sam, text.id, "👍", 403);
+    await react(port, sam, text.id, "👍");
     await react(port, alex, text.id, "😂");
 
     await api(port, "DELETE", `/api/socials/${sid}/people/${ada.user.id}`, { token: alex.token, status: 204 });
