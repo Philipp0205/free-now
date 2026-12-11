@@ -92,3 +92,13 @@ test("a flagged buzz carries buzzAnimation to members and a normal buzz does not
     assert.equal("buzzAnimation" in mine.creator, false);
   }, ENV);
 });
+
+test("/api/me carries the signed-in user's own buzzAnimation only while flagged", async () => {
+  await withApp(async (ctx) => {
+    const { mia, noa } = await pair(ctx);
+    assert.equal("buzzAnimation" in (await api(ctx, "GET", "/api/me", { token: mia.token, status: 200 })).json.user, false);
+    await flag(ctx, mia.user.id, { buzzAnimation: "birthday" }, 200);
+    assert.equal((await api(ctx, "GET", "/api/me", { token: mia.token, status: 200 })).json.user.buzzAnimation, "birthday");
+    assert.equal("buzzAnimation" in (await api(ctx, "GET", "/api/me", { token: noa.token, status: 200 })).json.user, false);
+  }, ENV);
+});

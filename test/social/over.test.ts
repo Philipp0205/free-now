@@ -70,7 +70,7 @@ async function seedEnded(port: number) {
   return { alex, bea, circle, brunch, run, hike, ski };
 }
 
-test("ended and over events leave the calendar, alerts, Past (cancelled only) and chat badges", async () => {
+test("ended and over events leave alerts, Past (cancelled only) and chat badges, and stay in the calendar month", async () => {
   await withApp(async ({ port, db, advance }) => {
     const { alex, bea, circle, brunch, run, hike, ski } = await seedEnded(port);
     const coffee = (await api(port, "POST", "/api/socials", { token: bea.token, body: { note: "Coffee on the steps" }, status: 201 })).social.id as string;
@@ -80,12 +80,13 @@ test("ended and over events leave the calendar, alerts, Past (cancelled only) an
     await api(port, "DELETE", `/api/plans/${run}`, { token: bea.token, status: 204 });
     await api(port, "DELETE", `/api/socials/${coffee}`, { token: bea.token, status: 204 });
     db.prepare("UPDATE plans SET for_date = '2026-05-30' WHERE id = ?").run(hike);
+    db.prepare("UPDATE plans SET created_at = created_at + 1 WHERE id = ?").run(ski);
     advance(DAY);
     await api(port, "POST", "/api/socials", { token: bea.token, body: { note: "Walk" }, status: 201 });
 
     const month = await api(port, "GET", "/api/calendar-month?from=2026-05-25&to=2026-06-10", { token: alex.token, status: 200 });
-    assert.deepEqual(month.plans.map((row: { note: string }) => row.note), ["Ski trip", "Cancelled brunch"], "the multi-day plan is on its middle day, the ended future brunch stays, the ended past run is gone");
-    assert.deepEqual(month.socials.map((row: { note: string }) => row.note), ["Walk"]);
+    assert.deepEqual(month.plans.map((row: { note: string }) => row.note), ["Old hike", "Morning run", "Ski trip", "Cancelled brunch"], "over plans stay in the month for the calendar to dim, the multi-day plan is on its middle day, the ended future brunch stays");
+    assert.deepEqual(month.socials.map((row: { note: string }) => row.note), ["Coffee on the steps", "Walk"]);
 
     const alerts = await api(port, "GET", "/api/notifications", { token: alex.token, status: 200 });
     const list = alerts.notifications as Alert[];

@@ -126,7 +126,7 @@ function readCalendarRange(url: URL): { from: string; to: string } {
 
 /**
  * Every plan (on any day of its range) and social (from the app-timezone day it started through its end day) in [from, to],
- * across `circles`, left out once over (past its last day or end time). A plan the host ended stays until then, marked by endedAt. Each event once, with its home circle.
+ * across `circles`, past and upcoming alike (the client dims the over ones). Each event once, with its home circle.
  */
 function calendarMonth(deps: AppDeps, circles: CircleRow[], range: { from: string; to: string }, viewerId: string) {
   const tz = deps.config.tz;
@@ -138,28 +138,35 @@ function calendarMonth(deps: AppDeps, circles: CircleRow[], range: { from: strin
   const fromMs = zonedDateTime(addDays(range.from, -1), "00:00", tz);
   const toMs = zonedDateTime(addDays(range.to, 2), "00:00", tz);
   for (const circle of circles) {
-    for (const row of visibleEvents(deps.db, "plan", listPlansOnDays(deps.db, circle.id, range.from, range.to), viewerId)) if (!plans.has(row.id) && !isPlanOver({ ...row, ended_at: null }, now, tz)) plans.set(row.id, row);
+    for (const row of visibleEvents(deps.db, "plan", listPlansOnDays(deps.db, circle.id, range.from, range.to), viewerId)) if (!plans.has(row.id)) plans.set(row.id, row);
     for (const row of visibleEvents(deps.db, "social", listSocialsOverlapping(deps.db, circle.id, fromMs, toMs), viewerId)) {
-      if (isSocialOver(row, now)) continue;
       const day = isoDate(row.starts_at ?? row.created_at, tz);
       const last = row.ends_at == null ? day : isoDate(row.ends_at, tz);
       if (last >= range.from && day <= range.to && !socials.has(row.id)) socials.set(row.id, row);
     }
   }
-  const planList = [...plans.values()]
-    .sort((a, b) =>
+  const planList = capKeepingUpcoming(
+    [...plans.values()].sort((a, b) =>
       a.for_date.localeCompare(b.for_date) ||
       Number(a.at_time == null) - Number(b.at_time == null) ||
       (a.at_time ?? "").localeCompare(b.at_time ?? "") ||
       a.created_at - b.created_at,
-    )
-    .slice(0, CALENDAR_MAX_EVENTS)
-    .map((row) => planPayload(deps.db, row, today, viewerId));
-  const socialList = [...socials.values()]
-    .sort((a, b) => (a.starts_at ?? a.created_at) - (b.starts_at ?? b.created_at))
-    .slice(0, CALENDAR_MAX_EVENTS)
-    .map((row) => ({ ...socialPayload(deps.db, row, viewerId), day: isoDate(row.starts_at ?? row.created_at, tz) }));
+    ),
+    (row) => isPlanOver({ ...row, ended_at: null }, now, tz),
+  ).map((row) => planPayload(deps.db, row, today, viewerId));
+  const socialList = capKeepingUpcoming(
+    [...socials.values()].sort((a, b) => (a.starts_at ?? a.created_at) - (b.starts_at ?? b.created_at)),
+    (row) => isSocialOver(row, now),
+  ).map((row) => ({ ...socialPayload(deps.db, row, viewerId), day: isoDate(row.starts_at ?? row.created_at, tz) }));
   return { from: range.from, to: range.to, today, plans: planList, socials: socialList };
+}
+
+/** At most CALENDAR_MAX_EVENTS of a date-sorted list: the earliest over events go first, so upcoming ones are never cut for history. */
+function capKeepingUpcoming<T>(sorted: T[], isOver: (row: T) => boolean): T[] {
+  let drop = sorted.length - CALENDAR_MAX_EVENTS;
+  if (drop <= 0) return sorted;
+  const kept = sorted.filter((row) => drop > 0 && isOver(row) ? (drop--, false) : true);
+  return kept.slice(0, CALENDAR_MAX_EVENTS);
 }
 
 /**

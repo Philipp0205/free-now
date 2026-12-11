@@ -9,14 +9,14 @@ test("GET /api/me returns the viewer's own taco, counting a join to an event tha
     const ben = await api(port, "POST", "/api/auth/start", { body: { email: testEmail(), name: "Ben", code: created.circle.inviteCode }, status: 201 });
     const before = await api(port, "GET", "/api/me", { token: ben.token, status: 200 });
     assert.deepEqual(before.taco, {
-      points: 0, level: 0, name: "Empty shell", next: { name: "Meat", at: 3 }, pointsToNext: 3, progress: 0,
+      points: 0, level: 0, name: "Tortilla", next: { name: "Mild", at: 3 }, pointsToNext: 3, progress: 0,
       expiringSoon: 0,
       windowDays: 60,
       rules: {
         levels: [
-          { level: 0, name: "Empty shell", at: 0 }, { level: 1, name: "Meat", at: 3 }, { level: 2, name: "Lettuce", at: 8 },
-          { level: 3, name: "Cheese", at: 15 }, { level: 4, name: "Tomato", at: 25 }, { level: 5, name: "Salsa", at: 40 },
-          { level: 6, name: "Fully loaded", at: 60 },
+          { level: 0, name: "Tortilla", at: 0 }, { level: 1, name: "Mild", at: 3 }, { level: 2, name: "Medium", at: 8 },
+          { level: 3, name: "Spicy", at: 15 }, { level: 4, name: "Hot", at: 30 }, { level: 5, name: "Fuego", at: 60 },
+          { level: 6, name: "Volcán", at: 120 },
         ],
         join: 1, host: 3, hostBonusPerGuest: 1, hostBonusCap: 5, windowDays: 60,
       },
@@ -31,12 +31,12 @@ test("GET /api/me returns the viewer's own taco, counting a join to an event tha
     const after = await api(port, "GET", "/api/me", { token: ben.token, status: 200 });
     assert.equal(after.taco.points, 3);
     assert.equal(after.taco.level, 1);
-    assert.equal(after.taco.name, "Meat");
+    assert.equal(after.taco.name, "Mild");
     assert.equal(after.taco.pointsToNext, 5);
 
     const host = await api(port, "GET", "/api/me", { token: ana.token, status: 200 });
     assert.equal(host.taco.points, 12, "the host's own points (3 + 1 per guest, three plans), not ben's");
     const members = new Map<string, { taco: { level: number; name: string } }>(host.circle.members.map((m: { id: string; taco: { level: number; name: string } }) => [m.id, m]));
-    assert.deepEqual(members.get(benId)?.taco, { level: 1, name: "Meat" });
+    assert.deepEqual(members.get(benId)?.taco, { level: 1, name: "Mild" });
   });
 });

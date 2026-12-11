@@ -25,6 +25,7 @@ import { notifyUsers } from "../push/notify.js";
 import { reachForCircle } from "../push/push-status.js";
 import { ownStatus, visibleStatuses } from "./status.js";
 import { alertKeeper } from "./over.js";
+import { buzzAnimationField } from "./buzz-animation.js";
 import { LEVELS, tacoFor, tacoLevelsForCircle } from "./taco.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -149,6 +150,7 @@ export function mePayload(deps: AppDeps, req: http.IncomingMessage, user: UserRo
             recoveryIsFlic: row?.recovery_hash === hashSecret(user.buzz_token),
           }),
       whatsNewSeen: user.whats_new_seen ?? null,
+      ...buzzAnimationField(user.buzz_animation),
       calendarConnected: isConnected(deps.db, user.id),
     },
     circles: circles.map((circle) => ({

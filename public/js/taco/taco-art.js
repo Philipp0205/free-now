@@ -35,7 +35,7 @@ export function tacoLevelBadge(level, name) {
   return tacoArt({ level, name }, 36);
 }
 
-/** An inline taco: empty shell at level 0, one more ingredient per level up to guac at level 6. */
+/** An inline taco: a plain shell at level 0, one more ingredient per level up to guac at level 6. */
 export function tacoArt(taco, size = 120) {
   const level = Math.max(0, Math.min(LAYERS.length, taco?.level ?? 0));
   const layers = LAYERS.slice(0, level).map((make, index) => svgEl("g", { class: "taco-layer", "data-layer": index + 1 }, make()));

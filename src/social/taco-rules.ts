@@ -6,13 +6,13 @@ export const HOST_BONUS_PER_GUEST = 1;
 export const HOST_BONUS_CAP = 5;
 export const EXPIRING_SOON_DAYS = 7;
 
-/** Taco levels. `at` is the points needed. Level 0 is the empty shell. */
+/** Taco levels. `at` is the points needed. Level 0 is the plain Tortilla. */
 export const LEVELS = [
-  { name: "Empty shell", at: 0 },
-  { name: "Meat", at: 3 },
-  { name: "Lettuce", at: 8 },
-  { name: "Cheese", at: 15 },
-  { name: "Tomato", at: 25 },
-  { name: "Salsa", at: 40 },
-  { name: "Fully loaded", at: 60 },
+  { name: "Tortilla", at: 0 },
+  { name: "Mild", at: 3 },
+  { name: "Medium", at: 8 },
+  { name: "Spicy", at: 15 },
+  { name: "Hot", at: 30 },
+  { name: "Fuego", at: 60 },
+  { name: "Volcán", at: 120 },
 ] as const;

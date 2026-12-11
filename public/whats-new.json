@@ -1,12 +1,50 @@
 [
   {
-    "id": "2026-12-11-taco-frames",
+    "id": "2026-12-11-taco-gear",
     "date": "2026-12-11",
-    "title": "Taco frames around every face",
+    "title": "Your taco earns gear and heat names",
     "bullets": [
-      "Every avatar now sits in a toasted tortilla frame that gains a topping with each taco level.",
-      "Top levels curl the shell up, and Fully loaded gets a gold rim with a wisp of steam.",
-      "Chat shows who wrote a message with their face next to it."
+      "Your taco gets gear as you level up: a lime, a bandana, maracas, a hot sauce sidekick, a poncho, then a chain and a podium.",
+      "Levels are now Tortilla, Mild, Medium, Spicy, Hot, Fuego and Volcán.",
+      "It wears a santa hat, party hat or sunglasses on top, and sometimes tells you why it feels the way it does."
+    ]
+  },
+  {
+    "id": "2026-12-11-mute-by-title",
+    "date": "2026-12-11",
+    "title": "Mute sits next to the chat title",
+    "bullets": [
+      "Mute and Unmute now sit right after the chat title in every chat.",
+      "Messages stays on the far right of the circle chat.",
+      "Long titles shorten with an ellipsis so Mute always stays in view."
+    ]
+  },
+  {
+    "id": "2026-12-11-calendar-past",
+    "date": "2026-12-11",
+    "title": "Past events show in the calendar",
+    "bullets": [
+      "The Events calendar now lists events from past days and earlier today.",
+      "Past events look dimmed, and you can still tap them for details."
+    ]
+  },
+  {
+    "id": "2026-12-11-compact-rows",
+    "date": "2026-12-11",
+    "title": "One-line people lists",
+    "bullets": [
+      "Every person in Who's in and the Circle list is now one line, with long text cut short.",
+      "A small wallet icon next to a name pays them, also on a member's details. With PayPal and Wero it opens a short menu.",
+      "Remove is now a small x icon next to the name."
+    ]
+  },
+  {
+    "id": "2026-12-11-harder-top-levels",
+    "date": "2026-12-11",
+    "title": "Top taco levels take more",
+    "bullets": [
+      "Tomato, Salsa and Fully loaded now need more points: 30, 60 and 120.",
+      "Fully loaded takes 120 points in the last 60 days, so it rewards steady, heavy activity."
     ]
   },
   {

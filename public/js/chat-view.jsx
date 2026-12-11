@@ -92,18 +92,20 @@ function ChatScreen() {
       {status ? <p class="status-banner" role="status">{status}</p> : null}
       <header class="chat-head">
         <button class="text-btn chat-back" type="button" onClick={() => A.closeChat()}>Back</button>
-        {thread && thread.kind !== "circle" && thread.kind !== "dm" ? (
-          <h1>
-            <button class="chat-title" type="button" aria-label="Event details" onClick={() => A.openDetails()}>{thread.title || "Chat"}</button>
-          </h1>
-        ) : (
-          <h1>{thread?.title || A.target()?.name || "Chat"}</h1>
-        )}
-        {thread ? (
-          <div class="chat-head-actions">
-            {thread.kind === "circle" ? <MessagesButton /> : null}
-            <button class="text-btn" type="button" onClick={() => { void A.toggleMute(); }}>{thread.muted ? MUTE_COPY.unmute : MUTE_COPY.mute}</button>
-          </div>
+        <div class="chat-head-title">
+          {thread && thread.kind !== "circle" && thread.kind !== "dm" ? (
+            <h1>
+              <button class="chat-title" type="button" aria-label="Event details" onClick={() => A.openDetails()}>{thread.title || "Chat"}</button>
+            </h1>
+          ) : (
+            <h1>{thread?.title || A.target()?.name || "Chat"}</h1>
+          )}
+          {thread ? (
+            <button class="text-btn chat-mute" type="button" onClick={() => { void A.toggleMute(); }}>{thread.muted ? MUTE_COPY.unmute : MUTE_COPY.mute}</button>
+          ) : null}
+        </div>
+        {thread?.kind === "circle" ? (
+          <div class="chat-head-actions"><MessagesButton /></div>
         ) : null}
       </header>
       <PinBar />
