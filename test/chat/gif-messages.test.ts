@@ -180,7 +180,7 @@ test("a GIF can be the reply to a message, the reply pings its author, and the q
     assert.equal(reply.replyTo.text, "Who is driving?");
     assert.deepEqual(reply.gif, GIF);
 
-    const pinged = sent.filter((item) => item.endpoint.includes(ada.user.id) && item.payload.tag.startsWith("chat-reply:"));
+    const pinged = sent.filter((item) => item.endpoint.includes(ada.user.id) && item.payload.body.includes(" replied to you: "));
     assert.equal(pinged.length, 1);
     assert.equal(pinged[0].payload.body, "Alex replied to you: sent a GIF");
     assert.ok(!pinged[0].payload.body.includes("giphy.com"), "the notice never has the URL");

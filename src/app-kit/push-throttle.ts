@@ -14,7 +14,8 @@ export type PushThrottleOptions = {
 export type PushVerdict = "ok" | "collapse" | "cap";
 
 export type PushThrottle = {
-  check(userId: string, kind: string, refId: string | null, now: number): PushVerdict;
+  /** `skipCollapse`: ignore the collapse window; the hourly cap still applies and the push is recorded. */
+  check(userId: string, kind: string, refId: string | null, now: number, skipCollapse?: boolean): PushVerdict;
 };
 
 /** Allowed pushes are recorded; skipped ones are not. The clock is the `now` argument. */
@@ -26,12 +27,12 @@ export function createPushThrottle(options: PushThrottleOptions = {}): PushThrot
   const sent = new Map<string, Array<{ at: number; key: string }>>();
 
   return {
-    check(userId, kind, refId, now) {
+    check(userId, kind, refId, now, skipCollapse = false) {
       if (critical.has(kind)) return "ok";
       const recent = (sent.get(userId) ?? []).filter((entry) => now - entry.at < capWindowMs);
       const key = `${kind}:${refId ?? ""}`;
       let verdict: PushVerdict = "ok";
-      if (recent.some((entry) => entry.key === key && now - entry.at < collapseMs)) verdict = "collapse";
+      if (!skipCollapse && recent.some((entry) => entry.key === key && now - entry.at < collapseMs)) verdict = "collapse";
       else if (recent.length >= maxPerHour) verdict = "cap";
       else recent.push({ at: now, key });
       if (recent.length === 0) sent.delete(userId);

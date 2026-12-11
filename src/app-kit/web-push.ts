@@ -17,6 +17,12 @@ export type PushPayload = {
   tag: string;
   /** Delivery row id. The service worker acks with this and nothing else. */
   id?: string;
+  /** Messages this push stands for (chat batches). The worker adds it to the running count. */
+  count?: number;
+  /** Latest message line, shown under the "N new messages" body. */
+  preview?: string;
+  /** True when this push continues an unread run, so the worker adds to the shown count. */
+  add?: boolean;
 };
 
 export interface PushSender {
@@ -66,6 +72,8 @@ export function createWebPushSender(config: VapidConfig, lib?: WebPushLib): Push
           url: payload.url,
           tag: payload.tag,
           ...(payload.id ? { id: payload.id } : {}),
+          ...(payload.count ? { count: payload.count, add: payload.add === true } : {}),
+          ...(payload.count && payload.preview ? { preview: payload.preview } : {}),
         }),
         options,
       );

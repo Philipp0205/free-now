@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-11-calmer-notifications",
+    "date": "2026-12-11",
+    "title": "Calmer chat notifications",
+    "bullets": [
+      "A busy chat now shows one notification that updates in place, like \"5 new messages\".",
+      "After a chat buzzes you, it waits a couple of minutes before it buzzes again.",
+      "Mentions and replies to you still come through right away."
+    ]
+  },
+  {
     "id": "2026-12-11-meet-sponti",
     "date": "2026-12-11",
     "title": "Meet Sponti",

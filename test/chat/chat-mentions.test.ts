@@ -39,7 +39,7 @@ async function circleOf(port: number, names: string[]) {
 }
 
 const mentionPushes = (sent: SentPush[], person: Person) =>
-  sent.filter((item) => item.endpoint.includes(person.user.id) && item.payload.tag.startsWith("chat-mention:"));
+  sent.filter((item) => item.endpoint.includes(person.user.id) && item.payload.body.includes(" mentioned you: "));
 
 function mentionAlerts(db: DatabaseSync, person: Person) {
   return db.prepare("SELECT title, body, kind, ref_id FROM notifications WHERE user_id = ? AND body LIKE '% mentioned you: %'")
@@ -51,13 +51,13 @@ test("@Ada pings Ada right away with an alert, and not the sender", async () => 
     const { people: [alex, ada, nia] } = await circleOf(port, ["Alex", "Ada", "Nia"]);
     sent.length = 0;
     const posted = await api(port, "POST", "/api/circles/chat", { token: alex.token, body: { text: "@ada hello" }, status: 201 });
-    const messageId = posted.chat.messages.at(-1).id;
+    const chatId = posted.chat.id;
     // Before any batch flush: the mention is not held back by the chat window.
     const pinged = mentionPushes(sent, ada);
     assert.equal(pinged.length, 1);
     assert.equal(pinged[0].payload.title, "Circle chat");
     assert.equal(pinged[0].payload.body, "Alex mentioned you: @ada hello");
-    assert.equal(pinged[0].payload.tag, `chat-mention:${messageId}`);
+    assert.equal(pinged[0].payload.tag, `chat:${chatId}`);
     assert.equal(pinged[0].payload.url, "/?chat=circle");
     assert.deepEqual(mentionPushes(sent, alex), []);
     assert.deepEqual(mentionPushes(sent, nia), []);
@@ -65,7 +65,7 @@ test("@Ada pings Ada right away with an alert, and not the sender", async () => 
     assert.deepEqual(mentionAlerts(db, alex), []);
 
     await flushChatNotices(true);
-    const batched = (person: Person) => sent.filter((item) => item.endpoint.includes(person.user.id) && item.payload.tag.startsWith("chat:"));
+    const batched = (person: Person) => sent.filter((item) => item.endpoint.includes(person.user.id) && item.payload.tag.startsWith("chat:") && !item.payload.body.includes(" mentioned you: "));
     assert.equal(batched(ada).length, 0, "Ada is not pinged twice for the same message");
     assert.deepEqual(batched(nia).map((item) => item.payload.body), ["Alex: @ada hello"]);
   });

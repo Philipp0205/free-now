@@ -49,6 +49,14 @@ export type Notice = {
   skipPush?: boolean;
   /** The body already says which circle, so no " · circle" suffix. */
   namesCircle?: boolean;
+  /** Skip the push throttle entirely (chat mentions and replies). */
+  breakThrough?: boolean;
+  /** Skip only the 2 min collapse; the hourly cap still applies (chat batch pushes, which have their own cooldown). */
+  skipCollapse?: boolean;
+  /** Chat batch push: messages it stands for, the latest message line, and whether it continues an unread run. */
+  count?: number;
+  preview?: string;
+  add?: boolean;
 };
 
 export function eventTitle(kind: "now" | "later" | "reply" | "time" | "start"): string {
@@ -189,6 +197,7 @@ export async function notifyUsers(
             body: scoped.body,
             url: scoped.url,
             tag: notice.tag,
+            ...(notice.count ? { count: notice.count, preview: notice.preview, add: notice.add === true } : {}),
             ...(tracked ? { id: deliveryId } : {}),
           },
         });
@@ -222,7 +231,8 @@ function pushTargets(db: DatabaseSync, notice: Notice, now: number) {
   if (notice.skipPush) return [];
   const subs = listPushSubs(db, notice.userId);
   if (subs.length === 0) return subs;
-  const verdict = checkPush(notice.userId, notice.kind, notice.refId, now);
+  if (notice.breakThrough) return subs;
+  const verdict = checkPush(notice.userId, notice.kind, notice.refId, now, notice.skipCollapse);
   if (verdict === "ok") return subs;
   console.log(`push skipped user=${notice.userId} reason=${verdict}`);
   return [];

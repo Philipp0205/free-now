@@ -115,7 +115,8 @@ test("no push or alert goes to anyone for a Goblin mention, even with a normal m
     await say(port, alex, "@Goblin and @Ada the tabs flicker");
     await flushChatNotices(true);
     const tags = sent.map((item) => `${item.endpoint.includes(ada.user.id) ? "ada" : item.endpoint.includes(nia.user.id) ? "nia" : "other"}:${item.payload.tag.split(":")[0]}`);
-    assert.deepEqual(tags, ["ada:chat-mention"]);
+    assert.deepEqual(tags, ["ada:chat"]);
+    assert.deepEqual(sent.map((item) => item.payload.body), ["Alex mentioned you: @Goblin and @Ada the tabs flicker"]);
     assert.equal(sent.some((item) => item.endpoint.includes(alex.user.id)), false);
   });
 });
@@ -125,7 +126,7 @@ test("a normal @Member mention still pings as before", async () => {
     const { people: [alex, ada, nia] } = await circleOf(port, ["Alex", "Ada", "Nia"]);
     sent.length = 0;
     await say(port, alex, "@Ada hello");
-    const pinged = sent.filter((item) => item.endpoint.includes(ada.user.id) && item.payload.tag.startsWith("chat-mention:"));
+    const pinged = sent.filter((item) => item.endpoint.includes(ada.user.id) && item.payload.body.includes(" mentioned you: "));
     assert.equal(pinged.length, 1);
     await flushChatNotices(true);
     assert.deepEqual(

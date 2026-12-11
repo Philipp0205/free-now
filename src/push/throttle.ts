@@ -30,7 +30,7 @@ export const CRITICAL_KINDS = new Set([
   "agent",
 ]);
 
-export type Throttle = { check(userId: string, kind: string, refId: string | null, now: number): "ok" | "collapse" | "cap" };
+export type Throttle = { check(userId: string, kind: string, refId: string | null, now: number, skipCollapse?: boolean): "ok" | "collapse" | "cap" };
 
 /** A throttle with its own state. Allowed pushes are recorded; skipped ones are not. */
 export function createThrottle(): Throttle {
@@ -44,6 +44,6 @@ export const pushThrottle = createThrottle();
 const enabled = () => process.env.PUSH_THROTTLE !== "off";
 
 /** The verdict for one notice from the live throttle. */
-export function checkPush(userId: string, kind: string, refId: string | null, now: number): "ok" | "collapse" | "cap" {
-  return enabled() ? pushThrottle.check(userId, kind, refId, now) : "ok";
+export function checkPush(userId: string, kind: string, refId: string | null, now: number, skipCollapse = false): "ok" | "collapse" | "cap" {
+  return enabled() ? pushThrottle.check(userId, kind, refId, now, skipCollapse) : "ok";
 }

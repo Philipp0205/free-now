@@ -129,26 +129,25 @@ test("a reply pings the original author right away, not the sender, and the batc
     await flushChatNotices(true);
     sent.length = 0;
     const posted = await say(port, alex, "I can drive", parent.id);
-    const id = posted.chat.messages.at(-1).id;
 
-    const pinged = pushesTo(sent, ada, "chat-reply:");
+    const pinged = pushesTo(sent, ada, "chat:");
     assert.equal(pinged.length, 1, "before any batch flush");
     assert.equal(pinged[0].payload.title, "Circle chat");
     assert.equal(pinged[0].payload.body, "Alex replied to you: I can drive");
-    assert.equal(pinged[0].payload.tag, `chat-reply:${id}`);
+    assert.equal(pinged[0].payload.tag, `chat:${posted.chat.id}`);
     assert.equal(pinged[0].payload.url, "/?chat=circle");
     assert.deepEqual(alertsFor(db, ada, "% replied to you: %").map((row) => [row.kind, row.ref_id]), [["chat", "circle"]]);
-    assert.deepEqual(pushesTo(sent, alex, "chat-reply:"), []);
+    assert.deepEqual(pushesTo(sent, alex, "chat:"), []);
 
     await flushChatNotices(true);
-    assert.deepEqual(pushesTo(sent, ada, "chat:"), [], "no second ping for the same message");
+    assert.equal(pushesTo(sent, ada, "chat:").length, 1, "no second ping for the same message");
     assert.deepEqual(pushesTo(sent, nia, "chat:").map((item) => item.payload.body), ["Alex: I can drive"]);
 
     // Replying to yourself pings nobody extra.
     sent.length = 0;
     const own = (await say(port, alex, "me first")).chat.messages.at(-1);
     await say(port, alex, "me again", own.id);
-    assert.deepEqual(sent.filter((item) => item.payload.tag.startsWith("chat-reply:")), []);
+    assert.deepEqual(sent.filter((item) => item.payload.body.includes(" replied to you: ")), []);
     assert.deepEqual(alertsFor(db, alex, "% replied to you: %"), []);
   });
 });
