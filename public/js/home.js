@@ -14,6 +14,7 @@ import { clock, el, icon, isLiveSocial, mySocial, run, skeletonList } from "./li
 import { openSheet } from "./sheets.js";
 import { navigate } from "./native.js";
 import { tacoShell } from "./home/taco-shell.js";
+import { mascotAlive } from "./home/mascot-alive.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
 import { momentBlock } from "./plans/moment-ui.js";
 import { pollCards } from "./plans/availability-poll-ui.js";
@@ -24,7 +25,7 @@ export function home() {
   const parts = [homeChatBanner(), pushReminderBanner(), screenHeader("Now"), wrappedHomeCard()];
   parts.push(
     el("div", { class: "now-row" }, [
-      tacoShell(
+      mascotAlive(tacoShell(
         el("button", {
           class: mine && isLiveSocial(mine) ? "orb live" : "orb",
           type: "button",
@@ -32,7 +33,7 @@ export function home() {
           "aria-pressed": mine ? "true" : "false",
           onclick: () => openSheet("free"),
         }),
-      ),
+      )),
       mine
         ? el("p", { class: "hint" }, [
             el("strong", { text: mine.startsAt && mine.startsAt > Date.now() ? `Free from ${clock(mine.startsAt)}` : "You're free now" }),

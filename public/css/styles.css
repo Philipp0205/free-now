@@ -4094,10 +4094,63 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 @keyframes taco-wave { 50% { transform: rotate(-50deg); } }
 @keyframes taco-twinkle { 0%, 100% { opacity: 0; transform: scale(0.4); } 50% { opacity: 1; transform: scale(1); } }
 .taco-shell:active .t-body { animation: taco-squash 120ms ease-out forwards; }
+/* Taco mood faces: the mood-* class comes from home/mascot.js. Live keeps its own face; sad wins over it. */
+.taco-shell .t-fx { transform-box: fill-box; transform-origin: 50% 100%; }
+.taco-shell .t-eyes-dots, .taco-shell .t-eyes-big, .taco-shell .t-mouth, .taco-shell .t-brows, .taco-shell .t-tear { opacity: 0; }
+.taco-shell:not(.mood-sleepy) .t-eyes-closed, .taco-shell:not(.mood-sleepy) .t-z { opacity: 0; animation: none; }
+.taco-shell.mood-neutral:not(.live) .t-eyes-dots, .taco-shell.mood-neutral:not(.live) .t-m-smile,
+.taco-shell.mood-hungry:not(.live) .t-eyes-dots, .taco-shell.mood-hungry:not(.live) .t-m-hungry,
+.taco-shell.mood-excited:not(.live) .t-eyes-big, .taco-shell.mood-excited:not(.live) .t-m-wide { opacity: 1; }
+.taco-shell.mood-hungry:not(.live) .t-fx { animation: taco-rumble 2.6s ease-in-out infinite; }
+.taco-shell.mood-excited:not(.live) .t-fx { animation: taco-hop 1.6s ease-in-out infinite; }
+.taco-shell .t-drool { transform-box: fill-box; transform-origin: 50% 0; animation: taco-drool 2.2s ease-in infinite; }
+@keyframes taco-rumble {
+  0%, 70%, 100% { transform: none; }
+  74%, 82%, 90% { transform: rotate(-3deg) translateX(-1px); }
+  78%, 86%, 94% { transform: rotate(3deg) translateX(1px); }
+}
+@keyframes taco-hop { 0%, 60%, 100% { transform: none; } 75% { transform: translateY(-4px); } 88% { transform: translateY(0) scale(1.03, 0.97); } }
+@keyframes taco-drool { 0% { transform: translateY(-1px) scaleY(0.6); } 100% { transform: translateY(3px) scaleY(1); opacity: 0.2; } }
+/* Sad: drooped and tilted, one tear. */
+.taco-shell.mood-sad .t-eyes-open, .taco-shell.mood-sad .t-eyes-closed, .taco-shell.mood-sad .t-z { opacity: 0; animation: none; }
+.taco-shell.mood-sad .t-eyes-dots, .taco-shell.mood-sad .t-brows, .taco-shell.mood-sad .t-m-sad, .taco-shell.mood-sad .t-tear { opacity: 1; }
+.taco-shell.mood-sad .t-fx { transform: translateY(5px) rotate(7deg) scale(1, 0.94); }
+.taco-shell.mood-sad .t-tear { animation: taco-tear 2.4s ease-in infinite; }
+@keyframes taco-tear { 0% { transform: translate(-14px, 0) scale(0.5); } 100% { transform: translate(-14px, 9px) scale(0.7); opacity: 0; } }
+/* Blink: the eyes squash flat for a moment. */
+.taco-shell.blink .t-eyes-dots ellipse, .taco-shell.blink .t-eyes-big ellipse, .taco-shell.blink .t-eyes-open ellipse {
+  transform-box: fill-box; transform-origin: 50% 50%; transform: scaleY(0.1);
+}
+.taco-shell.blink .t-hl { opacity: 0; }
+/* Eyes follow a finger: --eye-x and --eye-y are svg units set on the face group. */
+.taco-shell .t-face > g:not(.t-cheeks) {
+  transform: translate(calc(var(--eye-x, 0) * 1px), calc(var(--eye-y, 0) * 1px));
+  transition: transform 260ms ease-out;
+}
+/* Effects: tap wobble, a hold-to-pet purr, and the dance. They sit on .t-fx and beat the mood motion. */
+.orb.taco-shell { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.taco-shell.fx-wobble .t-art .t-fx { animation: taco-wobble 450ms ease-in-out; }
+.taco-shell.fx-pet .t-art .t-fx { animation: taco-purr 220ms ease-in-out infinite; }
+.taco-shell.fx-dance .t-art .t-fx { animation: taco-dance 2s ease-in-out; }
+.taco-shell.fx-pet .t-art .t-eyes-dots, .taco-shell.fx-pet .t-art .t-eyes-big, .taco-shell.fx-pet .t-art .t-eyes-open,
+.taco-shell.fx-pet .t-art .t-mouth, .taco-shell.fx-pet .t-art .t-brows, .taco-shell.fx-pet .t-art .t-tear { opacity: 0; }
+.taco-shell.fx-pet .t-art .t-eyes-closed { opacity: 1; animation: none; }
+.taco-shell.fx-pet .t-art .t-z { opacity: 0; animation: none; }
+.taco-shell.fx-pet .t-art .t-sparkle { animation: taco-twinkle 0.9s ease-in-out infinite; }
+@keyframes taco-wobble { 20% { transform: rotate(-7deg); } 45% { transform: rotate(6deg); } 70% { transform: rotate(-3deg); } }
+@keyframes taco-purr { 50% { transform: scale(1.05, 0.93) rotate(2deg); } }
+@keyframes taco-dance {
+  0%, 100% { transform: none; }
+  15% { transform: translateY(-9px) rotate(-12deg); }
+  30% { transform: translateY(0) rotate(10deg); }
+  45% { transform: translateY(-9px) rotate(-10deg); }
+  60% { transform: translateY(0) rotate(12deg); }
+  80% { transform: translateY(-6px) rotate(360deg); }
+}
 /* Reduced motion: no animation at all, static states only. */
 @media (prefers-reduced-motion: reduce) {
-  .taco-shell .t-art, .taco-shell .t-art * { animation: none !important; }
-  .taco-shell .t-z { opacity: 0.8; }
+  .taco-shell .t-art, .taco-shell .t-art * { animation: none !important; transition: none !important; }
+  .taco-shell.mood-sleepy:not(.live) .t-z { opacity: 0.8; }
   .taco-shell.live .t-arm { transform: rotate(-40deg); }
   .taco-shell.live .t-sparkle { opacity: 1; }
 }
