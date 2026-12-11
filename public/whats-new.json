@@ -1,5 +1,16 @@
 [
   {
+    "id": "2026-12-10-taco-activity",
+    "date": "2026-12-10",
+    "title": "Your taco follows your activity",
+    "bullets": [
+      "Taco levels now follow your last 60 days, so a quiet stretch lowers your taco.",
+      "Hosting an event counts extra, with a bonus for each friend who joins.",
+      "Tap your level on You to see how every level and point works.",
+      "The circle chat now shows when friends earn points or reach a new level."
+    ]
+  },
+  {
     "id": "2026-12-10-taco-mascot",
     "date": "2026-12-10",
     "title": "Your taco mascot reacts to your day",
