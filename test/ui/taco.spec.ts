@@ -48,10 +48,10 @@ const LEVELS = [
   { points: 0, level: 0, name: "Empty shell", percent: 0, line: "3 more points to Meat" },
   { points: 4, level: 1, name: "Meat", percent: 20, line: "4 more points to Lettuce" },
   { points: 10, level: 2, name: "Lettuce", percent: 29, line: "5 more points to Cheese" },
-  { points: 17, level: 3, name: "Cheese", percent: 20, line: "8 more points to Tomato" },
-  { points: 30, level: 4, name: "Tomato", percent: 33, line: "10 more points to Salsa" },
-  { points: 50, level: 5, name: "Salsa", percent: 50, line: "10 more points to Fully loaded" },
-  { points: 60, level: 6, name: "Fully loaded", percent: 100, line: "Your taco is fully loaded. Nice." },
+  { points: 17, level: 3, name: "Cheese", percent: 13, line: "13 more points to Tomato" },
+  { points: 40, level: 4, name: "Tomato", percent: 33, line: "20 more points to Salsa" },
+  { points: 90, level: 5, name: "Salsa", percent: 50, line: "30 more points to Fully loaded" },
+  { points: 120, level: 6, name: "Fully loaded", percent: 100, line: "Your taco is fully loaded. Nice." },
 ];
 
 test("each level shows its taco, name, points and progress on You, and the card is in Profile too", async () => {
@@ -81,7 +81,7 @@ test("each level shows its taco, name, points and progress on You, and the card 
 });
 
 test("the taco fits every phone size and the desktop width", async () => {
-  const who = await person("Wide", 60, (await person("Host", 0)).inviteCode);
+  const who = await person("Wide", 120, (await person("Host", 0)).inviteCode);
   for (const [width, height] of [...SIZES, [1280, 800]] as const) {
     const page = await open(who, width, height);
     await openYou(page);
