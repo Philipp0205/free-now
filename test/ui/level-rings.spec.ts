@@ -64,8 +64,10 @@ const rings = (page: Page, scope: string) => page.locator(`${scope} .avatar-ring
 test("the members list, an event card and the profile draw the ring for each level", { timeout: 120_000 }, async () => {
   const { people, circleId } = await crew();
   const [viewer] = people;
-  const social = await hangry.call("POST", "/api/socials", viewer.token, { note: "Tacos" });
-  for (const other of people.slice(1)) await hangry.call("POST", `/api/socials/${social.social.id}/reply`, other.token, { reply: "in" });
+  // A Free now post has already happened, so it earns points at once: the top level hosts it, since host points would lift a lower level.
+  const host = people[people.length - 1];
+  const social = await hangry.call("POST", "/api/socials", host.token, { note: "Tacos" });
+  for (const other of people.slice(0, -1)) await hangry.call("POST", `/api/socials/${social.social.id}/reply`, other.token, { reply: "in" });
 
   for (const [width, height] of SIZES) {
     const page = await open(viewer, {}, width, height);
