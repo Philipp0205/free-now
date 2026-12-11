@@ -27,6 +27,8 @@ export function bindMap({
   const brokenListeners = new Set();
   let liveMap = null;
   let liveMapTimer = 0;
+  let userMovedMap = false;
+  let fitting = false;
   let liveMarkers = new Map();
   let openMapPin = null;
   let whereLeaflet = null;
@@ -307,6 +309,7 @@ export function bindMap({
     liveMapTimer = 0;
     if (liveMap) liveMap.remove();
     liveMap = null;
+    userMovedMap = false;
     liveMarkers = new Map();
     openMapPin = null;
   }
@@ -402,8 +405,32 @@ export function bindMap({
     return pin.now ? 10000 : 0;
   }
 
-  function syncMapMarkers(L, pins) {
+  /** Pins as [lat, lng] pairs, the shape fitBounds takes. */
+  function pinPoints(pins) {
+    return pins.map((pin) => [pin.lat, pin.lng]);
+  }
+
+  /** Fit the view to all pins and clear the "user moved it" flag. */
+  function fitAllPins(map, pins) {
+    fitting = true;
+    try {
+      map.fitBounds(pinPoints(pins), { padding: [48, 48], maxZoom: 15 });
+    } finally {
+      fitting = false;
+    }
+    userMovedMap = false;
+  }
+
+  /** A friend who starts sharing after the map opened gets a pin off screen: widen the view once, unless the user moved it. */
+  function revealNewLivePins(pins, added) {
+    if (userMovedMap || !liveMap) return;
+    const view = liveMap.getBounds();
+    if (added.some((pin) => !view.contains([pin.lat, pin.lng]))) fitAllPins(liveMap, pins);
+  }
+
+  function syncMapMarkers(L, pins, reveal = false) {
     const next = new Set();
+    const added = [];
     for (const pin of pins) {
       const key = pinKey(pin);
       next.add(key);
@@ -424,6 +451,7 @@ export function bindMap({
       marker.on("click", () => showMapCard(pin));
       marker.addTo(liveMap);
       liveMarkers.set(key, { marker, sig });
+      if (pin.kind === "live") added.push(pin);
     }
     for (const [key, entry] of liveMarkers) {
       if (next.has(key)) continue;
@@ -431,6 +459,7 @@ export function bindMap({
       liveMarkers.delete(key);
       if (openMapPin === key) closeMapCard();
     }
+    if (reveal && added.length) revealNewLivePins(pins, added);
   }
 
   /** Repaint pins only (a buzzer that just started, a photo that just loaded). The open card is left alone. */
@@ -440,7 +469,7 @@ export function bindMap({
     if (!container || !container.isConnected) return;
     const pins = collectPins();
     if (!pins.length) return;
-    syncMapMarkers(window.L, pins);
+    syncMapMarkers(window.L, pins, true);
   }
 
   function refreshOpenCard(pins) {
@@ -535,7 +564,7 @@ export function bindMap({
       return;
     }
     if (liveMap && liveMap.getContainer() === host) {
-      syncMapMarkers(L, pins);
+      syncMapMarkers(L, pins, true);
       liveMap.invalidateSize();
       const focus = takeFocusPin(pins);
       if (focus) focusMapPin(liveMap, focus);
@@ -552,9 +581,11 @@ export function bindMap({
     syncMapMarkers(L, pins);
     const focus = takeFocusPin(pins);
     if (focus) focusMapPin(map, focus);
-    else map.fitBounds(pins.map((pin) => [pin.lat, pin.lng]), { padding: [48, 48], maxZoom: 15 });
+    else fitAllPins(map, pins);
     rememberMapCenter(map);
     map.on("dragend", () => rememberMapCenter(map));
+    // Drag, zoom buttons, wheel and pinch all start from the user: stop refitting after them.
+    for (const name of ["dragstart", "zoomstart"]) map.on(name, () => { if (!fitting) userMovedMap = true; });
     // A tap on the map itself, not a pin (markers do not bubble) and not a drag, puts the card away.
     map.on("click", () => { if (!keepCardOnMapTap()) closeMapCard(); });
     liveMapTimer = scheduleInvalidate(map, () => liveMap === map);

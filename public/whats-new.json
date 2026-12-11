@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-11-live-pin-view",
+    "date": "2026-12-11",
+    "title": "Live pins no longer land off screen",
+    "bullets": [
+      "When a friend starts sharing live while your map is open, the map widens so you can see them.",
+      "If you moved or zoomed the map yourself, it stays where you put it."
+    ]
+  },
+  {
     "id": "2026-12-11-fancy-rings",
     "date": "2026-12-11",
     "title": "Fancier level rings on every face",
