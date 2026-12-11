@@ -1,6 +1,8 @@
 import { state } from "../state.js";
 import { el, isLiveSocial } from "../lib.js";
-import { ROTATE_MS, moodLine, nextLine, petLineAllowed, rotationLines } from "./taco-bubble.js";
+import { api } from "../session.js";
+import { BUBBLE_COPY } from "./taco-bubble-copy.js";
+import { ROTATE_MS, moodLine, nextLine, petLineAllowed, rotationLines, taughtLineFor } from "./taco-bubble.js";
 import { currentReason } from "./mascot.js";
 
 let line = "";
@@ -11,7 +13,7 @@ let lastPetAt = null;
 /** The data the lines come from, read fresh from app state. */
 function data() {
   return {
-    loaded: !state.booting && !!state.me, meId: state.me?.user?.id, socials: state.socials, plans: state.plans, taco: state.me?.taco, reason: currentReason(),
+    loaded: !state.booting && !!state.me, meId: state.me?.user?.id, socials: state.socials, plans: state.plans, taco: state.me?.taco, reason: currentReason(), spontiLines: state.me?.spontiLines,
   };
 }
 
@@ -74,12 +76,35 @@ export function armTacoBubble() {
   if (!timer && state.tab === "home" && !document.hidden) schedule();
 }
 
-/** The bubble element, always while Now has a line (the mood line first), else null. A tap skips to the next line. */
+/** The bubble element, always while Now has a line (the mood line first), else null. A tap skips to the next line, or offers Remove on a line you taught. */
 export function tacoBubble() {
   const lines = rotationLines(data(), isLiveSocial);
   if (!lines.includes(line)) line = lines[0] ?? "";
   if (!line) return null;
-  return el("div", { class: "taco-bubble", role: "status", "aria-live": announce ? "polite" : "off", text: line, onclick: () => advance(true) });
+  return el("div", { class: "taco-bubble", role: "status", "aria-live": announce ? "polite" : "off", text: line, onclick: tapBubble });
+}
+
+/** A first tap on a line you taught adds a Remove action (and a fresh full interval to use it); any other tap skips to the next line. */
+function tapBubble(event) {
+  const mine = taughtLineFor(state.me?.spontiLines, line);
+  const bubble = event.currentTarget;
+  if (!mine?.mine || bubble.querySelector(".taco-bubble-remove")) return advance(true);
+  bubble.append(el("button", { class: "taco-bubble-remove", type: "button", text: BUBBLE_COPY.removeLine, onclick: (e) => removeTaught(e, mine) }));
+  if (!document.hidden) schedule();
+}
+
+async function removeTaught(event, taught) {
+  event.stopPropagation();
+  try {
+    await api(`/api/sponti/${encodeURIComponent(taught.id)}`, { method: "DELETE" });
+    state.me.spontiLines = state.me.spontiLines.filter((l) => l.id !== taught.id);
+  } catch {
+    // Already gone or offline: the bubble just moves on.
+  }
+  const next = nextLine(rotationLines(data(), isLiveSocial), line);
+  if (next) return show(next, true);
+  line = "";
+  document.querySelector(".taco-bubble")?.remove();
 }
 
 // Pause while the page is hidden, resume (with a fresh full interval) when it is visible on Now again.

@@ -554,6 +554,16 @@ CREATE TABLE IF NOT EXISTS taco_notices (
   message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
   PRIMARY KEY (circle_id, user_id, kind, event_id)
 );
+
+-- Lines taught to the home taco with "@Sponti <line>" in a chat. Shown only to the circle they were taught in.
+CREATE TABLE IF NOT EXISTS sponti_lines (
+  id TEXT PRIMARY KEY,
+  circle_id TEXT NOT NULL REFERENCES circles(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sponti_lines_circle ON sponti_lines(circle_id, created_at);
 `;
 
 let sqliteWarningPatched = false;
@@ -1536,6 +1546,7 @@ export type CircleDeleteResult = {
  * calendar_share (not counted; it also goes with its membership by ON DELETE CASCADE),
  * buzz_circles (not counted; goes with the circle by ON DELETE CASCADE),
  * taco_notices (not counted; goes with the circle by ON DELETE CASCADE),
+ * sponti_lines (not counted; goes with the circle by ON DELETE CASCADE),
  * availability_polls (not counted; deleted with the circle, and its options and votes go with each poll by ON DELETE CASCADE).
  * plan_circles also loses every link of a plan whose home is this circle.
  * feedback is the exception: its rows stay and circle_id is set to NULL.

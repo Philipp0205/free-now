@@ -16,6 +16,9 @@ const NAME_MAX = 24;
 /** The Goblin takes gripes in any chat. Not an account, so it is added to the picker here. Same name and color as src/chat/goblin.ts. */
 export const GOBLIN = { id: "goblin", name: "Goblin", color: "#4f8410" };
 
+/** Sponti learns taco lines in any chat. Not an account either. Same name and color as src/chat/sponti.ts. */
+export const SPONTI = { id: "sponti", name: "Sponti", color: "#c0560a" };
+
 /**
  * Every `@Name` in the text that names one of `names`, case-insensitive. Longest name wins,
  * so "@Alexandra" is never read as "@Alex". Same rule as findMentions in src/chat/chat.ts.

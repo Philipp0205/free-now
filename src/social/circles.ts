@@ -5,6 +5,7 @@ import type { AppDeps } from "../app.js";
 import { hashSecret } from "../app-kit/auth-code.ts";
 import { circleAvailability, isConnected } from "../calendar/freebusy.js";
 import { colorHex } from "../chat/chat-color.js";
+import { circleLines } from "../chat/sponti.js";
 import {
   type CircleRow,
   type UserRow,
@@ -161,6 +162,8 @@ export function mePayload(deps: AppDeps, req: http.IncomingMessage, user: UserRo
     })),
     circle: active ? circlePayload(deps, req, active, user.id) : null,
     taco: tacoFor(deps.db, user.id, deps.now()),
+    // Only the active circle's lines taught to Sponti, for the Now bubble.
+    spontiLines: active ? circleLines(deps.db, active.id, user.id) : [],
   };
 }
 

@@ -1,5 +1,5 @@
 import { render } from "preact";
-import { findMentions, GOBLIN, REACTIONS } from "./mentions.js";
+import { findMentions, GOBLIN, REACTIONS, SPONTI } from "./mentions.js";
 import { messageParts } from "./chat/message-parts.js";
 import { clockText, zonedParts } from "./when.js";
 import { ICONS } from "./lib.js";
@@ -231,6 +231,7 @@ function MessageText({ text }) {
   for (const message of thread?.messages || []) if (message.color && message.name) colors.set(message.name.toLowerCase(), message.color);
   for (const person of thread?.participants || []) colors.set(person.name.toLowerCase(), person.color);
   colors.set(GOBLIN.name.toLowerCase(), GOBLIN.color);
+  colors.set(SPONTI.name.toLowerCase(), SPONTI.color);
   const hits = findMentions(text, [...colors.keys()]);
   const pieces = messageParts(text, hits);
   if (pieces.length === 1 && pieces[0].type === "text") return <p>{text}</p>;
@@ -386,13 +387,13 @@ function ReactionPills({ message, live }) {
 
 function MessageRow({ message }) {
   const accent = message.color || "";
-  const live = canReact() && !message.goblin;
-  const replyable = canReply() && !message.goblin;
+  const live = canReact() && !message.goblin && !message.sponti;
+  const replyable = canReply() && !message.goblin && !message.sponti;
   const barOpen = chatReactFor.value === message.id;
   const editing = chatEdit.value?.id === message.id;
   // Only this row reads its swipe signal, so a drag repaints one row.
   const swipe = swipeSignal(message.id).value;
-  let cls = message.mine ? "chat-msg mine" : message.goblin ? "chat-msg goblin" : "chat-msg";
+  let cls = message.mine ? "chat-msg mine" : message.goblin ? "chat-msg goblin" : message.sponti ? "chat-msg sponti" : "chat-msg";
   if (swipe) cls += swipe.ready ? " swiping swipe-ready" : " swiping";
   if (chatFlash.value === message.id) cls += " flash";
   const style = [accent ? `--person:${accent}` : "", swipe ? `--swipe:${swipe.dx}px` : ""].filter(Boolean).join(";");
@@ -409,7 +410,7 @@ function MessageRow({ message }) {
       onContextMenu={live ? (event) => A.rowMenu(event) : undefined}
     >
       <header>
-        <strong>{message.mine ? "You" : message.goblin ? `👺 ${message.name}` : message.name}</strong>
+        <strong>{message.mine ? "You" : message.goblin ? `👺 ${message.name}` : message.sponti ? `🌮 ${message.name}` : message.name}</strong>
         {live ? (
           <button
             class="chat-react-btn"
@@ -691,7 +692,9 @@ function MentionList() {
         >
           {person.id === GOBLIN.id
             ? <span class="goblin-face" aria-hidden="true">👺</span>
-            : <span class="mention-dot" aria-hidden="true" />}
+            : person.id === SPONTI.id
+              ? <span class="goblin-face" aria-hidden="true">🌮</span>
+              : <span class="mention-dot" aria-hidden="true" />}
           <span>{person.name}</span>
         </li>
       ))}

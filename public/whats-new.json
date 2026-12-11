@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-11-meet-sponti",
+    "date": "2026-12-11",
+    "title": "Meet Sponti",
+    "bullets": [
+      "Type @Sponti and a funny line in any chat to teach your taco something new to say.",
+      "Your circle's lines show up in the taco's bubble on Now, with the name of who taught it.",
+      "Tap a line you taught to remove it. Each circle keeps its latest 50 lines."
+    ]
+  },
+  {
     "id": "2026-12-11-taco-bubble-loud",
     "date": "2026-12-11",
     "title": "The taco never stops talking",

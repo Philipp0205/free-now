@@ -4,7 +4,7 @@ import { BUBBLE_COPY } from "./taco-bubble-copy.js";
 export const PET_COOLDOWN_MS = 20_000;
 export const ROTATE_MS = 7000;
 
-/** Every line the current data supports. `data` is { loaded, meId, socials, plans, taco }; `isLive` tells live socials. */
+/** Every line the current data supports. `data` is { loaded, meId, socials, plans, taco, spontiLines }; `isLive` tells live socials. */
 export function bubbleLines(data, isLive) {
   const lines = [];
   if (!data.loaded) return lines;
@@ -16,8 +16,20 @@ export function bubbleLines(data, isLive) {
   if (socials && plans && socials.length === 0 && plans.length === 0) lines.push(BUBBLE_COPY.nothingPlanned);
   const left = Number(data.taco?.pointsToNext);
   if (left > 0 && data.taco?.next?.name) lines.push(BUBBLE_COPY.toNext(left, data.taco.next.name));
+  lines.push(...circleBubbleLines(data));
   return lines;
 }
+
+/** Lines the circle adds to the bubble, kept as their own list so other circle lines can join here too. */
+export function circleBubbleLines(data) {
+  return spontiBubbleLines(data.spontiLines);
+}
+
+/** Lines taught to Sponti, as the line plus who taught it. */
+export const spontiBubbleLines = (spontiLines) => (spontiLines ?? []).map((taught) => BUBBLE_COPY.taught(taught.text, taught.author));
+
+/** The taught line (from the circle's spontiLines) that a shown bubble line came from, if any. */
+export const taughtLineFor = (spontiLines, shown) => (spontiLines ?? []).find((l) => BUBBLE_COPY.taught(l.text, l.author) === shown) ?? null;
 
 /** The line that explains a mood reason, or null for a reason with no line. */
 export const moodLine = (reason) => BUBBLE_COPY.mood[reason] ?? null;
