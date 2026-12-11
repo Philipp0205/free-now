@@ -101,15 +101,18 @@ async function rects(page: Page) {
       return { x: r.x, y: r.y, width: r.width, height: r.height };
     };
     const gear: Record<string, Rect[]> = {};
-    // The face group box also holds the hidden brows and tear, so its core is 70 percent of it.
-    const shrunk = (r: Rect) => ({ x: r.x + r.width * 0.15, y: r.y + r.height * 0.15, width: r.width * 0.7, height: r.height * 0.7 });
+    // The face group box also holds hidden eye and mouth variants, so the face is checked part by part, only the parts that are drawn.
+    const faceParts = (face: Element): Rect[] => {
+      const shown = (n: Element) => { for (let e: Element | null = n; e && e !== face.parentElement; e = e.parentElement) if (Number(getComputedStyle(e).opacity) === 0) return false; return true; };
+      return [...face.querySelectorAll("path, ellipse, circle")].filter(shown).map(rect).filter((r) => r.width > 0 && r.height > 0);
+    };
     document.querySelectorAll(".orb.taco-shell .t-gear").forEach((n) => {
       gear[n.getAttribute("class")!.replace("t-gear t-gear-", "")] = [...n.querySelectorAll("path, rect, ellipse, circle, text")].map(rect);
     });
-    const spots: Record<string, Rect> = {};
+    const spots: Record<string, Rect[]> = {};
     for (const sel of [".t-outfit-santa", ".t-outfit-party", ".t-outfit-shades", ".t-face"]) {
       const n = document.querySelector(`.orb.taco-shell ${sel}`);
-      if (n) spots[sel.slice(1)] = sel === ".t-face" ? shrunk(rect(n)) : rect(n);
+      if (n) spots[sel.slice(1)] = sel === ".t-face" ? faceParts(n) : [rect(n)];
     }
     return { gear, spots };
   });
@@ -149,11 +152,11 @@ test("no gear covers the hat spot or the face, with every outfit on at level 6",
     try {
       await page.locator(".orb.taco-shell .t-gear-podium").waitFor({ state: "attached" });
       const { gear, spots } = await rects(page);
+      assert.ok(spots["t-face"]?.length, "face");
       assert.deepEqual(Object.keys(gear).sort(), [...GEAR_IDS].sort());
-      assert.ok(spots["t-face"], "face");
       assert.ok(Object.keys(spots).length >= 2, `${label} has an outfit`);
-      for (const [spot, spotRect] of Object.entries(spots)) {
-        for (const [id, parts] of Object.entries(gear)) assert.ok(!parts.some((part) => overlaps(part, spotRect)), `${label}: ${id} overlaps ${spot}`);
+      for (const [spot, spotRects] of Object.entries(spots)) {
+        for (const [id, parts] of Object.entries(gear)) assert.ok(!parts.some((part) => spotRects.some((spotRect) => overlaps(part, spotRect))), `${label}: ${id} overlaps ${spot}`);
       }
       await shot(page, `level-6-${label}`);
     } finally {
@@ -199,8 +202,9 @@ test("the maracas shake slowly with motion on from level 3, and hold still under
   const still = await open(who, { level: 6, reduced: true });
   try {
     const name = (sel: string) => still.locator(`.orb.taco-shell ${sel}`).first().evaluate((n) => getComputedStyle(n).animationName);
-    assert.equal(await name(".t-maracas"), "none");
-    assert.equal(await name(".t-glint"), "none");
+    // Chrome reports "none" or an empty name for an element with no animation.
+    assert.ok(["none", ""].includes(await name(".t-maracas")), `maracas animation ${await name(".t-maracas")}`);
+    assert.ok(["none", ""].includes(await name(".t-glint")), `glint animation ${await name(".t-glint")}`);
     assert.equal(await still.locator(".orb.taco-shell .t-glint").count(), 3);
     assert.equal(await still.locator(".orb.taco-shell .t-art *").evaluateAll((nodes) => nodes.filter((n) => n.getAnimations().length > 0).length), 0);
   } finally {
