@@ -6,7 +6,7 @@ import { isBirthdayUser, outfitsFor } from "../public/js/home/taco-outfit.js";
 import { outfitLayer } from "../public/js/home/taco-outfit-art.js";
 import { moodFor, moodOfReason, moodReason } from "../public/js/home/mascot-mood.js";
 import {
-  ROTATE_MS, bubbleLines, moodLine, nextLine, petLineAllowed, rotationLines,
+  ROTATE_MS, bubbleLines, moodLine, nextLine, petLineAllowed, rotationLines, taughtLineFor,
 } from "../public/js/home/taco-bubble.js";
 
 const live = (s: any) => s.live === true;
@@ -68,6 +68,16 @@ test("the level line counts points", () => {
   const lines = (n: number) => bubbleLines({ ...base, plans: [{}], taco: { pointsToNext: n, next: { name: "Fuego" } } }, live);
   assert.equal(lines(1)[1], "1 more point to Fuego");
   assert.equal(lines(4)[1], "4 more points to Fuego");
+});
+
+test("circle lines taught to Sponti join the pool as line plus first name, and map back to the taught line", () => {
+  const spontiLines = [{ id: "l1", text: "taco tuesday forever", author: "Alex", mine: true }, { id: "l2", text: "salsa dancing", author: "Bo", mine: false }];
+  const lines = bubbleLines({ ...base, plans: [{}], spontiLines }, live);
+  assert.deepEqual(lines, ["1 plan coming up", "taco tuesday forever \u2013 Alex", "salsa dancing \u2013 Bo"]);
+  assert.equal(taughtLineFor(spontiLines, "salsa dancing \u2013 Bo")?.id, "l2");
+  assert.equal(taughtLineFor(spontiLines, "1 plan coming up"), null);
+  assert.equal(taughtLineFor(undefined, "x"), null);
+  assert.deepEqual(bubbleLines({ ...base, plans: [{}] }, live), ["1 plan coming up"]);
 });
 
 const NOW = new Date(2026, 11, 10, 14).getTime();

@@ -1,6 +1,6 @@
 import { batch, signal } from "@preact/signals";
 import { options } from "preact";
-import { GOBLIN, mentionMatches } from "./mentions.js";
+import { GOBLIN, SPONTI, mentionMatches } from "./mentions.js";
 
 // Signal writes repaint on a microtask. flushChat() paints right now, for the spots that measure or focus the DOM next.
 let pendingPaint = null;
@@ -115,5 +115,5 @@ export function canReply() {
 export function mentionChoices() {
   const pick = chatMention.value;
   if (!pick) return [];
-  return mentionMatches([...(chatThread.value.thread?.participants || []), GOBLIN], pick.query, chatMeId.value);
+  return mentionMatches([...(chatThread.value.thread?.participants || []), GOBLIN, SPONTI], pick.query, chatMeId.value);
 }

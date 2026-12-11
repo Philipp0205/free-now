@@ -18,6 +18,7 @@ import { createDm, dmInbox, dmKey, dmMembers, dmOther, findDm, sharedCircle } fr
 import { canonicalEmoji } from "./emoji.js";
 import { cleanGif, gifBody, readGifBody } from "./giphy.js";
 import { fileGripe, gripeText, GOBLIN_COLOR, GOBLIN_NAME, type GoblinAsk } from "./goblin.js";
+import { teachLine, SPONTI_COLOR, SPONTI_NAME } from "./sponti.js";
 import { cleanPoll, pollBody, pollsFor, pollText, readPollBody, type PollSummary } from "./poll.js";
 import { BILL_LABEL, billBody, billsFor, billTotal, cleanBill, goingIds, moneyText, setBillPaid, toggleClaim, type BillSummary } from "./bill.js";
 import { notifyUsers } from "../push/notify.js";
@@ -232,7 +233,7 @@ export function chatSummary(deps: ChatDeps, userId: string, circleId: string) {
         id: row.ref_id,
         unread: unreadCount(deps.db, row.id, userId),
         preview: preview.slice(0, 80),
-        previewBy: last && isPersonKind(last.kind) ? (last.name || "") : last?.kind === "goblin" ? GOBLIN_NAME : "",
+        previewBy: last && isPersonKind(last.kind) ? (last.name || "") : last?.kind === "goblin" ? GOBLIN_NAME : last?.kind === "sponti" ? SPONTI_NAME : "",
       };
     }),
     unreadByCircle: unreadTotals(deps, userId),
@@ -313,8 +314,16 @@ export async function postThread(
   const pinged = await notifyMentions(deps, access.chat, id, userId, userName, text);
   if (parent) for (const author of await notifyReply(deps, access.chat, id, userId, userName, text, parent.user_id, pinged)) pinged.add(author);
   const goblin = findMentions(text, [GOBLIN_NAME]);
-  if (goblin.length === 0) {
+  const sponti = findMentions(text, [SPONTI_NAME]);
+  if (goblin.length === 0 && sponti.length === 0) {
     scheduleChatNotice(deps, access.chat.id, userId, userName, text, pinged);
+  } else if (goblin.length === 0) {
+    // A line for Sponti: saved for the circle, answered in the thread, and nobody is pinged about it.
+    const circleId = inCircle(deps, userId, access.chat.circle_id) ? access.chat.circle_id : null;
+    const reply = teachLine(deps.db, { userId, circleId, rest: gripeText(text, sponti), now });
+    deps.db.prepare(
+      "INSERT INTO messages (id, chat_id, user_id, body, kind, created_at) VALUES (?, ?, ?, ?, 'sponti', ?)",
+    ).run(crypto.randomUUID(), access.chat.id, userId, reply, now);
   } else {
     // A gripe for the Goblin: filed as feedback, answered in the thread, and nobody is pinged about it.
     const circleId = inCircle(deps, userId, access.chat.circle_id) ? access.chat.circle_id : null;
@@ -1019,7 +1028,7 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
     pins: pinsFor(deps.db, access.chat.id),
     messages: messages.map((message) => ({
       id: message.id,
-      name: message.kind === "goblin" ? GOBLIN_NAME : message.name,
+      name: message.kind === "goblin" ? GOBLIN_NAME : message.kind === "sponti" ? SPONTI_NAME : message.name,
       // A GIF's words are just "GIF", so a client that does not know GIFs never shows raw JSON.
       text: plainText(message.kind, message.body),
       gif: message.kind === "gif" ? readGifBody(message.body) : null,
@@ -1030,10 +1039,11 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
       system: message.kind === "system" || message.kind === "taco",
       taco: message.kind === "taco" ? tacoMeta(message.body) : null,
       goblin: message.kind === "goblin",
-      mine: message.kind !== "goblin" && message.user_id === userId,
+      sponti: message.kind === "sponti",
+      mine: message.kind !== "goblin" && message.kind !== "sponti" && message.user_id === userId,
       userId: isPersonKind(message.kind) ? message.user_id : null,
       avatarRev: isPersonKind(message.kind) ? message.avatar_rev || null : null,
-      color: isPersonKind(message.kind) ? colorHex(message.user_id, message.color) : message.kind === "goblin" ? GOBLIN_COLOR : null,
+      color: isPersonKind(message.kind) ? colorHex(message.user_id, message.color) : message.kind === "goblin" ? GOBLIN_COLOR : message.kind === "sponti" ? SPONTI_COLOR : null,
       canDelete: isPersonKind(message.kind) && (message.user_id === userId || admin || host),
       canEdit: message.kind === "text" && message.user_id === userId,
       editedAt: message.edited_at,
@@ -1252,7 +1262,7 @@ export function unreadCount(db: DatabaseSync, chatId: string, userId: string): n
     db,
     `SELECT COUNT(*) AS n FROM messages m
      LEFT JOIN chat_reads r ON r.chat_id = m.chat_id AND r.user_id = ?
-     WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.user_id != ? AND m.kind != 'goblin' AND m.kind != 'taco'
+     WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.user_id != ? AND m.kind != 'goblin' AND m.kind != 'sponti' AND m.kind != 'taco'
        AND m.created_at > COALESCE(r.read_at, 0)`,
     userId,
     chatId,
