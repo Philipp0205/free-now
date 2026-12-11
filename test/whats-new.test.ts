@@ -676,9 +676,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v225 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v227 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v225");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v227");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
@@ -698,9 +698,22 @@ test("the build label is hangry-v225 and the built worker precaches the changelo
   assert.doesNotMatch(read("../sw/sw.js"), /const (CACHE|SHELL) = /);
 });
 
-test("the newest entry is taco-gear, in plain words, and the mute-by-title entry follows it", () => {
-  const top = byId("2026-12-11-taco-gear");
+test("the newest entry is fancy-rings, in plain words, and the taco-gear entry follows it", () => {
+  const top = byId("2026-12-11-fancy-rings");
   assert.equal(RAW[0].id, top.id);
+  assert.equal(top.date, "2026-12-11");
+  assert.equal(top.title, "Fancier level rings on every face");
+  assert.ok(top.title.length <= 60);
+  assert.equal(top.bullets.length, 3);
+  for (const text of [top.title, ...top.bullets]) assert.ok(!text.includes("\u2014"), text);
+  for (const bullet of top.bullets) assert.ok(bullet.length <= 140, bullet);
+  assert.match(top.bullets.join(" "), /Mild.*Medium.*Spicy.*Hot.*Fuego.*Volcán/s);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-11-taco-gear"), RAW.findIndex((e) => e.id === top.id) + 1);
+});
+
+test("the taco-gear entry is in plain words, and the mute-by-title entry follows it", () => {
+  const top = byId("2026-12-11-taco-gear");
+  assert.equal(RAW.findIndex((e) => e.id === top.id), RAW.findIndex((e) => e.id === "2026-12-11-fancy-rings") + 1);
   assert.equal(top.date, "2026-12-11");
   assert.equal(top.title, "Your taco earns gear and heat names");
   assert.ok(top.title.length <= 60);

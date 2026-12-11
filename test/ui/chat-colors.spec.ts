@@ -41,7 +41,7 @@ test("own messages carry the avatar color and a friend keeps one color in every 
     for (const row of own) {
       assert.equal(row.bar, avatar, `own bar ${JSON.stringify(row)}`);
       assert.equal(row.name, avatar, "own name in own color");
-      assert.equal(row.textLeft, row.rowLeft, "own text stays flush, the bar sits in the gutter");
+      assert.equal(row.textLeft, row.rowLeft + 40, "own text keeps the 40px avatar gutter, the bar sits left of the row");
       assert.ok(row.barLeft < row.rowLeft && row.barLeft >= row.logLeft, `bar inside the log gutter ${JSON.stringify(row)}`);
     }
     for (const row of circleChat) {

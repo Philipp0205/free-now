@@ -23,6 +23,7 @@ import { BILL_LABEL, billBody, billsFor, billTotal, cleanBill, goingIds, moneyTe
 import { notifyUsers } from "../push/notify.js";
 import type { PushSender } from "../app-kit/web-push.ts";
 import { canSeeEventId, inviteeIds } from "../social/visibility.js";
+import { tacoLevelsFor } from "../social/taco.js";
 import { isPlanCancelled, isRemoved, isSocialCancelled } from "../social/over.js";
 import { readTacoBody } from "../social/taco-notices.js";
 
@@ -63,6 +64,7 @@ type MessageRow = {
   created_at: number;
   name: string;
   color: number | null;
+  avatar_rev: number | null;
   reply_to: string | null;
   edited_at: number | null;
 };
@@ -989,7 +991,7 @@ function tacoMeta(body: string) {
 function threadPayload(deps: ChatDeps, access: Access, userId: string) {
   const messages = all<MessageRow>(
     deps.db,
-    `SELECT m.id, m.user_id, m.body, m.kind, m.created_at, u.name, u.color, m.reply_to, m.edited_at
+    `SELECT m.id, m.user_id, m.body, m.kind, m.created_at, u.name, u.color, u.avatar_rev, m.reply_to, m.edited_at
      FROM messages m JOIN users u ON u.id = m.user_id
      WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.rowid IN (
        SELECT rowid FROM messages WHERE chat_id = ? AND deleted_at IS NULL
@@ -1005,6 +1007,7 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
   const polls = pollsFor(deps.db, messages.filter((message) => message.kind === "poll"), userId);
   const bills = billsFor(deps.db, messages.filter((message) => message.kind === "bill"), userId);
   const audience = chatAudience(deps.db, access.chat);
+  const levels = tacoLevelsFor(deps.db, audience.map((member) => member.id), deps.now());
   return {
     id: access.chat.id,
     kind: access.chat.kind,
@@ -1028,6 +1031,8 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
       taco: message.kind === "taco" ? tacoMeta(message.body) : null,
       goblin: message.kind === "goblin",
       mine: message.kind !== "goblin" && message.user_id === userId,
+      userId: isPersonKind(message.kind) ? message.user_id : null,
+      avatarRev: isPersonKind(message.kind) ? message.avatar_rev || null : null,
       color: isPersonKind(message.kind) ? colorHex(message.user_id, message.color) : message.kind === "goblin" ? GOBLIN_COLOR : null,
       canDelete: isPersonKind(message.kind) && (message.user_id === userId || admin || host),
       canEdit: message.kind === "text" && message.user_id === userId,
@@ -1039,6 +1044,8 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
       id: member.id,
       name: member.name,
       color: colorHex(member.id, member.color),
+      avatarRev: member.avatar_rev || null,
+      level: levels.get(member.id) ?? 0,
     })),
     // Who a bill can be split between. Empty in the circle chat.
     going: access.chat.kind === "circle" ? [] : goingIds(deps.db, access.chat, audience.map((member) => member.id)),

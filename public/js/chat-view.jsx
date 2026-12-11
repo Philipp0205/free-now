@@ -3,6 +3,7 @@ import { findMentions, GOBLIN, REACTIONS } from "./mentions.js";
 import { messageParts } from "./chat/message-parts.js";
 import { clockText, zonedParts } from "./when.js";
 import { ICONS } from "./lib.js";
+import { avatar } from "./avatars.js";
 import {
   EDIT_CANCEL,
   EDIT_FIELD_LABEL,
@@ -170,11 +171,24 @@ function ChatLog() {
         ? thread.messages.map((message, index) => (
             message.system
               ? <SystemLine key={message.id ?? `i${index}`} message={message} />
-              : <MessageRow key={message.id ?? `i${index}`} message={message} />
+              : <MessageRow key={message.id ?? `i${index}`} message={message} first={startsRun(thread.messages, index)} />
           ))
         : <p class="help">Loading…</p>}
     </div>
   );
+}
+
+/** True when this is another person's message and the one before is not from the same sender. */
+function startsRun(messages, index) {
+  const message = messages[index];
+  if (message.mine || message.goblin || message.system || !message.userId) return false;
+  return messages[index - 1]?.userId !== message.userId;
+}
+
+/** The sender's face in the row gutter. Built by avatar(), so the ring and the initials fallback are the same everywhere. */
+function MessageAvatar({ message }) {
+  const person = { id: message.userId, name: message.name, color: message.color, avatarRev: message.avatarRev };
+  return <span class="chat-msg-avatar" aria-hidden="true" ref={(node) => { if (node) node.replaceChildren(avatar(person, 32)); }} />;
 }
 
 function messageWhen(ms) {
@@ -384,7 +398,7 @@ function ReactionPills({ message, live }) {
   );
 }
 
-function MessageRow({ message }) {
+function MessageRow({ message, first }) {
   const accent = message.color || "";
   const live = canReact() && !message.goblin;
   const replyable = canReply() && !message.goblin;
@@ -408,6 +422,7 @@ function MessageRow({ message }) {
       onPointerCancel={live ? () => A.rowCancel() : undefined}
       onContextMenu={live ? (event) => A.rowMenu(event) : undefined}
     >
+      {first ? <MessageAvatar message={message} /> : null}
       <header>
         <strong>{message.mine ? "You" : message.goblin ? `👺 ${message.name}` : message.name}</strong>
         {live ? (

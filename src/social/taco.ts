@@ -153,6 +153,20 @@ export function tacoFor(db: DatabaseSync, userId: string, now: number): TacoMe {
   return { ...tacoStatus(Number(row.total)), expiringSoon: Number(row.soon), windowDays: WINDOW_DAYS, rules: tacoRules() };
 }
 
+/** Taco level for each of the given people from their last WINDOW_DAYS days, in one query. People with no recent points are 0. */
+export function tacoLevelsFor(db: DatabaseSync, userIds: string[], now: number): Map<string, number> {
+  const levels = new Map<string, number>(userIds.map((id) => [id, 0]));
+  if (userIds.length === 0) return levels;
+  const rows = db
+    .prepare(
+      `SELECT user_id AS id, SUM(points) AS total
+       FROM taco_points WHERE earned_at > ? AND user_id IN (${userIds.map(() => "?").join(", ")}) GROUP BY user_id`,
+    )
+    .all(now - WINDOW_DAYS * DAY, ...userIds) as Array<{ id: string; total: number }>;
+  for (const row of rows) levels.set(row.id, tacoStatus(Number(row.total)).level);
+  return levels;
+}
+
 /** Taco level and name for every member of a circle, in one query. Members with no recent points are missing. */
 export function tacoLevelsForCircle(db: DatabaseSync, circleId: string, now: number): Map<string, { level: number; name: string }> {
   const rows = db

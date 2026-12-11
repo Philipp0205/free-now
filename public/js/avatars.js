@@ -3,6 +3,9 @@ import { state } from "./state.js";
 import { api, friendlyMessage, refresh } from "./session.js";
 import { render } from "./render.js";
 import { colorFor, el, initial, run } from "./lib.js";
+import { chatThread } from "./chat-store.js";
+import { levelOf } from "./taco/ring-logic.js";
+import { tacoFrame } from "./taco/taco-frame.js";
 
 /** Blob URLs for photos, by `${id}:${rev}`. A string is ready, a Promise is loading, null failed. */
 export const avatarUrls = new Map();
@@ -54,11 +57,17 @@ function avatarImg(url, person, size, extra) {
   return node;
 }
 
-/** The face, with a small Away / Busy badge on it while that status is on. */
+/** The face inside a taco frame, with a small Away / Busy badge on it while that status is on. One path for every avatar. */
 export function avatar(person, size = 28, extra = "") {
-  const face = avatarFace(person, size, extra);
+  const level = levelOf(person, { me: state.me, members: state.me?.circle?.members, participants: chatThread.value.thread?.participants });
+  const wrap = el("span", {
+    class: "avatar-wrap avatar-ring",
+    "data-frame": size < 48 ? "small" : "large",
+    "data-level": String(level),
+  }, [avatarFace(person, size, extra)]);
+  wrap.insertAdjacentHTML("beforeend", tacoFrame(level, size));
   const status = activeStatus(person?.status);
-  if (!status) return face;
+  if (!status) return wrap;
   const badge = el("span", {
     class: "status-badge",
     role: "img",
@@ -70,10 +79,11 @@ export function avatar(person, size = 28, extra = "") {
   badge.style.width = `${mark}px`;
   badge.style.height = `${mark}px`;
   badge.style.fontSize = `${Math.round(mark * 0.62)}px`;
-  return el("span", { class: "avatar-wrap" }, [face, badge]);
+  wrap.append(badge);
+  return wrap;
 }
 
-function avatarFace(person, size = 28, extra = "") {
+function avatarFace(person, size, extra = "") {
   const key = avatarKey(person);
   const cached = key ? avatarUrls.get(key) : undefined;
   if (typeof cached === "string") return avatarImg(cached, person, size, extra);
