@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { listComingUserIds, listDueStartReminders, markSocialReminded } from "../db.js";
 import { inviteeIds } from "../social/visibility.js";
 import { eventTitle, notifyUsers, startingNowBody } from "./notify.js";
-import type { PushSender } from "./push.js";
+import type { PushSender } from "../app-kit/web-push.ts";
 
 /** One reminder when a "later today" social starts, only to people who joined or are on the way. */
 export async function sendStartReminders(db: DatabaseSync, push: PushSender, now: number): Promise<number> {

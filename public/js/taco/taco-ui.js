@@ -1,6 +1,7 @@
 import { state } from "../state.js";
 import { el, scheduleErrorClear } from "../lib.js";
 import { TACO_COPY } from "./taco-copy.js";
+import { openSheet } from "../sheets.js";
 import { tacoArt } from "./taco-art.js";
 import { levelUpMessage, readSeenLevel, shouldCelebrate, writeSeenLevel } from "./taco-logic.js";
 
@@ -16,7 +17,12 @@ export function tacoCard(me) {
   return el("section", { class: "panel taco-card" }, [
     el("h3", { text: TACO_COPY.title }),
     tacoArt(taco),
-    el("p", { class: "taco-level", text: taco.name }),
+    el("button", {
+      class: "taco-level taco-level-btn",
+      type: "button",
+      "aria-label": TACO_COPY.howButton,
+      onclick: () => openSheet("taco"),
+    }, [taco.name]),
     el("p", { class: "help taco-points", text: TACO_COPY.points(taco.points) }),
     el("div", {
       class: "taco-bar",

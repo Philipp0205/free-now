@@ -18,6 +18,7 @@ import { forgetMomentPhotos, momentIsOpen } from "./plans/moment-logic.js";
 import { forgetChatPhotos } from "./chat/photo-cache.js";
 import { openDm, refreshInbox } from "./chat/dm-inbox.js";
 import { noteTacoLevel } from "./taco/taco-ui.js";
+import { noteMascot } from "./home/mascot.js";
 
 /**
  * Every refresh() is numbered when it starts. The 3s poll, a switch and an action can overlap, and their
@@ -240,6 +241,7 @@ export async function refresh({ initial = false } = {}) {
   state.notifications = notifications.notifications;
   state.me = me;
   noteTacoLevel(me);
+  noteMascot();
   applyAlertUnread(notifications.unreadByCircle);
   state.chatSummary = summary;
   await refreshInbox();

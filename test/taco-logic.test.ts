@@ -32,8 +32,8 @@ test("seen level: none stored reads null, a stored level round trips, junk reads
   assert.equal(readSeenLevel(fakeStorage({ [TACO_SEEN_KEY]: "nope" })), null);
 });
 
-test("levelUpMessage names the new ingredient and says nothing for the empty shell", () => {
-  assert.equal(levelUpMessage({ level: 2, name: "Lettuce" }), "Level up! Your taco got Lettuce");
-  assert.equal(levelUpMessage({ level: 0, name: "Empty shell" }), "");
+test("levelUpMessage names the new level and says nothing for the Tortilla", () => {
+  assert.equal(levelUpMessage({ level: 2, name: "Medium" }), "Level up! Your taco got Medium");
+  assert.equal(levelUpMessage({ level: 0, name: "Tortilla" }), "");
   assert.equal(levelUpMessage(null), "");
 });

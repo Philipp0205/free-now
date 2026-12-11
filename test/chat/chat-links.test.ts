@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
-import { findLinks, messageParts } from "../../public/js/links.js";
+import vm from "node:vm";
+import { messageParts } from "../../public/js/chat/message-parts.js";
 import { findMentions } from "../../public/js/mentions.js";
+
+// The link rules are the kit's (a classic script): run it against a stub window, which messageParts reads.
+const win: any = {};
+vm.runInNewContext(fs.readFileSync("public/app-kit/ak-chat-links.js", "utf8"), { window: win, URL });
+(globalThis as any).window = win;
+const findLinks = (text: string): Array<{ start: number; end: number; url: string }> => [...win.AppKit.chatLinks.find(text)];
 
 const urls = (text: string) => findLinks(text).map((link: { url: string }) => link.url);
 

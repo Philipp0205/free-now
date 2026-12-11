@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#000000" />
-    <!-- Sets the saved theme (fn_theme: dark or light) on html before the stylesheets, so the first paint is right. System leaves it unset. -->
-    <script>try{var t=localStorage.getItem("fn_theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-ak-scheme",t)}catch(e){}</script>
+    <!-- The kit's theme (key fn_theme: dark, light or system) sets data-ak-scheme on html before the stylesheets, so the first paint is right. -->
+    <script vite-ignore src="/app-kit/ak-theme.js"></script>
+    <script>AppKit.theme.configure({ storageKey: "fn_theme" }); AppKit.theme.apply();</script>
     <meta name="description" content="Spontaco: let a private circle of friends know you're free." />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -22,6 +23,7 @@
     <link vite-ignore rel="stylesheet" href="/app-kit/ak-components.css" />
     <link vite-ignore rel="stylesheet" href="/app-kit/ak-native.css" />
     <link vite-ignore rel="stylesheet" href="/app-kit/app-kit.css" />
+    <link vite-ignore rel="stylesheet" href="/app-kit/ak-swipe-dismiss.css" />
     <link rel="stylesheet" href="/css/styles.css" />
   </head>
   <body>
@@ -33,6 +35,14 @@
     <script vite-ignore src="/app-kit/ak-native.js"></script>
     <script vite-ignore src="/app-kit/ak-transition.js"></script>
     <script vite-ignore src="/app-kit/theme-color.js"></script>
+    <script vite-ignore src="/app-kit/ak-clipboard.js"></script>
+    <script vite-ignore src="/app-kit/ak-swipe-dismiss.js"></script>
+    <script vite-ignore src="/app-kit/ak-keyboard.js"></script>
+    <script vite-ignore src="/app-kit/ak-sw-register.js"></script>
+    <script vite-ignore src="/app-kit/ak-tray.js"></script>
+    <script vite-ignore src="/app-kit/ak-image-cache.js"></script>
+    <script vite-ignore src="/app-kit/ak-chat-links.js"></script>
+    <script vite-ignore src="/app-kit/ak-photo.js"></script>
     <script type="module" src="/js/app.js"></script>
   </body>
 </html>

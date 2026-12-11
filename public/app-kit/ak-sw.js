@@ -43,8 +43,8 @@
  * Lifecycle: install precaches and does not call skipWaiting. activate deletes
  * every cache named prefix-* that is not current, then claims the clients. A
  * message { type: 'SKIP_WAITING' } calls skipWaiting (see ak-sw-register.js).
- * There are no push handlers: add your own listeners before setup() so they
- * answer first.
+ * There are no push handlers here: use ak-sw-push.js (AppKitSW.push), or add your
+ * own listeners before setup() so they answer first.
  *
  * Plain ES5. The only global it adds is self.AppKitSW.
  */

@@ -10,7 +10,7 @@ import { api as sharedApi, withApp as sharedApp, testEmail } from "../http.js";
 import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { openDb } from "../../src/db.js";
-import type { PushPayload, PushSender } from "../../src/push/push.js";
+import type { PushPayload, PushSender } from "../../src/app-kit/web-push.ts";
 
 const START = Date.parse("2026-06-01T15:00:00.000Z");
 

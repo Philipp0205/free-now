@@ -66,26 +66,25 @@ test("set a payment link, circle mates get a Pay link, bad links are refused, cl
     try {
       await circleTab(friend.page);
       const row = friend.page.locator(".member-row", { hasText: "Bea" });
-      const entry = row.locator(".paypal-entry");
-      const pay = entry.getByRole("link", { name: "Pay Bea" });
+      const pay = row.getByRole("link", { name: "Pay Bea" });
       await pay.waitFor();
-      assert.equal(await entry.locator(".wero-tag").textContent(), "PayPal");
-      assert.equal(await entry.locator(".wero-email").textContent(), "paypal.me/beafriend");
+      assert.equal(await row.locator(".paypal-entry, .wero-entry").count(), 0, "no payment rows in the list");
       assert.equal(await pay.getAttribute("href"), LINK);
       assert.equal(await pay.getAttribute("target"), "_blank");
       assert.match((await pay.getAttribute("rel")) ?? "", /noopener/);
-      assert.equal(await friend.page.locator(".member-row", { hasText: "Philipp" }).locator(".paypal-entry").count(), 0);
+      assert.equal(await friend.page.locator(".member-row", { hasText: "Philipp" }).getByRole("link", { name: /^Pay / }).count(), 0);
       const box = await row.boundingBox();
       const payBox = await pay.boundingBox();
       assert.ok(box && payBox && payBox.x >= box.x && payBox.x + payBox.width <= box.x + box.width + 1, `Pay stays inside the row at ${width}`);
-      assert.ok(payBox.height >= 24, "tappable height");
+      assert.ok(payBox.height >= 44 && payBox.width >= 44, "tappable size");
       await pay.scrollIntoViewIfNeeded();
       await friend.page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
       await shot(friend.page, "members", width, height);
 
       await row.getByRole("button", { name: "Details for Bea" }).click();
       const sheet = friend.page.locator(".sheet[aria-label='Bea']");
-      const sheetPay = sheet.locator(".paypal-entry").getByRole("link", { name: "Pay Bea" });
+      assert.equal(await sheet.locator(".paypal-entry").count(), 0, "no PayPal row on the member sheet");
+      const sheetPay = sheet.locator(".member-sheet-title").getByRole("link", { name: "Pay Bea" });
       await sheetPay.waitFor();
       await friend.page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
       assert.equal(await sheetPay.getAttribute("href"), LINK);

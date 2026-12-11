@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
 import { HISTORY_DAYS, openDb, sweep } from "../../src/db.js";
-import type { PushPayload, PushSender } from "../../src/push/push.js";
+import type { PushPayload, PushSender } from "../../src/app-kit/web-push.ts";
 import { addDays } from "../../src/lib/time.js";
 import { testEmail } from "../http.js";
 const START = Date.parse("2026-06-01T15:00:00.000Z");

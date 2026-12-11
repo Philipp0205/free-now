@@ -105,7 +105,7 @@ test("html wears ak-native and ak-no-bounce, the kit files load, and inputs stay
       assert.ok(sheetOrder.indexOf("ak-native.css") > sheetOrder.indexOf("ak-components.css"), "ak-native.css comes after ak-components.css");
       assert.ok(root.scripts.some((src) => src.endsWith("/app-kit/ak-native.js")), "ak-native.js is loaded");
       // The kit does not load what is out of scope. ak-transition.js came with part B.
-      assert.ok(!root.scripts.some((src) => /ak-(swr|sw)/.test(src)));
+      assert.ok(!root.scripts.some((src) => /ak-(swr|sw)\.js/.test(src)));
 
       // Chrome is not selectable, inputs and text are.
       await tab(page, "Circle").click();

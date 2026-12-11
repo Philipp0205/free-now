@@ -7,12 +7,11 @@ import { checkGoogleReturn, landCalendar } from "./calendar-sync.js";
 import { resolveShareLink } from "./plan-share.js";
 import { considerReminders, noteInviteJoin, reportDisplay } from "./push-install.js";
 import { scheduleErrorClear } from "./lib.js";
-import { checkForUpdate, initAppUpdates } from "./app-update.js";
+import { initAppUpdates } from "./app-update.js";
 import { requestReminder, stepReminder } from "./payment-reminder-ui.js";
-import { startTrayCleanup } from "./notifications/tray.js";
 
 /** The build label. Sent with feedback so a report names the build it came from. */
-export const APP_VERSION = "hangry-v217";
+export const APP_VERSION = "hangry-v225";
 
 // The kit keeps the browser bar colour equal to the page background, and follows scheme and width changes.
 // The saved theme was already set on html by the inline script in index.html, so this reads the right colour.
@@ -21,8 +20,8 @@ window.AppKit?.themeColor?.start({ media: ["(max-width: 719px)"] });
 // Registers the worker, and reloads into a new build when one takes over and nothing unsent would be lost.
 initAppUpdates(() => state);
 
-// Delivered notifications and the badge are cleared whenever the app is open in front.
-startTrayCleanup();
+// Delivered notifications and the badge are cleared whenever the app is open in front (the kit's tray).
+window.AppKit.tray.start();
 
 boot();
 setInterval(() => {
@@ -42,8 +41,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) return;
   refresh().catch(() => {});
   void checkGoogleReturn();
-  // Only the worker check is throttled (about once a minute). The data refresh above runs every time.
-  void checkForUpdate();
+  // The worker check on coming back is the kit's (autoReload, about once a minute). The data refresh above runs every time.
   // Coming back may show the payment reminder. It skips itself inside the throttle window.
   requestReminder();
 });

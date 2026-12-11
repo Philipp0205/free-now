@@ -77,25 +77,26 @@ test("set a Wero email, circle mates get it with a copy button, bad values are r
     try {
       await circleTab(friend.page);
       const row = friend.page.locator(".member-row", { hasText: "Bea" });
-      const entry = row.locator(".wero-entry");
-      await entry.waitFor();
-      assert.equal(await entry.locator(".wero-email").textContent(), WERO);
-      assert.equal(await friend.page.locator(".member-row", { hasText: "Philipp" }).locator(".wero-entry").count(), 0);
+      const copy = row.getByRole("button", { name: "Pay Bea" });
+      await copy.waitFor();
+      assert.equal(await row.locator(".wero-entry").count(), 0, "no Wero row in the list");
+      assert.equal(await friend.page.locator(".member-row", { hasText: "Philipp" }).getByRole("button", { name: /^Pay / }).count(), 0);
       const box = await row.boundingBox();
-      const copyBox = await entry.getByRole("button", { name: "Copy" }).boundingBox();
-      assert.ok(box && copyBox && copyBox.x >= box.x && copyBox.x + copyBox.width <= box.x + box.width + 1, `Copy stays inside the row at ${width}`);
-      assert.ok(copyBox.height >= 24, "tappable height");
+      const copyBox = await copy.boundingBox();
+      assert.ok(box && copyBox && copyBox.x >= box.x && copyBox.x + copyBox.width <= box.x + box.width + 1, `Pay stays inside the row at ${width}`);
+      assert.ok(copyBox.height >= 44 && copyBox.width >= 44, "tappable size");
       await row.scrollIntoViewIfNeeded();
-      await entry.scrollIntoViewIfNeeded();
       await friend.page.evaluate(() => window.scrollBy(0, 120));
       await settle(friend.page);
       await shot(friend.page, "members", width, height);
 
       await row.getByRole("button", { name: "Details for Bea" }).click();
       const sheet = friend.page.locator(".sheet[aria-label='Bea']");
-      await sheet.locator(".wero-entry .wero-email", { hasText: WERO }).waitFor();
+      const sheetCopy = sheet.locator(".member-sheet-title").getByRole("button", { name: "Pay Bea" });
+      await sheetCopy.waitFor();
+      assert.equal(await sheet.locator(".wero-entry").count(), 0, "no Wero row on the member sheet");
       await settle(friend.page);
-      await sheet.getByRole("button", { name: "Copy Wero email for Bea" }).click();
+      await sheetCopy.click();
       await friend.page.locator(".toast", { hasText: "Copied" }).waitFor();
       assert.equal(await friend.page.evaluate(() => navigator.clipboard.readText()), WERO);
       await shot(friend.page, "member-sheet-copied", width, height);
@@ -108,13 +109,15 @@ test("set a Wero email, circle mates get it with a copy button, bad values are r
       await card.getByRole("button", { name: "Open details" }).click();
       const details = friend.page.getByRole("dialog", { name: "Details" });
       const guest = details.locator(".guest-row", { hasText: "Bea" });
-      await guest.locator(".wero-email", { hasText: WERO }).waitFor();
+      await guest.getByRole("button", { name: "Pay Bea" }).waitFor();
+      assert.equal(await guest.locator(".wero-entry").count(), 0, "no Wero row in the event list");
       await friend.page.locator(".toast").waitFor({ state: "detached" }).catch(() => {});
       await guest.scrollIntoViewIfNeeded();
       await settle(friend.page);
       await shot(friend.page, "event-details", width, height);
-      await guest.getByRole("button", { name: "Copy Wero email for Bea" }).click();
+      await guest.getByRole("button", { name: "Pay Bea" }).click();
       await friend.page.locator(".toast", { hasText: "Copied" }).waitFor();
+      assert.equal(await friend.page.evaluate(() => navigator.clipboard.readText()), WERO);
     } finally {
       await friend.context.close();
     }

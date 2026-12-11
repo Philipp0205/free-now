@@ -1,5 +1,74 @@
 [
   {
+    "id": "2026-12-11-taco-gear",
+    "date": "2026-12-11",
+    "title": "Your taco earns gear and heat names",
+    "bullets": [
+      "Your taco gets gear as you level up: a lime, a bandana, maracas, a hot sauce sidekick, a poncho, then a chain and a podium.",
+      "Levels are now Tortilla, Mild, Medium, Spicy, Hot, Fuego and Volcán.",
+      "It wears a santa hat, party hat or sunglasses on top, and sometimes tells you why it feels the way it does."
+    ]
+  },
+  {
+    "id": "2026-12-11-mute-by-title",
+    "date": "2026-12-11",
+    "title": "Mute sits next to the chat title",
+    "bullets": [
+      "Mute and Unmute now sit right after the chat title in every chat.",
+      "Messages stays on the far right of the circle chat.",
+      "Long titles shorten with an ellipsis so Mute always stays in view."
+    ]
+  },
+  {
+    "id": "2026-12-11-calendar-past",
+    "date": "2026-12-11",
+    "title": "Past events show in the calendar",
+    "bullets": [
+      "The Events calendar now lists events from past days and earlier today.",
+      "Past events look dimmed, and you can still tap them for details."
+    ]
+  },
+  {
+    "id": "2026-12-11-compact-rows",
+    "date": "2026-12-11",
+    "title": "One-line people lists",
+    "bullets": [
+      "Every person in Who's in and the Circle list is now one line, with long text cut short.",
+      "A small wallet icon next to a name pays them, also on a member's details. With PayPal and Wero it opens a short menu.",
+      "Remove is now a small x icon next to the name."
+    ]
+  },
+  {
+    "id": "2026-12-11-harder-top-levels",
+    "date": "2026-12-11",
+    "title": "Top taco levels take more",
+    "bullets": [
+      "Tomato, Salsa and Fully loaded now need more points: 30, 60 and 120.",
+      "Fully loaded takes 120 points in the last 60 days, so it rewards steady, heavy activity."
+    ]
+  },
+  {
+    "id": "2026-12-10-taco-activity",
+    "date": "2026-12-10",
+    "title": "Your taco follows your activity",
+    "bullets": [
+      "Taco levels now follow your last 60 days, so a quiet stretch lowers your taco.",
+      "Hosting an event counts extra, with a bonus for each friend who joins.",
+      "Tap your level on You to see how every level and point works.",
+      "The circle chat now shows when friends earn points or reach a new level."
+    ]
+  },
+  {
+    "id": "2026-12-10-taco-mascot",
+    "date": "2026-12-10",
+    "title": "Your taco mascot reacts to your day",
+    "bullets": [
+      "The taco on Now gets hungry, excited, sleepy or sad depending on your plans.",
+      "It blinks, wobbles when you tap it and follows your finger with its eyes.",
+      "Hold it to pet it, and watch it dance when everyone invited says they are in."
+    ]
+  },
+  {
     "id": "2026-12-10-layout-toggle",
     "date": "2026-12-10",
     "title": "One button for the list layout",

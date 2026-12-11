@@ -498,7 +498,7 @@ test("ending a plan keeps the UID as CANCELLED with a higher SEQUENCE", async ()
   });
 });
 
-test("a naturally past plan stays out of the calendar month, an ended future one stays in for a member", async () => {
+test("a naturally past plan stays in the calendar month for the app to dim, an ended future one stays in for a member", async () => {
   await withApp(async ({ port, at }) => {
     const { alex, bea, plan, a } = await subscribed(port);
     const path = `/api/calendar-month?from=2026-06-01&to=2026-06-30&circle=${a.id}`;
@@ -507,7 +507,7 @@ test("a naturally past plan stays out of the calendar month, an ended future one
     assert.equal(typeof seen.endedAt, "number");
     at(Date.parse("2026-06-30T12:00:00Z"));
     const later = (await api(port, "GET", path, { token: bea.token, status: 200 })).plans;
-    assert.equal(later.some((row: { id: string }) => row.id === plan.id), false);
+    assert.equal(later.some((row: { id: string }) => row.id === plan.id), true);
   });
 });
 
