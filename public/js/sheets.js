@@ -1,13 +1,13 @@
 import { emptyWhereSession, state } from "./state.js";
-import { destroyWhereMap, shareToggle } from "./map-card.js";
+import { destroyWhereMap } from "./map-card.js";
 import { render } from "./render.js";
 import { notificationsSheet, pushSheet } from "./push-install.js";
 import { memberSheet } from "./members.js";
-import { adminEditSheet, arrivalSheet, descriptionField, eventDetailSheet, linkField, shareCirclesSheet } from "./event-sheets.js";
+import { adminEditSheet, arrivalSheet, eventDetailSheet, shareCirclesSheet } from "./event-sheets.js";
 import { feedbackSheet, resetFeedback, whatsNewSheet } from "./whats-new-ui.js";
 import { defaultCurrentWhere, stopWhereSearch, whereBlock, whereFromSocial } from "./where.js";
-import { clock, appTz, copyText, el, markEmpty, mySocial, ttlLabel } from "./lib.js";
-import { busyAtBlock, endBlock, endSocial, enterPlanMode, friendsSummary, laterTimeChosen, offeringTomorrow, onCreatePlan, onFree, paintBusyAt, paintSummary, planDateField, planHeading, planThrough, planTimeError, repeatBlock, saveOnlyFromButton, sheetField, timeBlock, whenBlock } from "./composer.js";
+import { clock, appTz, copyText, el, mySocial, ttlLabel } from "./lib.js";
+import { busyAtBlock, endBlock, endSocial, enterPlanMode, friendsSummary, laterTimeChosen, offeringTomorrow, onCreatePlan, onFree, paintSummary, planThrough, saveOnlyFromButton, sheetField, timeBlock, whenBlock } from "./composer.js";
 import { circleNameSheet, joinLinkSheet } from "./circles.js";
 import { sheetLeaving } from "./sheet-out.js";
 import { noteReminderClosed, paymentReminderSheet } from "./payment-reminder-ui.js";
@@ -15,12 +15,12 @@ import { endFromItem } from "./plans/event-end.js";
 import { emptyInvites, invitePeople, invitesFromItem } from "./plans/private-event.js";
 import { inviteField } from "./plans/private-event-ui.js";
 import { emptyRepeat } from "./plans/repeat-rule.js";
-import { categoryField } from "./plans/category-ui.js";
 import { draftHasPhoto, releaseDraft, resetPhotoDraft } from "./plans/event-photo-draft.js";
 import { photoField } from "./plans/event-photo-ui.js";
 import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
 import { moreOptions } from "./plans/more-options-ui.js";
-import { planSummaryGroup } from "./plans/plan-summary-ui.js";
+import { planFields, resetPlanOpen } from "./plans/plan-sheet-ui.js";
+import { PLAN_SHEET_COPY } from "./plans/plan-sheet-copy.js";
 import { askSheet } from "./plans/availability-poll-ui.js";
 import { tacoSheet } from "./taco/taco-sheet.js";
 
@@ -62,11 +62,11 @@ export function sheet() {
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
         el("div", { class: "sheet-intro" }, [
-          el("h2", { text: planning ? planHeading() : editing ? "Update" : later ? (offeringTomorrow() ? "Free tomorrow" : "Free later today") : "Free now" }),
+          el("h2", { text: planning ? PLAN_SHEET_COPY.title : editing ? "Update" : later ? (offeringTomorrow() ? "Free tomorrow" : "Free later today") : "Free now" }),
           el("p", {
             class: "help",
             text: planning
-              ? `Friends can join. It stays up through ${planThrough()}.`
+              ? PLAN_SHEET_COPY.help(planThrough())
               : later
                 ? `Friends get a push now, and a reminder when it starts. It then lasts ${ttl}.`
                 : `Friends in your circle get a push. This lasts ${ttl}.`,
@@ -95,52 +95,15 @@ export function sheet() {
   ]);
 }
 
-/** The name field of both create sheets. It also repaints the live "Friends get" line and the plan summary. */
-function noteField(planning) {
-  return sheetField(planning ? "Plan" : "Note (optional)", "sheet-note", state.noteDraft, (value) => {
+/** The name field of the Free now sheet. It also repaints the live "Friends get" line. */
+function noteField() {
+  return sheetField("Note (optional)", "sheet-note", state.noteDraft, (value) => {
     state.noteDraft = value;
     paintSummary();
   }, {
-    placeholder: planning ? "Amanda's inviting everyone for free tacos" : "Rooftop coffee??",
+    placeholder: "Rooftop coffee??",
     maxlength: "80",
   });
-}
-
-/** The plan time input with its optional label. */
-function planTimeField() {
-  return el("label", { class: "sheet-group" }, [
-    el("span", { class: "sheet-label", text: "Time (optional)" }),
-    el("input", {
-      id: "plan-time",
-      class: "sheet-control",
-      type: "time",
-      value: state.planTime,
-      "data-empty": state.planTime ? null : "true",
-      oninput: (event) => {
-        state.planTime = markEmpty(event.target).value;
-        paintBusyAt();
-      },
-    }),
-    planTimeError(),
-  ]);
-}
-
-/** The fields of the Plan sheet, top to bottom. Nothing is folded away. */
-function planFields() {
-  const people = invitePeople(state.me?.circle?.members, null, state.me?.user?.id);
-  return [
-    whenBlock(),
-    planSummaryGroup([noteField(true), planDateField(), planTimeField(), endBlock(true)]),
-    busyAtBlock(),
-    whereBlock(state.planWhere),
-    shareToggle("Use my location"),
-    descriptionField(state.planDraft, "sheet-description"),
-    linkField(state.planDraft, "sheet-link"),
-    categoryField(state.planDraft, "sheet-category"),
-    photoField(state.photoDraft, null, "plan"),
-    repeatBlock(),
-    inviteField(state.inviteDraft, people),
-  ];
 }
 
 /** What the folded fields of the Free now sheet hold right now, for the More options summary and the open-on-its-own check. */
@@ -161,7 +124,7 @@ function freeFields() {
     whenBlock(),
     timeBlock(),
     busyAtBlock(),
-    noteField(false),
+    noteField(),
     whereBlock(state),
     moreOptions([
       photoField(state.photoDraft, mySocial(), "social"),
@@ -202,13 +165,14 @@ export function openSheet(name, { planDate = "", pollId = "" } = {}) {
     state.planDate = name === "plan" ? planDate : "";
     state.planWhere = emptyWhereSession();
     state.moreOpen = name === "free" && hasFoldedValue(foldedValues());
-    state.planSummaryOpen = name === "plan" && Boolean(state.planDate || state.planTime || state.endDraft.until || state.endDraft.day);
+    state.planOpen = {};
   }
   if (name === "plan") {
     state.noteDraft = "";
     enterPlanMode();
+    resetPlanOpen(planDate);
   }
-  state.focusSheet = false;
+  state.focusSheet = name === "plan";
   render();
   if (name === "free" && state.where.mode === "none") void defaultCurrentWhere();
 }

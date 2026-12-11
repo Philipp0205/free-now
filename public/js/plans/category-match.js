@@ -31,3 +31,27 @@ export function matchCategories(query) {
     .sort((a, b) => a.score - b.score || a.index - b.index)
     .map((entry) => entry.option);
 }
+
+/** Keywords the server only matches as a whole word (optional plural s), like "bar". The rest match a word start. */
+const WHOLE_WORDS = new Set(["bar", "pub", "wine", "run", "gym", "walk", "bike", "see", "berg", "lake", "oper", "gig", "club", "rave", "karten", "switch", "chess", "board game", "board games"]);
+/** Movie and concert words that win over drinks, as on the server. */
+const BEATS_DRINKS = ["kino", "film", "movie", "cinema", "konzert", "concert", "live-musik", "livemusik", "live music", "gig"];
+/** A German compound ending in kino, like Heimkino. */
+const COMPOUND_KINO = /\p{L}+kino(?![\p{L}\p{N}])/iu;
+const BEFORE = "(?<![\\p{L}\\p{N}])";
+
+function wordRegex(word) {
+  const tail = WHOLE_WORDS.has(word) ? "s?(?![\\p{L}\\p{N}])" : word === "wein" ? "(?!en|erlich)" : "";
+  return new RegExp(`${BEFORE}${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${tail}`, "iu");
+}
+
+const hits = (text, words) => words.some((word) => wordRegex(word).test(text));
+
+/** The category the server would pick from this text (first in priority order wins), or "" for other. Pure, for the AUTO chip. */
+export function guessCategory(text) {
+  const found = Object.keys(CATEGORY_KEYWORDS).find((value) => hits(text, CATEGORY_KEYWORDS[value])
+    || (value === "culture" && COMPOUND_KINO.test(text)));
+  if (found !== "drinks") return found ?? "";
+  const better = ["culture", "concert"].find((value) => hits(text, CATEGORY_KEYWORDS[value].filter((word) => BEATS_DRINKS.includes(word))));
+  return better ?? found;
+}

@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
+import { openPlanDetails } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -143,6 +144,7 @@ for (const view of VIEWPORTS) {
       // Closing the plan sheet without saving leaves the poll open.
       await first.getByRole("button", { name: "Make it a plan" }).click();
       const sheet = mine.locator("form.sheet");
+      await openPlanDetails(mine);
       await expect(sheet.locator("#plan-date")).toHaveValue("2026-11-12");
       await expect(sheet.locator("#plan-time")).toHaveValue("19:00");
       await shot(mine, size, "6-plan-sheet-prefilled");

@@ -159,15 +159,18 @@ export function removedNote(item) {
   return el("p", { class: "removed-note", text: `${item.removedBy} removed you from this.` });
 }
 
+/** Turns "share my location" on or off for new plans and remembers it on this device. */
+export function setShareLocation(on) {
+  state.shareLocation = on;
+  localStorage.setItem(SHARE_KEY, on ? "1" : "0");
+}
+
 export function shareToggle(label) {
   return el("label", { class: "share-toggle" }, [
     el("input", {
       type: "checkbox",
       checked: state.shareLocation,
-      onchange: (event) => {
-        state.shareLocation = event.target.checked;
-        localStorage.setItem(SHARE_KEY, state.shareLocation ? "1" : "0");
-      },
+      onchange: (event) => setShareLocation(event.target.checked),
     }),
     el("span", { text: label }),
   ]);
