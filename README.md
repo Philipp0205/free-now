@@ -351,3 +351,7 @@ The changelog lives in [`public/whats-new.json`](public/whats-new.json). The app
 - Invite codes are unguessable enough for a circle of friends and are not rate-limited.
 - "Tomorrow" follows `APP_TZ` (Europe/Berlin unless you set it), not each phone's timezone.
 - A meetup is optional. Current location is rounded to about 100 metres; a chosen place can keep its coordinates. The social's place and pin are cleared as soon as it expires. There is no background tracking.
+
+## License
+
+Spontaco is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Commercial use needs permission from Philipp Kurrle.

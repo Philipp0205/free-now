@@ -1,6 +1,7 @@
 {
   "name": "free-now",
   "version": "1.0.0",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "private": true,
   "description": "Spontaco: an invite-only PWA so a small circle of friends can say they're free.",
   "type": "module",
