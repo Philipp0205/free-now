@@ -1591,7 +1591,7 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
 /* Title and Mute sit together: the title truncates first, Mute never wraps or shrinks. */
 .chat-head-title { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .chat-head-title h1 { flex: 0 1 auto; }
-.chat-head .chat-mute { flex: none; min-height: 44px; white-space: nowrap; text-align: left; }
+.chat-head .chat-mute { flex: none; min-width: 44px; min-height: 44px; white-space: nowrap; text-align: left; }
 /* The circle chat header holds Messages on the far right; the unread count sits inline after the word. */
 .chat-head-actions { display: flex; align-items: center; gap: 4px; }
 .chat-msgs { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
