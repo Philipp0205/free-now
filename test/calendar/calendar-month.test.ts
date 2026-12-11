@@ -34,16 +34,15 @@ async function setup(port: number) {
   return { alex, bea, uni, home, work, early, late };
 }
 
-test("all=1 leaves out plans and socials that are over, with the home circle on the rest", async () => {
+test("all=1 lists plans and socials that are over too, with the home circle, while Now leaves them out", async () => {
   await withApp(async ({ port, advance }) => {
     const { alex, uni, home } = await setup(port);
     // Ten days on: Uni early (2 Jun) is past and the soup has long expired, Home late is still ahead.
     advance(10 * DAY);
     const all = await month(port, alex.token, `${JUNE}&all=1`);
-    // Uni early (2 Jun) is over and the soup has expired, so only the plan still ahead is listed.
-    assert.deepEqual(all.plans.map((row) => row.note), ["Home late"]);
-    assert.deepEqual(all.socials, []);
-    const late = all.plans[0];
+    assert.deepEqual(all.plans.map((row) => row.note), ["Uni early", "Home late"]);
+    assert.deepEqual(all.socials.map((row) => row.note), ["Uni soup"]);
+    const late = all.plans[1];
     assert.equal(late.circleId, home.id);
     assert.equal(late.circleName, "Home");
 
@@ -51,8 +50,14 @@ test("all=1 leaves out plans and socials that are over, with the home circle on 
     assert.deepEqual(single.plans.map((row) => row.note), ["Home late"]);
     assert.deepEqual(single.socials, []);
     const viaQuery = await month(port, alex.token, `${JUNE}&circle=${uni.id}`);
-    assert.deepEqual(viaQuery.plans, []);
-    assert.deepEqual(viaQuery.socials, []);
+    assert.deepEqual(viaQuery.plans.map((row) => row.note), ["Uni early"]);
+    assert.deepEqual(viaQuery.socials.map((row) => row.note), ["Uni soup"]);
+
+    // The Now lists still leave the over ones out.
+    const nowPlans = await api(port, "GET", `/api/plans?circle=${uni.id}`, { token: alex.token, status: 200 });
+    assert.deepEqual(nowPlans.plans.map((row: Row) => row.note), []);
+    const nowSocials = await api(port, "GET", `/api/socials?circle=${uni.id}`, { token: alex.token, status: 200 });
+    assert.deepEqual(nowSocials.socials.map((row: Row) => row.note), []);
   }, ctxOpts);
 });
 

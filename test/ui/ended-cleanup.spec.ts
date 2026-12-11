@@ -88,7 +88,10 @@ async function checkCalendar(page: Page, tag: string, width: number) {
   await openCalendar(page, TODAY);
   const today = await dayTitles(page);
   assert.ok(today.includes("Ski trip") && today.includes("Evening pizza"), `${tag} today ${today}`);
-  for (const gone of ["Morning run", "Coffee on the steps", "Old hike"]) assert.equal(today.includes(gone), false, `${tag} ${gone} is off the calendar`);
+  assert.ok(today.includes("Morning run"), `${tag} the over run today is listed, dimmed`);
+  assert.match((await page.locator(".cal-event", { hasText: "Morning run" }).getAttribute("class")) || "", /\bpast\b/, `${tag} the run is past`);
+  assert.ok(today.includes("Coffee on the steps"), `${tag} the ended free-now post that happened today is listed, dimmed`);
+  assert.equal(today.includes("Old hike"), false, `${tag} Old hike is not on today`);
   assert.equal(today.includes("Cancelled brunch"), false, `${tag} the brunch is two days away`);
   assert.equal(await page.locator(".cal-event.over, .cal-crowd.over").count(), 0, `${tag} nothing is styled as ended`);
   assert.equal((await page.locator(".cal-day").textContent())?.includes("Ended"), false, `${tag} no Ended label`);
@@ -97,14 +100,15 @@ async function checkCalendar(page: Page, tag: string, width: number) {
   await page.locator(".cal-day").scrollIntoViewIfNeeded();
   await shot(page, `calendar-today-${width}.png`);
   await cell(page, YESTERDAY).click();
-  assert.deepEqual(await dayTitles(page), ["Ski trip"], `${tag} the running trip is on yesterday, the hike is not`);
+  assert.deepEqual([...(await dayTitles(page))].sort(), ["Old hike", "Ski trip"], `${tag} the running trip and the over hike are on yesterday`);
+  assert.match((await page.locator(".cal-event", { hasText: "Old hike" }).getAttribute("class")) || "", /\bpast\b/, `${tag} the hike is past`);
   await cell(page, IN_TWO_DAYS).click();
   assert.deepEqual([...(await dayTitles(page))].sort(), ["Cancelled brunch", "Ski trip"], `${tag} the trip's last day, and the ended future brunch stays, marked Ended`);
   assert.match((await page.locator(".cal-event", { hasText: "Cancelled brunch" }).textContent()) || "", /Ended/, tag);
   await shot(page, `calendar-last-day-${width}.png`);
 }
 
-test("ended past events are off the calendar and alerts, an ended future plan stays on it; Past events keeps what happened", { timeout: 240_000 }, async () => {
+test("over events show dimmed on the calendar but are off alerts, an ended future plan stays on it; Past events keeps what happened", { timeout: 240_000 }, async () => {
   const { alex, circle } = await seed();
 
   const phone = await open(360, 640, alex.token, circle.id, true);

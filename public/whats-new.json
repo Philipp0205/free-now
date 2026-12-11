@@ -10,6 +10,34 @@
     ]
   },
   {
+    "id": "2026-12-11-calendar-past",
+    "date": "2026-12-11",
+    "title": "Past events show in the calendar",
+    "bullets": [
+      "The Events calendar now lists events from past days and earlier today.",
+      "Past events look dimmed, and you can still tap them for details."
+    ]
+  },
+  {
+    "id": "2026-12-11-compact-rows",
+    "date": "2026-12-11",
+    "title": "One-line people lists",
+    "bullets": [
+      "Every person in Who's in and the Circle list is now one line, with long text cut short.",
+      "A small wallet icon next to a name pays them, also on a member's details. With PayPal and Wero it opens a short menu.",
+      "Remove is now a small x icon next to the name."
+    ]
+  },
+  {
+    "id": "2026-12-11-harder-top-levels",
+    "date": "2026-12-11",
+    "title": "Top taco levels take more",
+    "bullets": [
+      "Tomato, Salsa and Fully loaded now need more points: 30, 60 and 120.",
+      "Fully loaded takes 120 points in the last 60 days, so it rewards steady, heavy activity."
+    ]
+  },
+  {
     "id": "2026-12-10-taco-activity",
     "date": "2026-12-10",
     "title": "Your taco follows your activity",
