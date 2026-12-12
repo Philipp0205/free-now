@@ -199,14 +199,15 @@ for (const [width, height] of SIZES) {
       await page.locator(".map-card").waitFor({ state: "detached" });
       await atRest(page);
 
-      // An alert that opens the map: Back returns to Alerts, then Now. The first Alerts visit saw the old
+      // An alert opens the plan's chat: Back returns to Now. The first Alerts visit saw the old
       // alert, so a new plan with a place brings a fresh one.
       await call("POST", "/api/plans", friend.token, { note: `Coffee ${width}`, time: "19:30", place: "Schlossplatz", lat: 48.7784, lng: 9.18 });
       await page.locator(".screen-head .icon-btn[aria-label^='Alerts,']").waitFor({ timeout: 10_000 });
       await bell(page).click();
       await heading(page, "Alerts").waitFor();
       await page.locator(".alert-card", { hasText: `Coffee ${width}` }).first().click();
-      await page.locator(".map-card").getByText(`Coffee ${width}`).waitFor({ timeout: 8000 });
+      await page.locator(".chat-screen").waitFor({ timeout: 8000 });
+      // Back leaves the chat for Alerts, where it was opened, then Alerts for Now.
       await back(page);
       await heading(page, "Alerts").waitFor();
       await back(page);

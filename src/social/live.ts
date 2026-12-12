@@ -171,7 +171,7 @@ function arrivalAudience(db: DatabaseSync, kind: EventKind, event: EventRow, arr
 
 /** One push per arrival. The text names the person and the place, never coordinates. */
 async function pushArrival(deps: AppDeps, me: UserRow, kind: EventKind, event: EventRow, now: number): Promise<void> {
-  const url = kind === "social" ? `/?social=${event.id}` : `/?plan=${event.id}`;
+  const url = `/?chat=${kind}:${event.id}`;
   const body = arrivedBody(me.name, event.place ?? "");
   const notices = arrivalAudience(deps.db, kind, event, me.id).map((userId) => ({
     userId,

@@ -85,7 +85,7 @@ test("POST /api/plans/:id/remind pushes only people who have not answered, once 
     assert.equal(push.title, "Alex reminds you: Bouldering, Tomorrow · 18:00");
     assert.equal(push.body, "Hall · Friends", "Dan is in two circles, so the body names the circle like other pushes");
     assert.equal(push.tag, `plan-remind:${plan.id}`);
-    assert.match(push.url, new RegExp(`^/\\?plan=${plan.id}&circle=${a.id}$`));
+    assert.match(push.url, new RegExp(`^/\\?chat=plan:${plan.id}&circle=${a.id}$`));
 
     // Alerts: Dan in both circles, Kim in Friends even without push. Nobody who answered, not the sender.
     assert.deepEqual(alerts(db, dan.user.id).map((row) => row.circle_id).sort(), [a.id, b.id].sort());

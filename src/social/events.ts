@@ -75,6 +75,7 @@ export async function joinSocial(deps: AppDeps, user: UserRow, rawId: string, re
         body: `${user.name} is in`,
         kind: "join",
         refId: social.id,
+        url: `/?chat=social:${social.id}`,
         tag: `join:${social.id}:${user.id}`,
       },
     ], circle);
@@ -334,7 +335,7 @@ export async function editSocial(deps: AppDeps, user: UserRow, rawId: string, bo
       `Updated: ${label}`,
       changeBody(changes),
       social.id,
-      `/?social=${social.id}`,
+      `/?chat=social:${social.id}`,
       circle,
     );
     if (user.id !== social.creator_id) {
@@ -345,7 +346,7 @@ export async function editSocial(deps: AppDeps, user: UserRow, rawId: string, bo
         `${user.name} edited your free post: ${label}`,
         changeBody(changes),
         social.id,
-        `/?social=${social.id}`,
+        `/?chat=social:${social.id}`,
         circle,
       );
     }
@@ -472,7 +473,7 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
       title,
       moved && spot ? spot : "Tap to see the plan.",
       plan.id,
-      `/?plan=${plan.id}`,
+      `/?chat=plan:${plan.id}`,
       getCircleById(deps.db, plan.circle_id) ?? circle,
     );
   }

@@ -354,5 +354,6 @@ test("client: zero-circle refresh loads personal alerts, setup lists them, and t
   assert.match(session, /api\("\/api\/notifications", \{ circle: null \}\)/);
   assert.match(render, /root\.append\(setup\(\)\);\n    if \(state\.sheet === "whats-new"\) root\.append\(whatsNewSheet\(\)\);/);
   assert.match(render, /personalAlerts\(\),\n  \]\);/);
-  assert.match(alerts, /if \(note\.kind === "feedback-done"\) \{\n      openNotification\(note\);/);
+  assert.match(alerts, /state\.banner = null;\n    openNotification\(note\);/);
+  assert.match(alerts, /function openNotification\(note\) \{\n  if \(note\.kind === "feedback-done"\) \{[^}]*openWhatsNewList\(\);/);
 });

@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-12-notifications-open-chat",
+    "date": "2026-12-12",
+    "title": "Notifications open the chat",
+    "bullets": [
+      "Tapping a notification now opens that event's chat.",
+      "Works for the pop-up banner in the app too."
+    ]
+  },
+  {
     "id": "2026-12-12-plan-steps",
     "date": "2026-12-12",
     "title": "New plans in 3 short steps",

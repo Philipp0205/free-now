@@ -89,7 +89,7 @@ test("a meetup place is stored, pushed, and can be a name without a pin", async 
     assert.equal(social.social.place, "Café Einstein");
     assert.deepEqual(social.social.location, { lat: 52.520008, lng: 13.404954 });
     assert.equal(sent[0].body, "Alex is free – meet at Café Einstein – Coffee?");
-    assert.equal(sent[0].url, `/?social=${social.social.id}`);
+    assert.equal(sent[0].url, `/?chat=social:${social.social.id}`);
     assert.equal(JSON.stringify(sent[0]).includes("52.52"), false);
 
     const named = await api(port, "POST", "/api/socials", {

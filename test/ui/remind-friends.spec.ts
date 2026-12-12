@@ -110,7 +110,7 @@ for (const [width, height] of SIZES) {
       assert.ok(text.includes(`Hana reminds you: ${note}, Tomorrow · 19:30`), text);
       await shot(friendPage, "remind-friend-alert");
       await alert.click();
-      await friendPage.locator(".card-plan.focused", { hasText: note }).waitFor();
+      await friendPage.locator(".chat-screen .chat-title", { hasText: note }).waitFor();
     } finally {
       await friendPage.context().close();
     }

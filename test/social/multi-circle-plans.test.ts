@@ -204,7 +204,7 @@ test("adding a circle pushes its new people once, tagged with that circle, and n
     assert.equal(camPush.payload.body, "Alex: Bouldering · 18:00 · Hall");
     const edPush = sent.find((item) => item.endpoint === to(ed))!;
     assert.equal(edPush.payload.body, "Alex: Bouldering · 18:00 · Hall · Climbing");
-    assert.equal(edPush.payload.url, `/?plan=${plan.id}&circle=${b.id}`);
+    assert.equal(edPush.payload.url, `/?chat=plan:${plan.id}&circle=${b.id}`);
 
     sent.length = 0;
     await api(port, "PATCH", `/api/plans/${plan.id}?circle=${a.id}`, { token: alex.token, body: { circleIds: [a.id, b.id], note: "Bouldering!" }, status: 200 });

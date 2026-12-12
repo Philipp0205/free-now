@@ -178,8 +178,8 @@ test("one account can keep two circles apart", async () => {
     const plain = sent.find((item) => item.body === "Alex: Late dinner");
     assert.ok(named);
     assert.ok(plain);
-    assert.equal(named.url, `/?plan=${late.plan.id}&circle=${uni.circle.id}`);
-    assert.equal(plain.url, `/?plan=${late.plan.id}`);
+    assert.equal(named.url, `/?chat=plan:${late.plan.id}&circle=${uni.circle.id}`);
+    assert.equal(plain.url, `/?chat=plan:${late.plan.id}`);
     const beaNotes = await api(port, "GET", `/api/notifications?circle=${uni.circle.id}`, { token: bea.token });
     assert.ok(beaNotes.notifications.some((note: { body: string }) => note.body === "Alex: Late dinner · Uni friends"));
     const homeNotes = await api(port, "GET", `/api/notifications?circle=${home.circle.id}`, { token: bea.token });
@@ -254,7 +254,7 @@ test("an admin edit and a test push show in that circle's alerts", async () => {
     const uniNotes = await api(port, "GET", `/api/notifications?circle=${uni.circle.id}`, { token: alex.token });
     assert.equal(uniNotes.notifications.some((note: { title: string }) => note.title.includes("moved to")), false);
     const push = sent.find((item) => item.title === "Dinner moved to Tue 2 Jun · 20:00");
-    assert.equal(push?.url, `/?plan=${plan.plan.id}&circle=${home.circle.id}`);
+    assert.equal(push?.url, `/?chat=plan:${plan.plan.id}&circle=${home.circle.id}`);
 
     const social = await api(port, "POST", `/api/socials?circle=${home.circle.id}`, {
       token: alex.token,

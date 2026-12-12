@@ -86,14 +86,25 @@ for (const [width, height] of SIZES) {
       assert.equal(await page.locator(".alert-card .unread").count(), 3);
       assert.equal(await bell(page).getAttribute("aria-label"), "Alerts, 3 unread");
 
-      // Opening one reads only that one.
+      // Opening one opens its chat and reads only that one.
       await cardOf(page, "Bravo plan").locator(".alert-card").tap();
+      await page.locator(".chat-screen").waitFor();
+      await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.locator(".screen-head .icon-btn[aria-label='Alerts, 2 unread']").waitFor({ timeout: 10_000 });
       assert.equal(await unreadOnServer(uma, circle.id), 2);
+      // Back from a chat opened in Alerts lands on Alerts again. Leave it and come back, as before.
+      await page.locator(".alert-card").first().waitFor();
+      await bell(page).click();
+      await cards(page).first().waitFor({ state: "detached" });
       await bell(page).click();
       await cards(page).nth(1).waitFor();
       assert.equal(await cards(page).count(), 2);
       assert.equal(await page.locator(".alert-card", { hasText: "Bravo plan" }).count(), 0);
+
+      // Opening a chat changes the chat summary, so the next 3s poll repaints the list once. A repaint in the
+      // middle of a drag replaces the row and drops that swipe, so let that poll land before swiping.
+      await page.waitForTimeout(3500);
+      await cards(page).nth(1).waitFor();
 
       // Swiping left removes one at once, and it stays gone after a reload.
       await swipeLeft(page, "Alpha plan");

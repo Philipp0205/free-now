@@ -33,17 +33,23 @@ let pollPending = false;
 /** A GET that has not answered by then is dropped as a network failure, so it frees its connection. */
 const API_GET_TIMEOUT_MS = 15000;
 
+/** The deep link a URL's chat/plan/social params ask for, or null. */
+function deepLinkFrom(params) {
+  const chat = params.get("chat");
+  const plan = params.get("plan");
+  const social = params.get("social");
+  if (chat) return { kind: "chat", id: chat };
+  if (plan) return { kind: "plan", id: plan, moment: params.get("moment") === "1" };
+  if (social) return { kind: "social", id: social };
+  return null;
+}
+
 const deepLinkParams = new URLSearchParams(location.search);
-const planFocus = deepLinkParams.get("plan");
-const socialFocus = deepLinkParams.get("social");
-const chatFocus = deepLinkParams.get("chat");
 const circleFocus = deepLinkParams.get("circle");
 /** Google sends people back to /?calendar=google or /?calendar=google-error. Handled once after the session loads. */
 export const calendarLanding = ["google", "google-error"].includes(deepLinkParams.get("calendar") || "") ? deepLinkParams.get("calendar") : "";
 if (circleFocus) rememberCircle(circleFocus);
-if (chatFocus) state.deepLink = { kind: "chat", id: chatFocus };
-else if (planFocus) state.deepLink = { kind: "plan", id: planFocus, moment: deepLinkParams.get("moment") === "1" };
-else if (socialFocus) state.deepLink = { kind: "social", id: socialFocus };
+state.deepLink = deepLinkFrom(deepLinkParams) || state.deepLink;
 // A launch from a notification goes where it points. What's new waits for the next normal open or a pull.
 if (state.deepLink) state.whatsNewChecked = true;
 if (state.deepLink || circleFocus || calendarLanding) {
@@ -580,6 +586,37 @@ function consumeDeepLink() {
   }
   state.tab = "map";
   return false;
+}
+
+/** Go where a push tap on an already open app points: the same params as a launch URL, the same routing. */
+function openUrlFromWorker(raw) {
+  let params;
+  try {
+    params = new URL(String(raw), location.origin).searchParams;
+  } catch {
+    return;
+  }
+  const link = deepLinkFrom(params);
+  if (!link) return;
+  state.deepLink = link;
+  const circle = params.get("circle");
+  if (circle && circle !== state.circleId) {
+    // Another circle: switch the simple way. The refresh takes the remembered link once that circle loads.
+    rememberCircle(circle);
+    state.sheet = null;
+    state.chat = null;
+    state.bootstrappedNotifs = false;
+    if (state.me) refresh({ initial: true }).catch(() => {});
+    return;
+  }
+  if (!state.me) return;
+  if (!consumeDeepLink()) render();
+}
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    if (event.data?.type === "open-url") openUrlFromWorker(event.data.url);
+  });
 }
 
 export async function onStart(event) {

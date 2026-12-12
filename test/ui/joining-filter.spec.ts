@@ -225,12 +225,12 @@ test("a legacy saved fn_joining_only=1 is ignored and removed on launch", { time
   }
 });
 
-test("opening an event from a push link or from the bell switches Now to All and shows it", { timeout: 120_000 }, async () => {
+test("opening an event from a plan link switches Now to All and shows it, and the bell opens the event chat", { timeout: 120_000 }, async () => {
   const { hana, quietId, circleId } = await seed();
   const page = await openAs(hana.token, 390, 844);
   const quiet = () => page.locator(".card", { hasText: "Quiet plan" }).first();
   try {
-    // A push tap: client.navigate(url) is a full load of this url.
+    // A plan link (the moment push, calendar links): a full load of this url.
     await homeChip(page, "Joining").click();
     assert.equal(await homeChip(page, "Joining").getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator(".card", { hasText: "Quiet plan" }).count(), 0);
@@ -242,7 +242,7 @@ test("opening an event from a push link or from the bell switches Now to All and
     assert.equal(await saved(page), "all");
     await shot(page, "push-link-opens-event");
 
-    // The in-app bell: the chip stays on in a live page until the alert is tapped.
+    // The in-app bell: a plan alert now opens that plan's chat, even with the Joining chip on.
     await homeChip(page, "Joining").click();
     assert.equal(await page.locator(".card", { hasText: "Quiet plan" }).count(), 0);
     await page.locator('.screen-head button.icon-btn[aria-label^="Alerts"]').click();
@@ -250,10 +250,9 @@ test("opening an event from a push link or from the bell switches Now to All and
     await alert.waitFor();
     await shot(page, "bell-before-tap");
     await alert.click();
-    await quiet().waitFor();
-    assert.equal(await homeChip(page, "All").getAttribute("aria-pressed"), "true");
-    assert.equal(await saved(page), "all");
-    await shot(page, "bell-opens-event");
+    await page.locator(".chat-screen").waitFor();
+    assert.match(await page.locator(".chat-head h1").innerText(), /Quiet plan/);
+    await shot(page, "bell-opens-chat");
   } finally {
     await page.context().close();
   }

@@ -14,7 +14,7 @@ const SCRIPT = SOURCE.replace(/^import [^;]+;\n/m, "");
 type Reply = number | Error;
 
 /** Runs sw/sw.js in a sandbox. fetch answers from `replies` in order; setTimeout fires at once and records the delay. */
-function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; cacheKeys?: string[]; sound?: Buffer; getThrows?: boolean; badgeThrows?: boolean; windows?: Array<{ url: string; navigate?: (url: string) => void; focus: () => Promise<unknown> }> } = {}) {
+function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; cacheKeys?: string[]; sound?: Buffer; getThrows?: boolean; badgeThrows?: boolean; windows?: Array<{ url: string; postMessage?: (msg: unknown) => void; navigate?: (url: string) => void; focus: () => Promise<unknown> }> } = {}) {
   const tray: FakeNote[] = [];
   const badges: Array<number | string> = [];
   const shownOptions: unknown[] = [];
@@ -219,20 +219,33 @@ async function tap(worker: ReturnType<typeof loadWorker>, data: Record<string, s
   return closed;
 }
 
-test("tapping a notification navigates and focuses an open window of this origin", async () => {
+test("tapping a notification posts open-url to an open window of this origin and focuses it", async () => {
   const calls: string[] = [];
-  const other = { url: "https://elsewhere.test/", navigate: () => { calls.push("other"); }, focus: async () => { calls.push("other-focus"); } };
-  const mine = { url: "https://hangry.test/", navigate: (url: string) => { calls.push(`navigate ${url}`); }, focus: async () => { calls.push("focus"); } };
+  const other = { url: "https://elsewhere.test/", postMessage: () => { calls.push("other"); }, focus: async () => { calls.push("other-focus"); } };
+  const mine = {
+    url: "https://hangry.test/",
+    postMessage: (msg: unknown) => { calls.push(`post ${JSON.stringify(msg)}`); },
+    navigate: (url: string) => { calls.push(`navigate ${url}`); },
+    focus: async () => { calls.push("focus"); },
+  };
   const worker = loadWorker({ windows: [other, mine] });
-  assert.equal(await tap(worker, { url: "/?plan=p1&circle=c1" }), true, "the notification is closed");
-  assert.deepEqual(calls, ["navigate https://hangry.test/?plan=p1&circle=c1", "focus"]);
+  assert.equal(await tap(worker, { url: "/?chat=plan:p1&circle=c1" }), true, "the notification is closed");
+  assert.deepEqual(calls, ['post {"type":"open-url","url":"https://hangry.test/?chat=plan:p1&circle=c1"}', "focus"]);
   assert.deepEqual(worker.opened, []);
+});
+
+test("tapping a notification falls back to navigate when the window cannot postMessage", async () => {
+  const calls: string[] = [];
+  const mine = { url: "https://hangry.test/", navigate: (url: string) => { calls.push(`navigate ${url}`); }, focus: async () => { calls.push("focus"); } };
+  const worker = loadWorker({ windows: [mine] });
+  await tap(worker, { url: "/?chat=plan:p1" });
+  assert.deepEqual(calls, ["navigate https://hangry.test/?chat=plan:p1", "focus"]);
 });
 
 test("tapping a notification opens a new window with its url when none is open", async () => {
   const worker = loadWorker({ windows: [{ url: "https://elsewhere.test/", focus: async () => {} }] });
-  await tap(worker, { url: "/?plan=p2" });
-  assert.deepEqual(worker.opened, ["https://hangry.test/?plan=p2"]);
+  await tap(worker, { url: "/?chat=plan:p2" });
+  assert.deepEqual(worker.opened, ["https://hangry.test/?chat=plan:p2"]);
 });
 
 /** Fires notificationclick for a note that sits in the tray. Resolves when the handler's waitUntil promise settles. */
@@ -304,7 +317,7 @@ test("tapping still navigates when getNotifications throws", async () => {
 });
 
 test("the build label moved to v149 and the worker no longer keeps a cache name of its own", () => {
-  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v237");
+  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v238");
   const version = Number(/export const APP_VERSION = "hangry-v(\d+)"/.exec(APP)?.[1]);
   assert.ok(version >= 106);
   assert.doesNotMatch(SOURCE, /const CACHE = /);
