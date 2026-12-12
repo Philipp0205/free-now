@@ -207,6 +207,9 @@ for (const [width, height] of SIZES) {
       await heading(page, "Alerts").waitFor();
       await page.locator(".alert-card", { hasText: `Coffee ${width}` }).first().click();
       await page.locator(".chat-screen").waitFor({ timeout: 8000 });
+      // Back leaves the chat for Alerts, where it was opened, then Alerts for Now.
+      await back(page);
+      await heading(page, "Alerts").waitFor();
       await back(page);
       await atRest(page);
 

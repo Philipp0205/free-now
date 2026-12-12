@@ -101,7 +101,7 @@ for (const [width, height] of SIZES) {
       await shot(friendPage, "friend-alert");
       // Tapping the push opens its url.
       await friendPage.goto(`${hangry.baseUrl}${payload.url}`);
-      await friendPage.locator(".card-plan, .map-card", { hasText: note }).first().waitFor();
+      await friendPage.locator(".chat-screen .chat-title", { hasText: note }).waitFor();
       await shot(friendPage, "friend-opens-plan");
     } finally {
       await friendPage.context().close();
