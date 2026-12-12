@@ -7,7 +7,7 @@ import type { CalendarNet, Transport } from "../../src/calendar/freebusy.js";
 import { addDays, isoDate, zonedDateTime } from "../../src/lib/time.js";
 import { untilText } from "../../public/js/freebusy.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet } from "./plan-sheet.js";
+import { goToPlanStep, openPlanSheet } from "./plan-sheet.js";
 import { SIZES, UA, openYouSection, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const TZ = "Europe/Berlin";
@@ -150,6 +150,7 @@ for (const [width, height] of SIZES) {
     let beaLine = "";
     try {
       await openPlanSheet(beaPage);
+      await goToPlanStep(beaPage, 2);
       await beaPage.locator("#plan-date").fill(tomorrow);
       await beaPage.locator("#plan-time").fill("11:30");
       const busy = beaPage.locator(".busy-at", { hasText: "Busy then: Alex until 12:00" });

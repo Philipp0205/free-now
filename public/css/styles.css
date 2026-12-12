@@ -2714,14 +2714,23 @@ input.plan-title:focus { outline: none; }
 .pchip .icon { display: inline-flex; flex: none; width: 18px; height: 18px; }
 .pchip .icon svg { width: 100%; height: 100%; }
 .pchip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pchip.open { box-shadow: inset 0 0 0 1.5px var(--ak-accent); }
 .pchip-auto { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--wash-2); color: var(--pink-text); font-size: 10px; font-weight: 800; letter-spacing: 0.06em; }
 .pchip.add { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--muted); font-weight: 500; }
 .pchip.add.on { background: var(--control); box-shadow: none; color: var(--text); font-weight: 600; }
 .pchip-plus { flex: none; order: -1; font-size: 17px; line-height: 1; }
 .pchip:focus-visible, .wp-tile:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
-.plan-divider { height: 1px; margin: 4px 0 0; background: var(--hairline); }
-.plan-add-label { margin: -4px 0 -8px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.plan-top { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 -8px; }
+.plan-nav { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text); touch-action: manipulation; }
+.plan-nav .icon { display: inline-flex; width: 22px; height: 22px; }
+.plan-nav .icon svg { width: 100%; height: 100%; }
+.plan-nav:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
+.plan-top-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; font-weight: 650; }
+.plan-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 2px 0 14px; }
+.plan-seg { height: 4px; border-radius: 999px; background: var(--wash-2); }
+.plan-seg.on { background: var(--ak-accent); }
+.sheet-intro h2:focus { outline: none; }
+/* With the keyboard up the step heading, its help and the second dock button give way to the fields: the top row still names the step. */
+html.kb-open .sheet .plan-intro, html.kb-open .sheet #plan-add-now { display: none; }
 /* The When panel: Day tiles, then the Time grid. The selected tile is the inverted fill. */
 .when-panel { display: flex; flex-direction: column; gap: 14px; padding: 14px; border-radius: 18px; background: var(--control); }
 .wp-group { display: flex; flex-direction: column; gap: 8px; }

@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 import { devices, type BrowserContext, type Page } from "playwright-core";
 import type { GiphyFetch } from "../../src/chat/giphy.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanDetails } from "./plan-sheet.js";
+import { goToPlanStep, openPlanDetails } from "./plan-sheet.js";
 import { FIELD_REVEAL_MS, dismissPaymentReminder, openEventsMap, openYou, openYouSection, testEmail, useHangry } from "./harness.js";
 
 // The iOS Safari set: WebKit with the iPhone 13 device, run only by the iphone-webkit project (playwright.config.ts).
@@ -274,10 +274,13 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     await openPlanDetails(page);
     await page.locator("#plan-date").waitFor();
     await page.locator("#plan-time").waitFor();
-    await page.locator("#sheet-note").waitFor();
 
-    const count = await fieldsAre16(page, ".sheet", "plan sheet");
-    assert.ok(count >= 3, `the plan sheet has its note, date and time fields (${count})`);
+    const whenCount = await fieldsAre16(page, ".sheet", "plan sheet, step 2");
+    await goToPlanStep(page, 1);
+    await page.locator("#sheet-note").waitFor();
+    const nameCount = await fieldsAre16(page, ".sheet", "plan sheet, step 1");
+    assert.ok(whenCount + nameCount >= 3, `the plan sheet has its note, date and time fields (${nameCount} + ${whenCount})`);
+    await goToPlanStep(page, 2);
     for (const id of ["#plan-date", "#plan-time"]) {
       assert.equal(await page.locator(id).evaluate((node) => getComputedStyle(node).fontSize), "16px", id);
     }
@@ -306,6 +309,7 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     assert.ok(Math.abs(parseFloat(capped) - 120) <= 1, `max-height follows --vv-height: ${capped}`);
 
     // The keyboard-ish case: a field is focused, then the layout viewport loses 45% of its height.
+    await goToPlanStep(page, 1);
     await page.locator("#sheet-note").focus();
     const full = page.viewportSize()!;
     await page.setViewportSize({ width: full.width, height: Math.round(full.height * 0.55) });
@@ -315,13 +319,31 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     });
     await page.waitForTimeout(FIELD_REVEAL_MS + 250);
 
+    const noteBox = await page.evaluate(() => {
+      const view = window.visualViewport?.height ?? window.innerHeight;
+      const dock = document.querySelector(".sheet-dock")?.getBoundingClientRect();
+      const note = document.activeElement?.getBoundingClientRect();
+      return {
+        view,
+        focusedId: document.activeElement?.id ?? "",
+        dock: dock ? { top: dock.top, bottom: dock.bottom } : null,
+        note: note ? { top: note.top, bottom: note.bottom } : null,
+        hasScroll: Boolean(document.querySelector(".sheet-scroll")),
+      };
+    });
+    const noteInfo = JSON.stringify(noteBox);
+    assert.ok(noteBox.view <= full.height * 0.55 + 1, `the viewport shrank ${noteInfo}`);
+    assert.equal(noteBox.focusedId, "sheet-note", noteInfo);
+    assert.ok(noteBox.hasScroll && noteBox.dock, noteInfo);
+    assert.ok(noteBox.dock.top >= -1 && noteBox.dock.bottom <= noteBox.view + 1, `the dock is in view ${noteInfo}`);
+    assert.ok(noteBox.note && noteBox.note.top >= -1 && noteBox.note.bottom <= noteBox.view + 1, `the focused field is in view ${noteInfo}`);
+
+    await goToPlanStep(page, 2);
+    await page.waitForTimeout(FIELD_REVEAL_MS + 250);
     const placed = await page.evaluate(() => {
       const view = window.visualViewport?.height ?? window.innerHeight;
       const rect = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
-      const dock = rect(".sheet-dock");
       const head = rect(".sheet-head");
-      const note = document.activeElement?.getBoundingClientRect();
-      const scroll = document.querySelector(".sheet-scroll");
       // Bring each date and time field into the scroll area the way a person would, without focusing it (no native picker).
       const fields: Record<string, { top: number; bottom: number } | null> = {};
       for (const id of ["plan-date", "plan-time"]) {
@@ -333,21 +355,12 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
       const dockNow = rect(".sheet-dock");
       return {
         view,
-        focusedId: document.activeElement?.id ?? "",
-        dock: dock ? { top: dock.top, bottom: dock.bottom } : null,
         dockNow: dockNow ? { top: dockNow.top, bottom: dockNow.bottom } : null,
         headBottom: head?.bottom ?? 0,
-        note: note ? { top: note.top, bottom: note.bottom } : null,
-        hasScroll: Boolean(scroll),
         fields,
       };
     });
     const info = JSON.stringify(placed);
-    assert.ok(placed.view <= full.height * 0.55 + 1, `the viewport shrank ${info}`);
-    assert.equal(placed.focusedId, "sheet-note", info);
-    assert.ok(placed.hasScroll && placed.dock, info);
-    assert.ok(placed.dock.top >= -1 && placed.dock.bottom <= placed.view + 1, `the dock is in view ${info}`);
-    assert.ok(placed.note && placed.note.top >= -1 && placed.note.bottom <= placed.view + 1, `the focused field is in view ${info}`);
     for (const id of ["plan-date", "plan-time"]) {
       const box = placed.fields[id];
       assert.ok(box, `${id} exists ${info}`);
@@ -405,7 +418,7 @@ test("iOS Safari: the Plan sheet centres date and time values, mutes an empty ti
     await page.locator("#plan-time").fill("");
     const colors = await page.evaluate(() => ({
       empty: getComputedStyle(document.getElementById("plan-time")!).color,
-      typed: getComputedStyle(document.getElementById("sheet-note")!).color,
+      typed: getComputedStyle(document.getElementById("plan-date")!).color,
     }));
     assert.notEqual(colors.empty, colors.typed, "an empty time is muted");
     await page.locator("#plan-time").scrollIntoViewIfNeeded();

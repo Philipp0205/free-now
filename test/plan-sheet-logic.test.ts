@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PLAN_SHEET_COPY } from "../public/js/plans/plan-sheet-copy.js";
-import { TIME_PRESETS, audienceLabel, dateChipLabel, dayTiles, initialPlanOpen, mergedChipLabel, pickTileText, timeChipLabel, timeChoice } from "../public/js/plans/plan-sheet-logic.js";
+import { PLAN_STEPS, TIME_PRESETS, audienceLabel, canAdvance, dayTiles, initialPlanOpen, nextStep, pickTileText, prevStep, stepHeaderText, timeChoice } from "../public/js/plans/plan-sheet-logic.js";
 
 const TODAY = "2026-12-11";
 
@@ -17,15 +16,6 @@ test("a date outside the 4 tiles selects the Pick tile, and an empty date select
   assert.equal(dayTiles(TODAY, "2026-12-20").tiles.some((tile) => tile.selected), false);
   assert.equal(dayTiles(TODAY, "").pickSelected, false);
   assert.equal(dayTiles("2026-12-30", "2027-01-01").tiles[3].name, "Sat 2");
-});
-
-test("the chips read as a short date and a time, or Any time", () => {
-  assert.equal(dateChipLabel("2026-12-14", TODAY), "Mon 14 Dec");
-  assert.equal(dateChipLabel("", TODAY), PLAN_SHEET_COPY.pickDate);
-  assert.equal(timeChipLabel("20:00"), "20:00");
-  assert.equal(timeChipLabel(""), "Any time");
-  assert.equal(mergedChipLabel("2026-12-14", "20:00", TODAY), "Mon 14 Dec · 20:00");
-  assert.equal(mergedChipLabel("2026-12-14", "", TODAY), "Mon 14 Dec · Any time");
 });
 
 test("the selected Pick tile shows the day and month only", () => {
@@ -49,8 +39,29 @@ test("the audience chip says Everyone until friends are picked", () => {
 });
 
 test("a part that already holds a value starts open", () => {
-  assert.deepEqual(initialPlanOpen({}), { when: false, end: false, repeat: false, link: false, note: false, photo: false, who: false });
-  const open = initialPlanOpen({ pollDate: "2026-12-14", endUntil: "22:00", repeatKind: "weekly", link: "x.de", description: "hi", hasPhoto: true, invited: 2 });
-  assert.deepEqual(open, { when: true, end: true, repeat: true, link: true, note: true, photo: true, who: true });
+  assert.deepEqual(initialPlanOpen({}), { end: false, repeat: false, who: false });
+  const open = initialPlanOpen({ endUntil: "22:00", repeatKind: "weekly", invited: 2 });
+  assert.deepEqual(open, { end: true, repeat: true, who: true });
   assert.equal(initialPlanOpen({ repeatKind: "never" }).repeat, false);
+});
+
+test("the steps run 1 to 3 and stop at both ends", () => {
+  assert.equal(PLAN_STEPS, 3);
+  assert.deepEqual([1, 2, 3].map(nextStep), [2, 3, 3]);
+  assert.deepEqual([1, 2, 3].map(prevStep), [1, 1, 2]);
+});
+
+test("Next on step 1 needs a name, later steps do not", () => {
+  assert.equal(canAdvance(1, ""), false);
+  assert.equal(canAdvance(1, "   "), false);
+  assert.equal(canAdvance(1, undefined), false);
+  assert.equal(canAdvance(1, " Pizza "), true);
+  assert.equal(canAdvance(2, ""), true);
+});
+
+test("the header says New plan on step 1, then the plan name", () => {
+  assert.equal(stepHeaderText(1, "Pizza night"), "New plan · 1 of 3");
+  assert.equal(stepHeaderText(2, "Pizza night"), "Pizza night · 2 of 3");
+  assert.equal(stepHeaderText(3, "  Pizza night "), "Pizza night · 3 of 3");
+  assert.equal(stepHeaderText(2, "  "), "New plan · 2 of 3");
 });

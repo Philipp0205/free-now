@@ -4,17 +4,17 @@ import { state } from "../state.js";
 import { planDayRange } from "../when.js";
 import { busyAtBlock, chooseWhen, endBlock, paintBusyAt, PICK_DATE_ERROR, planDateInput, planTimeError, repeatBlock } from "../composer.js";
 import { setShareLocation } from "../map-card.js";
-import { whereBlock, wherePayload } from "../where.js";
+import { whereBlock } from "../where.js";
 import { descriptionField, linkField } from "../event-sheets.js";
 import { CATEGORY_COPY } from "./category-copy.js";
 import { categoryField } from "./category-ui.js";
 import { categoryOptions, guessCategory } from "./category-match.js";
-import { draftHasPhoto } from "./event-photo-draft.js";
 import { photoField } from "./event-photo-ui.js";
 import { invitePeople } from "./private-event.js";
 import { inviteField } from "./private-event-ui.js";
 import { PLAN_SHEET_COPY as C } from "./plan-sheet-copy.js";
-import { TIME_PRESETS, audienceLabel, dateChipLabel, dayTiles, initialPlanOpen, mergedChipLabel, pickTileText, timeChipLabel, timeChoice } from "./plan-sheet-logic.js";
+import { advance } from "./plan-stepper-ui.js";
+import { TIME_PRESETS, audienceLabel, dayTiles, initialPlanOpen, pickTileText, timeChoice } from "./plan-sheet-logic.js";
 
 const isOpen = (key) => Boolean(state.planOpen[key]);
 
@@ -33,41 +33,6 @@ function pill({ id, iconName, text, cls = "", attrs = {}, extra = null, onclick 
     el("span", { class: "pchip-text", text }),
     extra,
   ]);
-}
-
-/** The date and time chips, or the one merged chip with the pink outline while the When panel is open. */
-function whenChips() {
-  if (isOpen("when")) {
-    return [pill({
-      id: "plan-chip-when",
-      iconName: "calendar",
-      text: mergedChipLabel(state.planDate, state.planTime, today()),
-      cls: "open",
-      attrs: { "aria-expanded": "true", "aria-controls": "plan-when-panel" },
-      onclick: () => flip("when"),
-    })];
-  }
-  const attrs = { "aria-expanded": "false" };
-  return [
-    pill({ id: "plan-chip-date", iconName: "calendar", text: dateChipLabel(state.planDate, today()), attrs, onclick: () => flip("when") }),
-    pill({ id: "plan-chip-time", iconName: "clock", text: timeChipLabel(state.planTime), attrs, onclick: () => flip("when") }),
-  ];
-}
-
-/** Redraws the merged chip text while the custom time changes. */
-function paintWhenChip() {
-  document.getElementById("plan-chip-when")?.replaceWith(...whenChips());
-}
-
-function placeChip() {
-  const place = wherePayload(state.planWhere).place;
-  return pill({
-    id: "plan-chip-place",
-    iconName: "map",
-    text: place || C.where,
-    attrs: { "aria-label": C.placeLabel(place), "aria-expanded": isOpen("place") ? "true" : "false" },
-    onclick: () => flip("place"),
-  });
 }
 
 /** The category chip: a manual choice, or the guess from the title with a small AUTO badge. */
@@ -90,7 +55,7 @@ function paintCategoryChip() {
   document.getElementById("plan-chip-category")?.replaceWith(categoryChip());
 }
 
-/** The big inline title. It keeps the draft and the category guess current without a full render. */
+/** The big inline title. It keeps the draft and the category guess current without a full render. Enter goes to step 2. */
 function titleInput() {
   return el("input", {
     id: "sheet-note",
@@ -104,8 +69,21 @@ function titleInput() {
     oninput: (event) => {
       state.noteDraft = event.target.value;
       paintCategoryChip();
+      if (state.planOpen.nameError && state.noteDraft.trim()) {
+        state.planOpen.nameError = false;
+        document.getElementById("plan-name-error")?.remove();
+      }
+    },
+    onkeydown: (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      advance();
     },
   });
+}
+
+function nameError() {
+  return state.planOpen.nameError ? el("p", { id: "plan-name-error", class: "time-error", role: "alert", text: C.nameFirst }) : null;
 }
 
 /** One tile of the When panel. */
@@ -162,7 +140,6 @@ function customTimeInput() {
     oninput: (event) => {
       state.planTime = markEmpty(event.target).value;
       paintBusyAt();
-      paintWhenChip();
     },
   });
 }
@@ -174,7 +151,6 @@ function timeRow() {
     plain(C.anyTime, choice === "any", () => setTime("")),
     ...TIME_PRESETS.map((time) => plain(time, choice === time, () => setTime(time))),
     plain(C.custom, choice === "custom", () => { state.planOpen.custom = true; render(); }),
-    plain(C.plusEnd, isOpen("end"), () => flip("end")),
   ];
   return el("div", { class: "wp-group" }, [
     el("span", { class: "wp-label", id: "plan-time-label", text: C.timeLabel }),
@@ -184,7 +160,7 @@ function timeRow() {
   ]);
 }
 
-/** The When panel: Day tiles and the Time grid, inline under the chips. */
+/** The When panel: Day tiles and the Time grid. */
 function whenPanel() {
   return el("div", { class: "when-panel", id: "plan-when-panel" }, [dayRow(), timeRow()]);
 }
@@ -193,9 +169,6 @@ function whenPanel() {
 function hasValue(key) {
   if (key === "end") return Boolean(state.endDraft.until || state.endDraft.day);
   if (key === "repeat") return state.repeatDraft.kind !== "never";
-  if (key === "link") return Boolean(state.planDraft.link);
-  if (key === "note") return Boolean(state.planDraft.description);
-  if (key === "photo") return draftHasPhoto(state.photoDraft, null);
   return state.inviteDraft.picked.size > 0;
 }
 
@@ -231,54 +204,62 @@ function addChips() {
   return [
     addChip("end", C.add.end),
     addChip("repeat", C.add.repeat),
-    addChip("link", C.add.link),
-    addChip("note", C.add.note),
-    addChip("photo", C.add.photo),
     addChip("who", audience, "people"),
     shareChip(),
   ];
 }
 
-/** The optional fields that are open, in chip order, under the Add row. */
+/** The optional fields that are open, in chip order, under the chips of step 3. */
 function openFields() {
   const people = invitePeople(state.me?.circle?.members, null, state.me?.user?.id);
   return [
     isOpen("end") ? endBlock(true) : null,
     isOpen("repeat") ? repeatBlock() : null,
-    isOpen("link") ? linkField(state.planDraft, "sheet-link") : null,
-    isOpen("note") ? descriptionField(state.planDraft, "sheet-description") : null,
-    isOpen("photo") ? photoField(state.photoDraft, null, "plan") : null,
     isOpen("who") ? inviteField(state.inviteDraft, people) : null,
   ];
 }
 
-/** Starts the open parts of the sheet from what the drafts already hold. `pollDate` is a date the sheet was opened with. */
-export function resetPlanOpen(pollDate = "") {
+/** Starts the open parts of the sheet from what the drafts already hold, and goes back to step 1. */
+export function resetPlanOpen() {
+  state.planStep = 1;
   state.planOpen = initialPlanOpen({
-    pollDate,
     endUntil: state.endDraft.until,
     endDay: state.endDraft.day,
     repeatKind: state.repeatDraft.kind,
-    link: state.planDraft.link,
-    description: state.planDraft.description,
-    hasPhoto: draftHasPhoto(state.photoDraft, null),
     invited: state.inviteDraft.picked.size,
   });
 }
 
-/** The fields of the Plan sheet: title, chips, busy hint, inline panels, then the Add row. */
-export function planFields() {
+/** Step 1, "What's the plan?": title, category chip and its field, photo. */
+function stepWhat() {
   return [
     el("button", { id: "plan-free-instead", class: "plan-free-instead", type: "button", text: C.freeInstead, onclick: () => chooseWhen("now") }),
     titleInput(),
-    el("div", { class: "pchips" }, [...whenChips(), placeChip(), categoryChip()]),
-    busyAtBlock(),
-    isOpen("when") ? whenPanel() : null,
-    isOpen("place") ? whereBlock(state.planWhere) : null,
+    nameError(),
+    el("div", { class: "pchips" }, [categoryChip()]),
     isOpen("category") ? categoryField(state.planDraft, "sheet-category") : null,
-    el("div", { class: "plan-divider", role: "separator" }),
-    el("span", { class: "plan-add-label", text: C.addLabel }),
+    photoField(state.photoDraft, null, "plan", C.photoLabel),
+  ];
+}
+
+/** Step 2, "When and where?": the When panel, who is busy then, and the place. */
+function stepWhenWhere() {
+  return [whenPanel(), busyAtBlock(), whereBlock(state.planWhere)];
+}
+
+/** Step 3, "Anything else?": description and link, then the chips for repeat, end time, who can see and sharing the location. */
+function stepDetails() {
+  return [
+    descriptionField(state.planDraft, "sheet-description"),
+    linkField(state.planDraft, "sheet-link"),
     el("div", { class: "pchips" }, addChips()),
     ...openFields(),
   ];
+}
+
+const STEPS = { 1: stepWhat, 2: stepWhenWhere, 3: stepDetails };
+
+/** The fields of the New plan sheet for the current step. */
+export function planFields() {
+  return STEPS[state.planStep]();
 }

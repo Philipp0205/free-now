@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet } from "./plan-sheet.js";
+import { goToPlanStep, openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -83,18 +83,20 @@ test("a host adds a link, guests tap it in the details, Edit changes and removes
     const note = `Film ${size.width}`;
     try {
       await openPlanSheet(page);
+      await page.locator("#sheet-note").fill(note);
+      await goToPlanStep(page, 2);
+      await page.locator("#plan-date").fill(daysAhead(3));
+      await goToPlanStep(page, 3);
       const field = page.locator("#sheet-link");
       assert.equal(await field.getAttribute("type"), "url");
       assert.equal(await field.getAttribute("inputmode"), "url");
       assert.equal(await field.getAttribute("maxlength"), "500");
       assert.equal(await field.getAttribute("placeholder"), "Tickets, menu, trailer…");
       assert.equal(await page.locator("#sheet-link").count(), 1);
-      await page.locator("#sheet-note").fill(note);
-      await page.locator("#plan-date").fill(daysAhead(3));
       await field.fill("example.com/tickets");
       await shot(page, `add-sheet-${size.width}`);
       const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
-      await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
+      await submitPlan(page);
       const response = await created;
       assert.equal(response.request().postDataJSON().link, "example.com/tickets");
       assert.equal((await response.json()).plan.link, "https://example.com/tickets");
@@ -148,9 +150,11 @@ test("a javascript: link is refused and the sheet shows the server error", { tim
   try {
     await openPlanSheet(page);
     await page.locator("#sheet-note").fill("Bad link");
+    await goToPlanStep(page, 2);
     await page.locator("#plan-date").fill(daysAhead(3));
+    await goToPlanStep(page, 3);
     await page.locator("#sheet-link").fill("javascript:alert(1)");
-    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
+    await submitPlan(page);
     await page.getByText(FRIENDLY).first().waitFor();
     assert.equal(await page.locator("#sheet-link").inputValue(), "javascript:alert(1)", "the typed value is kept");
     await shot(page, "rejected-add");
@@ -158,7 +162,7 @@ test("a javascript: link is refused and the sheet shows the server error", { tim
     assert.equal(plans.length, 0, "nothing was created");
 
     await page.locator("#sheet-link").fill("example.com/ok");
-    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
+    await submitPlan(page);
     await page.locator(".card-plan", { hasText: "Bad link" }).waitFor();
     await openEdit(page);
     await page.locator("#admin-link").fill("JAVASCRIPT:alert(1)");

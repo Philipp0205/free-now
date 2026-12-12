@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Locator, Page } from "playwright-core";
-import { openPlanSheet } from "./plan-sheet.js";
+import { openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, testEmail, useHangry } from "./harness.js";
 
 const hangry = useHangry();
@@ -107,7 +107,7 @@ function cardOf(page: Page, title: string): Locator {
 
 async function submitAdd(page: Page) {
   const created = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/plans"));
-  await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
+  await submitPlan(page);
   assert.equal((await created).status(), 201);
 }
 

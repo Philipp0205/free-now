@@ -117,14 +117,14 @@ function slotPreview(draft, item, kind) {
  * The photo row of the composer and the edit sheet: a preview, then Add photo or Replace and Remove.
  * It only edits `draft` (see event-photo-draft.js). The upload happens when the sheet saves.
  */
-export function photoField(draft, item, kind) {
+export function photoField(draft, item, kind, label = PHOTO_COPY.label) {
   const has = draftHasPhoto(draft, item);
-  const label = draft.busy ? PHOTO_COPY.busy : has ? PHOTO_COPY.replace : PHOTO_COPY.add;
+  const action = draft.busy ? PHOTO_COPY.busy : has ? PHOTO_COPY.replace : PHOTO_COPY.add;
   return el("div", { class: "sheet-group event-photo-field" }, [
-    el("span", { class: "sheet-label", text: PHOTO_COPY.label }),
+    el("span", { class: "sheet-label", text: label }),
     has ? slotPreview(draft, item, kind) : null,
     el("div", { class: "event-photo-actions" }, [
-      el("button", { class: "text-btn", type: "button", id: "event-photo-pick", text: label, disabled: draft.busy, onclick: () => pick(draft) }),
+      el("button", { class: "text-btn", type: "button", id: "event-photo-pick", text: action, disabled: draft.busy, onclick: () => pick(draft) }),
       has && !draft.busy
         ? el("button", { class: "text-btn", type: "button", id: "event-photo-remove", text: PHOTO_COPY.remove, onclick: () => { unstagePhoto(draft, item); render(); } })
         : null,

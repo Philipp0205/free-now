@@ -7,7 +7,7 @@ import { adminEditSheet, arrivalSheet, eventDetailSheet, shareCirclesSheet } fro
 import { feedbackSheet, resetFeedback, whatsNewSheet } from "./whats-new-ui.js";
 import { defaultCurrentWhere, stopWhereSearch, whereBlock, whereFromSocial } from "./where.js";
 import { clock, appTz, copyText, el, mySocial, ttlLabel } from "./lib.js";
-import { busyAtBlock, endBlock, endSocial, enterPlanMode, friendsSummary, laterTimeChosen, offeringTomorrow, onCreatePlan, onFree, paintSummary, planThrough, saveOnlyFromButton, sheetField, timeBlock, whenBlock } from "./composer.js";
+import { busyAtBlock, endBlock, endSocial, enterPlanMode, friendsSummary, laterTimeChosen, offeringTomorrow, onCreatePlan, onFree, paintSummary, saveOnlyFromButton, sheetField, timeBlock, whenBlock } from "./composer.js";
 import { circleNameSheet, joinLinkSheet } from "./circles.js";
 import { sheetLeaving } from "./sheet-out.js";
 import { noteReminderClosed, paymentReminderSheet } from "./payment-reminder-ui.js";
@@ -20,7 +20,7 @@ import { photoField } from "./plans/event-photo-ui.js";
 import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
 import { moreOptions } from "./plans/more-options-ui.js";
 import { planFields, resetPlanOpen } from "./plans/plan-sheet-ui.js";
-import { PLAN_SHEET_COPY } from "./plans/plan-sheet-copy.js";
+import { planDock, planHead } from "./plans/plan-stepper-ui.js";
 import { askSheet } from "./plans/availability-poll-ui.js";
 import { tacoSheet } from "./taco/taco-sheet.js";
 
@@ -61,37 +61,40 @@ export function sheet() {
     el("form", { class: "sheet", role: "dialog", novalidate: planning ? "" : null, ...saveOnlyFromButton((event) => (state.sheet === "plan" ? onCreatePlan(event) : onFree(event))) }, [
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
-        el("div", { class: "sheet-intro" }, [
-          el("h2", { text: planning ? PLAN_SHEET_COPY.title : editing ? "Update" : later ? (offeringTomorrow() ? "Free tomorrow" : "Free later today") : "Free now" }),
-          el("p", {
-            class: "help",
-            text: planning
-              ? PLAN_SHEET_COPY.help(planThrough())
-              : later
-                ? `Friends get a push now, and a reminder when it starts. It then lasts ${ttl}.`
-                : `Friends in your circle get a push. This lasts ${ttl}.`,
-          }),
-          !planning && (state.me?.circles || []).length > 1
-            ? el("p", { class: "posting-to", text: `Posting to ${state.me.circle?.name || "this circle"}` })
-            : null,
-        ]),
+        ...(planning ? planHead(closeSheet) : [freeIntro({ editing, later, ttl })]),
       ]),
       el("div", { class: "sheet-scroll" }, [
         el("div", { class: "sheet-form" }, planning ? planFields() : freeFields()),
       ]),
       el("div", { class: "sheet-dock stack" }, [
         planning ? null : el("p", { class: "sheet-summary", text: friendsSummary() }),
-        el("button", {
+        ...(planning ? planDock() : [el("button", {
           class: "btn",
           type: "submit",
-          text: planning ? "Add plan" : editing ? "Update" : later ? "I'm free later" : "I'm free",
+          text: editing ? "Update" : later ? "I'm free later" : "I'm free",
           disabled: later && !laterTimeChosen(),
-        }),
+        })]),
         !planning && mySocial()
           ? el("button", { class: "btn ghost", type: "button", text: "End", onclick: () => endSocial(mySocial()) })
           : null,
       ]),
     ]),
+  ]);
+}
+
+/** The heading and help of the Free now sheet. */
+function freeIntro({ editing, later, ttl }) {
+  return el("div", { class: "sheet-intro" }, [
+    el("h2", { text: editing ? "Update" : later ? (offeringTomorrow() ? "Free tomorrow" : "Free later today") : "Free now" }),
+    el("p", {
+      class: "help",
+      text: later
+        ? `Friends get a push now, and a reminder when it starts. It then lasts ${ttl}.`
+        : `Friends in your circle get a push. This lasts ${ttl}.`,
+    }),
+    (state.me?.circles || []).length > 1
+      ? el("p", { class: "posting-to", text: `Posting to ${state.me.circle?.name || "this circle"}` })
+      : null,
   ]);
 }
 
@@ -170,7 +173,7 @@ export function openSheet(name, { planDate = "", pollId = "" } = {}) {
   if (name === "plan") {
     state.noteDraft = "";
     enterPlanMode();
-    resetPlanOpen(planDate);
+    resetPlanOpen();
   }
   state.focusSheet = name === "plan";
   render();

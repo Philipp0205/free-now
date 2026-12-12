@@ -5,7 +5,7 @@ import zlib from "node:zlib";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openMoreOptions, openPlanSheet } from "./plan-sheet.js";
+import { goToPlanStep, openMoreOptions, openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -176,12 +176,13 @@ test("a plan made with a photo shows it on the card and the details sheet, and E
     await openPlanSheet(page);
     const sheet = page.locator("form.sheet");
     await sheet.locator("#sheet-note").fill("Lantern night");
-    await sheet.locator("#plan-date").fill(daysAhead(1));
-    await sheet.locator("#plan-time").fill("19:00");
     await choosePhoto(page, "Add photo");
     await sheet.locator(".event-photo-preview img").waitFor();
     await shot(page, "plan-sheet-picked");
-    await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
+    await goToPlanStep(page, 2);
+    await sheet.locator("#plan-date").fill(daysAhead(1));
+    await sheet.locator("#plan-time").fill("19:00");
+    await submitPlan(page);
 
     const card = page.locator(".card-plan", { hasText: "Lantern night" });
     await card.locator(".event-photo").waitFor();
@@ -285,11 +286,12 @@ test("a photo picked just before Add plan or I'm free is still uploaded", { time
     await openPlanSheet(page);
     const sheet = page.locator("form.sheet");
     await sheet.locator("#sheet-note").fill("Race plan");
-    await sheet.locator("#plan-date").fill(daysAhead(1));
-    await sheet.locator("#plan-time").fill("19:00");
     await choosePhoto(page, "Add photo");
     assert.equal(await sheet.locator("#event-photo-pick").textContent(), "Preparing…");
-    await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
+    await goToPlanStep(page, 2);
+    await sheet.locator("#plan-date").fill(daysAhead(1));
+    await sheet.locator("#plan-time").fill("19:00");
+    await submitPlan(page);
     await page.locator(".card-plan", { hasText: "Race plan" }).locator(".event-photo").waitFor();
     await loaded(page, ".card-plan .event-photo");
     assert.ok((await call("GET", "/api/plans", host.token)).plans[0].photoRev, "the plan has its photo");
@@ -371,11 +373,12 @@ test("a plan made with a photo can be closed and reopened, with the photo openin
     await openPlanSheet(page);
     const sheet = page.locator("form.sheet");
     await sheet.locator("#sheet-note").fill("Reopen plan");
-    await sheet.locator("#plan-date").fill(daysAhead(1));
-    await sheet.locator("#plan-time").fill("19:00");
     await choosePhoto(page, "Add photo");
     await sheet.locator(".event-photo-preview img").waitFor();
-    await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
+    await goToPlanStep(page, 2);
+    await sheet.locator("#plan-date").fill(daysAhead(1));
+    await sheet.locator("#plan-time").fill("19:00");
+    await submitPlan(page);
     const card = page.locator(".card-plan", { hasText: "Reopen plan" });
     await card.locator(".event-photo").waitFor();
     for (let round = 0; round < 3; round += 1) {

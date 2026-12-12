@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-12-plan-steps",
+    "date": "2026-12-12",
+    "title": "New plans in 3 short steps",
+    "bullets": [
+      "Name it, pick when and where, then add the extras. One small step at a time.",
+      "A bar at the top shows how far you are, and Back keeps everything you typed.",
+      "In a hurry? Tap Add plan now on the second step to skip the extras."
+    ]
+  },
+  {
     "id": "2026-12-11-plan-chips",
     "date": "2026-12-11",
     "title": "A quicker plan sheet",

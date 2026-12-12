@@ -118,8 +118,10 @@ export const state = {
   photoDraft: emptyPhotoDraft(),
   /** Whether the More options row of the Plan and Free now sheets is open. Reset in openSheet. */
   moreOpen: false,
-  /** Which inline parts of the Plan sheet are open: when, place, category, end, repeat, link, note, photo, who, pick, custom. Reset in openSheet. See plans/plan-sheet-logic.js. */
+  /** Which inline parts of the Plan sheet are open: when, category, end, repeat, who, pick, custom. Reset in openSheet. See plans/plan-sheet-logic.js. */
   planOpen: {},
+  /** The step of the New plan sheet, 1 to 3. Reset to 1 whenever the sheet opens. See plans/plan-sheet-logic.js. */
+  planStep: 1,
   viewerLocation: null,
   mapCenter: null,
   mapCard: null,

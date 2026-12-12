@@ -376,6 +376,7 @@ function endBody(start, needsStart) {
   const error = endError(state.endDraft, start, needsStart);
   if (!error) return endPayload(state.endDraft);
   state.endDraft.error = error;
+  if (needsStart) state.planStep = 3;
   if (needsStart) state.planOpen.end = true;
   else state.moreOpen = true;
   render();
@@ -425,7 +426,7 @@ export async function onCreatePlan(event) {
   const date = chosenPlanDay();
   if (!date) {
     state.error = PICK_DATE_ERROR;
-    state.planOpen.when = true;
+    state.planStep = 2;
     render();
     return;
   }

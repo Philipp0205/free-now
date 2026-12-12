@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanDetails, openPlanSheet } from "./plan-sheet.js";
+import { goToPlanStep, openPlanDetails, openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 // Tue 10 Nov 2026, 12:00 in Berlin. Server and browser share this clock.
@@ -109,9 +109,10 @@ for (const [width, height] of SIZES) {
       await page.locator("#plan-date").waitFor();
       assert.equal(await page.locator("#plan-date").inputValue(), "2026-11-12");
       assert.equal(await page.locator("#plan-time").inputValue(), "");
-      await page.locator("#sheet-note").fill("Tacos at Amanda's");
       await shot(page, "calendar-day-sheet");
-      await page.getByRole("button", { name: "Add plan" }).click();
+      await goToPlanStep(page, 1);
+      await page.locator("#sheet-note").fill("Tacos at Amanda's");
+      await submitPlan(page);
       await page.locator("form.sheet").waitFor({ state: "detached" });
 
       // The plan shows on that day, and the day's cell shows an event.

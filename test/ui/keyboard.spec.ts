@@ -122,7 +122,7 @@ test("mobile sheets stay above a reduced visual viewport", { timeout: 90_000 }, 
     });
     await page.locator(".sheet").waitFor({ state: "detached" });
     await openPlanSheet(page);
-    await page.locator("#plan-date").waitFor();
+    await page.locator("#sheet-note").waitFor();
     await page.waitForTimeout(FIELD_REVEAL_MS + 250);
     const plan = await measure(page);
     assertSheetAboveKeyboard(plan);
