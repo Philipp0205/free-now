@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openMoreOptions, openPlanSheet } from "./plan-sheet.js";
+import { goToPlanStep, openMoreOptions, openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -111,19 +111,22 @@ test("a plan with an end shows 19:00 - 22:00, Edit prefills it, and clearing it 
     const endInput = sheet.getByLabel("End time", { exact: true });
 
     // An end without a start time is refused before anything is sent.
+    await goToPlanStep(page, 3);
     await endInput.fill("22:00");
-    await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
+    await submitPlan(page);
     await sheet.getByText("Pick a start time to set an end.").waitFor();
     await shot(page, "plan-sheet-needs-start");
     assert.equal((await call("GET", "/api/plans", host.token)).plans.length, 0, "nothing was created");
 
+    await goToPlanStep(page, 2);
     await sheet.locator("#plan-time").fill("19:00");
+    await goToPlanStep(page, 3);
     await endInput.fill("18:00");
-    await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
+    await submitPlan(page);
     await sheet.getByText("The end must be after the start.").waitFor();
     await endInput.fill("22:00");
     await shot(page, "plan-sheet-end");
-    await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
+    await submitPlan(page);
 
     const card = page.locator(".card-plan", { hasText: "Ramen night" });
     await card.getByText(/19:00 - 22:00 · Lena/).waitFor();

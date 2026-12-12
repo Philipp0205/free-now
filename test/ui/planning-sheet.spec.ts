@@ -3,13 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
-import { shortDate } from "../../public/js/when.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openAllPlanFields, openPlanDetails, openPlanSheet, pickPerson } from "./plan-sheet.js";
+import { goToPlanStep, openAddChip, openPlanDetails, openPlanSheet, pickPerson, submitPlan } from "./plan-sheet.js";
 import { UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
-// The Plan sheet: title, chips, When panel, Where, Add chips (End time, Repeat, Link, Note, Photo, Who is it for).
+// The Plan sheet: 3 steps with the title, When panel, Where, and the extras (End time, Repeat, Who is it for).
 // Fake people only. Screenshots go to test/ui/screenshots/planning-sheet (gitignored).
 const SHOT_DIR = path.resolve("test/ui/screenshots/planning-sheet");
 const hangry = useHangry({ tz: "UTC" });
@@ -60,11 +59,11 @@ async function open(view: (typeof VIEWS)[number], token: string, circleId: strin
   return page;
 }
 
-/** Opens the Plan sheet with every chip closed. */
+/** Opens the Plan sheet on step 1 with every optional part closed. */
 async function openClosed(page: Page) {
   await page.getByRole("button", { name: "Let friends know you're free now" }).click();
   await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
-  await page.locator("form.sheet #plan-chip-date").waitFor();
+  await page.locator("form.sheet [role=progressbar]").waitFor();
 }
 
 const chips = (page: Page) => page.locator("form.sheet .invite-pick-name");
@@ -83,7 +82,7 @@ function assertInOrder(order: string[], found: Array<number | null>) {
   assert.deepEqual(found, sorted, `field order ${order.join(" > ")}: ${found.join(", ")}`);
 }
 
-test("the Plan sheet starts with the title and chips, and every optional field opens from its chip", { timeout: 120_000 }, async () => {
+test("the Plan sheet shows one step at a time, and every optional field is on its step in order", { timeout: 120_000 }, async () => {
   const { host, circle } = await seed();
   for (const view of VIEWS) {
     const page = await open(view, host.token, circle.id);
@@ -91,16 +90,25 @@ test("the Plan sheet starts with the title and chips, and every optional field o
       await openClosed(page);
       const sheet = page.locator("form.sheet");
       assert.equal(await sheet.getByRole("button", { name: "More options" }).count(), 0, "nothing is hidden behind More options");
-      assert.equal((await sheet.locator("h2").innerText()).trim(), "New plan");
-      assert.equal(await sheet.locator("#plan-when-panel").count(), 0, "the When panel starts closed");
-      for (const id of ["#sheet-description", "#sheet-link", "#plan-repeat", ".event-photo-field", ".invite-field", ".where"]) assert.equal(await sheet.locator(id).count(), 0, `${id} starts closed`);
-      const closed = ["h2", "#plan-free-instead", "#sheet-note", "#plan-chip-date", "#plan-chip-place", "#plan-chip-category", ".plan-divider", "#plan-add-end"];
-      assertInOrder(closed, await tops(page, closed));
-      await shot(page, `order-closed-${view.name}`);
-      await openAllPlanFields(page);
-      const opened = ["#sheet-note", "#plan-chip-when", "#plan-when-panel", ".where", "#sheet-category", ".plan-divider", "#free-end-time", "#plan-repeat", "#sheet-link", "#sheet-description", ".event-photo-field", ".invite-field"];
-      assertInOrder(opened, await tops(page, opened));
-      await shot(page, `order-open-${view.name}`);
+      assert.equal((await sheet.locator("h2").innerText()).trim(), "What's the plan?");
+      for (const id of ["#plan-when-panel", ".where", "#sheet-description", "#sheet-link", "#plan-repeat", ".invite-field"]) assert.equal(await sheet.locator(id).count(), 0, `${id} is not on step 1`);
+      const first = ["h2", "#plan-free-instead", "#sheet-note", "#plan-chip-category", ".event-photo-field"];
+      assertInOrder(first, await tops(page, first));
+      await shot(page, `order-step1-${view.name}`);
+
+      await goToPlanStep(page, 2);
+      assert.equal((await sheet.locator("h2").innerText()).trim(), "When and where?");
+      const second = ["h2", "#plan-when-panel", ".where"];
+      assertInOrder(second, await tops(page, second));
+      assert.equal(await sheet.locator("#sheet-note").count(), 0, "the title is on step 1");
+      await shot(page, `order-step2-${view.name}`);
+
+      await goToPlanStep(page, 3);
+      assert.equal((await sheet.locator("h2").innerText()).trim(), "Anything else?");
+      for (const name of ["End time", "Repeat", "Everyone"]) await openAddChip(page, name);
+      const third = ["h2", "#sheet-description", "#sheet-link", "#plan-add-end", "#plan-add-share", "#free-end-time", "#plan-repeat", ".invite-field"];
+      assertInOrder(third, await tops(page, third));
+      await shot(page, `order-step3-${view.name}`);
       await sheet.locator(".invite-field").scrollIntoViewIfNeeded();
       await shot(page, `order-bottom-${view.name}`);
     } finally {
@@ -109,35 +117,27 @@ test("the Plan sheet starts with the title and chips, and every optional field o
   }
 });
 
-test("the date and time chips merge while the When panel is open, and follow the fields", { timeout: 120_000 }, async () => {
+test("the When panel is always open on step 2, and its day and time are kept when you step back and forward", { timeout: 120_000 }, async () => {
   const { host, circle } = await seed();
   for (const view of VIEWS) {
     const page = await open(view, host.token, circle.id);
     try {
       const day = daysAhead(4);
       await openClosed(page);
-      const dateChip = page.locator("#plan-chip-date");
-      const timeChip = page.locator("#plan-chip-time");
-      assert.equal((await dateChip.innerText()).trim(), shortDate(daysAhead(3), daysAhead(0)));
-      assert.equal((await timeChip.innerText()).trim(), "Any time");
-      await dateChip.click();
-      const merged = page.locator("#plan-chip-when");
-      assert.equal(await merged.getAttribute("aria-expanded"), "true");
-      assert.equal(await page.locator("#plan-chip-time").count(), 0, "the two chips became one");
       await page.locator("#sheet-note").fill("Tacos");
       await openPlanDetails(page);
+      assert.equal(await page.locator("#plan-when-panel").count(), 1);
       await page.locator("#plan-date").fill(day);
       await page.locator("#plan-time").fill("19:00");
-      assert.equal((await merged.innerText()).trim(), `${shortDate(day, daysAhead(0))} · 19:00`);
+      await shot(page, `when-open-${view.name}`);
+      await goToPlanStep(page, 1);
+      assert.equal(await page.locator("#sheet-note").inputValue(), "Tacos");
+      await goToPlanStep(page, 2);
+      assert.equal(await page.locator("#plan-date").inputValue(), day);
+      assert.equal(await page.locator("#plan-time").inputValue(), "19:00");
+      await goToPlanStep(page, 3);
       await page.locator("#free-end-time").fill("21:00");
       assert.equal(await page.locator("#plan-add-end").getAttribute("aria-expanded"), "true");
-      await shot(page, `chips-open-${view.name}`);
-      await merged.click();
-      assert.equal(await page.locator("#plan-when-panel").count(), 0, "closed again");
-      assert.equal((await page.locator("#plan-chip-date").innerText()).trim(), shortDate(day, daysAhead(0)));
-      assert.equal((await page.locator("#plan-chip-time").innerText()).trim(), "19:00");
-      assert.equal(await page.locator("#sheet-note").inputValue(), "Tacos");
-      await shot(page, `chips-closed-${view.name}`);
     } finally {
       await page.context().close();
     }
@@ -150,6 +150,7 @@ test("Who is it for finds friends despite typos, adds chips, and keeps Enter fro
     const page = await open(view, host.token, circle.id);
     try {
       await openPlanSheet(page);
+      await goToPlanStep(page, 3);
       const field = page.locator("form.sheet .invite-field");
       const box = field.getByRole("combobox", { name: "Who is it for" });
       await box.scrollIntoViewIfNeeded();
@@ -194,9 +195,12 @@ test("saving creates a plan with the note, date, time, end, description, repeat 
       const note = `Tacos ${view.name}`;
       await openPlanSheet(page);
       await openPlanDetails(page);
+      await goToPlanStep(page, 1);
       await page.locator("#sheet-note").fill(note);
+      await goToPlanStep(page, 2);
       await page.locator("#plan-date").fill(day);
       await page.locator("#plan-time").fill("19:00");
+      await goToPlanStep(page, 3);
       await page.locator("#free-end-time").fill("21:00");
       await page.locator("#sheet-description").fill("Bring a jacket");
       await page.locator("#plan-repeat").selectOption("weekly");
@@ -205,7 +209,7 @@ test("saving creates a plan with the note, date, time, end, description, repeat 
       await pickPerson(field, "camile", "Camille");
       await pickPerson(field, "dnaiel", "Daniel");
       await shot(page, `before-save-${view.name}`);
-      await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
+      await submitPlan(page);
       await page.locator(".card-plan", { hasText: note }).waitFor();
 
       const plan = (await call("GET", "/api/plans", host.token)).plans.find((item: { note: string }) => item.note === note);
@@ -226,12 +230,13 @@ test("an end time error opens the End time field so it is never hidden", { timeo
   const page = await open(VIEWS[0], host.token, circle.id);
   try {
     await openClosed(page);
+    await goToPlanStep(page, 3);
     const end = page.locator("#plan-add-end");
     await end.click();
     await page.locator("#free-end-time").fill("21:00");
     await end.click();
     assert.equal(await end.getAttribute("aria-expanded"), "false");
-    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
+    await submitPlan(page);
     assert.equal(await end.getAttribute("aria-expanded"), "true", "the error opened the field");
     await page.getByText("Pick a start time to set an end.").waitFor();
     await shot(page, "error-opens-end");

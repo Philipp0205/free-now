@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page, Route } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet } from "./plan-sheet.js";
+import { goToPlanStep, openPlanSheet, planStep, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const SHOT_DIR = path.resolve(process.env.HANG_SHOT_DIR || "/workspace/hangry-shots/location-search/");
@@ -84,7 +84,7 @@ async function home(page: Page) {
 
 async function openPlanWhere(page: Page) {
   await openPlanSheet(page);
-  await page.locator("form.sheet #sheet-note").waitFor();
+  await goToPlanStep(page, 2);
   await page.locator(".sheet button.where-row").click();
   await page.locator("#where-query").waitFor();
 }
@@ -257,7 +257,9 @@ test("Enter in the place field searches at once and does not create the plan", {
   try {
     await home(page);
     await openPlanWhere(page);
+    await goToPlanStep(page, 1);
     await page.locator("#sheet-note").fill("Bagels");
+    await goToPlanStep(page, 2);
     await page.locator(".sheet button.where-row").isVisible();
     const query = page.locator("#where-query");
     await query.focus();
@@ -287,7 +289,7 @@ test("Enter in the place field searches at once and does not create the plan", {
     // The real button still saves.
     await page.locator(".where-hit").first().click();
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
-    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
+    await submitPlan(page);
     assert.equal((await created).status(), 201);
     await page.locator("form.sheet").waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
@@ -296,7 +298,7 @@ test("Enter in the place field searches at once and does not create the plan", {
   }
 });
 
-test("Enter in the plan title or a time field does not create the plan", { timeout: 60_000 }, async () => {
+test("Enter in the plan title goes to step 2 and Enter in a time field stays put, and neither creates the plan", { timeout: 60_000 }, async () => {
   const who = await user();
   const { page, errors } = await phone(360, 740, who, (route) => route.fulfill({ json: { results: HITS } }));
   const sent = writes(page);
@@ -306,9 +308,13 @@ test("Enter in the plan title or a time field does not create the plan", { timeo
     const note = page.locator("#sheet-note");
     await note.fill("Walk and din");
     await note.press("Enter");
+    await page.locator("#plan-when-panel").waitFor();
+    assert.equal(await planStep(page), 2);
     await page.locator("#plan-time").press("Enter");
     await page.waitForTimeout(500);
     await page.locator("form.sheet").waitFor({ state: "visible" });
+    assert.equal(await planStep(page), 2);
+    await goToPlanStep(page, 1);
     assert.equal(await note.inputValue(), "Walk and din");
     assert.deepEqual(sent, []);
     const { plans } = await call("GET", "/api/plans", who.token);

@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Locator, Page } from "playwright-core";
 import { gradientClass } from "../../public/js/card-grad.js";
-import { openPlanSheet } from "./plan-sheet.js";
+import { openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
@@ -98,7 +98,7 @@ test("the Plan sheet has no color picker, and a new plan gets the automatic grad
     await shot(page, "plan-sheet-dark-360");
 
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
-    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
+    await submitPlan(page);
     const response = await created;
     assert.equal("cardColor" in response.request().postDataJSON(), false, "the client sends no cardColor");
     const plan = (await response.json()).plan;

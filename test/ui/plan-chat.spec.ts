@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "@playwright/test";
 import type { Browser, Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet } from "./plan-sheet.js";
+import { goToPlanStep, openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, launchChrome, startServer, testEmail } from "./harness.js";
 
 const HIT = { name: "RATTO Bistrobar", address: "Cottastraße 4", lat: 48.7674, lng: 9.1708, distanceM: 400 };
@@ -42,12 +42,13 @@ test("plan and edit sheets send a picked place and free text clears the pin", { 
     await signIn(page, "Alex");
     await openPlanSheet(page);
     await page.locator("#sheet-note").fill("Dinner");
+    await goToPlanStep(page, 2);
     await page.locator("#plan-time").fill("19:00");
     await page.getByRole("button", { name: "Where" }).click();
     await page.locator("#where-query").fill("Ratto");
     await page.locator(".where-hit").click();
     const created = page.waitForResponse((response) => response.url().includes("/api/plans") && response.request().method() === "POST");
-    await page.getByRole("button", { name: "Add plan" }).click();
+    await submitPlan(page);
     const posted = (await created).request().postDataJSON();
     assert.equal(posted.place, "RATTO Bistrobar");
     assert.equal(posted.lat, HIT.lat);
@@ -203,6 +204,7 @@ test("the last place result is reachable on a 320x568 screen", { timeout: 90_000
     await page.route("**/api/geocode?**", (route) => route.fulfill({ json: { results: hits } }));
     await signIn(page, "Alex");
     await openPlanSheet(page);
+    await goToPlanStep(page, 2);
     await page.getByRole("button", { name: "Where" }).click();
     await page.locator("#where-query").fill("Cafe");
     const last = page.locator(".where-hit", { hasText: "Cafe 5" });

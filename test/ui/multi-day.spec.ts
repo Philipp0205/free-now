@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet } from "./plan-sheet.js";
+import { goToPlanStep, openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -57,7 +57,9 @@ test("the end date input sits next to End time and fits every phone", { timeout:
     try {
       await openPlanSheet(page);
       const sheet = page.locator("form.sheet");
+      await goToPlanStep(page, 2);
       await sheet.locator("#plan-date").fill("2026-12-04");
+      await goToPlanStep(page, 3);
       const date = sheet.getByLabel("End date", { exact: true });
       await date.scrollIntoViewIfNeeded();
       assert.equal(await date.inputValue(), "2026-12-04", "defaults to the start date");
@@ -68,9 +70,13 @@ test("the end date input sits next to End time and fits every phone", { timeout:
       assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1 && box.height >= 44, `the input fits ${width}`);
       // Moving the start past an end date moves the end date along.
       await date.fill("2026-12-06");
+      await goToPlanStep(page, 2);
       await sheet.locator("#plan-date").fill("2026-12-10");
+      await goToPlanStep(page, 3);
       assert.equal(await sheet.getByLabel("End date", { exact: true }).inputValue(), "2026-12-10");
+      await goToPlanStep(page, 2);
       await sheet.locator("#plan-date").fill("2026-12-04");
+      await goToPlanStep(page, 3);
       await sheet.getByLabel("End date", { exact: true }).fill("2026-12-06");
       await sheet.getByLabel("End time", { exact: true }).scrollIntoViewIfNeeded();
       await shot(page, "create-end-date");
@@ -89,16 +95,20 @@ test("a plan made for Fri to Sun shows its range on the card, details and compac
     await openPlanSheet(page);
     const sheet = page.locator("form.sheet");
     await sheet.locator("#sheet-note").fill("Cabin weekend");
+    await goToPlanStep(page, 2);
     await sheet.locator("#plan-date").fill("2026-12-04");
+    await goToPlanStep(page, 3);
     await sheet.getByLabel("End date", { exact: true }).fill("2026-12-06");
 
     // A timed plan on several days needs an end time.
+    await goToPlanStep(page, 2);
     await sheet.locator("#plan-time").fill("19:00");
-    await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
+    await submitPlan(page);
     await sheet.getByText("Add an end time to end on another day.").waitFor();
     await shot(page, "create-needs-end-time");
+    await goToPlanStep(page, 2);
     await sheet.locator("#plan-time").fill("");
-    await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
+    await submitPlan(page);
 
     const card = page.locator(".card-plan", { hasText: "Cabin weekend" });
     await card.getByText(/Fri 4 - Sun 6 Dec · Lena/).waitFor();

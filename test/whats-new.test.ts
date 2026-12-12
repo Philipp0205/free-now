@@ -646,10 +646,21 @@ test("the auto-opened popup shows at most the newest 5 unseen entries", () => {
   assert.deepEqual(popupEntries([]), []);
 });
 
-test("the quicker plan sheet entry is the newest entry and reads plainly", () => {
+test("the plan steps entry comes before the other entries and reads plainly", () => {
+  const top = byId("2026-12-12-plan-steps");
+  assert.ok(top, "plan steps entry");
+  assert.equal(top.date, "2026-12-12");
+  assert.equal(top.title, "New plans in 3 short steps");
+  assert.equal(top.bullets.length, 3);
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
+  assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-11-plan-chips"));
+});
+
+test("the quicker plan sheet entry still follows the plan steps entry and reads plainly", () => {
   const top = byId("2026-12-11-plan-chips");
   assert.ok(top, "plan chips entry");
-  assert.equal(RAW[0].id, top.id);
   assert.equal(top.date, "2026-12-11");
   assert.equal(top.title, "A quicker plan sheet");
   assert.equal(top.bullets.length, 3);
@@ -687,9 +698,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v236 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v237 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v236");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v237");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

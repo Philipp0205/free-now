@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanDetails } from "./plan-sheet.js";
+import { openPlanDetails, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -155,7 +155,7 @@ for (const view of VIEWPORTS) {
       // Saving it closes the poll.
       await first.getByRole("button", { name: "Make it a plan" }).click();
       await sheet.locator("#sheet-note").fill("Game night at Alex's");
-      await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
+      await submitPlan(mine);
       await sheet.waitFor({ state: "detached" });
       await expect(mine.locator(".ap-card")).toHaveCount(0);
       await mine.locator("article[data-plan]").first().waitFor();

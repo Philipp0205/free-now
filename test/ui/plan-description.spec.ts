@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
-import { openPlanSheet } from "./plan-sheet.js";
+import { goToPlanStep, openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { FIELD_REVEAL_MS, UA as CHROME_UA, openEventsMap, testEmail, useHangry } from "./harness.js";
 
 const LONG = "Meet at the side door, not the front. Bring a jacket because we sit outside until late. "
@@ -53,12 +53,13 @@ test("host adds a description in Edit, the card clamps it to two lines, and a ta
     // The create sheet has the same field, empty to start with.
     await openPlanSheet(page);
     await page.locator("#sheet-note").waitFor();
+    await goToPlanStep(page, 3);
     assert.equal(await page.locator("#sheet-description").count(), 1, "the description is always on the sheet");
     assert.equal(await page.locator(".sheet textarea").count(), 1);
     assert.equal(await page.locator("#sheet-description").inputValue(), "");
     // The palette makes this sheet tall enough to cover the scrim's corner, so close it with the scrim's own click.
     await page.locator(".scrim").dispatchEvent("click");
-    await page.locator("#sheet-note").waitFor({ state: "detached" });
+    await page.locator("form.sheet").waitFor({ state: "detached" });
 
     await page.locator(".card-plan").getByRole("button", { name: /^More for / }).click();
     await page.getByRole("menuitem", { name: "Edit" }).click();
@@ -161,16 +162,17 @@ test("a plan added with a description shows it on the card, the details and the 
     try {
       await signIn(page, "Alex");
       await openPlanSheet(page);
+      await page.locator("#sheet-note").fill("Tacos on the roof");
+      await goToPlanStep(page, 3);
       const area = page.locator("#sheet-description");
       await area.waitFor();
       assert.equal(await page.locator(".sheet-group", { hasText: "Description" }).count(), 1);
       assert.equal(await area.getAttribute("maxlength"), "280");
       assert.equal(await page.locator("#admin-description").count(), 0);
-      await page.locator("#sheet-note").fill("Tacos on the roof");
       await area.fill(LONG);
       await shot(page, `add-sheet-${width}`);
       const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
-      await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
+      await submitPlan(page);
       const response = await created;
       assert.equal(response.request().postDataJSON().description, LONG);
       assert.equal((await response.json()).plan.description, LONG);

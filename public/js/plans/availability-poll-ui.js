@@ -101,7 +101,6 @@ async function onVote(poll, option) {
 function makePlan(poll, option) {
   openSheet("plan", { planDate: option.date, pollId: poll.id });
   state.planTime = option.time || "";
-  state.planOpen.when = true;
   render();
 }
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet } from "./plan-sheet.js";
+import { goToPlanStep, openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { FIELD_REVEAL_MS, UA as CHROME_UA, openEventsMap, testEmail, useHangry } from "./harness.js";
 
 const HITS = [
@@ -54,11 +54,12 @@ test("map card Edit and End sit clear of the host name and title", { timeout: 12
       await signIn(page, `Alex${width}`);
       await openPlanSheet(page);
       await page.locator("#sheet-note").fill("Bagels for lunch with everyone??");
+      await goToPlanStep(page, 2);
       await page.locator("#plan-time").fill("12:45");
       await page.getByRole("button", { name: "Where" }).click();
       await page.locator("#where-query").fill("jomi");
       await page.locator(".where-hit").first().click();
-      await page.getByRole("button", { name: "Add plan" }).click();
+      await submitPlan(page);
       await page.getByRole("heading", { name: "Bagels for lunch with everyone??" }).waitFor();
       await openMapCard(page);
       await page.locator(".map-card").getByRole("button", { name: /^More for / }).click();
@@ -134,13 +135,15 @@ test("the create plan sheet scrolls every field clear of the keyboard", { timeou
         await page.locator("#sheet-note").fill("Dinner");
         await page.locator("#sheet-note").focus();
         await openKeyboard(page, mode, width, height);
+        await assertSheetReachable(page, label, ["#sheet-note"]);
+        await goToPlanStep(page, 2);
         await page.locator(".sheet button.where-row").click();
         await page.locator("#where-query").fill("jomi");
         await page.locator(".where-hit").nth(HITS.length - 1).waitFor();
         await page.waitForTimeout(FIELD_REVEAL_MS + 300);
-        await assertSheetReachable(page, label, ["#sheet-note", "#plan-time", ".sheet button.where-row", "#where-query", ".where-hit"]);
+        await assertSheetReachable(page, label, ["#plan-time", ".sheet button.where-row", "#where-query", ".where-hit"]);
         const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
-        await page.locator(".sheet-dock").getByRole("button", { name: "Add plan" }).click();
+        await submitPlan(page);
         assert.equal((await created).status(), 201, label);
         assert.deepEqual(errors, [], label);
       } finally {
@@ -159,6 +162,7 @@ test("a pasted URL that is not a Maps link is never sent as search text", { time
   try {
     await signIn(page, "Alex");
     await openPlanSheet(page);
+    await goToPlanStep(page, 2);
     await page.getByRole("button", { name: "Where" }).click();
     const query = page.locator("#where-query");
     await query.focus();
@@ -293,7 +297,7 @@ async function assertSheetReachable(page: Page, label: string, selectors: string
       if (hits[i - 1].getBoundingClientRect().bottom > hits[i].getBoundingClientRect().top + 0.5) problems.push(`where-hit ${i - 1} overlaps ${i}`);
     }
 
-    const button = dock.querySelector("button[type=submit]")!;
+    const button = dock.querySelector("button[type=submit], button#plan-next")!;
     const buttonBox = button.getBoundingClientRect();
     if (buttonBox.top < viewTop - 1 || buttonBox.bottom > viewBottom + 1) problems.push(`submit ${buttonBox.top}-${buttonBox.bottom} outside view`);
     const buttonHit = document.elementFromPoint(buttonBox.left + buttonBox.width / 2, buttonBox.top + buttonBox.height / 2);
@@ -301,7 +305,7 @@ async function assertSheetReachable(page: Page, label: string, selectors: string
     return problems;
   }, selectors);
   assert.deepEqual(report, [], label);
-  await page.locator(".sheet-dock button[type=submit]").click({ trial: true, timeout: 3000 });
+  await page.locator(".sheet-dock button[type=submit], .sheet-dock #plan-next").first().click({ trial: true, timeout: 3000 });
 }
 
 async function assertSheetCoversMap(page: Page, label: string) {
