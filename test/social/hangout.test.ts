@@ -126,7 +126,7 @@ test("later today pushes once, then reminds only people who are coming", async (
     assert.equal(await sendStartReminders(db, { async send(_s, payload) { sent.push(payload); } }, social.social.startsAt), 1);
     const reminder = sent.at(-1);
     assert.equal(reminder?.body, "Starting now: Philipp at Café X");
-    assert.equal(reminder?.url, `/?social=${social.social.id}`);
+    assert.equal(reminder?.url, `/?chat=social:${social.social.id}`);
     assert.equal(sent.filter((payload) => payload.body === reminder?.body).length, 1);
 
     await api(port, "POST", "/api/socials", {
@@ -451,7 +451,7 @@ test("a picked arrival time is stored and each change pushes once", async () => 
       status: 200,
     });
     assert.equal(sent.at(-1)?.body, "Fritz is in, arriving 18:00");
-    assert.equal(sent.at(-1)?.url, `/?plan=${plan.plan.id}`);
+    assert.equal(sent.at(-1)?.url, `/?chat=plan:${plan.plan.id}`);
     const impossible = await api(port, "POST", `/api/plans/${plan.plan.id}/reply`, {
       token: veit.token,
       body: { reply: "in", arriveAt: "25:00" },

@@ -40,7 +40,7 @@ test("a time change pushes every member but the editor with an absolute date", a
     for (const item of sent) {
       assert.equal(item.payload.title, "Board games moved to Tue 2 Jun · 20:00");
       assert.equal(item.payload.body, "nearby");
-      assert.equal(item.payload.url, `/?plan=${made.plan.id}`);
+      assert.equal(item.payload.url, `/?chat=plan:${made.plan.id}`);
       assert.equal(item.payload.tag, `plan-change:${made.plan.id}`);
     }
   }, { sent: "envelope" });

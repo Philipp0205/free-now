@@ -145,7 +145,7 @@ export function newPlanNotice(plan: PlanRow, hostName: string, today: string) {
     kind: "plan",
     refId: plan.id,
     tag: `plan:${plan.id}`,
-    url: `/?plan=${plan.id}`,
+    url: `/?chat=plan:${plan.id}`,
   };
 }
 
@@ -231,7 +231,7 @@ export async function replyPlan(deps: AppDeps, user: UserRow, rawId: string, bod
           kind: "plan-reply",
           refId: plan.id,
           tag: `plan-reply:${plan.id}:${user.id}`,
-          url: `/?plan=${plan.id}`,
+          url: `/?chat=plan:${plan.id}`,
         },
       ], getCircleById(deps.db, plan.circle_id));
     }
@@ -272,7 +272,7 @@ async function notifyPlanReply(
       kind: "plan-reply",
       refId: plan.id,
       tag: `plan-reply:${plan.id}:${user.id}`,
-      url: `/?plan=${plan.id}`,
+      url: `/?chat=plan:${plan.id}`,
     },
   ], getCircleById(deps.db, plan.circle_id));
 }
@@ -379,7 +379,7 @@ export function planRemindNotice(plan: PlanRow, senderName: string, today: strin
     kind: "plan-remind",
     refId: plan.id,
     tag: `plan-remind:${plan.id}`,
-    url: `/?plan=${plan.id}`,
+    url: `/?chat=plan:${plan.id}`,
   };
 }
 

@@ -87,7 +87,7 @@ for (const [width, height] of SIZES) {
     assert.match(String(payload.title), new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.ok(!/Today|Tomorrow/.test(String(payload.title)));
     assert.ok(String(payload.body).endsWith(` · Crew ${width}`), `tagged with the circle: ${payload.body}`);
-    assert.match(String(payload.url), new RegExp(`^/\\?plan=[0-9a-f-]+&circle=`));
+    assert.match(String(payload.url), new RegExp(`^/\\?chat=plan:[0-9a-f-]+&circle=`));
 
 
     const friendPage = await phone(width, height, friend.token);

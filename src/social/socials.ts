@@ -144,7 +144,7 @@ function freeNotices(user: UserRow, socialId: string, recipients: Array<{ id: st
     userId: member.id,
     title,
     body: freePushBody(user.name, what.place, what.fromTime, what.shifted, what.note),
-    url: `/?social=${socialId}`,
+    url: `/?chat=social:${socialId}`,
     kind: "social",
     refId: socialId,
     tag: `social:${socialId}`,
@@ -153,7 +153,7 @@ function freeNotices(user: UserRow, socialId: string, recipients: Array<{ id: st
 
 /** A Flic press: "pressed the button" for the others (same tag, so it replaces the older push) and a confirmation for the presser. */
 function flicNotices(user: UserRow, circleName: string, socialId: string, recipients: Array<{ id: string }>, note: string): Notice[] {
-  const base = { title: "Buzz", url: `/?social=${socialId}`, kind: "social", refId: socialId };
+  const base = { title: "Buzz", url: `/?chat=social:${socialId}`, kind: "social", refId: socialId };
   const pressed = note.trim() ? `${user.name} pressed the button – ${note.trim()}` : `${user.name} pressed the button`;
   return [
     ...recipients.map((member) => ({ ...base, userId: member.id, body: pressed, tag: `social:${socialId}` })),
@@ -228,7 +228,7 @@ export async function replySocial(deps: AppDeps, user: UserRow, rawId: string, b
       kind: "reply",
       refId: social.id,
       tag: `reply:${social.id}:${user.id}`,
-      url: `/?social=${social.id}`,
+      url: `/?chat=social:${social.id}`,
     },
   ], circle);
   if (held || (becameComing && (eta != null || arriveAt != null))) {

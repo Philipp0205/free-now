@@ -646,6 +646,17 @@ test("the auto-opened popup shows at most the newest 5 unseen entries", () => {
   assert.deepEqual(popupEntries([]), []);
 });
 
+test("the notifications entry comes first and reads plainly", () => {
+  const top = byId("2026-12-12-notifications-open-chat");
+  assert.ok(top, "notifications entry");
+  assert.equal(top.date, "2026-12-12");
+  assert.equal(top.title, "Notifications open the chat");
+  assert.equal(top.bullets.length, 2);
+  assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
+  assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-12-plan-steps"));
+});
+
 test("the plan steps entry comes before the other entries and reads plainly", () => {
   const top = byId("2026-12-12-plan-steps");
   assert.ok(top, "plan steps entry");
@@ -698,9 +709,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v237 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v238 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v237");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v238");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

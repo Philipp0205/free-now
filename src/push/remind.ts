@@ -20,7 +20,7 @@ export async function sendStartReminders(db: DatabaseSync, push: PushSender, now
           userId,
           title: eventTitle("start"),
           body: startingNowBody(social.creator_name, social.place ?? ""),
-          url: `/?social=${social.id}`,
+          url: `/?chat=social:${social.id}`,
           kind: "social-start",
           refId: social.id,
           tag: `social-start:${social.id}`,

@@ -86,8 +86,10 @@ for (const [width, height] of SIZES) {
       assert.equal(await page.locator(".alert-card .unread").count(), 3);
       assert.equal(await bell(page).getAttribute("aria-label"), "Alerts, 3 unread");
 
-      // Opening one reads only that one.
+      // Opening one opens its chat and reads only that one.
       await cardOf(page, "Bravo plan").locator(".alert-card").tap();
+      await page.locator(".chat-screen").waitFor();
+      await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.locator(".screen-head .icon-btn[aria-label='Alerts, 2 unread']").waitFor({ timeout: 10_000 });
       assert.equal(await unreadOnServer(uma, circle.id), 2);
       await bell(page).click();

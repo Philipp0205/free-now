@@ -353,16 +353,21 @@ export function alertsScreen() {
 export function banner(note) {
   return el("button", { class: "banner", type: "button", onclick: () => {
     state.banner = null;
-    if (note.kind === "feedback-done") {
-      openNotification(note);
-      return;
-    }
-    state.tab = "home";
-    render();
+    openNotification(note);
   } }, [
     el("img", { src: "/icons/icon-192.png", alt: "" }),
     el("span", { class: "copy" }, [el("strong", { text: note.title }), el("span", { text: note.body })]),
   ]);
+}
+
+const EVENT_CHAT_KINDS = ["plan", "plan-reply", "plan-remind", "plan-change", "social", "reply", "join", "social-start", "arrived"];
+
+/** "plan" or "social" for alerts that open an event chat, else "". Looks the event up, then falls back to the kind. */
+function eventChatKind(note) {
+  if (!EVENT_CHAT_KINDS.includes(note.kind)) return "";
+  if (state.socials.some((item) => item.id === note.refId)) return "social";
+  if (state.plans.some((item) => item.id === note.refId)) return "plan";
+  return note.kind.startsWith("plan") ? "plan" : "social";
 }
 
 function openNotification(note) {
@@ -379,6 +384,12 @@ function openNotification(note) {
       if ((kind === "social" || kind === "plan") && id) void openChat({ kind, id });
       else if (kind === "dm" && id) void openDm(id);
     }
+    return;
+  }
+  const chatKind = eventChatKind(note);
+  if (chatKind && note.refId) {
+    endAlertsVisit();
+    void openChat({ kind: chatKind, id: note.refId });
     return;
   }
   const social = note.refId ? state.socials.find((item) => item.id === note.refId) : null;

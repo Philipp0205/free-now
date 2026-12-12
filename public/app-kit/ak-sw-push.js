@@ -28,8 +28,9 @@
  * data.count, so the running count survives a mention.
  *
  * notificationclick: closes the notification and the others with the same
- * data.url, syncs the badge, then focuses an open same-origin window (navigating
- * it when it shows another URL) or opens one.
+ * data.url, syncs the badge, then posts { type: 'open-url', url } to an open
+ * same-origin window (a controlled one first) and focuses it, or opens one.
+ * client.navigate is only the fallback when the client has no postMessage.
  *
  * Coexists with AppKitSW.setup. Plain ES5. Adds only self.AppKitSW.push.
  */
@@ -149,20 +150,38 @@
     }
   }
 
-  function openTarget(target) {
-    return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clients) {
-      for (var i = 0; i < clients.length; i++) {
-        var client = clients[i];
-        if (sameOrigin(client.url) && 'focus' in client) {
-          var moved = Promise.resolve();
-          // Only move the open window to a target on our own origin.
-          if (client.url !== target && sameOrigin(target) && 'navigate' in client) {
-            moved = Promise.resolve().then(function () { return client.navigate(target); }).catch(function () { /* tolerated */ });
-          }
-          return moved.then(function () { return client.focus(); });
-        }
+  /* The first same-origin window that can be focused, or null. */
+  function pickClient(clients) {
+    for (var i = 0; i < clients.length; i++) {
+      if (sameOrigin(clients[i].url) && 'focus' in clients[i]) {
+        return clients[i];
       }
-      return self.clients.openWindow(target);
+    }
+    return null;
+  }
+
+  /* Controlled windows first (the matchAll default), then any same-origin window. */
+  function findClient() {
+    return self.clients.matchAll({ type: 'window' }).then(function (clients) {
+      return pickClient(clients) || self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(pickClient);
+    });
+  }
+
+  /* Tell the open window to go to the target (postMessage), then focus it. navigate is only the fallback. */
+  function openTarget(target) {
+    return findClient().then(function (client) {
+      if (!client) {
+        return self.clients.openWindow(target);
+      }
+      var moved = Promise.resolve();
+      if (typeof client.postMessage === 'function') {
+        try {
+          client.postMessage({ type: 'open-url', url: target });
+        } catch (e) { /* tolerated */ }
+      } else if (client.url !== target && sameOrigin(target) && 'navigate' in client) {
+        moved = Promise.resolve().then(function () { return client.navigate(target); }).catch(function () { /* tolerated */ });
+      }
+      return moved.then(function () { return client.focus(); });
     });
   }
 
