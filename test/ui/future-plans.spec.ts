@@ -119,7 +119,7 @@ test("a date in the past is refused before it is sent", { timeout: 60_000 }, asy
   }
 });
 
-test("at 320x568 the day tiles, date input and time picker are visible and clear of each other", { timeout: 90_000 }, async () => {
+test("at 320x568 the date input and time input are visible and clear of each other", { timeout: 90_000 }, async () => {
   const page = await phone(320, 568);
   try {
     const d = days();
@@ -127,7 +127,7 @@ test("at 320x568 the day tiles, date input and time picker are visible and clear
     await openPlanSheet(page);
     await goToPlanStep(page, 2);
     await page.locator("#plan-date").fill(d.nextWeek);
-    await assertFieldsClear(page, [".sheet .wp-days", "#plan-date", "#plan-time"]);
+    await assertFieldsClear(page, ["#plan-date", "#plan-time"]);
     await goToPlanStep(page, 1);
     await page.locator("#sheet-note").fill("Tiny screen");
     await submitPlan(page);

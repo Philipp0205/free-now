@@ -1,8 +1,7 @@
-import { appTz, el, icon, markEmpty } from "../lib.js";
+import { el, icon, markEmpty } from "../lib.js";
 import { render } from "../render.js";
 import { state } from "../state.js";
-import { planDayRange } from "../when.js";
-import { busyAtBlock, chooseWhen, endBlock, paintBusyAt, PICK_DATE_ERROR, planDateInput, planTimeError, repeatBlock } from "../composer.js";
+import { busyAtBlock, chooseWhen, endBlock, paintBusyAt, planDateInput, planTimeError, repeatBlock } from "../composer.js";
 import { setShareLocation } from "../map-card.js";
 import { whereBlock } from "../where.js";
 import { descriptionField, linkField } from "../event-sheets.js";
@@ -14,7 +13,7 @@ import { invitePeople } from "./private-event.js";
 import { inviteField } from "./private-event-ui.js";
 import { PLAN_SHEET_COPY as C } from "./plan-sheet-copy.js";
 import { advance } from "./plan-stepper-ui.js";
-import { TIME_PRESETS, audienceLabel, dayTiles, initialPlanOpen, pickTileText, timeChoice } from "./plan-sheet-logic.js";
+import { audienceLabel, initialPlanOpen } from "./plan-sheet-logic.js";
 
 const isOpen = (key) => Boolean(state.planOpen[key]);
 
@@ -23,8 +22,6 @@ function flip(key) {
   state.planOpen[key] = !state.planOpen[key];
   render();
 }
-
-const today = () => planDayRange(Date.now(), appTz()).today;
 
 /** One pill button: optional icon, text and extra node. `attrs` carries the aria state. */
 function pill({ id, iconName, text, cls = "", attrs = {}, extra = null, onclick }) {
@@ -86,55 +83,20 @@ function nameError() {
   return state.planOpen.nameError ? el("p", { id: "plan-name-error", class: "time-error", role: "alert", text: C.nameFirst }) : null;
 }
 
-/** One tile of the When panel. */
-function tile({ cls, label, selected, onclick, kids }) {
-  return el("button", { type: "button", class: selected ? `wp-tile ${cls} on` : `wp-tile ${cls}`, "aria-label": label, "aria-pressed": selected ? "true" : "false", onclick }, kids);
-}
-
-function pickDay(date) {
-  state.planDate = date;
-  state.planOpen.pick = false;
-  if (state.error === PICK_DATE_ERROR) state.error = "";
-  render();
-}
-
-function dayRow() {
-  const { tiles, pickSelected } = dayTiles(today(), state.planDate);
-  const showInput = isOpen("pick") || pickSelected;
-  const days = tiles.map((day) => tile({
-    cls: "wp-day",
-    label: day.name,
-    selected: day.selected,
-    onclick: () => pickDay(day.date),
-    kids: [el("span", { class: "wp-wd", text: day.weekday }), el("span", { class: "wp-num", text: String(day.day) })],
-  }));
-  days.push(tile({
-    cls: "wp-day wp-pick",
-    label: "Pick date",
-    selected: pickSelected,
-    onclick: () => flip("pick"),
-    kids: [icon("calendar"), el("span", { class: "wp-wd", text: pickSelected ? pickTileText(state.planDate) : C.pick })],
-  }));
-  return el("div", { class: "wp-group" }, [
-    el("span", { class: "wp-label", id: "plan-day-label", text: C.dayLabel }),
-    el("div", { class: "wp-days", role: "group", "aria-labelledby": "plan-day-label" }, days),
-    showInput ? planDateInput() : null,
+/** The "Date" field: a visible label over the native date input. */
+function dateRow() {
+  return el("div", { class: "sheet-group" }, [
+    el("label", { class: "sheet-label", for: "plan-date", text: C.dateLabel }),
+    planDateInput(),
   ]);
 }
 
-function setTime(time) {
-  state.planTime = time;
-  state.planOpen.custom = false;
-  render();
-}
-
-/** The existing custom time input, with the same handlers as before. */
-function customTimeInput() {
+/** The native time input. Empty means any time; it repaints the busy hint as it changes. */
+function timeInput() {
   return el("input", {
     id: "plan-time",
     class: "sheet-control",
     type: "time",
-    "aria-label": C.customTimeLabel,
     value: state.planTime,
     "data-empty": state.planTime ? null : "true",
     oninput: (event) => {
@@ -144,25 +106,35 @@ function customTimeInput() {
   });
 }
 
+/** The "Any time" text button next to the Time label: it empties the time input. */
+function anyTimeButton() {
+  return el("button", {
+    id: "plan-any-time",
+    class: "plan-any-time",
+    type: "button",
+    text: C.anyTime,
+    onclick: () => {
+      state.planTime = "";
+      render();
+    },
+  });
+}
+
+/** The "Time" field: label with the Any time button, the native time input, and the time error. */
 function timeRow() {
-  const choice = timeChoice(state.planTime, isOpen("custom"));
-  const plain = (text, on, onclick) => tile({ cls: "wp-time", label: text, selected: on, onclick, kids: [text] });
-  const tiles = [
-    plain(C.anyTime, choice === "any", () => setTime("")),
-    ...TIME_PRESETS.map((time) => plain(time, choice === time, () => setTime(time))),
-    plain(C.custom, choice === "custom", () => { state.planOpen.custom = true; render(); }),
-  ];
-  return el("div", { class: "wp-group" }, [
-    el("span", { class: "wp-label", id: "plan-time-label", text: C.timeLabel }),
-    el("div", { class: "wp-times", role: "group", "aria-labelledby": "plan-time-label" }, tiles),
-    choice === "custom" ? customTimeInput() : null,
+  return el("div", { class: "sheet-group" }, [
+    el("div", { class: "plan-time-head" }, [
+      el("label", { class: "sheet-label", for: "plan-time", text: C.timeLabel }),
+      anyTimeButton(),
+    ]),
+    timeInput(),
     planTimeError(),
   ]);
 }
 
-/** The When panel: Day tiles and the Time grid. */
+/** The When panel: the native Date and Time inputs. */
 function whenPanel() {
-  return el("div", { class: "when-panel", id: "plan-when-panel" }, [dayRow(), timeRow()]);
+  return el("div", { class: "when-panel", id: "plan-when-panel" }, [dateRow(), timeRow()]);
 }
 
 /** What each optional field holds now, so its chip looks selected. */

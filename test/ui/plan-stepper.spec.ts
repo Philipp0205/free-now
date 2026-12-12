@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
-import { addDays, shortDate } from "../../public/js/when.js";
+import { addDays } from "../../public/js/when.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { goToPlanStep, openWhenPanel, pickPerson, planStep } from "./plan-sheet.js";
 import { UA, dismissPaymentReminder, useHangry } from "./harness.js";
@@ -18,8 +18,6 @@ const SCHEMES = ["dark", "light"] as const;
 const SIZES_UNDER_TEST = [[320, 568], [412, 915]] as const;
 const HIT = { name: "Kino Lumen", address: "Fake Strasse 4", lat: 48.7674, lng: 9.1708, distanceM: 400 };
 const today = () => new Date().toISOString().slice(0, 10);
-const weekday = (iso: string) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(`${iso}T00:00:00Z`).getUTCDay()];
-const tileName = (iso: string) => `${weekday(iso)} ${Number(iso.slice(8))}`;
 
 /** Hana hosts a circle with Camille. */
 async function seed() {
@@ -163,13 +161,18 @@ for (const scheme of SCHEMES) {
         assert.equal(await page.locator(".where").count(), 1, "the place picker is always shown");
         assert.equal(await page.locator("#plan-end, #free-end-time").count(), 0, "End time moved to step 3");
         const panel = page.locator("#plan-when-panel");
-        await panel.getByRole("button", { name: tileName(tomorrow), exact: true }).click();
-        assert.equal(await panel.getByRole("button", { name: tileName(tomorrow), exact: true }).getAttribute("aria-pressed"), "true");
-        await panel.getByRole("button", { name: "20:00", exact: true }).click();
-        assert.equal(await panel.getByRole("button", { name: "20:00", exact: true }).getAttribute("aria-pressed"), "true");
-        for (const tile of await panel.getByRole("button").all()) {
-          const box = await tile.boundingBox();
-          assert.ok(box && box.height >= 44, `tile ${await tile.getAttribute("aria-label")} is ${box?.height} tall`);
+        assert.equal(await panel.locator("label[for=plan-date]").innerText(), "Date");
+        assert.equal(await panel.locator("label[for=plan-time]").innerText(), "Time");
+        assert.equal(await panel.locator("#plan-date").getAttribute("type"), "date");
+        assert.equal(await panel.locator("#plan-time").getAttribute("type"), "time");
+        assert.equal(await panel.locator("#plan-date").inputValue(), addDays(today(), 3), "the date starts on the default day");
+        assert.equal(await panel.locator("#plan-time").inputValue(), "", "the time starts empty (any time)");
+        assert.equal(await panel.locator("#plan-date").getAttribute("min"), today(), "min is today");
+        await panel.locator("#plan-date").fill(tomorrow);
+        await panel.locator("#plan-time").fill("20:00");
+        for (const field of await panel.locator("input").all()) {
+          const box = await field.boundingBox();
+          assert.ok(box && box.height >= 44, `input ${await field.getAttribute("id")} is ${box?.height} tall`);
         }
         await page.locator(".sheet button.where-row").click();
         await page.locator("#where-query").fill("Kino");
@@ -186,8 +189,8 @@ for (const scheme of SCHEMES) {
         assert.match(await category.innerText(), /^🎭 culture\s+AUTO$/);
         assert.equal(await page.evaluate(() => document.activeElement?.id), "sheet-note", "focus moves to the title");
         await dock(page, "Next").click();
-        assert.equal(await panel.getByRole("button", { name: tileName(tomorrow), exact: true }).getAttribute("aria-pressed"), "true");
-        assert.equal(await panel.getByRole("button", { name: "20:00", exact: true }).getAttribute("aria-pressed"), "true");
+        assert.equal(await panel.locator("#plan-date").inputValue(), tomorrow);
+        assert.equal(await panel.locator("#plan-time").inputValue(), "20:00");
         await page.locator(".where-v", { hasText: HIT.name }).waitFor();
 
         // Step 3: Anything else?
@@ -240,7 +243,7 @@ test("Add plan now on step 2 saves like Add plan, and the close button and Escap
     assert.equal(await dock(page, "Add plan now").count(), 0, "Add plan now only shows on step 2");
     await dock(page, "Next").click();
     await page.locator("#plan-when-panel").waitFor();
-    await page.getByRole("button", { name: tileName(addDays(today(), 2)), exact: true }).click();
+    await page.locator("#plan-date").fill(addDays(today(), 2));
     await shot(page, "step2-add-now", "dark");
     const { posted } = await createdPlan(page, () => dock(page, "Add plan now").click());
     assert.equal(posted.note, "Quick plan");
@@ -266,7 +269,7 @@ test("Add plan now on step 2 saves like Add plan, and the close button and Escap
   }
 });
 
-test("Any time, Custom time and the Pick date input save what they show", { timeout: 120_000 }, async () => {
+test("Any time, a picked time and a picked date save what the native inputs show", { timeout: 120_000 }, async () => {
   const { host, circle } = await seed();
   const page = await open(320, 568, "dark", host.token, circle.id);
   try {
@@ -275,11 +278,10 @@ test("Any time, Custom time and the Pick date input save what they show", { time
     assert.match(await page.locator("#plan-chip-category").innerText(), /^🎲 games\s+AUTO$/);
     await openWhenPanel(page);
     const panel = page.locator("#plan-when-panel");
-    assert.equal(await panel.getByRole("button", { name: "Any time", exact: true }).getAttribute("aria-pressed"), "true");
-    assert.equal(await page.getByRole("button", { name: "+ End", exact: true }).count(), 0, "no End tile in the time row");
-    await panel.getByRole("button", { name: "18:00", exact: true }).click();
-    await panel.getByRole("button", { name: "Any time", exact: true }).click();
-    assert.equal(await panel.getByRole("button", { name: "Any time", exact: true }).getAttribute("aria-pressed"), "true");
+    assert.equal(await panel.locator("#plan-time").inputValue(), "", "no time means Any time");
+    await panel.locator("#plan-time").fill("18:00");
+    await panel.locator("#plan-any-time").click();
+    assert.equal(await panel.locator("#plan-time").inputValue(), "");
     const { posted: anyTime } = await createdPlan(page, async () => { await goToPlanStep(page, 3); await dock(page, "Add plan").click(); });
     assert.equal(anyTime.time, null);
     assert.equal(anyTime.date, addDays(today(), 3), "the default day is three days out");
@@ -290,17 +292,12 @@ test("Any time, Custom time and the Pick date input save what they show", { time
     await page.locator("#sheet-note").fill("Spieleabend Custom");
     await openWhenPanel(page);
     const far = addDays(today(), 20);
-    await panel.getByRole("button", { name: "Custom", exact: true }).click();
-    await page.locator("#plan-time").fill("17:45");
-    assert.equal(await panel.getByRole("button", { name: "Custom", exact: true }).getAttribute("aria-pressed"), "true");
-    await panel.getByRole("button", { name: "Pick date", exact: true }).click();
-    const date = page.locator("#plan-date");
+    await panel.locator("#plan-time").fill("17:45");
+    const date = panel.locator("#plan-date");
     assert.equal(await date.getAttribute("min"), today());
     assert.equal(await date.getAttribute("max"), addDays(today(), 365));
     await date.fill(far);
-    const pick = panel.getByRole("button", { name: "Pick date", exact: true });
-    assert.equal(await pick.getAttribute("aria-pressed"), "true", "a date past the 4 tiles selects Pick");
-    assert.equal((await pick.innerText()).trim(), shortDate(far, far).slice(4));
+    assert.equal(await panel.locator("#plan-time").inputValue(), "17:45", "picking a date keeps the time");
     assert.deepEqual(await overflowing(page), []);
     await shot(page, "pick-custom", "dark");
     const { posted: custom } = await createdPlan(page, async () => { await goToPlanStep(page, 3); await dock(page, "Add plan").click(); });
@@ -311,22 +308,39 @@ test("Any time, Custom time and the Pick date input save what they show", { time
   }
 });
 
-test("an empty date stops Next and Add plan now on step 2", { timeout: 90_000 }, async () => {
+test("an empty or past date stops Next and Add plan now on step 2", { timeout: 90_000 }, async () => {
   const { host, circle } = await seed();
   const page = await open(360, 640, "dark", host.token, circle.id);
   try {
     await openSheet(page);
     await page.locator("#sheet-note").fill("No date");
     await goToPlanStep(page, 2);
-    await page.getByRole("button", { name: "Pick date", exact: true }).click();
-    await page.locator("#plan-date").fill("");
-    await dock(page, "Next").click();
-    await page.getByText("Pick a date from today on.").waitFor();
-    assert.equal(await planStep(page), 2, "Next stays on step 2");
-    await shot(page, "step2-no-date", "dark");
-    await dock(page, "Add plan now").click();
-    await page.getByText("Pick a date from today on.").waitFor();
-    assert.equal(await planStep(page), 2);
+    for (const bad of ["", addDays(today(), -1)]) {
+      await page.locator("#plan-date").fill(bad);
+      await dock(page, "Next").click();
+      await page.getByText("Pick a date from today on.").waitFor();
+      assert.equal(await planStep(page), 2, "Next stays on step 2");
+      await shot(page, bad ? "step2-past-date" : "step2-no-date", "dark");
+      await dock(page, "Add plan now").click();
+      await page.getByText("Pick a date from today on.").waitFor();
+      assert.equal(await planStep(page), 2);
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("a date from an availability poll preselects the date and time inputs", { timeout: 90_000 }, async () => {
+  const { host, circle } = await seed();
+  const day = addDays(today(), 5);
+  await call("POST", `/api/circles/${circle.id}/availability-polls`, host.token, { title: "Game night", options: [{ date: day, time: "19:00" }, { date: addDays(today(), 6) }] });
+  const page = await open(360, 640, "dark", host.token, circle.id);
+  try {
+    await page.locator(".ap-option").first().getByRole("button", { name: "Make it a plan" }).click();
+    await goToPlanStep(page, 2, "Game night");
+    assert.equal(await page.locator("#plan-date").inputValue(), day);
+    assert.equal(await page.locator("#plan-time").inputValue(), "19:00");
+    await shot(page, "step2-from-poll", "dark");
   } finally {
     await page.context().close();
   }

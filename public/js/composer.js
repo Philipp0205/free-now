@@ -60,7 +60,6 @@ export function planDateInput() {
     id: "plan-date",
     class: "sheet-control",
     type: "date",
-    "aria-label": "Date",
     min: range.min,
     max: range.max,
     value: state.planDate || "",
@@ -147,8 +146,10 @@ export function planTimeError() {
   return state.error === TIME_LATER_ERROR ? el("p", { class: "time-error", text: TIME_LATER_ERROR }) : null;
 }
 
-function chosenPlanDay() {
-  return planDayDate(state.planDay, state.planDate, Date.now(), appTz());
+/** The plan's day, or "" when it is empty or before today (a typed past date is refused like an empty one). */
+export function chosenPlanDay() {
+  const day = planDayDate(state.planDay, state.planDate, Date.now(), appTz());
+  return day >= planDayRange(Date.now(), appTz()).min ? day : "";
 }
 
 function planHeading() {

@@ -1,13 +1,12 @@
-import { el, icon, appTz } from "../lib.js";
+import { el, icon } from "../lib.js";
 import { render } from "../render.js";
 import { state } from "../state.js";
-import { planDayDate } from "../when.js";
-import { PICK_DATE_ERROR, planThrough } from "../composer.js";
+import { PICK_DATE_ERROR, chosenPlanDay, planThrough } from "../composer.js";
 import { PLAN_SHEET_COPY as C } from "./plan-sheet-copy.js";
 import { PLAN_STEPS, canAdvance, nextStep, prevStep, stepHeaderText } from "./plan-sheet-logic.js";
 
 /** Where focus lands after a step change: the step's first field. */
-const FIRST_FIELD = { 1: "#sheet-note", 2: ".wp-day", 3: "#sheet-description" };
+const FIRST_FIELD = { 1: "#sheet-note", 2: "#plan-date", 3: "#sheet-description" };
 
 /** Moves to `step`: repaints, scrolls the sheet body to the top and focuses the first field without scrolling the page. */
 export function goStep(step) {
@@ -28,7 +27,7 @@ export function advance() {
     document.getElementById("sheet-note")?.focus({ preventScroll: true });
     return;
   }
-  if (step === 2 && !planDayDate(state.planDay, state.planDate, Date.now(), appTz())) {
+  if (step === 2 && !chosenPlanDay()) {
     state.error = PICK_DATE_ERROR;
     render();
     return;

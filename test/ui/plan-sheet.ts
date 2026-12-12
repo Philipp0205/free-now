@@ -70,14 +70,11 @@ export async function openChipField(page: Page, id: "place" | "category"): Promi
   await ensureExpanded(page.locator("form.sheet #plan-chip-category"));
 }
 
-/** Opens the native date input (Pick tile) and custom time input (Custom tile) on step 2, then the End time field on step 3, and ends on step 2. */
+/** Opens the End time field on step 3, then step 2, where the native Date and Time inputs always show. It ends on step 2. */
 export async function openPlanDetails(page: Page): Promise<void> {
-  const sheet = page.locator("form.sheet");
   await openAddChip(page, "End time");
   await openWhenPanel(page);
-  if (!(await sheet.locator("#plan-date").count())) await sheet.getByRole("button", { name: "Pick date", exact: true }).click();
-  if (!(await sheet.locator("#plan-time").count())) await sheet.getByRole("button", { name: "Custom", exact: true }).click();
-  await sheet.locator("#plan-date").waitFor();
+  await page.locator("form.sheet #plan-date").waitFor();
 }
 
 /** Opens every optional part of the open Plan sheet, step by step (see openPlanDetails, openChipField, openAddChip). It ends on step 1. */
