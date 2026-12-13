@@ -3,7 +3,7 @@ import { state } from "../state.js";
 import { playRsvpTaco } from "../plans/rsvp-taco.js";
 import { celebrateKeys, lostKeys } from "./mascot-events.js";
 import { heatReason, moodOfReason, moodReason } from "./mascot-mood.js";
-import { tacoLevel } from "./taco-gear.js";
+import { tacoLevel } from "./taco-joy.js";
 import { MOOD_TEXT } from "./mascot-copy.js";
 import { nowButton, pulse } from "./mascot-fx.js";
 

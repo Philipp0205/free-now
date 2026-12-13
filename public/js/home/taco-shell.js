@@ -47,8 +47,8 @@ const SPARKLES = [[10, 26], [34, 6], [10, 56]]
 
 // The arm sits on the front flap at the right edge so the wave stays visible; the face rides on the flap.
 const MASCOT =
-  `<g class="t-fx"><g class="t-body"><g transform="translate(6 16) scale(.88)"><g class="t-back">${paths(BACK_PATHS)}</g>` +
-  `<g class="t-front">${paths(FRONT_PATHS)}</g>${ARM}${FACE}</g></g>${ZS}${SPARKLES}</g>`;
+  `<g class="t-fx"><g class="t-bounce"><g class="t-body"><g transform="translate(6 16) scale(.88)"><g class="t-back">${paths(BACK_PATHS)}</g>` +
+  `<g class="t-front">${paths(FRONT_PATHS)}</g>${ARM}${FACE}</g></g></g>${ZS}${SPARKLES}</g>`;
 
 /** Turn the home Now button into the sleepy taco mascot (art is aria-hidden). */
 export function tacoShell(btn) {

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GEAR } from "../public/js/home/taco-gear-art.js";
-import { gearFor, gearMarkup, tacoLevel } from "../public/js/home/taco-gear.js";
+import { tacoLevel } from "../public/js/home/taco-joy.js";
 import { isBirthdayUser, outfitsFor } from "../public/js/home/taco-outfit.js";
 import { outfitLayer } from "../public/js/home/taco-outfit-art.js";
 import { BUBBLE_COPY } from "../public/js/home/taco-bubble-copy.js";
@@ -14,27 +13,10 @@ const live = (s: any) => s.live === true;
 const base = { loaded: true, meId: "me", socials: [] as any[], plans: [] as any[] };
 const NOW = new Date(2026, 11, 10, 14).getTime();
 
-test("each level wears its own gear plus every lower piece, and bad levels wear none", () => {
-  const ids = (level: number) => gearFor(level).map((piece) => piece.id);
-  assert.deepEqual(ids(0), []);
-  assert.deepEqual(ids(1), ["lime"]);
-  assert.deepEqual(ids(2), ["bandana", "lime"]);
-  assert.deepEqual(ids(3), ["bandana", "lime", "maracas"]);
-  assert.deepEqual(ids(4), ["bandana", "lime", "maracas", "sauce"]);
-  assert.deepEqual(ids(5), ["poncho", "bandana", "lime", "maracas", "sauce"]);
-  assert.deepEqual(ids(6), ["poncho", "bandana", "lime", "maracas", "sauce", "chain", "glints", "podium"]);
-  assert.deepEqual(ids(99), ids(6));
+test("a level is clamped to 0..6 and bad levels are 0", () => {
   assert.equal(tacoLevel({ level: 99 }), 6);
+  assert.equal(tacoLevel({ level: 3 }), 3);
   for (const bad of [undefined, null, { level: "x" }, { level: -2 }]) assert.equal(tacoLevel(bad), 0);
-  for (const piece of GEAR) assert.ok(piece.svg.length > 0 && !piece.svg.includes("\u2014"), piece.id);
-});
-
-test("gear markup puts one t-gear group per piece on its layer", () => {
-  assert.equal(gearMarkup(0, "on"), "");
-  assert.equal(gearMarkup(6, "beside").match(/class="t-gear t-gear-/g)?.length, 2);
-  assert.ok(gearMarkup(6, "beside").includes("t-gear-podium") && gearMarkup(6, "beside").includes("t-gear-sauce"));
-  assert.ok(!gearMarkup(3, "beside").includes("t-gear-sauce"), "the sauce bottle waits for level 4");
-  assert.ok(gearMarkup(3, "on").includes("t-maracas"));
 });
 
 test("outfits follow the local date and the birthday flag", () => {

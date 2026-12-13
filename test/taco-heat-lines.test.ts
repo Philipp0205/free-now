@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bubbleLines, petTeachLine, rotationLines, teachBoosted } from "../public/js/home/taco-bubble.js";
 import { BUBBLE_COPY } from "../public/js/home/taco-bubble-copy.js";
-import { heatAura } from "../public/js/home/taco-heat-art.js";
 import { fedLine, heatLines, needLines, nextLevelLine, teachLines, weekdayOf } from "../public/js/home/taco-heat-lines.js";
 import { fedSignature, fedSince, levelChanged, petMood, tummyOf } from "../public/js/home/taco-pet.js";
 
@@ -118,12 +117,4 @@ test("the pet mood follows the tummy: sleepy, content, happy, ecstatic, never sa
   assert.equal(tummyOf({ tummy: -5 }), 0);
   assert.equal(tummyOf({}), null);
   assert.equal(tummyOf(undefined), null);
-});
-
-test("the heat aura has flames and sparkles at heat 5 and 6 only, more at 6", () => {
-  const count = (svg: string, name: string) => (svg.match(new RegExp(`class="${name}"`, "g")) ?? []).length;
-  for (const level of [0, 1, 2, 3, 4, 99, -1]) assert.equal(heatAura(level), "", `level ${level}`);
-  assert.ok(count(heatAura(5), "t-heat-flame") >= 1 && count(heatAura(5), "t-heat-spark") >= 1);
-  assert.ok(count(heatAura(6), "t-heat-flame") > count(heatAura(5), "t-heat-flame"));
-  assert.ok(count(heatAura(6), "t-heat-spark") > count(heatAura(5), "t-heat-spark"));
 });
