@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-13-past-alerts",
+    "date": "2026-12-13",
+    "title": "See your earlier alerts again",
+    "bullets": [
+      "Tap Show earlier at the bottom of Alerts to look back at alerts you already read or dismissed.",
+      "Earlier alerts open just like before, and your unread ones stay on top."
+    ]
+  },
+  {
     "id": "2026-12-13-pet-the-taco",
     "date": "2026-12-13",
     "title": "Petting the taco works on phones",

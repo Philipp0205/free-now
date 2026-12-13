@@ -2566,6 +2566,20 @@ export function listNotifications(db: DatabaseSync, userId: string, circleId: st
   );
 }
 
+/** Already-read alerts, same scope as listNotifications (or personal only with no circle), newest created first. */
+export function listReadNotifications(db: DatabaseSync, userId: string, circleId: string | null, limit = 50): NotificationRow[] {
+  const scope = circleId
+    ? `(circle_id = ? OR (circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL})))`
+    : `(circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL}))`;
+  const args = circleId ? [userId, circleId, limit] : [userId, limit];
+  return all<NotificationRow>(
+    db,
+    `SELECT * FROM notifications WHERE user_id = ? AND read_at IS NOT NULL AND ${scope}
+     ORDER BY created_at DESC, rowid DESC LIMIT ?`,
+    ...args,
+  );
+}
+
 /** Personal alerts only. For someone who is in no circle right now. */
 export function listPersonalNotifications(db: DatabaseSync, userId: string, limit = 50): NotificationRow[] {
   return all<NotificationRow>(

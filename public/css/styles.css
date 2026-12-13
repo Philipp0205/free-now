@@ -315,6 +315,9 @@ html.ak-native .tabbar { view-transition-name: ak-tabbar; }
   .alert-row.ak-swipe-leaving .alert-card { transition: none; }
 }
 .alerts-pad { height: calc(var(--tab) + 24px); }
+.alert-earlier-title { font-size: 15px; color: var(--muted); margin: 16px 20px 8px; }
+.alert-earlier .alert-card { background: transparent; border: 1px solid var(--ak-surface-2); color: var(--muted); }
+.show-earlier-row { padding: 4px 16px 16px; }
 .personal-alerts { margin-top: 28px; }
 .personal-alerts-title { font-size: 17px; margin: 0 0 10px; }
 .personal-alerts .list { padding: 0; }
