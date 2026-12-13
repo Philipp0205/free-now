@@ -7,7 +7,7 @@ import { HOME_FILTER_COPY } from "./home-filter-copy.js";
 
 let pastLoads = 0;
 
-/** Loads the ended events from the same endpoint as the Past events screen. Shows the skeleton until it lands. */
+/** Loads the ended events from /api/past. Shows the skeleton until it lands. */
 async function loadHomePast(load) {
   const circleId = state.circleId;
   state.homePast = { status: "loading", days: null };

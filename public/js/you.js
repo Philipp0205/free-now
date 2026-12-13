@@ -393,7 +393,7 @@ async function copyAgentToken(secret) {
 /** The token shows once. Once the Assistants screen is not on show, it is gone for good. */
 export function forgetShownAgentToken() {
   if (!state.agentTokens?.secret) return;
-  if (state.tab === "you" && state.youSection === "assistants" && !state.chat && !state.past) return;
+  if (state.tab === "you" && state.youSection === "assistants" && !state.chat) return;
   state.agentTokens = { ...state.agentTokens, secret: "" };
 }
 

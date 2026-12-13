@@ -300,7 +300,7 @@ test("the Events calendar shows skeletons while the month loads, then the day li
   }
 });
 
-test("Past events shows skeletons while the list loads", { timeout: 120_000 }, async () => {
+test("the Past chip shows skeletons while the list loads", { timeout: 120_000 }, async () => {
   const host = await seed();
   for (const [width, height] of SIZES) {
     const page = await phone(host.token, width, height);
@@ -308,8 +308,8 @@ test("Past events shows skeletons while the list loads", { timeout: 120_000 }, a
       await page.locator(".card-plan").first().waitFor();
       const past = hold(page, "**/api/past");
       await past.ready;
-      await page.getByRole("button", { name: "Past events", exact: true }).tap();
-      const loading = page.locator(".past-screen [aria-busy='true']");
+      await page.locator(".home-chip[data-filter=past]").tap();
+      const loading = page.locator(".section [aria-busy='true']");
       await loading.waitFor();
       const info = await loading.evaluate((node) => ({
         skeletons: node.querySelectorAll(".ak-skeleton").length,
@@ -319,13 +319,13 @@ test("Past events shows skeletons while the list loads", { timeout: 120_000 }, a
       assert.ok(info.skeletons >= 8, `${width}: skeleton rows`);
       assert.ok(info.hidden);
       assert.equal(info.text, "Loading");
-      assert.equal(await page.locator(".past-screen", { hasText: "Loading…" }).count(), 0);
+      assert.equal(await page.locator(".section", { hasText: "Loading…" }).count(), 0);
       if (width === 360 || width === 390) await shot(page, "past-skeleton");
 
       past.release();
-      await page.locator(".past-screen .past-empty").waitFor();
-      assert.equal(await page.locator(".past-screen .ak-skeleton").count(), 0);
-      assert.equal(await page.locator(".past-screen [aria-busy='true']").count(), 0);
+      await page.locator(".section .joining-empty").waitFor();
+      assert.equal(await page.locator(".section .ak-skeleton").count(), 0);
+      assert.equal(await page.locator(".section [aria-busy='true']").count(), 0);
     } finally {
       await page.context().close();
     }

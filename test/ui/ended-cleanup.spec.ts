@@ -108,7 +108,7 @@ async function checkCalendar(page: Page, tag: string, width: number) {
   await shot(page, `calendar-last-day-${width}.png`);
 }
 
-test("over events show dimmed on the calendar but are off alerts, an ended future plan stays on it; Past events keeps what happened", { timeout: 240_000 }, async () => {
+test("over events show dimmed on the calendar but are off alerts, an ended future plan stays on it; the Past chip keeps what happened", { timeout: 240_000 }, async () => {
   const { alex, circle } = await seed();
 
   const phone = await open(360, 640, alex.token, circle.id, true);
@@ -138,13 +138,12 @@ test("over events show dimmed on the calendar but are off alerts, an ended futur
     await shot(phone, "alerts-360.png");
     await phone.getByRole("button", { name: "Back" }).click().catch(() => undefined);
 
-    // Past events: what happened stays, the cancelled brunch is gone.
+    // Past chip: what happened stays, the cancelled brunch is gone.
     await phone.locator(".tabbar").getByRole("button", { name: "Now", exact: true }).click();
-    await phone.getByRole("button", { name: "Past events", exact: true }).click();
-    await phone.getByRole("heading", { name: "Past events", exact: true }).waitFor();
-    await phone.locator(".past-card").first().waitFor();
-    const past = await phone.locator(".past-card h3").allTextContents();
-    assert.deepEqual([...past].sort(), ["Coffee on the steps", "Morning run", "Old hike"].sort(), "Past events");
+    await phone.locator(".home-chip[data-filter=past]").click();
+    await phone.locator(".past-day .card-ended").first().waitFor();
+    const past = await phone.locator(".past-day .card-ended h3").allTextContents();
+    assert.deepEqual([...past].sort(), ["Coffee on the steps", "Morning run", "Old hike"].sort(), "Past chip");
     await shot(phone, "past-events-360.png");
   } finally {
     await phone.context().close();

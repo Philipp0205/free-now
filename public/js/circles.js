@@ -77,8 +77,6 @@ async function switchCircle(id) {
   state.circleMenu = false;
   state.sheet = null;
   state.chat = null;
-  state.past = false;
-  state.pastDays = null;
   state.homePast = { status: "idle", days: null };
   rememberCircle(id);
   // Another circle's list is not news. The bell badge shows what is unread there.
@@ -200,8 +198,6 @@ export function onDeleteCircle() {
         state.plans = [];
         forgetMapAll();
         state.notifications = [];
-        state.past = false;
-        state.pastDays = null;
   state.homePast = { status: "idle", days: null };
         state.sheet = null;
         state.signature = "";

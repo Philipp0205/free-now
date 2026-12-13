@@ -1,5 +1,4 @@
 import { state } from "./state.js";
-import { api } from "./session.js";
 import { render } from "./render.js";
 import { screenHeader } from "./circles.js";
 import { compactRow, planCard, socialCard } from "./cards.js";
@@ -9,16 +8,13 @@ import { HOME_FILTER_COPY } from "./plans/home-filter-copy.js";
 import { ensureHomePast, homeFilterChips } from "./plans/home-filter-ui.js";
 import { awayLine } from "./members.js";
 import { homeChatBanner } from "./alerts.js";
-import { chatChip } from "./chat.js";
-import { clock, el, icon, isLiveSocial, mySocial, run, skeletonList } from "./lib.js";
+import { clock, el, icon, isLiveSocial, mySocial, skeletonList } from "./lib.js";
 import { openSheet } from "./sheets.js";
-import { navigate } from "./native.js";
 import { mascotAlive } from "./home/mascot-alive.js";
 import { flairTaco } from "./home/taco-flair-ui.js";
 import { armTacoBubble, tacoBubble } from "./home/taco-bubble-ui.js";
 import { tummyMeter } from "./home/taco-pet-ui.js";
 import { pushReminderBanner } from "./notifications/push-reminder-ui.js";
-import { momentBlock } from "./plans/moment-ui.js";
 import { pollCards } from "./plans/availability-poll-ui.js";
 import { wrappedHomeCard } from "./wrapped/wrapped-ui.js";
 
@@ -55,9 +51,6 @@ export function home() {
   if (away) parts.push(away);
   if (state.homeFilter === "all") parts.push(pollCards());
   parts.push(eventsSection(homeEvents(), endedEvents()));
-  parts.push(el("div", { class: "past-entry" }, [
-    el("button", { class: "text-btn", type: "button", text: "Past events", onclick: () => { void openPast(); } }),
-  ]));
   return el("div", {}, parts);
 }
 
@@ -158,56 +151,3 @@ function sortedPlans(plans) {
   ));
 }
 
-async function openPast() {
-  state.past = true;
-  state.sheet = null;
-  state.pastDays = null;
-  void navigate(render, "push");
-  await run(async () => {
-    state.pastDays = (await api("/api/past")).days;
-  });
-}
-
-export function closePast() {
-  state.past = false;
-  state.pastDays = null;
-  void navigate(render, "pop");
-}
-
-export function pastScreen() {
-  const days = state.pastDays;
-  return el("section", { class: "past-screen", "aria-label": "Past events" }, [
-    el("header", { class: "chat-head" }, [
-      el("button", { class: "text-btn chat-back", type: "button", text: "Back", onclick: closePast }),
-      el("h1", { text: "Past events" }),
-    ]),
-    days == null
-      ? skeletonList(4, "past-skel")
-      : days.length
-        ? el("div", { class: "past-list" }, days.map(pastDay))
-        : el("p", { class: "help past-empty", text: "Nothing here yet. Ended hangouts stay for 90 days." }),
-  ]);
-}
-
-function pastDay(day) {
-  return el("section", { class: "past-day" }, [
-    el("h2", { text: day.label }),
-    ...day.events.map(pastCard),
-  ]);
-}
-
-function pastCard(event) {
-  const bits = [event.host.name];
-  if (event.time) bits.push(event.time);
-  if (event.place) bits.push(event.place);
-  const people = event.people.map((person) => (
-    person.arriveAt ? `${person.name}, arriving ${clock(person.arriveAt)}` : person.name
-  ));
-  return el("article", { class: "past-card" }, [
-    el("h3", { text: event.note || (event.kind === "plan" ? "Plan" : "Free now") }),
-    el("p", { text: bits.join(" · ") }),
-    people.length ? el("p", { text: people.join(" · ") }) : null,
-    event.kind === "plan" ? momentBlock(event, true) : null,
-    chatChip(event.kind, event.id),
-  ]);
-}

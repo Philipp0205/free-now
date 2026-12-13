@@ -447,7 +447,7 @@ test("the large title bar reads well in light mode", { timeout: 60_000 }, async 
 
 const vt = (page: Page) => page.evaluate(() => ({ ...(window as any).__vt, nav: document.documentElement.getAttribute("data-ak-nav") }));
 
-test("Past events and an event chat slide in and out, and the tab bar stays out of the slide", { timeout: 180_000 }, async () => {
+test("an event chat slides in and out, and the tab bar stays out of the slide", { timeout: 180_000 }, async () => {
   const host = await seed();
   for (const [width, height] of SIZES) {
     const tag = `${width}x${height}`;
@@ -457,37 +457,18 @@ test("Past events and an event chat slide in and out, and the tab bar stays out 
       assert.equal(await page.locator("nav.tabbar").evaluate((node) => getComputedStyle(node).viewTransitionName), "ak-tabbar", `${tag}: tab bar is its own layer`);
       assert.equal((await vt(page)).count, 0, `${tag}: nothing has slid yet`);
 
-      // Past events: push in, pop out with the in-app Back.
-      await page.getByRole("button", { name: "Past events", exact: true }).click();
-      await page.locator(".past-screen").waitFor();
-      await page.waitForFunction(() => !document.documentElement.hasAttribute("data-ak-nav"));
-      const pushed = await vt(page);
-      assert.equal(pushed.count, 1, `${tag}: one transition for Past events`);
-      assert.deepEqual(pushed.directions, ["push"], tag);
-      if (width === 360 || width === 390) await shot(page, "past-pushed");
-      await page.getByRole("button", { name: "Back", exact: true }).click();
-      await page.locator(".card-plan").first().waitFor();
-      await page.waitForFunction(() => !document.documentElement.hasAttribute("data-ak-nav"));
-      assert.deepEqual((await vt(page)).directions, ["push", "pop"], `${tag}: Back pops`);
-
-      // The phone's own Back pops too.
-      await page.getByRole("button", { name: "Past events", exact: true }).click();
-      await page.locator(".past-screen").waitFor();
-      await page.goBack();
-      await page.locator(".card-plan").first().waitFor();
-      await page.waitForFunction(() => !document.documentElement.hasAttribute("data-ak-nav"));
-      assert.deepEqual((await vt(page)).directions, ["push", "pop", "push", "pop"], `${tag}: history Back pops`);
-
       // An event chat from a card.
       await page.locator(".card-plan").first().getByRole("button", { name: "Chat", exact: true }).click();
       await page.getByRole("button", { name: "Back", exact: true }).waitFor();
       await page.waitForFunction(() => !document.documentElement.hasAttribute("data-ak-nav"));
-      assert.deepEqual((await vt(page)).directions.slice(4), ["push"], `${tag}: chat pushes`);
+      const pushed = await vt(page);
+      assert.equal(pushed.count, 1, `${tag}: one transition for the chat`);
+      assert.deepEqual(pushed.directions, ["push"], `${tag}: chat pushes`);
       if (width === 360 || width === 390) await shot(page, "chat-pushed");
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.locator(".card-plan").first().waitFor();
       await page.waitForFunction(() => !document.documentElement.hasAttribute("data-ak-nav"));
-      assert.deepEqual((await vt(page)).directions.slice(4), ["push", "pop"], `${tag}: chat Back pops`);
+      assert.deepEqual((await vt(page)).directions, ["push", "pop"], `${tag}: chat Back pops`);
       assert.equal(await page.locator("nav.tabbar").count(), 1, `${tag}: tab bar is back`);
     } finally {
       await page.context().close();
@@ -499,10 +480,6 @@ test("with reduced motion the screens change at once and no view transition runs
   const host = await seed();
   const page = await phone(host.token, { width: 360, height: 640, reducedMotion: "reduce" });
   try {
-    await page.locator(".card-plan").first().waitFor();
-    await page.getByRole("button", { name: "Past events", exact: true }).click();
-    await page.locator(".past-screen").waitFor();
-    await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.locator(".card-plan").first().waitFor();
     await page.locator(".card-plan").first().getByRole("button", { name: "Chat", exact: true }).click();
     await page.getByRole("button", { name: "Back", exact: true }).waitFor();

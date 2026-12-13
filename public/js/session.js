@@ -354,8 +354,6 @@ async function releaseMissingCircle() {
   state.notifications = [];
   state.chat = null;
   state.chatThread = null;
-  state.past = false;
-  state.pastDays = null;
   state.homePast = { status: "idle", days: null };
   state.wrapped = null;
   state.sheet = null;
@@ -498,8 +496,6 @@ export function clearSession() {
   forgetMapAll();
   state.notifications = [];
   state.bootstrappedNotifs = false;
-  state.past = false;
-  state.pastDays = null;
   state.homePast = { status: "idle", days: null };
   state.wrapped = null;
   state.calendarFeed = null;

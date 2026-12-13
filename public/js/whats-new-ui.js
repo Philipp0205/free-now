@@ -76,7 +76,6 @@ function canShowWhatsNew() {
     && !state.installSheet
     && !state.installSteps
     && !state.chat
-    && !state.past
     && !state.offline
     && !isTyping();
 }

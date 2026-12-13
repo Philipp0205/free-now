@@ -27,7 +27,6 @@ function homeIsQuiet() {
   return Boolean(state.token && state.me?.circle)
     && state.remindersChecked
     && !state.chat
-    && !state.past
     && !sheetIsOpen();
 }
 

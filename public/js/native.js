@@ -64,7 +64,7 @@ export async function refreshHeld() {
 
 /** A main tab page (Now, Events calendar, Circle, You) is showing with nothing over it. */
 function pullIsEligible() {
-  if (state.chat || state.past || sheetIsOpen()) return false;
+  if (state.chat || sheetIsOpen()) return false;
   const page = document.querySelector("[data-page]")?.dataset.page;
   if (!page || page !== state.tab) return false;
   if (page === "map") return state.eventsView !== "map";

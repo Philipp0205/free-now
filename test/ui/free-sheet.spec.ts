@@ -1606,7 +1606,7 @@ test("a chat thread stays above the keyboard", { timeout: 90_000 }, async () => 
   }
 });
 
-test("Past events lists an ended hangout without reply buttons", { timeout: 90_000 }, async () => {
+test("the Past chip lists an ended hangout without reply buttons", { timeout: 90_000 }, async () => {
   const page = await phonePage(CHROME_UA, false);
   try {
     await signIn(page, "Alex");
@@ -1634,19 +1634,19 @@ test("Past events lists an ended hangout without reply buttons", { timeout: 90_0
     await page.getByRole("menuitem", { name: /End/ }).click();
     await page.getByRole("button", { name: "End", exact: true }).click();
     await page.locator("article.card-ended", { hasText: "Coffee" }).waitFor();
-    await page.getByRole("button", { name: "Past events" }).click();
-    await page.getByRole("heading", { name: "Past events" }).waitFor();
+    await page.locator(".home-chip[data-filter=past]").click();
+    await page.locator(".past-day").waitFor();
+    assert.equal(await page.getByRole("button", { name: "Past events" }).count(), 0);
     await page.getByRole("heading", { name: "Coffee" }).waitFor();
-    await page.getByText(/Alex/).waitFor();
+    await page.getByText(/Alex/).first().waitFor();
     await page.getByText("Cafe").waitFor();
-    await page.getByText("Fritz", { exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: "I'm in" }).count(), 0);
     assert.equal(await page.getByRole("button", { name: /^More for / }).count(), 0);
-    await page.locator(".past-card .chat-row").click();
+    await page.locator(".card-ended .chat-row").click();
     await page.locator("#chat-input").waitFor();
     assert.equal(await page.getByText("This chat is closed.").count(), 0);
     await page.getByRole("button", { name: "Back" }).click();
-    await page.getByRole("heading", { name: "Past events" }).waitFor();
+    await page.locator(".past-day").waitFor();
   } finally {
     await page.context().close();
   }

@@ -1,7 +1,6 @@
 import { state } from "./state.js";
 import { closeMapCard, mapCardOpen, refreshPins } from "./map-card.js";
 import { render } from "./render.js";
-import { closePast } from "./home.js";
 import { endAlertsVisit } from "./alerts.js";
 import { clearReply, closeChat, closeGif, closeReactUi, openChat } from "./chat.js";
 import { closePoll } from "./chat/poll-actions.js";
@@ -51,7 +50,6 @@ function currentOverlayDepth() {
   // A topic sits over the circle chat, so it is a layer of its own.
   if (state.chat?.kind === "topic") depth += 1;
   depth += dmLayers();
-  if (state.past) depth += 1;
   if (state.wrapped) depth += 1;
   if (state.tab === "you" && state.youSection) depth += 1;
   if (state.tab === "you" && state.busyPreview?.open) depth += 1;
@@ -154,10 +152,6 @@ function dismissTopOverlay() {
   }
   if (state.chat) {
     closeChat();
-    return;
-  }
-  if (state.past) {
-    closePast();
     return;
   }
   if (state.wrapped) {

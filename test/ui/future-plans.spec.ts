@@ -92,10 +92,10 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
     await page.locator(".sheet-confirm").getByRole("button", { name: "End", exact: true }).click();
     await page.getByRole("heading", { name: "Sushi night" }).waitFor({ state: "detached" });
     assert.equal(await page.getByRole("heading", { name: "Upcoming" }).count(), 0);
-    await page.getByRole("button", { name: "Past events" }).click();
-    // Ended days before it starts: cancelled, so it is not in Past events either.
-    await page.locator(".past-empty").waitFor();
-    assert.equal(await page.locator(".past-card", { hasText: "Sushi night" }).count(), 0);
+    await page.locator(".home-chip[data-filter=past]").click();
+    // Ended days before it starts: cancelled, so it is not under Past either.
+    await page.locator(".joining-empty").waitFor();
+    assert.equal(await page.locator(".card", { hasText: "Sushi night" }).count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     await page.context().close();
@@ -163,7 +163,7 @@ test("Now is one list: no section headings, no Plan button, plans in day order a
       assert.equal(await page.getByRole("button", { name: "Nothing planned yet" }).count(), 0);
       assert.equal(await page.locator(".cards").count(), 1);
       assert.deepEqual(await planOrder(page), ["Long walk by the river", "Movie", "Sushi night"]);
-      await page.getByRole("button", { name: "Past events" }).waitFor();
+      await page.locator(".home-chip[data-filter=past]").waitFor();
       const scroll = await page.evaluate(() => ({ viewport: window.innerWidth, scrollWidth: document.documentElement.scrollWidth }));
       assert.ok(scroll.scrollWidth <= scroll.viewport, `Now tab scrolls sideways at ${width}`);
       if (SHOT_DIR) {
