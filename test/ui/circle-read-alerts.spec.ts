@@ -147,8 +147,9 @@ for (const [width, height] of SIZES) {
       assert.equal(await menuDot(page, uni).count(), 0);
       await shot(page, "4-dot-returns");
 
-      // Alerts is still open, so switching to Home shows Home's list. Switching reads nothing.
+      // Switching closed Alerts, so open it again in Home. Switching reads nothing.
       await page.locator(".circle-menu button", { hasText: home }).click();
+      await openAlerts(page);
       await page.locator(".alert-card", { hasText: "Brunch" }).first().waitFor();
       texts = await page.locator(".alert-card").allInnerTexts();
       assert.ok(texts.some((t) => t.includes("Brunch") && t.includes("Finn: Table for 4 booked")), texts.join(" | "));

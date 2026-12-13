@@ -504,11 +504,16 @@ const ALERTS_RETURN_TABS = ["home", "map", "circle", "you"];
 
 /** A second tap on the bell leaves Alerts for the tab the user came from. */
 export function closeAlerts() {
+  leaveAlerts();
+  render();
+}
+
+/** Ends the Alerts visit and returns to the opening tab, without rendering. */
+export function leaveAlerts() {
   endAlertsVisit();
   state.tab = ALERTS_RETURN_TABS.includes(state.alertsReturn) ? state.alertsReturn : "home";
   state.sheet = null;
   state.focusPlan = "";
-  render();
 }
 
 export async function onTab(id) {
