@@ -14,3 +14,13 @@ drawn face, an arm, and a layout that splits the taco into a back with fillings 
 front flap so it can sleep, wake and wave.
 
 Emoji Kitchen artwork is not used.
+
+## Noto Emoji mascots
+
+The circle mascots in `public/mascots/` are Noto Emoji SVGs, used unchanged
+(`emoji_u<code>.svg`, from the `svg/` folder of
+[googlefonts/noto-emoji](https://github.com/googlefonts/noto-emoji), tag v2.047).
+Copyright Google. Licensed under the Apache License 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+
+The license text is kept in `third_party/noto-emoji/LICENSE-svg`.

@@ -37,6 +37,7 @@ export type CircleRow = {
   created_by: string;
   created_at: number;
   invite_expires_at: number | null;
+  mascot?: string | null;
 };
 
 export type SocialRow = {
@@ -607,6 +608,7 @@ export function openDb(dbPath: string): DatabaseSync {
   ensureColumn(db, "social_joins", "removed_by", "removed_by TEXT");
   ensureColumn(db, "plan_joins", "removed_by", "removed_by TEXT");
   ensureColumn(db, "circles", "invite_expires_at", "invite_expires_at INTEGER");
+  ensureColumn(db, "circles", "mascot", "mascot TEXT");
   ensureColumn(db, "memberships", "is_admin", "is_admin INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "memberships", "chat_color", "chat_color INTEGER");
   // The message this one replies to. Checked by the app, so no REFERENCES (ALTER cannot add one).
@@ -1208,6 +1210,10 @@ export function sharesCircle(db: DatabaseSync, viewerId: string, userId: string)
 
 export function updateCircleName(db: DatabaseSync, id: string, name: string): void {
   db.prepare("UPDATE circles SET name = ? WHERE id = ?").run(name, id);
+}
+
+export function updateCircleMascot(db: DatabaseSync, id: string, mascot: string): void {
+  db.prepare("UPDATE circles SET mascot = ? WHERE id = ?").run(mascot, id);
 }
 
 export function rotateBuzzToken(db: DatabaseSync, id: string, buzzToken: string): void {

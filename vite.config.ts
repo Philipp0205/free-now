@@ -11,6 +11,7 @@ const PUBLIC = path.join(ROOT, "public");
 const COPY = [
   "vendor",
   "icons",
+  "mascots",
   "backgrounds",
   "sounds",
   "app-kit",
@@ -80,6 +81,7 @@ export default defineConfig({
           "whats-new.json",
           "manifest.webmanifest",
           "icons/*.png",
+          "mascots/*.svg",
           "vendor/leaflet/leaflet.{js,css}",
           "vendor/protomaps-leaflet/protomaps-leaflet.js",
         ],

@@ -29,6 +29,7 @@ import { alertKeeper } from "./over.js";
 import { buzzAnimationField } from "./buzz-animation.js";
 import { circleHeat } from "./circle-heat.js";
 import { isoDate } from "../lib/time.js";
+import { mascotOf } from "./mascots.js";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -98,6 +99,7 @@ export function circlePayload(deps: AppDeps, req: http.IncomingMessage, circle: 
   return {
     id: circle.id,
     name: circle.name,
+    mascot: mascotOf(circle.mascot),
     inviteCode: circle.invite_code,
     inviteUrl: `${requestOrigin(req, deps.config)}/join/${circle.invite_code}`,
     youAreAdmin: Boolean(viewerId && members.some((member) => member.id === viewerId && member.is_admin)),

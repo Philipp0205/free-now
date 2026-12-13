@@ -1,10 +1,9 @@
 /** All user-facing taco words. Stage names come from the server. */
 export const TACO_COPY = {
   title: "Circle taco",
-  artLabel: (level, name) => `Taco level ${level}: ${name}`,
-  howButton: "The circle taco stages",
-  sheetTitle: "The circle taco stages",
-  sheetIntro: "Your circle's taco goes through these stages as your circle gets up to more together.",
+  artLabel: (level, name, mascot = "Taco") => `${mascot} level ${level}: ${name}`,
+  sheetTitle: (label) => `The circle ${label.toLowerCase()} stages`,
+  sheetIntro: (label) => `Your circle's ${label.toLowerCase()} goes through these stages as your circle gets up to more together.`,
   currentTag: "Your circle is here",
   done: "Done",
   // The circle taco on the Now screen: what feeds its heat. Numbers come from heat.rules on the server.

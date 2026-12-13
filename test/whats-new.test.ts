@@ -655,30 +655,20 @@ test("the happier taco entry comes first, reads plainly, and the notifications e
   assert.equal(top.bullets.length, 2);
   assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
   assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
+  assert.equal(RAW.findIndex((e) => e.id === top.id), 1);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-12-notifications-open-chat"));
+});
+
+test("the circle mascots entry comes first, reads plainly, and the happier taco entry follows it", () => {
+  const top = byId("2026-12-13-circle-mascots");
+  assert.ok(top, "circle mascots entry");
+  assert.equal(top.date, "2026-12-13");
+  assert.equal(top.title, "Pick a mascot for your circle");
+  assert.equal(top.bullets.length, 2);
+  assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
+  assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
   assert.equal(RAW.findIndex((e) => e.id === top.id), 0);
-  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-12-notifications-open-chat"));
-});
-
-test("the calendar frames entry comes first and reads plainly", () => {
-  const top = byId("2026-12-13-calendar-frames");
-  assert.ok(top, "calendar frames entry");
-  assert.equal(top.date, "2026-12-13");
-  assert.equal(top.title, "Calendar faces in your own colours");
-  assert.equal(top.bullets.length, 2);
-  assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
-  assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-12-notifications-open-chat"));
-});
-
-test("the buzz sound entry comes first and reads plainly", () => {
-  const top = byId("2026-12-13-buzz-not-music");
-  assert.ok(top, "buzz sound entry");
-  assert.equal(top.date, "2026-12-13");
-  assert.equal(top.bullets.length, 2);
-  assert.ok(top.title.length <= 60);
-  assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
-  assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-12-notifications-open-chat"));
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-happier-taco"));
 });
 
 test("the notifications entry reads plainly and comes before the plan steps entry", () => {
@@ -756,9 +746,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v242 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v243 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v242");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v243");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

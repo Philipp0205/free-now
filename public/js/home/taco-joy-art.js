@@ -25,10 +25,12 @@ const FACES = {
 /** The face group of an expression, to put inside the taco's face group. */
 export const joyFace = (expression) => `<g class="t-joy" data-expression="${expression}">${FACES[expression]}</g>`;
 
-/** Inline custom properties that carry a stage's colour, glow and motion to the CSS. */
-export function joyVars(level) {
+/** Inline custom properties that carry a stage's colour, glow and motion to the CSS. An object mascot keeps its own hues (no orange shift). */
+export function joyVars(level, mascot = null) {
   const s = stageFor(level);
-  return `--joy-sat:${s.sat};--joy-hue:${s.hue}deg;--joy-glow:${s.glow};--joy-rgb:${s.rgb};--joy-bounce:${s.bounce};--joy-period:${s.period}s;`;
+  const object = mascot && mascot.id !== "taco";
+  const [sat, hue] = object ? [Math.max(1, s.sat), 0] : [s.sat, s.hue];
+  return `--joy-sat:${sat};--joy-hue:${hue}deg;--joy-glow:${s.glow};--joy-rgb:${s.rgb};--joy-bounce:${s.bounce};--joy-period:${s.period}s;`;
 }
 
 const SLOTS = {
