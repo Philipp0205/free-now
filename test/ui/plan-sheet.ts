@@ -87,12 +87,12 @@ export async function openAllPlanFields(page: Page): Promise<void> {
 }
 
 /**
- * Red orb, then Plan for another day: the one way to start a plan from Now. Then every optional part of the sheet is
+ * Red orb, then the Plan for later tab: the one way to start a plan from Now. Then every optional part of the sheet is
  * opened (openAllPlanFields), so a spec can reach any field. The sheet ends on step 1, with an empty title.
  */
 export async function openPlanSheet(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-  await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
+  await page.locator("#sheet-tab-plan").click();
   await openAllPlanFields(page);
 }
 

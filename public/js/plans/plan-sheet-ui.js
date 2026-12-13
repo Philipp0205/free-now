@@ -1,7 +1,7 @@
 import { el, icon, markEmpty } from "../lib.js";
 import { render } from "../render.js";
 import { state } from "../state.js";
-import { busyAtBlock, chooseWhen, endBlock, paintBusyAt, planDateInput, planTimeError, repeatBlock } from "../composer.js";
+import { busyAtBlock, endBlock, paintBusyAt, planDateInput, planTimeError, repeatBlock } from "../composer.js";
 import { setShareLocation } from "../map-card.js";
 import { whereBlock } from "../where.js";
 import { descriptionField, linkField } from "../event-sheets.js";
@@ -205,7 +205,6 @@ export function resetPlanOpen() {
 /** Step 1, "What's the plan?": title, category chip and its field, photo. */
 function stepWhat() {
   return [
-    el("button", { id: "plan-free-instead", class: "plan-free-instead", type: "button", text: C.freeInstead, onclick: () => chooseWhen("now") }),
     titleInput(),
     nameError(),
     el("div", { class: "pchips" }, [categoryChip()]),

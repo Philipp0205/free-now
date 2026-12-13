@@ -270,7 +270,7 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
     await page.locator("form.sheet").waitFor();
     await noSidewaysScroll(page, "create sheet");
-    await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
+    await page.locator("#sheet-tab-plan").click();
     await openPlanDetails(page);
     await page.locator("#plan-date").waitFor();
     await page.locator("#plan-time").waitFor();
@@ -405,7 +405,7 @@ test("iOS Safari: the Plan sheet centres date and time values, mutes an empty ti
   fs.mkdirSync(dir, { recursive: true });
   try {
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-    await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
+    await page.locator("#sheet-tab-plan").click();
     await openPlanDetails(page);
     for (const id of ["#plan-date", "#plan-time"]) {
       await page.locator(id).scrollIntoViewIfNeeded();
@@ -468,7 +468,7 @@ test("iOS Safari: scrolled Plan sheet content leaves a clear gap under the head 
   fs.mkdirSync(dir, { recursive: true });
   try {
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-    await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
+    await page.locator("#sheet-tab-plan").click();
     await openPlanDetails(page);
     for (const [name, at] of [["mid", 0.5], ["bottom", 1]] as const) {
       await page.locator(".sheet-scroll").evaluate((node, f) => { node.scrollTop = (node.scrollHeight - node.clientHeight) * f; }, at);

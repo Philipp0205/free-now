@@ -2,7 +2,10 @@
 export const PLAN_SHEET_COPY = {
   title: "New plan",
   help: (through) => `Friends can join. Stays up through ${through}.`,
-  freeInstead: "I'm free now instead",
+  sheetTitle: "Free now",
+  tabsLabel: "Free now or plan for later",
+  tabNow: "Now",
+  tabPlan: "Plan for later",
   nameLabel: "Plan name",
   namePlaceholder: "Name your plan",
   nameFirst: "Name your plan first",

@@ -15,9 +15,8 @@ import { emptyInvites, inviteBody } from "./plans/private-event.js";
 import { savePhotoDraft } from "./plans/event-photo.js";
 import { categoryBody } from "./plans/category-ui.js";
 import { askLink } from "./plans/availability-poll-ui.js";
-import { resetPlanOpen } from "./plans/plan-sheet-ui.js";
 
-/** Now and Later make you free. Plan for another day, a quieter link, makes a plan on a date. */
+/** Now and Later make you free. The Plan for later tab makes a plan on a date. */
 export function whenBlock() {
   const planning = state.whenMode === "pick";
   return el("div", { class: planning ? "sheet-group when-compact" : "sheet-group" }, [
@@ -26,20 +25,6 @@ export function whenBlock() {
       whenChoice("now", "Now"),
       whenChoice("later", offeringTomorrow() ? "Tomorrow" : "Later today"),
     ]),
-    el("button", {
-      id: "plan-another-day",
-      class: planning ? "when-other on" : "when-other",
-      type: "button",
-      "aria-pressed": planning ? "true" : "false",
-      text: "Plan for another day",
-      onclick: () => {
-        if (state.error === PICK_DATE_ERROR || state.error === TIME_LATER_ERROR) state.error = "";
-        enterPlanMode();
-        resetPlanOpen();
-        state.focusSheet = true;
-        render();
-      },
-    }),
     planning ? null : askLink(),
   ]);
 }

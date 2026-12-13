@@ -65,9 +65,9 @@ async function ask(page: Page, size: string) {
   const free = page.locator("form.sheet");
   const link = free.getByRole("button", { name: "Ask when people are free", exact: true });
   await link.waitFor();
-  const other = await free.getByRole("button", { name: "Plan for another day" }).boundingBox();
+  const other = await free.locator("#sheet-tab-plan").boundingBox();
   const mine = await link.boundingBox();
-  assert.ok(other && mine && mine.y > other.y, "the link sits under Plan for another day");
+  assert.ok(other && mine && mine.y > other.y, "the link sits under the Plan for later tab");
   assert.ok(mine.height >= 44, "a 44px tap target");
   await shot(page, size, "1-free-sheet");
   await link.click();
