@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { addDays, dayLabel, isoDate } from "../../src/lib/time.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { goToPlanStep, openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, testEmail, useHangry } from "./harness.js";
 
 const TZ = "Europe/Berlin";
@@ -28,21 +28,22 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
   try {
     const d = days();
     await signIn(page, "Hana");
-    await addPlan(page, "Tomorrow walk", "tomorrow", "18:00");
+    await addPlan(page, "Evening walk", "tomorrow", "18:00");
 
     await openPlanSheet(page);
     const sheet = page.locator(".sheet");
     await page.locator("#sheet-tab-now").waitFor();
     assert.equal(await sheet.locator("#sheet-tab-plan").getAttribute("aria-selected"), "true");
-    await goToPlanStep(page, 2);
+    assert.equal(await sheet.getByRole("button", { name: "I'm free now instead" }).count(), 0, "the tabs replace the link back");
     const date = page.locator("#plan-date");
-    assert.equal(await date.inputValue(), addDays(d.today, 3));
+    assert.equal(await date.inputValue(), "", "no date is guessed from nothing");
+    assert.equal((await page.locator("#plan-card-date").innerText()).trim(), "Pick a day");
     assert.equal(await date.getAttribute("min"), d.today);
     assert.equal(await date.getAttribute("max"), d.max);
     await date.fill(d.nextWeek);
     await page.locator("#plan-time").fill("19:30");
-    await goToPlanStep(page, 1);
-    await sheet.locator(".help", { hasText: `Stays up through ${d.nextWeekLabel}.` }).waitFor();
+    assert.equal((await page.locator("#plan-card-date").innerText()).trim(), d.nextWeekLabel);
+    assert.equal((await page.locator("#plan-card-time").innerText()).trim(), "19:30");
     await page.locator("#sheet-note").fill("Sushi night");
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
     await submitPlan(page);
@@ -52,7 +53,7 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
 
     await page.locator(".card-plan").getByRole("heading", { name: "Sushi night" }).waitFor();
     assert.match(await planLine(page, "Sushi night"), new RegExp(`^${d.nextWeekLabel} · 19:30 · Hana$`));
-    assert.deepEqual(await planOrder(page), ["Tomorrow walk", "Sushi night"]);
+    assert.deepEqual(await planOrder(page), ["Evening walk", "Sushi night"]);
     assert.equal(await page.getByRole("heading", { name: "Upcoming" }).count(), 0);
     assert.equal(await page.getByRole("heading", { name: "Tomorrow", exact: true }).count(), 0);
 
@@ -69,7 +70,7 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
     assert.equal((await patched).request().postDataJSON().date, d.tomorrow);
     await page.locator(".sheet").waitFor({ state: "detached" });
     assert.equal(await page.getByRole("heading", { name: "Upcoming" }).count(), 0);
-    assert.deepEqual(await planOrder(page), ["Tomorrow walk", "Sushi night"]);
+    assert.deepEqual(await planOrder(page), ["Evening walk", "Sushi night"]);
     assert.match(await planLine(page, "Sushi night"), /^Tomorrow · 19:30 · Hana$/);
 
     // Tomorrow -> next week again.
@@ -107,11 +108,10 @@ test("a date in the past is refused before it is sent", { timeout: 60_000 }, asy
     await signIn(page, "Hana");
     await openPlanSheet(page);
     await page.locator("#sheet-note").fill("Nothing");
-    await goToPlanStep(page, 2);
     await page.locator("#plan-date").fill("");
     let posted = false;
     page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/api/plans")) posted = true; });
-    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan now", exact: true }).click();
+    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan", exact: true }).click();
     await page.locator(".toast", { hasText: "Pick a date from today on." }).waitFor();
     assert.equal(posted, false);
   } finally {
@@ -119,16 +119,14 @@ test("a date in the past is refused before it is sent", { timeout: 60_000 }, asy
   }
 });
 
-test("at 320x568 the date input and time input are visible and clear of each other", { timeout: 90_000 }, async () => {
+test("at 320x568 the text input and the place row are visible and clear of each other", { timeout: 90_000 }, async () => {
   const page = await phone(320, 568);
   try {
     const d = days();
     await signIn(page, "Hana");
     await openPlanSheet(page);
-    await goToPlanStep(page, 2);
     await page.locator("#plan-date").fill(d.nextWeek);
-    await assertFieldsClear(page, ["#plan-date", "#plan-time"]);
-    await goToPlanStep(page, 1);
+    await assertFieldsClear(page, ["#sheet-note", "#plan-card-place"]);
     await page.locator("#sheet-note").fill("Tiny screen");
     await submitPlan(page);
     await page.getByRole("heading", { name: "Tiny screen" }).waitFor();
@@ -215,7 +213,6 @@ async function assertFieldsClear(page: Page, selectors: string[]) {
 async function addPlan(page: Page, note: string, day: "today" | "tomorrow", time: string) {
   await openPlanSheet(page);
   await page.locator("#sheet-note").fill(note);
-  await goToPlanStep(page, 2);
   await page.locator("#plan-date").fill(day === "today" ? days().today : days().tomorrow);
   await page.locator("#plan-time").fill(time);
   await submitPlan(page);

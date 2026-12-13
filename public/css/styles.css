@@ -2702,10 +2702,10 @@ form.sheet,
 /* The Plan sheet (quick-add chips): a big title, filled chips for the core fields, outlined "+" chips for the optional ones. */
 .sheet-tabs-head { gap: 8px; }
 /* With the keyboard up the tabs alone are the head: the "Free now" title gives its room to the fields. */
-html.kb-open .sheet-tabs-head h2, html.kb-open .sheet .sheet-mode, html.kb-open .sheet .plan-top:not(:has(.plan-nav)) { display: none; }
-/* A short window (a phone on its side, or a shrunken viewport) does the same: the tabs are the head, and the plan help and the second dock button give way. */
+html.kb-open .sheet-tabs-head h2, html.kb-open .sheet .sheet-mode { display: none; }
+/* A short window (a phone on its side, or a shrunken viewport) does the same: the tabs are the head. */
 @media (max-height: 480px) {
-  .sheet-tabs-head h2, .sheet .plan-top:not(:has(.plan-nav)), .sheet .plan-intro .help, .sheet #plan-add-now { display: none; }
+  .sheet-tabs-head h2 { display: none; }
 }
 .sheet-mode { margin: 0; color: var(--muted); font-size: 14px; font-weight: 650; }
 input.plan-title {
@@ -2717,7 +2717,7 @@ input.plan-title {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
@@ -2746,24 +2746,29 @@ input.plan-title:focus { outline: none; }
 .pchip.add.on { background: var(--control); box-shadow: none; color: var(--text); font-weight: 600; }
 .pchip-plus { flex: none; order: -1; font-size: 17px; line-height: 1; }
 .pchip:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
-.plan-top { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 -8px; }
-.plan-nav { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text); touch-action: manipulation; }
-.plan-nav .icon { display: inline-flex; width: 22px; height: 22px; }
-.plan-nav .icon svg { width: 100%; height: 100%; }
-.plan-nav:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
-.plan-top-text:first-child { margin-left: 8px; }
-.plan-top-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; font-weight: 650; }
-.plan-progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 2px 0 14px; }
-.plan-seg { height: 4px; border-radius: 999px; background: var(--wash-2); }
-.plan-seg.on { background: var(--ak-accent); }
 .sheet-intro h2:focus { outline: none; }
-/* With the keyboard up the step heading, its help and the second dock button give way to the fields: the top row still names the step. */
-html.kb-open .sheet .plan-intro, html.kb-open .sheet #plan-add-now { display: none; }
-/* The When panel: the native Date and Time inputs, with an Any time text button next to the Time label. */
-.when-panel { display: flex; flex-direction: column; gap: 14px; padding: 14px; border-radius: 18px; background: var(--control); color-scheme: light dark; }
-.when-panel input.sheet-control { min-height: 44px; min-width: 0; max-width: 100%; background: var(--wash); }
-.plan-time-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.plan-any-time { min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--pink-text); font-size: 13px; font-weight: 650; touch-action: manipulation; }
+/* With the keyboard up the sheet heading gives way to the fields. */
+html.kb-open .sheet .plan-intro { display: none; }
+/* The invite card of the New plan sheet: it fills in as the text above it is typed. */
+.invite-help { margin: -6px 0 0; }
+.invite-stack { display: contents; }
+.invite-card { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; background: var(--control); color-scheme: light dark; }
+.invite-title { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; text-align: left; overflow-wrap: anywhere; touch-action: manipulation; }
+.invite-title.is-empty, .pchip.is-empty .pchip-text, .invite-place.is-empty .invite-place-text { color: var(--faint); }
+.invite-card .pchip { padding: 0 12px; background: var(--wash); }
+.invite-when { flex-wrap: nowrap; gap: 4px; align-items: center; }
+.invite-when .pchip { flex: 0 1 auto; min-width: 0; }
+.invite-place { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--wash); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; text-align: left; touch-action: manipulation; }
+.invite-place-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invite-place .icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--muted); }
+.invite-place .icon svg { width: 100%; height: 100%; }
+.invite-title:focus-visible, .invite-place:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); border-radius: 12px; }
+/* The native date and time inputs sit invisible in the card: the chips open them, and they stay fillable. */
+.sheet .invite-native { position: absolute; left: 14px; bottom: 14px; width: 1px; min-width: 0; max-width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; font-size: 16px; }
+.plan-extras { margin-top: 2px; }
+.plan-any-time { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--muted); touch-action: manipulation; }
+.plan-any-time .icon { display: inline-flex; width: 18px; height: 18px; }
+.plan-any-time .icon svg { width: 100%; height: 100%; }
 .plan-any-time:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); border-radius: 8px; }
 /* No / plan for later on one row when it fits (390px): the Now / Later toggle, then the plan-for-another-day button. Narrower phones wrap it. */
 .when-compact { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 6px; }

@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 import { devices, type BrowserContext, type Page } from "playwright-core";
 import type { GiphyFetch } from "../../src/chat/giphy.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { goToPlanStep, openPlanDetails } from "./plan-sheet.js";
+import { openPlanDetails } from "./plan-sheet.js";
 import { FIELD_REVEAL_MS, dismissPaymentReminder, openEventsMap, openYou, openYouSection, testEmail, useHangry } from "./harness.js";
 
 // The iOS Safari set: WebKit with the iPhone 13 device, run only by the iphone-webkit project (playwright.config.ts).
@@ -276,11 +276,9 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     await page.locator("#plan-time").waitFor();
 
     const whenCount = await fieldsAre16(page, ".sheet", "plan sheet, step 2");
-    await goToPlanStep(page, 1);
     await page.locator("#sheet-note").waitFor();
     const nameCount = await fieldsAre16(page, ".sheet", "plan sheet, step 1");
     assert.ok(whenCount + nameCount >= 3, `the plan sheet has its note, date and time fields (${nameCount} + ${whenCount})`);
-    await goToPlanStep(page, 2);
     for (const id of ["#plan-date", "#plan-time"]) {
       assert.equal(await page.locator(id).evaluate((node) => getComputedStyle(node).fontSize), "16px", id);
     }
@@ -309,7 +307,6 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     assert.ok(Math.abs(parseFloat(capped) - 120) <= 1, `max-height follows --vv-height: ${capped}`);
 
     // The keyboard-ish case: a field is focused, then the layout viewport loses 45% of its height.
-    await goToPlanStep(page, 1);
     await page.locator("#sheet-note").focus();
     const full = page.viewportSize()!;
     await page.setViewportSize({ width: full.width, height: Math.round(full.height * 0.55) });
@@ -338,7 +335,6 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     assert.ok(noteBox.dock.top >= -1 && noteBox.dock.bottom <= noteBox.view + 1, `the dock is in view ${noteInfo}`);
     assert.ok(noteBox.note && noteBox.note.top >= -1 && noteBox.note.bottom <= noteBox.view + 1, `the focused field is in view ${noteInfo}`);
 
-    await goToPlanStep(page, 2);
     await page.waitForTimeout(FIELD_REVEAL_MS + 250);
     const placed = await page.evaluate(() => {
       const view = window.visualViewport?.height ?? window.innerHeight;
@@ -374,31 +370,7 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
   }
 });
 
-/** Dark-ink rows of a PNG, as [first row, last row, height], measured in a canvas of the page. Null when there is no ink. */
-async function inkRows(page: Page, png: Buffer): Promise<[number, number, number] | null> {
-  return page.evaluate(`(async () => {
-    const img = new Image();
-    img.src = "data:image/png;base64,${png.toString("base64")}";
-    await img.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = img.width;
-    canvas.height = img.height;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0);
-    const data = ctx.getImageData(0, 0, img.width, img.height).data;
-    let first = -1;
-    let last = -1;
-    for (let y = 0; y < img.height; y++) {
-      for (let x = 0; x < img.width; x++) {
-        const at = (y * img.width + x) * 4;
-        if (data[at] + data[at + 1] + data[at + 2] < 240) { if (first < 0) first = y; last = y; break; }
-      }
-    }
-    return first < 0 ? null : [first, last, img.height];
-  })()`) as Promise<[number, number, number] | null>;
-}
-
-test("iOS Safari: the Plan sheet centres date and time values, mutes an empty time, and stays clipped under its head", TAG, async () => {
+test("iOS Safari: the Plan card shows the day and time chips, mutes an empty time, and the sheet stays clipped under its head", TAG, async () => {
   const { host } = await seed();
   const { context, page, errors } = await signedIn(host.token);
   const dir = path.resolve("test/ui/screenshots/planning-sheet");
@@ -407,21 +379,16 @@ test("iOS Safari: the Plan sheet centres date and time values, mutes an empty ti
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
     await page.locator("#sheet-tab-plan").click();
     await openPlanDetails(page);
-    for (const id of ["#plan-date", "#plan-time"]) {
-      await page.locator(id).scrollIntoViewIfNeeded();
-      if (id === "#plan-time") await page.locator(id).fill("19:00");
-      const rows = await inkRows(page, await page.locator(id).screenshot());
-      assert.ok(rows, `${id} shows a value`);
-      const middle = (rows[0] + rows[1]) / 2;
-      assert.ok(Math.abs(middle - rows[2] / 2) <= rows[2] * 0.1, `${id} value is centred: ink ${rows[0]}-${rows[1]} of ${rows[2]}`);
-    }
-    await page.locator("#plan-time").fill("");
+    await page.locator("#plan-date").fill(new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10));
+    await page.locator("#plan-time").fill("19:00");
+    assert.equal((await page.locator("#plan-card-time").innerText()).trim(), "19:00");
+    await page.locator("#plan-any-time").click();
     const colors = await page.evaluate(() => ({
-      empty: getComputedStyle(document.getElementById("plan-time")!).color,
-      typed: getComputedStyle(document.getElementById("plan-date")!).color,
+      empty: getComputedStyle(document.querySelector("#plan-card-time .pchip-text")!).color,
+      typed: getComputedStyle(document.querySelector("#plan-card-date .pchip-text")!).color,
     }));
     assert.notEqual(colors.empty, colors.typed, "an empty time is muted");
-    await page.locator("#plan-time").scrollIntoViewIfNeeded();
+    await page.locator("#plan-card").scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(dir, "webkit-plan-fields.png") });
 
     await page.locator(".sheet-scroll").evaluate((node) => { node.scrollTop = node.scrollHeight; });

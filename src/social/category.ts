@@ -11,7 +11,7 @@ type Beat = { stems?: string[]; words?: string[] };
 export const RULES: Rule[] = [
   {
     category: "food",
-    stems: ["essen", "mittagessen", "abendessen", "dinner", "sushi", "pizza", "brunch", "lunch", "grill", "restaurant", "barbecue", "bbq", "fruehstueck", "frühstück", "breakfast", "burger", "pasta", "kochen", "döner", "doener"],
+    stems: ["essen", "mittagessen", "abendessen", "dinner", "sushi", "pizza", "brunch", "lunch", "grill", "restaurant", "barbecue", "bbq", "fruehstueck", "frühstück", "breakfast", "burger", "pasta", "kochen", "döner", "doener", "taco", "burrito", "ramen", "kebab", "curry", "falafel", "noodle", "nudeln"],
     words: [],
   },
   {

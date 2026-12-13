@@ -1,4 +1,4 @@
-import { addDays, planDayRange, planDayDate, dayLabel, nextLaterDay, isLaterToday, nextLaterSlot, minLaterClock } from "./when.js";
+import { addDays, planDayRange, planDayDate, nextLaterDay, isLaterToday, nextLaterSlot, minLaterClock } from "./when.js";
 import { untilText } from "./freebusy.js";
 import { emptyWhereSession, state } from "./state.js";
 import { api, refresh } from "./session.js";
@@ -15,6 +15,7 @@ import { emptyInvites, inviteBody } from "./plans/private-event.js";
 import { savePhotoDraft } from "./plans/event-photo.js";
 import { categoryBody } from "./plans/category-ui.js";
 import { askLink } from "./plans/availability-poll-ui.js";
+import { planTitle } from "./plans/invite-card-ui.js";
 
 /** Now and Later make you free. The Plan for later tab makes a plan on a date. */
 export function whenBlock() {
@@ -29,31 +30,10 @@ export function whenBlock() {
   ]);
 }
 
-const PLAN_DEFAULT_DAYS = 3;
-
 export function enterPlanMode() {
   state.whenMode = "pick";
   state.sheet = "plan";
   state.planDay = "pick";
-  if (!state.planDate) state.planDate = addDays(planDayRange(Date.now(), appTz()).today, PLAN_DEFAULT_DAYS);
-}
-
-/** The native date input of the Plan sheet's When panel. */
-export function planDateInput() {
-  const range = planDayRange(Date.now(), appTz());
-  return el("input", {
-    id: "plan-date",
-    class: "sheet-control",
-    type: "date",
-    min: range.min,
-    max: range.max,
-    value: state.planDate || "",
-    onchange: (event) => {
-      state.planDate = event.target.value;
-      if (state.error === PICK_DATE_ERROR) state.error = "";
-      render();
-    },
-  });
 }
 
 /** Switches the create sheet to the Free now sheet with Now or Later chosen. */
@@ -135,17 +115,6 @@ export function planTimeError() {
 export function chosenPlanDay() {
   const day = planDayDate(state.planDay, state.planDate, Date.now(), appTz());
   return day >= planDayRange(Date.now(), appTz()).min ? day : "";
-}
-
-function planHeading() {
-  const day = chosenPlanDay();
-  return day ? dayLabel(day, planDayRange(Date.now(), appTz()).today) : "Plan";
-}
-
-export function planThrough() {
-  const label = planHeading();
-  if (label === "Plan") return "that day";
-  return label === "Today" || label === "Tomorrow" ? label.toLowerCase() : label;
 }
 
 export function offeringTomorrow(now = Date.now()) {
@@ -362,7 +331,6 @@ function endBody(start, needsStart) {
   const error = endError(state.endDraft, start, needsStart);
   if (!error) return endPayload(state.endDraft);
   state.endDraft.error = error;
-  if (needsStart) state.planStep = 3;
   if (needsStart) state.planOpen.end = true;
   else state.moreOpen = true;
   render();
@@ -395,6 +363,13 @@ export async function onFree(event) {
 
 export async function onCreatePlan(event) {
   event.preventDefault();
+  const title = planTitle();
+  if (!title) {
+    state.planOpen.nameError = true;
+    render();
+    document.getElementById("sheet-note")?.focus({ preventScroll: true });
+    return;
+  }
   const picked = wherePayload(state.planWhere);
   const nothing = !picked.place && picked.lat == null && picked.lng == null;
   let place = picked.place;
@@ -412,7 +387,6 @@ export async function onCreatePlan(event) {
   const date = chosenPlanDay();
   if (!date) {
     state.error = PICK_DATE_ERROR;
-    state.planStep = 2;
     render();
     return;
   }
@@ -423,7 +397,7 @@ export async function onCreatePlan(event) {
   await run(async () => {
     const description = document.getElementById("sheet-description")?.value ?? state.planDraft.description;
     const link = document.getElementById("sheet-link")?.value ?? state.planDraft.link;
-    const data = await api("/api/plans", { method: "POST", body: { note: state.noteDraft, place, lat, lng, precise, time, date, description, link, category: categoryBody(state.planDraft), ...end, invitees: inviteBody(state.inviteDraft), recurrence: repeatRule(state.repeatDraft, date), pollId: state.planPollId || undefined } });
+    const data = await api("/api/plans", { method: "POST", body: { note: title, place, lat, lng, precise, time, date, description, link, category: categoryBody(state.planDraft), ...end, invitees: inviteBody(state.inviteDraft), recurrence: repeatRule(state.repeatDraft, date), pollId: state.planPollId || undefined } });
     const photoNote = await savePhotoDraft("plan", data?.plan?.id, state.photoDraft);
     state.sheet = null;
     state.planPollId = "";

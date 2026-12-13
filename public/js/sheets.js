@@ -19,8 +19,7 @@ import { draftHasPhoto, releaseDraft, resetPhotoDraft } from "./plans/event-phot
 import { photoField } from "./plans/event-photo-ui.js";
 import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
 import { moreOptions } from "./plans/more-options-ui.js";
-import { planFields, resetPlanOpen } from "./plans/plan-sheet-ui.js";
-import { planDock, planHead } from "./plans/plan-stepper-ui.js";
+import { planDock, planFields, resetPlanOpen } from "./plans/plan-sheet-ui.js";
 import { sheetTitleTabs } from "./plans/free-now-tabs.js";
 import { askSheet } from "./plans/availability-poll-ui.js";
 import { tacoSheet } from "./taco/taco-sheet.js";
@@ -64,7 +63,8 @@ export function sheet() {
     el("form", { class: "sheet", role: "dialog", novalidate: planning ? "" : null, ...saveOnlyFromButton((event) => (state.sheet === "plan" ? onCreatePlan(event) : onFree(event))) }, [
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
-        ...(planning ? planHead() : [sheetTitleTabs(), freeIntro({ editing, later, ttl })]),
+        sheetTitleTabs(),
+        ...(planning ? [] : [freeIntro({ editing, later, ttl })]),
       ]),
       el("div", { class: "sheet-scroll" }, [
         el("div", { class: "sheet-form" }, planning ? planFields() : freeFields()),
@@ -141,7 +141,7 @@ function freeFields() {
   ];
 }
 
-export function openSheet(name, { planDate = "", pollId = "" } = {}) {
+export function openSheet(name, { planDate = "", planTime = "", pollId = "" } = {}) {
   state.sheet = name;
   state.planPollId = pollId;
   state.error = "";
@@ -162,7 +162,7 @@ export function openSheet(name, { planDate = "", pollId = "" } = {}) {
   }
   if (name === "free" || name === "plan") {
     state.placeDraft = "";
-    state.planTime = "";
+    state.planTime = name === "plan" ? planTime : "";
     state.endDraft = endFromItem(name === "free" ? mySocial() : null, appTz());
     state.inviteDraft = name === "free" ? invitesFromItem(mySocial()) : emptyInvites();
     state.repeatDraft = emptyRepeat();

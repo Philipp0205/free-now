@@ -5,9 +5,9 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { insertSocial } from "../../src/db.js";
-import { addDays, dayLabel, isoDate } from "../../src/lib/time.js";
+import { addDays, isoDate } from "../../src/lib/time.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { goToPlanStep, openChipField, openPlanDetails, submitPlan } from "./plan-sheet.js";
+import { openChipField, openPlanDetails, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const TZ = "Europe/Berlin";
@@ -95,7 +95,7 @@ test("Now has no section headings and no Plan button, Past events stays", { time
   }
 });
 
-test("red orb, Plan for later tab: defaults to three days out and adds a plan", { timeout: 90_000 }, async () => {
+test("red orb, Plan for later tab: starts with no day and adds a plan", { timeout: 90_000 }, async () => {
   const who = await user();
   for (const [width, height] of [[320, 568], [360, 640], [412, 915]]) {
     const { page, errors } = await phone(who, width, height);
@@ -115,7 +115,7 @@ test("red orb, Plan for later tab: defaults to three days out and adds a plan", 
       const date = page.locator("#plan-date");
       await date.waitFor();
       assert.equal(await page.locator("form.sheet .segment [aria-pressed]").count(), 0, "the plan sheet has no Now / Later segment");
-      assert.equal(await date.inputValue(), inThree);
+      assert.equal(await date.inputValue(), "", "no date is guessed from nothing");
       assert.equal(await date.getAttribute("min"), today);
       assert.equal(await date.getAttribute("max"), addDays(today, 365));
       assert.equal(await page.locator("#later-time").count(), 0, "no social-only time");
@@ -123,14 +123,13 @@ test("red orb, Plan for later tab: defaults to three days out and adds a plan", 
       await page.locator("#plan-time").waitFor();
       await openChipField(page, "place");
       await page.locator(".sheet .where-row").waitFor();
-      await goToPlanStep(page, 1);
       await page.locator("#sheet-tab-now").waitFor();
-      assert.equal((await page.locator("#plan-step-heading").innerText()).trim(), "What's the plan?");
-      assert.equal((await page.locator(".sheet .sheet-intro .help").innerText()).trim(), `Friends can join. Stays up through ${dayLabel(inThree, today)}.`);
+      assert.equal((await page.locator(".sheet h2").innerText()).trim(), "Free now");
+      assert.equal(await page.getByRole("button", { name: "I'm free now instead" }).count(), 0);
+      assert.equal((await page.locator(".sheet .invite-help").innerText()).trim(), "Type it like you would text it.");
       await page.locator("#sheet-note").fill(note);
-      await goToPlanStep(page, 2);
+      await date.fill(inThree);
       await page.locator("#plan-time").fill("20:00");
-      await goToPlanStep(page, 3);
       await page.locator("#plan-add-share").waitFor();
       await shot(page, `orb-pick-date-${width}`);
       const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
@@ -161,7 +160,6 @@ test("red orb, Now, I'm free: posts a social", { timeout: 60_000 }, async () => 
     await page.locator("#sheet-tab-plan").click();
     await openPlanDetails(page);
     await page.locator("#plan-date").waitFor();
-    await goToPlanStep(page, 1);
     await page.locator("#sheet-tab-now").click();
     await page.locator("#plan-date").waitFor({ state: "detached" });
     assert.equal(await page.locator("#plan-time").count(), 0);
