@@ -283,6 +283,7 @@ export function eventUnread(kind, id) {
 
 export function chatTargetUrl(target) {
   if (target.kind === "circle") return "/api/circles/chat";
+  if (target.kind === "topic") return `/api/topics/${encodeURIComponent(target.id)}/chat`;
   return `/api/${target.kind}s/${target.id}/chat`;
 }
 
@@ -421,6 +422,7 @@ function openNotification(note) {
     else {
       const [kind, id] = note.refId.split(":");
       if ((kind === "social" || kind === "plan") && id) void openChat({ kind, id });
+      else if (kind === "topic" && id) void openChat({ kind, id });
       else if (kind === "dm" && id) void openDm(id);
     }
     return;

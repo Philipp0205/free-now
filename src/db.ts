@@ -437,6 +437,26 @@ CREATE TABLE IF NOT EXISTS message_pins (
 
 CREATE INDEX IF NOT EXISTS idx_message_pins_chat ON message_pins(chat_id, created_at);
 
+-- Threads inside a circle chat. A topic's messages live in the circle chat with messages.topic_id set.
+CREATE TABLE IF NOT EXISTS topics (
+  id TEXT PRIMARY KEY,
+  circle_id TEXT NOT NULL REFERENCES circles(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  starter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  last_activity INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_topics_circle ON topics(circle_id, last_activity);
+
+CREATE TABLE IF NOT EXISTS topic_participants (
+  topic_id TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  following INTEGER NOT NULL DEFAULT 1,
+  last_read_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (topic_id, user_id)
+);
+
 -- One row per reactor per message, kept after an unreact, so the author is pinged once.
 CREATE TABLE IF NOT EXISTS reaction_notices (
   message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -614,6 +634,9 @@ export function openDb(dbPath: string): DatabaseSync {
   // The message this one replies to. Checked by the app, so no REFERENCES (ALTER cannot add one).
   ensureColumn(db, "messages", "reply_to", "reply_to TEXT");
   ensureColumn(db, "messages", "edited_at", "edited_at INTEGER");
+  // The topic a circle message belongs to. NULL for every normal message.
+  ensureColumn(db, "messages", "topic_id", "topic_id TEXT");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_messages_topic ON messages(topic_id, created_at)");
   migrateMembershipKey(db);
   migratePushDeliveryCascade(db);
   backfillCircleAdmins(db);
@@ -1522,6 +1545,7 @@ export type CircleDeleteResult = {
  * calendar_share (not counted; it also goes with its membership by ON DELETE CASCADE),
  * buzz_circles (not counted; goes with the circle by ON DELETE CASCADE),
  * taco_notices (not counted; goes with the circle by ON DELETE CASCADE),
+ * topics (not counted; goes with the circle by ON DELETE CASCADE, and its participants go with each topic),
  * sponti_lines (not counted; goes with the circle by ON DELETE CASCADE),
  * availability_polls (not counted; deleted with the circle, and its options and votes go with each poll by ON DELETE CASCADE).
  * plan_circles also loses every link of a plan whose home is this circle.

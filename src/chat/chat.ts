@@ -25,6 +25,7 @@ import { notifyUsers } from "../push/notify.js";
 import type { PushSender } from "../app-kit/web-push.ts";
 import { canSeeEventId, inviteeIds } from "../social/visibility.js";
 import { isPlanCancelled, isRemoved, isSocialCancelled } from "../social/over.js";
+import { topicCards } from "./topics.js";
 
 export class ChatError extends Error {
   constructor(
@@ -229,7 +230,7 @@ export function chatSummary(deps: ChatDeps, userId: string, circleId: string) {
         `SELECT m.body, m.kind, u.name AS name
          FROM messages m
          LEFT JOIN users u ON u.id = m.user_id
-         WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.kind != 'taco'
+         WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.kind != 'taco' AND m.topic_id IS NULL
          ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1`,
         row.id,
       );
@@ -489,7 +490,7 @@ function pickGif(deps: ChatDeps, raw: unknown) {
 }
 
 /** The message a new one replies to: a live text or GIF message in the same chat. Nothing set is no reply. */
-function replyTarget(db: DatabaseSync, chatId: string, raw: unknown): { id: string; user_id: string } | null {
+export function replyTarget(db: DatabaseSync, chatId: string, raw: unknown): { id: string; user_id: string } | null {
   if (raw == null || raw === "") return null;
   if (typeof raw !== "string") throw new ChatError(400, "You can't reply to that.");
   const row = one<{ id: string; chat_id: string; user_id: string; kind: string; deleted_at: number | null }>(
@@ -1020,17 +1021,20 @@ export function chatAudience(db: DatabaseSync, chat: ChatRow): MemberRow[] {
   return members.filter((member) => allowed.has(member.id));
 }
 
-function threadPayload(deps: ChatDeps, access: Access, userId: string) {
+/** The thread as one viewer sees it. topicId set reads that topic's messages; null reads the chat without any topic reply. */
+export function threadPayload(deps: ChatDeps, access: Access, userId: string, topicId: string | null = null) {
   const messages = all<MessageRow>(
     deps.db,
     `SELECT m.id, m.user_id, m.body, m.kind, m.created_at, u.name, u.color, u.avatar_rev, m.reply_to, m.edited_at
      FROM messages m JOIN users u ON u.id = m.user_id
-     WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.kind != 'taco' AND m.rowid IN (
-       SELECT rowid FROM messages WHERE chat_id = ? AND deleted_at IS NULL AND kind != 'taco'
+     WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.kind != 'taco' AND m.topic_id IS ? AND m.rowid IN (
+       SELECT rowid FROM messages WHERE chat_id = ? AND deleted_at IS NULL AND kind != 'taco' AND topic_id IS ?
        ORDER BY created_at DESC, rowid DESC LIMIT 200)
      ORDER BY m.created_at ASC, m.rowid ASC`,
     access.chat.id,
+    topicId,
     access.chat.id,
+    topicId,
   );
   const admin = access.chat.kind !== "dm" && isCircleAdmin(deps.db, access.chat.circle_id, userId);
   const host = access.chat.kind !== "circle" && access.chat.host_id === userId;
@@ -1047,7 +1051,8 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
     closed: access.closed,
     removed: access.blocked,
     muted: isMuted(deps.db, access.chat.id, userId),
-    pins: pinsFor(deps.db, access.chat.id),
+    pins: topicId ? [] : pinsFor(deps.db, access.chat.id),
+    topics: access.chat.kind === "circle" && !topicId ? topicCards(deps.db, access.chat.circle_id, userId) : undefined,
     messages: messages.map((message) => ({
       id: message.id,
       name: message.kind === "goblin" ? GOBLIN_NAME : message.kind === "sponti" ? SPONTI_NAME : message.name,
@@ -1116,9 +1121,9 @@ function quotesFor(db: DatabaseSync, chatId: string, messages: MessageRow[], use
   return out;
 }
 
-type Access = { chat: ChatRow; title: string; closed: boolean; blocked: boolean };
+export type Access = { chat: ChatRow; title: string; closed: boolean; blocked: boolean };
 
-function accessThread(deps: ChatDeps, userId: string, kind: "circle" | "social" | "plan" | "dm", refId: string, writing: boolean, requestedCircle: string | null): Access {
+export function accessThread(deps: ChatDeps, userId: string, kind: "circle" | "social" | "plan" | "dm", refId: string, writing: boolean, requestedCircle: string | null): Access {
   if (kind === "dm") return accessDm(deps, userId, refId, writing);
   if (kind !== "circle" && !canSeeEventId(deps.db, kind, refId, userId)) throw new ChatError(404, "chat not found");
   if (kind === "plan") return accessPlanThread(deps, userId, refId, writing, requestedCircle);
@@ -1265,7 +1270,7 @@ function findChat(db: DatabaseSync, circleId: string, kind: string, refId: strin
   return one<ChatRow>(db, "SELECT * FROM chats WHERE circle_id = ? AND kind = ? AND ref_id = ?", circleId, kind, refId);
 }
 
-function markRead(db: DatabaseSync, chatId: string, userId: string, now: number): void {
+export function markRead(db: DatabaseSync, chatId: string, userId: string, now: number): void {
   pushCooldown.delete(cooldownKey(chatId, userId));
   db.prepare(
     `INSERT INTO chat_reads (user_id, chat_id, read_at) VALUES (?, ?, ?)
@@ -1283,7 +1288,7 @@ export function unreadCount(db: DatabaseSync, chatId: string, userId: string): n
     db,
     `SELECT COUNT(*) AS n FROM messages m
      LEFT JOIN chat_reads r ON r.chat_id = m.chat_id AND r.user_id = ?
-     WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.user_id != ? AND m.kind != 'goblin' AND m.kind != 'sponti' AND m.kind != 'taco'
+     WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.user_id != ? AND m.kind != 'goblin' AND m.kind != 'sponti' AND m.kind != 'taco' AND m.topic_id IS NULL
        AND m.created_at > COALESCE(r.read_at, 0)`,
     userId,
     chatId,
@@ -1292,7 +1297,7 @@ export function unreadCount(db: DatabaseSync, chatId: string, userId: string): n
   return Number(row?.n ?? 0);
 }
 
-function isMuted(db: DatabaseSync, chatId: string, userId: string): boolean {
+export function isMuted(db: DatabaseSync, chatId: string, userId: string): boolean {
   return Boolean(one(db, "SELECT 1 AS ok FROM chat_mutes WHERE chat_id = ? AND user_id = ?", chatId, userId));
 }
 
@@ -1300,7 +1305,7 @@ function lastPushAt(db: DatabaseSync, chatId: string): number {
   return one<{ last_push_at: number }>(db, "SELECT last_push_at FROM chats WHERE id = ?", chatId)?.last_push_at ?? 0;
 }
 
-function cleanText(raw: unknown): string {
+export function cleanText(raw: unknown): string {
   if (typeof raw !== "string") throw new ChatError(400, "Write a message.");
   const text = raw.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim();
   if (!text) throw new ChatError(400, "Write a message.");
@@ -1308,12 +1313,12 @@ function cleanText(raw: unknown): string {
   return text;
 }
 
-function one<T>(db: DatabaseSync, sql: string, ...params: Array<string | number | null>): T | undefined {
+export function one<T>(db: DatabaseSync, sql: string, ...params: Array<string | number | null>): T | undefined {
   const row = db.prepare(sql).get(...params);
   return row ? ({ ...row } as T) : undefined;
 }
 
-function all<T>(db: DatabaseSync, sql: string, ...params: Array<string | number | null>): T[] {
+export function all<T>(db: DatabaseSync, sql: string, ...params: Array<string | number | null>): T[] {
   return db.prepare(sql).all(...params).map((row) => ({ ...row }) as T);
 }
 

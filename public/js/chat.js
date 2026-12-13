@@ -30,6 +30,7 @@ import {
 } from "./chat/bill-actions.js";
 import { cancelPhoto, discardPhoto, dropPhotos, onPhotoPasted, onPhotoPicked, pickPhoto, sendStagedPhoto } from "./chat/photo-actions.js";
 import { togglePin } from "./chat/pin-actions.js";
+import { closeTopic, closeTopicSheet, editTopicText, editTopicTitle, openTopic, openTopicSheet, submitTopic, toggleFollow } from "./chat/topic-actions.js";
 import { dmUnread, openInbox } from "./chat/dm-inbox.js";
 import {
   bumpThread,
@@ -71,6 +72,10 @@ export async function openChat(target) {
 }
 
 export function closeChat() {
+  if (state.chat?.kind === "topic") {
+    closeTopic();
+    return;
+  }
   // Back from a conversation opened in the inbox returns to the inbox, which sits over the circle chat.
   const toInbox = state.chat?.kind === "dm" && state.dmInbox;
   forgetRain();
@@ -83,6 +88,7 @@ export function closeChat() {
   state.chatReplyTo = null;
   state.chatGif = null;
   state.chatPoll = null;
+  state.chatTopic = null;
   state.chatBill = null;
   state.chatEdit = null;
   discardPhoto();
@@ -143,6 +149,7 @@ export function dropChatScreen() {
   gifSeq += 1;
   state.chatGif = null;
   state.chatPoll = null;
+  state.chatTopic = null;
   state.chatBill = null;
   state.chatEdit = null;
   dropPhotos();
@@ -160,7 +167,7 @@ function syncChatSignals() {
     chatMeId.value = state.me?.user?.id ?? null;
     chatMeName.value = state.me?.user?.name || "";
     chatStatus.value = state.statusMessage || "";
-    chatGifOn.value = Boolean(state.meta?.giphy) && state.chat?.kind !== "dm";
+    chatGifOn.value = Boolean(state.meta?.giphy) && state.chat?.kind !== "dm" && state.chat?.kind !== "topic";
     setChat({
       chatDraft: state.chatDraft,
       chatMention: state.chatMention,
@@ -169,6 +176,7 @@ function syncChatSignals() {
       chatReplyTo: state.chatReplyTo,
       chatGif: state.chatGif,
       chatPoll: state.chatPoll,
+      chatTopic: state.chatTopic,
       chatBill: state.chatBill,
       chatEdit: state.chatEdit,
       chatPhoto: state.chatPhoto,
@@ -867,6 +875,13 @@ const ACTIONS = {
   removeOption,
   submitPoll,
   voteFor,
+  openTopicSheet,
+  closeTopicSheet,
+  editTopicTitle,
+  editTopicText,
+  submitTopic,
+  openTopic,
+  toggleFollow,
   openBill,
   closeBill,
   enterBillByHand,

@@ -27,6 +27,8 @@ import { DM_COPY } from "./chat/dm-copy.js";
 import { badgeText } from "./chat/dm-logic.js";
 import { PollSheet, PollBody } from "./chat/poll-view.jsx";
 import { BillSheet, BillBody } from "./chat/bill-view.jsx";
+import { FollowButton, NewTopicButton, TopicCards, TopicSheet } from "./chat/topic-view.jsx";
+import { TOPIC_COPY } from "./chat/topic-copy.js";
 import { BILL_START_LABEL } from "./chat/bill-copy.js";
 import { POLL_START_LABEL } from "./chat/poll-copy.js";
 import { chatPhotoSignal } from "./chat/photo-cache.js";
@@ -92,14 +94,16 @@ function ChatScreen() {
       <header class="chat-head">
         <button class="text-btn chat-back" type="button" onClick={() => A.closeChat()}>Back</button>
         <div class="chat-head-title">
-          {thread && thread.kind !== "circle" && thread.kind !== "dm" ? (
+          {thread && thread.kind !== "circle" && thread.kind !== "dm" && thread.kind !== "topic" ? (
             <h1>
               <button class="chat-title" type="button" aria-label="Event details" onClick={() => A.openDetails()}>{thread.title || "Chat"}</button>
             </h1>
           ) : (
             <h1>{thread?.title || A.target()?.name || "Chat"}</h1>
           )}
-          {thread ? (
+          {thread?.kind === "topic" ? (
+            <FollowButton topic={thread.topic} A={A} />
+          ) : thread ? (
             <button
               class="text-btn chat-mute"
               type="button"
@@ -122,10 +126,14 @@ function ChatScreen() {
       ) : thread?.closed ? (
         <p class="chat-closed">This chat is closed.</p>
       ) : (
-        <Composer />
+        <>
+          {thread?.kind === "circle" ? <NewTopicButton A={A} /> : null}
+          <Composer />
+        </>
       )}
       <GifSheet />
       <PollSheet A={A} />
+      <TopicSheet A={A} />
       <BillSheet A={A} />
     </>
   );
@@ -181,6 +189,7 @@ function ChatLog() {
               : <MessageRow key={message.id ?? `i${index}`} message={message} />
           ))
         : <p class="help">Loading…</p>}
+      {thread?.kind === "circle" ? <TopicCards topics={thread.topics} A={A} /> : null}
     </div>
   );
 }
@@ -283,7 +292,7 @@ function Quote({ quote }) {
   );
 }
 
-function ReactionBar({ message, replyable, pinnable = false }) {
+function ReactionBar({ message, replyable, pinnable = false, topicable = false }) {
   const picking = chatPicker.value === message.id;
   const gifOn = replyable && chatGifOn.value;
   return (
@@ -335,6 +344,14 @@ function ReactionBar({ message, replyable, pinnable = false }) {
             onMouseDown={keepFocus}
             onClick={() => { if (!A.pressConsumed()) void A.togglePin(message); }}
           >{(chatThread.value.thread?.pins || []).includes(message.id) ? UNPIN_LABEL : PIN_LABEL}</button>
+        ) : null}
+        {topicable ? (
+          <button
+            class="react-topic"
+            type="button"
+            onMouseDown={keepFocus}
+            onClick={() => { if (!A.pressConsumed()) A.openTopicSheet(message); }}
+          >{TOPIC_COPY.startTopic}</button>
         ) : null}
         {message.photo ? null : (
           <button
@@ -393,6 +410,7 @@ function MessageRow({ message }) {
   const replyable = canReply() && !message.goblin && !message.sponti;
   const barOpen = chatReactFor.value === message.id;
   const editing = chatEdit.value?.id === message.id;
+  const kind = chatThread.value.thread?.kind;
   // Only this row reads its swipe signal, so a drag repaints one row.
   const swipe = swipeSignal(message.id).value;
   let cls = message.mine ? "chat-msg mine" : message.goblin ? "chat-msg goblin" : message.sponti ? "chat-msg sponti" : "chat-msg";
@@ -434,7 +452,7 @@ function MessageRow({ message }) {
       </header>
       <Quote quote={message.replyTo} />
       {editing ? <EditBox /> : message.poll ? <PollBody message={message} live={live} A={A} /> : message.bill ? <BillBody message={message} live={live} A={A} /> : message.photo ? <PhotoBody message={message} /> : message.gif ? <GifBody gif={message.gif} /> : <MessageText text={message.text} />}
-      {live && barOpen ? <ReactionBar message={message} replyable={replyable} pinnable /> : null}
+      {live && barOpen ? <ReactionBar message={message} replyable={replyable} pinnable={kind !== "topic"} topicable={kind === "circle" && Boolean(message.userId)} /> : null}
       <ReactionPills message={message} live={live} />
       <OwnActions message={message} editing={editing} />
     </article>
@@ -491,7 +509,7 @@ function bindInput(node) {
 function Composer() {
   const kind = chatThread.value.thread?.kind ?? A.target()?.kind;
   const eventChat = kind === "social" || kind === "plan";
-  const textOnly = kind === "dm";
+  const textOnly = kind === "dm" || kind === "topic";
   return (
     <form class="chat-compose" onSubmit={(event) => A.send(event)}>
       <ReplyPreview />

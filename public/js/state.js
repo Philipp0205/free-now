@@ -163,6 +163,8 @@ export const state = {
   chatGif: null,
   /** The open poll sheet: { question, options, busy, message }. Null when closed. It counts as an overlay for Back. */
   chatPoll: null,
+  /** The open new-topic sheet: { title, text, fromId, busy, message }. Null when closed. It counts as an overlay for Back. */
+  chatTopic: null,
   /** The open split-bill sheet: { step, scan, busy, message, items, tip, mode, skip }. Null when closed. It counts as an overlay for Back. */
   chatBill: null,
   /** The message being edited in place: { id, text, busy }. Null when none. */
