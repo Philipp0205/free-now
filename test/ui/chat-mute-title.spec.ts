@@ -49,14 +49,14 @@ const box = async (page: Page, selector: string): Promise<Box> => {
   return { left: b.x, right: b.x + b.width, top: b.y, bottom: b.y + b.height, height: b.height };
 };
 
-/** Tapping Mute shows Unmute, tapping again shows Mute, and the button keeps a 44px target. */
+/** Tapping the bell mutes (Unmute chat, pressed), tapping again unmutes, and the button keeps a 44px target. */
 async function toggleMute(page: Page, tag: string) {
-  const mute = page.getByRole("button", { name: "Mute", exact: true });
+  const mute = page.getByRole("button", { name: "Mute chat", exact: true });
   const b = await box(page, ".chat-head .chat-mute");
   assert.ok(b.height >= 44, `${tag}: Mute tap target is ${b.height}`);
   await mute.click();
-  await page.getByRole("button", { name: "Unmute", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Unmute", exact: true }).click();
+  await page.getByRole("button", { name: "Unmute chat", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Unmute chat", exact: true }).click();
   await mute.waitFor();
 }
 

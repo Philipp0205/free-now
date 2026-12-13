@@ -145,7 +145,7 @@ test("pasting an image in a dm stages nothing", { timeout: 120_000 }, async () =
   const page = await phone(alice.token, circle.id);
   try {
     await openCircleChat(page);
-    await page.getByRole("button", { name: "Messages", exact: true }).click();
+    await page.getByRole("button", { name: "Private messages", exact: true }).click();
     await page.locator(".dm-row", { hasText: "Bea" }).click();
     await page.locator(".chat-head h1", { hasText: "Bea" }).waitFor();
     assert.equal(await paste(page, "image"), false, "the paste is not taken over");

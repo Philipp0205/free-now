@@ -9,6 +9,7 @@ import {
   EDIT_LABEL,
   EDIT_SAVE,
   EDITED_LABEL,
+  MUTE_CHAT_LABEL,
   PHOTO_LOADING,
   PHOTO_PICK_LABEL,
   PHOTO_REMOVE_LABEL,
@@ -18,6 +19,7 @@ import {
   PIN_BAR_LABEL,
   PIN_LABEL,
   REACT_LABEL,
+  UNMUTE_CHAT_LABEL,
   UNPIN_LABEL,
 } from "./chat/chat-copy.js";
 import { pinnedMessages, pinPreview, pinSlot } from "./chat/pins.js";
@@ -26,7 +28,6 @@ import { badgeText } from "./chat/dm-logic.js";
 import { PollSheet, PollBody } from "./chat/poll-view.jsx";
 import { BillSheet, BillBody } from "./chat/bill-view.jsx";
 import { BILL_START_LABEL } from "./chat/bill-copy.js";
-import { MUTE_COPY } from "./plans/mute-copy.js";
 import { POLL_START_LABEL } from "./chat/poll-copy.js";
 import { chatPhotoSignal } from "./chat/photo-cache.js";
 import { openLightbox } from "./plans/event-photo-ui.js";
@@ -99,7 +100,15 @@ function ChatScreen() {
             <h1>{thread?.title || A.target()?.name || "Chat"}</h1>
           )}
           {thread ? (
-            <button class="text-btn chat-mute" type="button" onClick={() => { void A.toggleMute(); }}>{thread.muted ? MUTE_COPY.unmute : MUTE_COPY.mute}</button>
+            <button
+              class="text-btn chat-mute"
+              type="button"
+              aria-label={thread.muted ? UNMUTE_CHAT_LABEL : MUTE_CHAT_LABEL}
+              aria-pressed={thread.muted ? "true" : "false"}
+              onClick={() => { void A.toggleMute(); }}
+            >
+              <Icon name={thread.muted ? "bell-off" : "bell"} />
+            </button>
           ) : null}
         </div>
         {thread?.kind === "circle" ? (

@@ -11,6 +11,10 @@ export const EDIT_FAILED = "Couldn't save that. Try again.";
 /** The label of the quiet smile that opens the reaction bar on a system line such as "Ada is in". */
 export const REACT_LABEL = "React";
 
+/** The bell button in the chat header: its accessible name says what a tap does. */
+export const MUTE_CHAT_LABEL = "Mute chat";
+export const UNMUTE_CHAT_LABEL = "Unmute chat";
+
 /** Pinned messages: the action bar buttons and the bar under the chat header. */
 export const PIN_LABEL = "Pin";
 export const UNPIN_LABEL = "Unpin";

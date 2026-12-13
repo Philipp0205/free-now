@@ -104,7 +104,7 @@ test("tapping an event chat title opens its details sheet on top of the chat, an
         const box = (await button.boundingBox())!;
         assert.ok(box.height >= 44, `${tag}: a 44px tap target, got ${box.height}`);
         await page.getByRole("button", { name: "Back" }).waitFor();
-        await page.getByRole("button", { name: /^(Mute|Unmute)$/ }).waitFor();
+        await page.getByRole("button", { name: /^(Mute|Unmute) chat$/ }).waitFor();
 
         // Scroll the log up and remember where it is.
         await page.locator("#chat-log").evaluate((node) => { node.scrollTop = 140; });

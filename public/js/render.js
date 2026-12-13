@@ -8,6 +8,7 @@ import { home, pastScreen } from "./home.js";
 import { circleScreen } from "./members.js";
 import { chatScreen, growComposer, releaseChatScreen, setChatLogPlace, stickChatLog } from "./chat.js";
 import { dmInboxScreen, dmUnread, inboxShown } from "./chat/dm-inbox.js";
+import { DM_COPY } from "./chat/dm-copy.js";
 import { forgetShownAgentToken, youScreen } from "./you.js";
 import { forgetShownFeedLink } from "./calendar-sync.js";
 import { whatsNewSheet } from "./whats-new-ui.js";
@@ -399,11 +400,12 @@ function tabbar() {
     ["circle", "Circle", "compass"],
     ["you", "You", "person"],
   ];
-  const unread = circleUnread() + dmUnread();
+  const dms = dmUnread();
+  const circle = circleUnread();
   // ak-tabbar, ak-tab and ak-tab-icon bring the kit's icon dip and landing motion; .tabbar and .tab keep Hangry's look.
   return el("nav", { class: "tabbar ak-tabbar" }, tabs.map(([id, label, glyph]) => {
     const current = state.tab === id;
-    const name = id === "chat" && unread ? `Chat, ${unread} unread` : label;
+    const name = id === "chat" && (dms || circle) ? DM_COPY.tabLabel(dms, circle) : label;
     const glyphNode = icon(glyph);
     glyphNode.classList.add("ak-tab-icon");
     return el("button", {
@@ -426,8 +428,11 @@ function tabbar() {
     }, [
       glyphNode,
       el("span", { class: "tab-label", text: label }),
-      id === "chat" && unread
-        ? el("span", { class: "badge", role: "img", "aria-label": `${unread > 9 ? "9+" : unread} new`, text: unread > 9 ? "9+" : String(unread) })
+      id === "chat" && dms
+        ? el("span", { class: "badge", role: "img", "aria-label": DM_COPY.tabBadge(dms), text: dms > 9 ? "9+" : String(dms) })
+        : null,
+      id === "chat" && circle
+        ? el("span", { class: "tab-dot", role: "img", "aria-label": DM_COPY.tabDot })
         : null,
     ]);
   }));

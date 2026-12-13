@@ -44,7 +44,7 @@ async function shot(page: Page, name: string, width: number) {
 }
 
 const tab = (page: Page, name: string) => page.locator("nav.tabbar").getByRole("button", { name, exact: true });
-const messagesButton = (page: Page, name = "Messages") => page.getByRole("button", { name, exact: true });
+const messagesButton = (page: Page, name = "Private messages") => page.getByRole("button", { name, exact: true });
 const bubble = (page: Page, text: string) => page.locator(".chat-msg p", { hasText: text });
 
 async function sendText(page: Page, text: string) {
@@ -64,7 +64,7 @@ async function messageFromCircle(page: Page, name: string, width: number, shots:
   await page.locator(".chat-head h1", { hasText: name }).waitFor();
 }
 
-async function openInbox(page: Page, buttonName = "Messages", tabName = "Chat") {
+async function openInbox(page: Page, buttonName = "Private messages", tabName = "Chat") {
   await tab(page, tabName).click();
   await messagesButton(page, buttonName).click();
   await page.locator(".dm-inbox").waitFor();
@@ -83,12 +83,12 @@ for (const [width, height, scheme] of [[320, 568, "dark"], [412, 915, "light"]] 
       assert.equal(await a.getByRole("button", { name: "Event details" }).count(), 0, "no event details in a dm");
       await sendText(a, "hi B");
 
-      await tab(b, "Chat, 1 unread").waitFor({ timeout: 20_000 });
-      await tab(b, "Chat, 1 unread").click();
-      await messagesButton(b, "Messages, 1 unread").waitFor();
+      await tab(b, "Chat, 1 private message").waitFor({ timeout: 20_000 });
+      await tab(b, "Chat, 1 private message").click();
+      await messagesButton(b, "Private messages, 1 unread").waitFor();
       assert.equal(await b.locator(".chat-msgs .badge").innerText(), "1");
       await shot(b, "chat-header-badge", width);
-      await messagesButton(b, "Messages, 1 unread").click();
+      await messagesButton(b, "Private messages, 1 unread").click();
       const row = b.locator(".dm-row", { hasText: "Alice" });
       await row.waitFor();
       assert.equal(await row.locator(".dm-preview").innerText(), "hi B");
@@ -141,7 +141,7 @@ test("the phone Back gesture closes the conversation, then the inbox, then the c
   await hangry.call("POST", `/api/dms/${bea.user.id}/chat`, alice.token, { text: "hello Bea" });
   const page = await phone(bea.token, 360, 640, "dark");
   try {
-    await openInbox(page, "Messages, 1 unread", "Chat, 1 unread");
+    await openInbox(page, "Private messages, 1 unread", "Chat, 1 private message");
     await page.locator(".dm-row", { hasText: "Alice" }).click();
     await bubble(page, "hello Bea").waitFor();
     await page.goBack();
