@@ -70,13 +70,13 @@ for (const [width, height] of SIZES) {
         await (await menuItem(page, card, "Mute")).click();
         await page.locator(card).locator(".chat-row").click();
         await page.locator(".chat-screen").waitFor();
-        const header = page.getByRole("button", { name: /^(Mute|Unmute)$/ });
-        await header.filter({ hasText: "Unmute" }).waitFor();
+        const header = page.getByRole("button", { name: /^(Mute|Unmute) chat$/ });
+        await header.and(page.getByRole("button", { name: "Unmute chat", exact: true })).waitFor();
         await shot(page, `${kind}-chat-muted`);
 
         // Unmute from the header, back out, and the menu offers Mute again.
         await header.click();
-        await header.filter({ hasText: /^Mute$/ }).waitFor();
+        await page.getByRole("button", { name: "Mute chat", exact: true }).waitFor();
         await page.getByRole("button", { name: "Back" }).click();
         await page.locator(".tabbar").waitFor();
         await menuItem(page, card, "Mute");

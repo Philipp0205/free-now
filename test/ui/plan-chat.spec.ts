@@ -152,8 +152,9 @@ test("chat badge and banner follow unread; circle chat leaves circle dots alone"
     });
     await page.reload();
     await dismiss(page);
-    await page.getByRole("button", { name: "Chat, 1 unread" }).waitFor();
-    assert.equal(await page.locator(".tabbar .badge").innerText(), "1");
+    await page.getByRole("button", { name: "Chat, new circle messages" }).waitFor();
+    assert.equal(await page.locator(".tabbar .badge").count(), 0, "a circle message is a dot, not a number");
+    assert.equal(await page.locator(".tabbar .tab-dot").count(), 1);
     await page.getByRole("button", { name: "1 new message in friends" }).click();
     await page.getByText("Hello").waitFor();
     await page.getByRole("button", { name: "Back" }).click();

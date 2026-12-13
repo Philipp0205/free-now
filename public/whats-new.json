@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-13-chat-bell-dms",
+    "date": "2026-12-13",
+    "title": "Bell for mute, Private messages",
+    "bullets": [
+      "Muting a chat is now a bell at the top. A slash through it means muted.",
+      "Messages is now called Private messages.",
+      "The Chat tab shows a number for private messages and a dot for the circle chat."
+    ]
+  },
+  {
     "id": "2026-12-13-past-alerts",
     "date": "2026-12-13",
     "title": "See your earlier alerts again",

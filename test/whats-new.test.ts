@@ -646,6 +646,18 @@ test("the auto-opened popup shows at most the newest 5 unseen entries", () => {
   assert.deepEqual(popupEntries([]), []);
 });
 
+test("the bell and Private messages entry comes first and reads plainly", () => {
+  const top = byId("2026-12-13-chat-bell-dms");
+  assert.ok(top, "bell entry");
+  assert.equal(top.date, "2026-12-13");
+  assert.equal(top.title, "Bell for mute, Private messages");
+  assert.equal(top.bullets.length, 3);
+  assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
+  assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-past-alerts"));
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-circle-mascots"));
+});
+
 test("the pet the taco entry comes first, reads plainly, and the mascot faces entry follows it", () => {
   const top = byId("2026-12-13-pet-the-taco");
   assert.ok(top, "pet the taco entry");
@@ -779,9 +791,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v254 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v255 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v254");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v255");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
