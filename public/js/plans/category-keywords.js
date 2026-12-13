@@ -1,6 +1,6 @@
 /** Words that make the server pick a category (stems and words of src/social/category.ts, no regex). A test keeps them equal. */
 export const CATEGORY_KEYWORDS = {
-  food: ["essen", "mittagessen", "abendessen", "dinner", "sushi", "pizza", "brunch", "lunch", "grill", "restaurant", "barbecue", "bbq", "fruehstueck", "frühstück", "breakfast", "burger", "pasta", "kochen", "döner", "doener"],
+  food: ["essen", "mittagessen", "abendessen", "dinner", "sushi", "pizza", "brunch", "lunch", "grill", "restaurant", "barbecue", "bbq", "fruehstueck", "frühstück", "breakfast", "burger", "pasta", "kochen", "döner", "doener", "taco", "burrito", "ramen", "kebab", "curry", "falafel", "noodle", "nudeln"],
   drinks: ["bier", "beer", "drink", "wein", "cocktail", "aperol", "biergarten", "stammtisch", "feierabend", "bar", "pub", "wine"],
   coffee: ["kaffee", "coffee", "cafe", "café"],
   sport: ["padel", "tennis", "fussball", "fußball", "football", "laufen", "running", "joggen", "jogging", "yoga", "klettern", "bouldern", "volleyball", "basketball", "schwimmen", "run", "gym"],

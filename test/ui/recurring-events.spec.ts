@@ -6,7 +6,7 @@ import type { Locator, Page } from "playwright-core";
 import { loadConfig } from "../../src/config.js";
 import { materializeRecurringPlans } from "../../src/social/recurring-plans.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { goToPlanStep, openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -107,10 +107,8 @@ test("the plan sheet offers presets and a custom editor, and the card shows the 
       const sheet = page.locator("form.sheet");
       const repeats = sheet.locator("#plan-repeat");
       await sheet.locator("#sheet-note").fill(note);
-      await goToPlanStep(page, 2);
       await sheet.locator("#plan-date").fill(date);
       await sheet.locator("#plan-time").fill("18:00");
-      await goToPlanStep(page, 3);
       await sheet.getByText("Repeats", { exact: true }).waitFor();
       await repeats.scrollIntoViewIfNeeded();
       assert.deepEqual(await repeats.locator("option").allInnerTexts(), [

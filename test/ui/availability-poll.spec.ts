@@ -147,6 +147,8 @@ for (const view of VIEWPORTS) {
       await openPlanDetails(mine);
       await expect(sheet.locator("#plan-date")).toHaveValue("2026-11-12");
       await expect(sheet.locator("#plan-time")).toHaveValue("19:00");
+      await expect(mine.locator("#plan-card-date")).not.toHaveText("Pick a day");
+      await expect(mine.locator("#plan-card-time")).toHaveText("19:00");
       await shot(mine, size, "6-plan-sheet-prefilled");
       await mine.locator(".scrim").dispatchEvent("click"); // the tall plan sheet covers the scrim's corner
       await sheet.waitFor({ state: "detached" });
@@ -154,7 +156,7 @@ for (const view of VIEWPORTS) {
 
       // Saving it closes the poll.
       await first.getByRole("button", { name: "Make it a plan" }).click();
-      await sheet.locator("#sheet-note").fill("Game night at Alex's");
+      await sheet.locator("#sheet-note").fill("Game night Alex's");
       await submitPlan(mine);
       await sheet.waitFor({ state: "detached" });
       await expect(mine.locator(".ap-card")).toHaveCount(0);

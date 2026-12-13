@@ -99,9 +99,7 @@ async function onVote(poll, option) {
 
 /** Opens the plan sheet on this option's day and time. The poll closes only when that plan is saved. */
 function makePlan(poll, option) {
-  openSheet("plan", { planDate: option.date, pollId: poll.id });
-  state.planTime = option.time || "";
-  render();
+  openSheet("plan", { planDate: option.date, planTime: option.time || "", pollId: poll.id });
 }
 
 const AP_FACES = 4;

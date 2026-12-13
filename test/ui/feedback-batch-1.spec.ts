@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { goToPlanStep, openPlanDetails, openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openPlanDetails, openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 // Tue 10 Nov 2026, 12:00 in Berlin. Server and browser share this clock.
@@ -71,12 +71,12 @@ test("at 390x844: Plan for this day is visible above the tab bar without scrolli
 });
 
 for (const [width, height] of SIZES) {
-  test(`at ${width}: the plan title asks for a name`, { timeout: 90_000 }, async () => {
+  test(`at ${width}: the plan text input shows how to type a plan`, { timeout: 90_000 }, async () => {
     const { host, circle } = await signUp("Tess");
     const page = await phone(width, height, host.token, circle.id);
     try {
       await openPlanSheet(page);
-      assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), "Name your plan");
+      assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), "tacos tomorrow 7 at luigi's");
       await shot(page, "plan-placeholder");
     } finally {
       await page.context().close();
@@ -109,14 +109,14 @@ for (const [width, height] of SIZES) {
       await page.locator("#plan-date").waitFor();
       assert.equal(await page.locator("#plan-date").inputValue(), "2026-11-12");
       assert.equal(await page.locator("#plan-time").inputValue(), "");
+      assert.notEqual((await page.locator("#plan-card-date").innerText()).trim(), "Pick a day", "the card shows the preset day");
       await shot(page, "calendar-day-sheet");
-      await goToPlanStep(page, 1);
-      await page.locator("#sheet-note").fill("Tacos at Amanda's");
+      await page.locator("#sheet-note").fill("Tacos Amanda's");
       await submitPlan(page);
       await page.locator("form.sheet").waitFor({ state: "detached" });
 
       // The plan shows on that day, and the day's cell shows an event.
-      const row = page.locator(".cal-day .cal-event", { hasText: "Tacos at Amanda's" });
+      const row = page.locator(".cal-day .cal-event", { hasText: "Tacos Amanda's" });
       await row.waitFor();
       assert.equal(await page.locator('.cal-cell[data-day="2026-11-12"] .cal-crowd').count(), 1, "cell shows the event");
       assert.equal(await page.locator('.cal-cell[data-day="2026-11-12"]').getAttribute("aria-pressed"), "true");

@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { addDays, dayLabel, isoDate } from "../../src/lib/time.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { goToPlanStep, openChipField, openPlanDetails, submitPlan } from "./plan-sheet.js";
+import { openChipField, openPlanDetails, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const TZ = "Europe/Berlin";
@@ -115,10 +115,9 @@ test("two equal choices, then a visible Plan for later tab at every size", { tim
       await page.locator("#plan-date").waitFor();
       assert.equal(await link(page).getAttribute("aria-selected"), "true");
       assert.equal(await page.locator("form.sheet .segment[role=group]").count(), 0, "the plan sheet has no Now / Later segment");
-      await goToPlanStep(page, 1);
       await page.locator("#sheet-tab-now").waitFor();
-      const today = isoDate(Date.now(), TZ);
-      assert.equal((await page.locator(".sheet .sheet-intro .help").innerText()).trim(), `Friends can join. Stays up through ${dayLabel(addDays(today, 3), today)}.`);
+      assert.equal(await page.getByRole("button", { name: "I'm free now instead" }).count(), 0, "the tabs replace the link back");
+      assert.equal((await page.locator(".sheet .invite-help").innerText()).trim(), "Type it like you would text it.");
       await shot(page, `date-path-${width}x${height}`);
       assert.deepEqual(errors, []);
     } finally {
@@ -193,10 +192,8 @@ test("Plan for later adds a plan on the picked date and time", { timeout: 60_000
     assert.equal(await date.getAttribute("min"), today);
     assert.equal(await date.getAttribute("max"), addDays(today, 365));
     await date.fill(target);
-    await goToPlanStep(page, 1);
-    await page.locator(".sheet").getByText(`Stays up through ${dayLabel(target, today)}.`).waitFor();
+    assert.equal((await page.locator("#plan-card-date").innerText()).trim(), dayLabel(target, today));
     await page.locator("#sheet-note").fill("Lake day");
-    await goToPlanStep(page, 2);
     await page.locator("#plan-time").fill("11:15");
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
     await submitPlan(page);
@@ -221,7 +218,6 @@ test("the picked date is kept after Now and back through the link", { timeout: 6
     await link(page).click();
     await openPlanDetails(page);
     await page.locator("#plan-date").fill(target);
-    await goToPlanStep(page, 1);
     await page.locator("#sheet-tab-now").click();
     await page.locator("#plan-date").waitFor({ state: "detached" });
     assert.equal(await segment(page).getByRole("button", { name: "Now", exact: true }).getAttribute("aria-pressed"), "true");
@@ -230,7 +226,6 @@ test("the picked date is kept after Now and back through the link", { timeout: 6
     await openPlanDetails(page);
     assert.equal(await page.locator("#plan-date").inputValue(), target);
 
-    await goToPlanStep(page, 1);
     await page.locator("#sheet-tab-now").click();
     await segment(page).getByRole("button", { name: /^(Later today|Tomorrow)$/ }).click();
     await page.locator("#later-time").waitFor();
@@ -260,7 +255,7 @@ test("keyboard: Tab reaches the link with a visible focus ring, Enter and Space 
     await shot(page, "keyboard-focus-1280x800");
     await page.keyboard.press("Enter");
     await page.locator("#sheet-tab-now").waitFor();
-    assert.equal((await page.locator("#plan-step-heading").innerText()).trim(), "What's the plan?");
+    assert.equal((await page.locator(".sheet .invite-help").innerText()).trim(), "Type it like you would text it.");
     assert.equal(await page.evaluate(() => document.activeElement?.id), "sheet-note", "the title is focused");
 
     await page.locator("#sheet-tab-now").click();
@@ -268,7 +263,7 @@ test("keyboard: Tab reaches the link with a visible focus ring, Enter and Space 
     await link(page).focus();
     await page.keyboard.press("Space");
     await page.locator("#sheet-tab-now").waitFor();
-    assert.equal((await page.locator("#plan-step-heading").innerText()).trim(), "What's the plan?");
+    assert.equal((await page.locator(".sheet .invite-help").innerText()).trim(), "Type it like you would text it.");
     assert.deepEqual(errors, []);
   } finally {
     await page.context().close();
@@ -286,10 +281,8 @@ test("Enter in the place search on the date path does not add the plan", { timeo
     await link(page).click();
     await openPlanDetails(page);
     await page.locator("#plan-date").waitFor();
-    await goToPlanStep(page, 1);
     await page.locator("#sheet-note").fill("Picnic");
     await openChipField(page, "place");
-    await page.locator(".sheet button.where-row").click();
     await page.locator("#where-query").fill("park");
     await page.locator("#where-query").press("Enter");
     await page.waitForTimeout(500);

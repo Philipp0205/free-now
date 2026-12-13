@@ -6,7 +6,7 @@ import type { Locator, Page } from "playwright-core";
 import type { PushPayload, PushSender, PushSubscription } from "../../src/app-kit/web-push.ts";
 import { flushChatNotices } from "../../src/chat/chat.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { goToPlanStep, openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const TZ = "Europe/Berlin";
@@ -113,7 +113,6 @@ for (const [width, height] of SIZES) {
       await open(page);
       await openPlanSheet(page);
       await page.locator("#sheet-note").fill(note);
-      await goToPlanStep(page, 2);
       await page.locator("#plan-time").fill("18:30");
       const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
       await submitPlan(page);

@@ -12,8 +12,14 @@ const TITLES = [
 test("the title guess follows the server's priority order and keeps its misses", () => {
   assert.equal(guessCategory("Kino: Dune 3"), "culture");
   assert.equal(guessCategory("Pizza am Freitag"), "food");
-  assert.equal(guessCategory("Tacos"), "");
+  assert.equal(guessCategory("Bowling"), "");
   assert.equal(guessCategory(""), "");
+});
+
+test("obvious food words count, so a typed plan gets food", () => {
+  for (const title of ["Tacos", "tacos tomorrow 7 at luigi's", "Burrito night", "Pizza", "Pasta", "Sushi", "Ramen", "Burger"]) {
+    assert.equal(guessCategory(title), "food", title);
+  }
 });
 
 test("drinks give way to a movie or concert word, like the server", () => {

@@ -80,11 +80,11 @@ test("concert is pickable and a movie night with drinks gets the culture chip", 
     await choose(page, "#sheet-category", "concert");
     await shot(page, "form-concert", CONCERT_DIR);
     await submitAdd(page);
-    await addPlan(page, "Jazz concert at Bix");
+    await addPlan(page, "Jazz concert Bix");
     await addPlan(page, "Movie night with drinks");
     await checkChip(page, "Meeting", "concert");
     assert.equal(await cardOf(page, "Meeting").locator(".category-chip").textContent(), "🎤 concert");
-    await checkChip(page, "Jazz concert at Bix", "concert");
+    await checkChip(page, "Jazz concert Bix", "concert");
     await checkChip(page, "Movie night with drinks", "culture");
     await shot(page, "cards", CONCERT_DIR);
   } finally {
