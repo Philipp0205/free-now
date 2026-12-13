@@ -17,12 +17,22 @@ async function seed() {
   return { alex, bea };
 }
 
-/** Counts every media play(), so the lizard clip is observable without sound. */
+/** Counts every AudioBufferSourceNode.start() and records any media element made or played, so the lizard clip is observable without sound. */
 const SPY = `
   window.__plays = [];
-  HTMLMediaElement.prototype.play = function () {
-    window.__plays.push(this.currentSrc || this.src);
-    return Promise.resolve();
+  window.__media = [];
+  const realStart = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...args) {
+    window.__plays.push("start");
+    return realStart.apply(this, args);
+  };
+  HTMLMediaElement.prototype.play = function () { window.__media.push("play"); return Promise.resolve(); };
+  const RealAudio = window.Audio;
+  window.Audio = function (...args) { window.__media.push("new Audio"); return new RealAudio(...args); };
+  const realCreate = Document.prototype.createElement;
+  Document.prototype.createElement = function (name, ...rest) {
+    if (/^(audio|video)$/i.test(String(name))) window.__media.push("createElement " + name);
+    return realCreate.call(this, name, ...rest);
   };
 `;
 
@@ -73,10 +83,10 @@ test("a Flic press with location headers plays the lizard for both phones, notif
     assert.equal(sent.status, 201);
     for (const { page } of [mine, friend]) {
       await page.locator(".buzzer").waitFor({ timeout: 6000 });
+      await page.waitForFunction("window.__plays.length >= 1", undefined, { timeout: 6000 });
       await page.waitForTimeout(400);
-      const heard = await plays(page);
-      assert.equal(heard.length, 1);
-      assert.ok(heard[0].endsWith("/sounds/lizard.m4a"), heard[0]);
+      assert.equal((await plays(page)).length, 1);
+      assert.deepEqual(await page.evaluate("window.__media"), [], "no media element made or played");
     }
     await dismiss(mine.page);
     await dismiss(friend.page);

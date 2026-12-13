@@ -5,8 +5,6 @@ import { staticHeaders } from "../src/lib/static.js";
 import { LIZARD_SRC, createLizard, installLizardUnlock, playLizard } from "../public/js/buzzer/lizard-sound.js";
 import { withApp } from "./http.js";
 
-type Clip = { play: () => unknown; pause?: () => void; currentTime?: number; paused?: boolean };
-
 /** A document that only records listeners, so a test can fire a gesture by name. */
 function fakeDoc() {
   const listeners = new Map<string, Array<() => void>>();
@@ -20,80 +18,90 @@ function fakeDoc() {
   return { doc, fire, count };
 }
 
-test("playLizard builds the clip once and calls play on it", () => {
-  const calls: string[] = [];
-  const lizard = createLizard({ make: () => ({ play: () => { calls.push("play"); return Promise.resolve(); } }) as Clip, doc: null });
-  lizard.play();
-  assert.deepEqual(calls, ["play"]);
-});
-
-test("one shared element plays every buzz, rewound to the start, and is built only once", () => {
-  let made = 0;
-  const clip: Clip = { currentTime: 3, play: () => Promise.resolve() };
-  const lizard = createLizard({ make: () => { made += 1; return clip; }, doc: null });
-  lizard.play();
-  clip.currentTime = 0.5;
-  lizard.play();
-  assert.equal(made, 1);
-  assert.equal(clip.currentTime, 0);
-});
-
-test("the first gesture unlocks the shared clip: play, pause, rewind, then the buzz reuses that element", () => {
-  const { doc, fire, count } = fakeDoc();
-  const calls: string[] = [];
-  let made = 0;
-  const clip: Clip = {
-    currentTime: 0.4,
-    play: () => { calls.push("play"); return Promise.resolve(); },
-    pause: () => { calls.push("pause"); },
+/** A fake AudioContext and fetch that log what the lizard does, with switches for the failure modes. */
+function fakeAudio(options: { state?: string; resume?: () => Promise<void>; decode?: () => Promise<unknown> } = {}) {
+  const log: string[] = [];
+  const counts = { contexts: 0, fetches: 0, decodes: 0, starts: 0 };
+  const urls: string[] = [];
+  const clip = { clip: true };
+  const ctx = {
+    state: options.state ?? "running",
+    destination: {},
+    resume: options.resume ?? (() => { log.push("resume"); return Promise.resolve(); }),
+    decodeAudioData: options.decode ?? (() => { counts.decodes += 1; return Promise.resolve(clip); }),
+    createBufferSource: () => {
+      const source = {
+        buffer: null as unknown,
+        connect: () => { log.push("connect"); },
+        start: (when: number) => { counts.starts += 1; log.push(`start ${when} ${source.buffer === clip}`); },
+      };
+      return source;
+    },
   };
-  const lizard = createLizard({ make: () => { made += 1; return clip; }, doc });
+  const makeContext = () => { counts.contexts += 1; return ctx; };
+  const fetchClip = (url: string) => {
+    counts.fetches += 1;
+    urls.push(url);
+    return Promise.resolve({ arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+  };
+  return { ctx, log, counts, urls, makeContext, fetchClip };
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+test("playLizard builds one context, fetches and decodes the clip once, and starts a source per buzz", async () => {
+  const audio = fakeAudio();
+  const lizard = createLizard({ makeContext: audio.makeContext, fetchClip: audio.fetchClip as never, doc: null });
+  lizard.play();
+  await settle();
+  lizard.play();
+  await settle();
+  assert.deepEqual(audio.counts, { contexts: 1, fetches: 1, decodes: 1, starts: 2 });
+  assert.deepEqual(audio.urls, [LIZARD_SRC]);
+  assert.ok(audio.log.includes("start 0 true"), "the source plays the decoded clip from the start");
+});
+
+test("the first gesture resumes the context and warms the clip, then the buzz reuses both", async () => {
+  const { doc, fire, count } = fakeDoc();
+  const audio = fakeAudio();
+  const lizard = createLizard({ makeContext: audio.makeContext, fetchClip: audio.fetchClip as never, doc });
   lizard.install();
   lizard.install();
   for (const type of ["click", "touchend", "keydown"]) assert.equal(count(type), 1, `${type} is listened to once`);
   fire("touchend");
-  assert.deepEqual(calls, ["play", "pause"]);
-  assert.equal(clip.currentTime, 0);
+  await settle();
+  assert.equal(audio.log[0], "resume");
+  assert.equal(audio.counts.fetches, 1);
+  assert.equal(audio.counts.starts, 0, "an unlock makes no sound");
   for (const type of ["click", "touchend", "keydown"]) assert.equal(count(type), 0, `${type} is released after the unlock`);
   fire("click");
-  assert.deepEqual(calls, ["play", "pause"], "later taps do not play again");
   lizard.play();
-  assert.deepEqual(calls, ["play", "pause", "play"]);
-  assert.equal(made, 1, "the buzz used the unlocked element");
+  await settle();
+  assert.deepEqual(audio.counts, { contexts: 1, fetches: 1, decodes: 1, starts: 1 });
 });
 
-test("coming back to the app unlocks again on the next gesture, and a blocked buzz asks for it too", async () => {
+test("coming back to the app unlocks again on the next gesture, and a suspended or blocked buzz asks for it too", async () => {
   const { doc, fire, count } = fakeDoc();
-  const calls: string[] = [];
-  let blocked = false;
-  const clip: Clip = {
-    play: () => { calls.push("play"); return blocked ? Promise.reject(new Error("NotAllowedError")) : Promise.resolve(); },
-    pause: () => { calls.push("pause"); },
-  };
-  const lizard = createLizard({ make: () => clip, doc });
+  const audio = fakeAudio();
+  const lizard = createLizard({ makeContext: audio.makeContext, fetchClip: audio.fetchClip as never, doc });
   lizard.install();
   fire("click");
   assert.equal(count("click"), 0);
   fire("visibilitychange");
   assert.equal(count("click"), 1, "visible again: wait for a gesture");
-  doc.visibilityState = "hidden";
   fire("click");
-  fire("visibilitychange");
-  doc.visibilityState = "visible";
-  blocked = true;
+  audio.ctx.state = "suspended";
   lizard.play();
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(count("click"), 1, "a rejected play() re-arms the unlock");
-});
+  await settle();
+  assert.equal(count("click"), 1, "a context that is not running re-arms the unlock");
 
-test("an unlock leaves a clip that is sounding alone", () => {
-  const { doc, fire } = fakeDoc();
-  const calls: string[] = [];
-  const clip: Clip = { paused: false, play: () => { calls.push("play"); }, pause: () => { calls.push("pause"); } };
-  const lizard = createLizard({ make: () => clip, doc });
-  lizard.install();
-  fire("click");
-  assert.deepEqual(calls, []);
+  const blocked = fakeAudio({ resume: () => Promise.reject(new Error("NotAllowedError")) });
+  const second = fakeDoc();
+  const other = createLizard({ makeContext: blocked.makeContext, fetchClip: blocked.fetchClip as never, doc: second.doc });
+  other.install();
+  second.fire("click");
+  await settle();
+  assert.equal(second.count("click"), 1, "a rejected resume() re-arms the unlock");
 });
 
 test("installLizardUnlock is a no-op without a document, and a second call is harmless", () => {
@@ -103,52 +111,56 @@ test("installLizardUnlock is a no-op without a document, and a second call is ha
   assert.doesNotThrow(() => playLizard());
 });
 
-test("playLizard does not throw or leak a rejection when play() is blocked", async () => {
+test("a failing fetch, decode, resume or context throws nothing, leaks no rejection and tries again next time", async () => {
   let unhandled = 0;
   const onUnhandled = () => { unhandled += 1; };
   process.on("unhandledRejection", onUnhandled);
   try {
-    const lizard = createLizard({ make: () => ({ play: () => Promise.reject(new Error("NotAllowedError")) }) as Clip, doc: null });
-    assert.doesNotThrow(() => lizard.play());
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(unhandled, 0);
-  } finally {
-    process.off("unhandledRejection", onUnhandled);
-  }
-});
-
-test("a blocked or failing unlock throws nothing and leaks no rejection", async () => {
-  let unhandled = 0;
-  const onUnhandled = () => { unhandled += 1; };
-  process.on("unhandledRejection", onUnhandled);
-  try {
-    for (const make of [
-      () => ({ play: () => Promise.reject(new Error("NotAllowedError")), pause: () => {} }),
-      () => ({ play: () => { throw new Error("nope"); }, pause: () => {} }),
-      () => { throw new Error("no Audio"); },
-    ]) {
+    const failures = [
+      fakeAudio({ decode: () => Promise.reject(new Error("bad data")) }),
+      fakeAudio({ resume: () => Promise.reject(new Error("NotAllowedError")) }),
+    ];
+    for (const audio of failures) {
       const { doc, fire } = fakeDoc();
-      const lizard = createLizard({ make: make as () => Clip, doc });
+      const lizard = createLizard({ makeContext: audio.makeContext, fetchClip: audio.fetchClip as never, doc });
       lizard.install();
       assert.doesNotThrow(() => fire("click"));
+      assert.doesNotThrow(() => lizard.play());
     }
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    const noFetch = createLizard({ makeContext: fakeAudio().makeContext, fetchClip: (() => Promise.reject(new Error("offline"))) as never, doc: null });
+    assert.doesNotThrow(() => noFetch.play());
+    const noContext = createLizard({ makeContext: () => { throw new Error("no AudioContext"); }, doc: null });
+    assert.doesNotThrow(() => noContext.play());
+    const throwingStart = fakeAudio();
+    throwingStart.ctx.createBufferSource = () => { throw new Error("nope"); };
+    assert.doesNotThrow(() => createLizard({ makeContext: throwingStart.makeContext, fetchClip: throwingStart.fetchClip as never, doc: null }).play());
+    await settle();
     assert.equal(unhandled, 0);
+
+    let fail = true;
+    const retry = fakeAudio({ decode: () => (fail ? Promise.reject(new Error("bad")) : Promise.resolve({})) });
+    const lizard = createLizard({ makeContext: retry.makeContext, fetchClip: retry.fetchClip as never, doc: null });
+    lizard.play();
+    await settle();
+    fail = false;
+    lizard.play();
+    await settle();
+    assert.equal(retry.counts.fetches, 2, "a failed load is not cached");
+    assert.equal(retry.counts.starts, 1);
   } finally {
     process.off("unhandledRejection", onUnhandled);
   }
-});
-
-test("playLizard survives a play() that throws, a play() with no promise, and a failing constructor", () => {
-  assert.doesNotThrow(() => createLizard({ make: () => ({ play: () => { throw new Error("nope"); } }) as Clip, doc: null }).play());
-  assert.doesNotThrow(() => createLizard({ make: () => ({ play: () => undefined }) as Clip, doc: null }).play());
-  assert.doesNotThrow(() => createLizard({ make: () => { throw new Error("no Audio"); }, doc: null }).play());
 });
 
 test("the clip is a small file the server labels audio/mp4", () => {
   const file = new URL(`../public${LIZARD_SRC}`, import.meta.url);
   assert.ok(fs.statSync(file).size < 256 * 1024);
   assert.equal(staticHeaders(".m4a", 1)["content-type"], "audio/mp4");
+});
+
+test("the lizard module never creates a media element or touches mediaSession", () => {
+  const source = fs.readFileSync(new URL("../public/js/buzzer/lizard-sound.js", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /new Audio\b|createElement\(["'](audio|video)|mediaSession|HTMLMediaElement/);
 });
 
 test("GET /sounds/lizard.m4a answers the whole file without Range, a 206 slice with one, and a 416 out of range", async () => {
