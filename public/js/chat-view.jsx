@@ -506,7 +506,7 @@ function bindInput(node) {
 function Composer() {
   const kind = chatThread.value.thread?.kind ?? A.target()?.kind;
   const eventChat = kind === "social" || kind === "plan";
-  const textOnly = kind === "dm" || kind === "topic";
+  const textOnly = kind === "topic";
   return (
     <form class="chat-compose" onSubmit={(event) => A.send(event)}>
       <ReplyPreview />

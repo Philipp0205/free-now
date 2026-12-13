@@ -155,8 +155,8 @@ export async function routeChat(
   if (dm) {
     const id = decodeURIComponent(dm[1]);
     if (method === "GET") return { status: 200, body: { chat: readThread(deps, user.id, "dm", id) } };
-    if (method === "POST" && (body.poll != null || body.gif != null || body.photo != null)) throw new ChatError(400, "Messages are text only.");
-    if (method === "POST") return { status: 201, body: { chat: await postThread(deps, user.id, user.name, "dm", id, body.text, null, body.replyTo, ask) } };
+    if (method === "POST" && (body.poll != null || body.bill != null || body.photo != null)) throw new ChatError(400, "Messages are text or a GIF.");
+    if (method === "POST") return { status: 201, body: { chat: await postThread(deps, user.id, user.name, "dm", id, body.text, null, body.replyTo, ask, body.gif) } };
   }
   const mute = /^\/api\/chats\/([^/]+)\/mute$/.exec(pathname);
   if (mute && method === "POST") {
@@ -357,7 +357,7 @@ export async function postPhoto(
   deps: ChatDeps,
   userId: string,
   userName: string,
-  kind: "circle" | "social" | "plan",
+  kind: "circle" | "social" | "plan" | "dm",
   refId: string,
   data: Buffer,
   requestedCircle: string | null,
@@ -380,7 +380,8 @@ export async function postPhoto(
   }
   markRead(deps.db, access.chat.id, userId, now);
   clearChatAlerts(deps.db, access.chat, userId);
-  await noticeMedia(deps, access.chat, id, userId, userName, "sent a photo", parent?.user_id ?? null);
+  if (kind === "dm") scheduleChatNotice(deps, access.chat.id, userId, userName, "sent a photo");
+  else await noticeMedia(deps, access.chat, id, userId, userName, "sent a photo", parent?.user_id ?? null);
   return threadPayload(deps, access, userId);
 }
 

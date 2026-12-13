@@ -320,6 +320,39 @@ for (const [width, height] of SIZES) {
   });
 }
 
+test("a dm has the photo and GIF buttons, no poll or topic, and sends a GIF", { timeout: 90_000 }, async () => {
+  const { alex, bea } = await seed(on);
+  const { context, page, errors, outside } = await phone(on, alex.token, 360, 640);
+  try {
+    fs.mkdirSync(shotsDir, { recursive: true });
+    await page.goto(`${on.baseUrl}/?chat=${encodeURIComponent(`dm:${bea.user.id}`)}`);
+    const compose = page.locator(".chat-compose");
+    await compose.waitFor();
+    await page.locator(".chat-head h1", { hasText: "Bea" }).waitFor();
+    await compose.getByRole("button", { name: "Choose a GIF" }).waitFor();
+    await compose.getByRole("button", { name: "Add a photo" }).waitFor();
+    assert.equal(await compose.getByRole("button", { name: "Start a poll" }).count(), 0, "no poll in a dm");
+    assert.equal(await compose.locator(".topic-new").count(), 0, "no New topic in a dm");
+    const send = await compose.getByRole("button", { name: "Send" }).boundingBox();
+    assert.ok(send && send.x + send.width <= 360.5, "Send fits the row");
+    await page.screenshot({ path: path.join(shotsDir, "dm-composer-360x640.png") });
+
+    await compose.getByRole("button", { name: "Choose a GIF" }).tap();
+    const sheet = page.getByRole("dialog", { name: "GIFs" });
+    const sent = chatPost(page);
+    await sheet.getByRole("button", { name: "Send GIF: Trending one" }).tap();
+    const response = await sent;
+    assert.equal(response.status(), 201);
+    assert.match(response.url(), new RegExp(`/api/dms/${bea.user.id}/chat$`));
+    await loaded(page.locator(".chat-msg .chat-gif img"));
+    await page.screenshot({ path: path.join(shotsDir, "dm-gif-360x640.png") });
+    assert.deepEqual(outside, [], "no request leaves the app but the GIF images");
+    assert.deepEqual(errors, [], "no page errors");
+  } finally {
+    await context.close();
+  }
+});
+
 test("with no Giphy key there is no GIF button and no GIF control, and no error shows", { timeout: 90_000 }, async () => {
   const { alex } = await seed(off);
   const { context, page, errors, outside } = await phone(off, alex.token, 360, 640);

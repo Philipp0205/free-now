@@ -36,9 +36,9 @@ export async function onPhotoPicked(event) {
   await stagePhoto(file);
 }
 
-/** An image was pasted into the composer: stage it like a picked one. Text pastes and dms are left alone. */
+/** An image was pasted into the composer: stage it like a picked one. Text pastes are left alone. */
 export async function onPhotoPasted(event) {
-  if (!state.chat || state.chat.kind === "dm" || state.chatPhoto?.sending) return;
+  if (!state.chat || state.chatPhoto?.sending) return;
   const file = window.AppKit.clipboardImage(event.clipboardData);
   if (!file) return;
   event.preventDefault();

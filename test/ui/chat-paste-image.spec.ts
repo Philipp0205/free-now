@@ -139,7 +139,7 @@ test("pasting text still works and stages nothing", { timeout: 120_000 }, async 
   }
 });
 
-test("pasting an image in a dm stages nothing", { timeout: 120_000 }, async () => {
+test("pasting an image in a dm is staged and sent like in the circle chat", { timeout: 120_000 }, async () => {
   const { alice, bea, circle } = await seed("dm");
   await call("POST", `/api/dms/${bea.user.id}/chat`, alice.token, { text: "hello Bea" });
   const page = await phone(alice.token, circle.id);
@@ -148,10 +148,12 @@ test("pasting an image in a dm stages nothing", { timeout: 120_000 }, async () =
     await page.getByRole("button", { name: "Private messages", exact: true }).click();
     await page.locator(".dm-row", { hasText: "Bea" }).click();
     await page.locator(".chat-head h1", { hasText: "Bea" }).waitFor();
-    assert.equal(await paste(page, "image"), false, "the paste is not taken over");
-    await page.waitForTimeout(500);
-    assert.equal(await page.locator(".chat-compose .photo-preview").count(), 0);
+    assert.equal(await paste(page, "image"), true, "the image paste is taken over");
+    await page.locator(".chat-compose .photo-preview img").waitFor();
     await shot(page, "dm");
+    await page.locator(".chat-compose .chat-send").tap();
+    await page.locator(".chat-log .chat-photo").waitFor();
+    assert.equal(await page.locator(".chat-compose .photo-preview").count(), 0, "the preview goes once it is sent");
   } finally {
     await page.context().close();
   }

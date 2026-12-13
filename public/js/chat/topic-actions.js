@@ -68,16 +68,29 @@ export async function submitTopic(event) {
 
 /** Opens a topic's thread. Back returns to the circle chat. */
 export function openTopic(id) {
+  const thread = state.chat?.kind === "circle" ? state.chatThread : null;
+  circleStash = thread ? { circleId: state.circleId, thread } : null;
   return openChat({ kind: "topic", id });
 }
 
-/** Back from a topic: the circle chat again, with its cards refetched. */
+/** The circle chat thread a topic was opened from, so Back can show it at once. */
+let circleStash = null;
+
+/** Takes the stashed circle thread if it belongs to the circle that is open now. */
+function takeCircleThread() {
+  const stash = circleStash;
+  circleStash = null;
+  return stash && stash.circleId === state.circleId ? stash.thread : null;
+}
+
+/** Back from a topic: the circle chat again. The thread we left shows at once and refreshes in the background. */
 export function closeTopic() {
   forgetRain();
   dropChatScreen();
+  const cached = takeCircleThread();
   Object.assign(state, {
     chat: { kind: "circle" },
-    chatThread: null,
+    chatThread: cached,
     chatDraft: "",
     chatMention: null,
     chatReactFor: null,
@@ -87,7 +100,7 @@ export function closeTopic() {
     chatStick: true,
   });
   void navigate(render, "pop");
-  void openChat({ kind: "circle" });
+  void openChat({ kind: "circle" }, { warm: Boolean(cached) });
 }
 
 /** Follow or Leave. The button flips at once and goes back if the server says no. */

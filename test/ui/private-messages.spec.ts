@@ -78,7 +78,7 @@ for (const [width, height, scheme] of [[320, 568, "dark"], [412, 915, "light"]] 
     try {
       await messageFromCircle(a, "Bea", width, true);
       assert.equal(await a.getByRole("button", { name: "Choose a GIF" }).count(), 0, "no GIF button in a dm");
-      assert.equal(await a.getByRole("button", { name: "Add a photo" }).count(), 0, "no photo button in a dm");
+      assert.equal(await a.getByRole("button", { name: "Add a photo" }).count(), 1, "a photo button in a dm");
       assert.equal(await a.getByRole("button", { name: "Start a poll" }).count(), 0, "no poll button in a dm");
       assert.equal(await a.getByRole("button", { name: "Event details" }).count(), 0, "no event details in a dm");
       await sendText(a, "hi B");

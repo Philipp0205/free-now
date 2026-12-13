@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-13-chat-polish",
+    "date": "2026-12-13",
+    "title": "Photos and GIFs in private chats",
+    "bullets": [
+      "Send photos and GIFs in private messages, the same as in your circle chat.",
+      "New topic now sits next to the GIF and photo buttons.",
+      "Opening a chat always lands on the newest message, and going back from a topic is instant."
+    ]
+  },
+  {
     "id": "2026-12-13-nl-invite-card",
     "date": "2026-12-13",
     "title": "Type your plan, the card fills in",

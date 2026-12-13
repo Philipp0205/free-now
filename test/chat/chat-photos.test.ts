@@ -237,3 +237,50 @@ test("a friend can react to a photo, and editing it is refused", async () => {
     assert.equal(edited.error, "You can't edit that.");
   });
 });
+
+test("dm: a photo goes to the other person only, and nobody else can post or fetch it", async () => {
+  await withChat(async (ctx) => {
+    const { alex, bea, cam, olli } = await seed(ctx.port);
+    const path = `/api/dms/${bea.user.id}/chat/photo`;
+    const res = await upload(ctx, path, alex.token, PNG);
+    assert.equal(res.status, 201);
+    const { chat } = (await res.json()) as { chat: { kind: string; title: string; messages: Array<{ id: string; photo: boolean; mine: boolean }> } };
+    assert.deepEqual([chat.kind, chat.title], ["dm", "Bea"]);
+    const message = chat.messages.at(-1)!;
+    assert.deepEqual([message.photo, message.mine], [true, true]);
+
+    const toBea = await getPhoto(ctx, message.id, bea.token);
+    assert.equal(toBea.status, 200);
+    assert.deepEqual(Buffer.from(await toBea.arrayBuffer()), PNG);
+    assert.equal((await getPhoto(ctx, message.id, alex.token)).status, 200);
+    const seen = await api(ctx.port, "GET", `/api/dms/${alex.user.id}/chat`, { token: bea.token });
+    assert.equal(seen.chat.messages.at(-1).photo, true);
+
+    const third = await getPhoto(ctx, message.id, cam.token);
+    const missing = await getPhoto(ctx, UNKNOWN, cam.token);
+    assert.equal(third.status, 404, "a friend in the same circle is not in the dm");
+    assert.equal(await third.text(), await missing.text());
+    assert.equal((await getPhoto(ctx, message.id, olli.token)).status, 404, "nor is a stranger");
+    assert.equal((await getPhoto(ctx, message.id, null)).status, 401);
+
+    assert.equal((await upload(ctx, path, olli.token, JPEG)).status, 404, "a stranger cannot post into it");
+    assert.equal((await upload(ctx, `/api/dms/${olli.user.id}/chat/photo`, alex.token, JPEG)).status, 404, "or be written to without a shared circle");
+    assert.equal((await upload(ctx, `/api/dms/${alex.user.id}/chat/photo`, alex.token, JPEG)).status, 400, "not to yourself");
+    assert.equal((await upload(ctx, "/api/dms/nobody/chat/photo", alex.token, JPEG)).status, 404);
+    assert.equal((await upload(ctx, path, null, JPEG)).status, 401);
+    assert.equal((await upload(ctx, path, alex.token, SVG)).status, 415);
+    const count = ctx.db.prepare("SELECT COUNT(*) AS n FROM messages WHERE kind = 'photo'").get() as { n: number };
+    assert.equal(count.n, 1, "only the member's photo was stored");
+  });
+});
+
+test("dm: after the last shared circle is gone a photo cannot be posted", async () => {
+  await withChat(async (ctx) => {
+    const { alex, bea } = await seed(ctx.port);
+    await api(ctx.port, "POST", `/api/dms/${bea.user.id}/chat`, { token: alex.token, body: { text: "before" }, status: 201 });
+    await api(ctx.port, "POST", "/api/circles/leave", { token: bea.token, status: 200 });
+    const res = await upload(ctx, `/api/dms/${bea.user.id}/chat/photo`, alex.token, JPEG);
+    assert.equal(res.status, 403);
+    assert.equal((await res.json() as { error: string }).error, "You no longer share a circle.");
+  });
+});
