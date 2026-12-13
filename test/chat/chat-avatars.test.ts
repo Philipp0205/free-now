@@ -11,8 +11,6 @@ test("chat messages carry the sender id and avatarRev, and participants carry av
       const alex = await api(port, "POST", "/api/auth/start", { body: { email: testEmail(), name: "Alex" }, status: 201 });
       const created = await api(port, "POST", "/api/circles", { token: alex.token, body: { name: "friends" }, status: 201 });
       const bea = await api(port, "POST", "/api/auth/start", { body: { email: testEmail(), name: "Bea", code: created.circle.inviteCode }, status: 201 });
-      const insert = db.prepare("INSERT INTO taco_points (user_id, kind, event_id, role, earned_at) VALUES (?, 'plan', ?, 'join', ?)");
-      for (let i = 0; i < 9; i += 1) insert.run(bea.user.id, `seed-${i}`, Date.now());
       db.prepare("UPDATE users SET avatar_rev = 7 WHERE id = ?").run(bea.user.id);
 
       await api(port, "POST", "/api/circles/chat", { token: bea.token, body: { text: "hello" }, status: 201 });

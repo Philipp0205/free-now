@@ -27,7 +27,6 @@ import { reachForCircle } from "../push/push-status.js";
 import { ownStatus, visibleStatuses } from "./status.js";
 import { alertKeeper } from "./over.js";
 import { buzzAnimationField } from "./buzz-animation.js";
-import { tacoFor } from "./taco.js";
 import { circleHeat } from "./circle-heat.js";
 import { isoDate } from "../lib/time.js";
 
@@ -162,7 +161,6 @@ export function mePayload(deps: AppDeps, req: http.IncomingMessage, user: UserRo
       alertUnread: alertUnread[circle.id] ?? 0,
     })),
     circle: active ? circlePayload(deps, req, active, user.id) : null,
-    taco: tacoFor(deps.db, user.id, deps.now()),
     // Only the active circle's lines taught to Sponti, for the Now bubble.
     spontiLines: active ? circleLines(deps.db, active.id, user.id) : [],
   };

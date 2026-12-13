@@ -26,14 +26,12 @@ async function member(name: string, code?: string): Promise<Who & { circleId: st
   return { token: made.token, id: made.user.id, circleId: circle?.id };
 }
 
-/** Ana's circle with Bea, Cy and Dan, and `meetups` happened meetups hosted by Bea with Cy and Dan in. Cy also has personal taco points. */
+/** Ana's circle with Bea, Cy and Dan, and `meetups` happened meetups hosted by Bea with Cy and Dan in. */
 async function circle(meetups: number): Promise<Circle> {
   const ana = await member("Ana");
   const code = (await hangry.call("GET", "/api/me", ana.token)).circle.inviteCode as string;
   const [bea, cy, dan] = [await member("Bea", code), await member("Cy", code), await member("Dan", code)];
   seedMeetups(hangry.db, ana.circleId, bea.id, [cy.id, dan.id], meetups);
-  const points = hangry.db.prepare("INSERT INTO taco_points (user_id, kind, event_id, role, earned_at) VALUES (?, 'plan', ?, 'join', ?)");
-  for (let i = 0; i < 9; i += 1) points.run(cy.id, `seed-cy-${ana.circleId}-${i}`, Date.now());
   return { circleId: ana.circleId, ana, bea, cy, dan };
 }
 
@@ -129,13 +127,14 @@ test("heat 5 has flames too, and reduced motion keeps everything still", async (
   await page.context().close();
 });
 
-test("the taco looks at the circle in view, not at the person", async () => {
+test("You shows the circle's taco stage, not a personal one", async () => {
   const busy = await circle(14);
   const page = await open(busy.cy, busy.circleId, SIZES[1]);
   await expect(orb(page)).toHaveAttribute("data-heat", "6");
   await openYou(page);
-  // Cy's own level (9 seeded points plus 14 joined meetups) is Spicy, while the circle is at Volcán heat.
-  await expect(page.locator(".taco-card .taco-level")).toHaveText("Spicy", { timeout: 5000 });
+  // The You card shows the circle's stage (Volcán at heat 6), with its still taco art.
+  await expect(page.locator(".taco-card .taco-level")).toHaveText("Volcán", { timeout: 5000 });
+  await expect(page.locator(".taco-card svg.taco-still")).toHaveAttribute("data-level", "6");
   await page.context().close();
 });
 
@@ -209,7 +208,7 @@ test("petting the taco says what it needs, or explains circle heat", async () =>
   await full.context().close();
 });
 
-test("You explains how the circle taco works, and the level sheet says your own level is private", async () => {
+test("You explains how the circle taco works, and the sheet lists the circle's stages", async () => {
   const warm = await circle(2);
   const page = await open(warm.cy, warm.circleId, SIZES[1]);
   await openYou(page);
@@ -224,8 +223,12 @@ test("You explains how the circle taco works, and the level sheet says your own 
   await section.scrollIntoViewIfNeeded();
   await shot(page, "you-how-the-circle-taco-works.png");
   await page.locator(".taco-card .taco-level-btn").click();
-  await expect(page.locator(".taco-sheet .sheet-head .help")).toContainText("Your own level is private");
-  await shot(page, "you-level-sheet.png");
+  const stages = page.locator(".taco-sheet .taco-level-row");
+  await expect(stages).toHaveCount(7);
+  await expect(page.locator(".taco-sheet .taco-level-row.current .taco-badge")).toHaveText("Your circle is here");
+  await expect(page.locator(".taco-sheet .taco-level-row.current")).toHaveCount(1);
+  await expect(page.locator(".taco-sheet .taco-mine, .taco-sheet .taco-points")).toHaveCount(0);
+  await shot(page, "you-stages-sheet.png");
   await page.context().close();
 });
 

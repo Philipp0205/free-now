@@ -29,7 +29,6 @@ import { BILL_START_LABEL } from "./chat/bill-copy.js";
 import { MUTE_COPY } from "./plans/mute-copy.js";
 import { POLL_START_LABEL } from "./chat/poll-copy.js";
 import { chatPhotoSignal } from "./chat/photo-cache.js";
-import { tacoLevelBadge } from "./taco/taco-art.js";
 import { openLightbox } from "./plans/event-photo-ui.js";
 import { PHOTO_COPY } from "./plans/event-photo-copy.js";
 import {
@@ -199,13 +198,7 @@ function SystemLine({ message }) {
       onPointerCancel={live ? () => A.rowCancel() : undefined}
       onContextMenu={live ? (event) => A.rowMenu(event) : undefined}
     >
-      <p class={message.taco ? `chat-system chat-taco chat-taco-${message.taco.type}` : "chat-system"}>
-        {message.taco?.type === "level" ? (
-          <span
-            class="chat-taco-badge"
-            ref={(node) => node?.replaceChildren(tacoLevelBadge(message.taco.level, message.taco.name))}
-          />
-        ) : null}
+      <p class="chat-system">
         <span>{message.text}</span>
         {live ? (
           <button

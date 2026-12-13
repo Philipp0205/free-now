@@ -8,7 +8,6 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 
 const SHOT_DIR = path.resolve("test/ui/screenshots/taco-explainer");
 const hangry = useHangry();
-const DAY = 24 * 60 * 60 * 1000;
 const NAMES = ["Tortilla", "Mild", "Medium", "Spicy", "Hot", "Fuego", "Volcán"];
 const GEAR_BY_LEVEL = [[], ["lime"], ["bandana"], ["maracas"], ["sauce"], ["poncho"], ["chain", "glints", "podium"]];
 
@@ -17,13 +16,10 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOT_DIR, name), animations: "disabled" });
 }
 
-/** A fake person with 10 recent points, 2 of them about to leave the 60 day window. */
+/** A fake person alone in a new circle (heat level 0). */
 async function seeded() {
   const made = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Sheet Sam" });
   const circle = (await hangry.call("POST", "/api/circles", made.token, { name: "Friends" })).circle;
-  const id = (await hangry.call("GET", "/api/me", made.token)).user.id as string;
-  const insert = hangry.db.prepare("INSERT INTO taco_points (user_id, kind, event_id, role, earned_at) VALUES (?, 'plan', ?, 'join', ?)");
-  for (let i = 0; i < 10; i += 1) insert.run(id, `seed-${i}`, Date.now() - (i < 2 ? 55 : 5) * DAY);
   return { token: made.token as string, circleId: circle.id as string };
 }
 
@@ -45,13 +41,13 @@ async function open(who: { token: string; circleId: string }, width: number, hei
 }
 
 for (const scheme of ["dark", "light"] as const) {
-  test(`each level row shows the still taco with that level's gear and its heat name (${scheme})`, async () => {
+  test(`each stage row shows the still taco with that stage's gear and its heat name (${scheme})`, async () => {
     const who = await seeded();
     const page = await open(who, 360, 740, scheme);
     try {
       await openYou(page);
-      await page.locator(".taco-card").getByRole("button", { name: "How taco levels work", exact: true }).click();
-      const sheet = page.getByRole("dialog", { name: "How taco levels work", exact: true });
+      await page.locator(".taco-card").getByRole("button", { name: "The circle taco stages", exact: true }).click();
+      const sheet = page.getByRole("dialog", { name: "The circle taco stages", exact: true });
       await expect(sheet).toBeVisible();
       for (let level = 0; level <= 6; level += 1) {
         const row = sheet.locator(".taco-level-row").nth(level);
@@ -80,22 +76,19 @@ for (const scheme of ["dark", "light"] as const) {
 }
 
 for (const scheme of ["dark", "light"] as const) {
-  test(`tapping the level opens the explainer with every level and the rules, and back closes it (${scheme})`, async () => {
+  test(`tapping the stage name opens the circle's stages, and back closes it (${scheme})`, async () => {
     const who = await seeded();
     for (const [width, height] of SIZES) {
       const page = await open(who, width, height, scheme);
       await openYou(page);
-      await page.locator(".taco-card").getByRole("button", { name: "How taco levels work", exact: true }).click();
-      const sheet = page.getByRole("dialog", { name: "How taco levels work", exact: true });
+      await page.locator(".taco-card").getByRole("button", { name: "The circle taco stages", exact: true }).click();
+      const sheet = page.getByRole("dialog", { name: "The circle taco stages", exact: true });
       await expect(sheet).toBeVisible();
       for (const name of NAMES) await expect(sheet.locator(".taco-level-name", { hasText: name })).toHaveCount(1);
       await expect(sheet.locator(".taco-level-row")).toHaveCount(7);
-      await expect(sheet.locator(".taco-level-row.current .taco-level-name")).toHaveText("Medium");
-      await expect(sheet.locator(".taco-mine")).toHaveText("10 points. 5 more points to Spicy");
-      await expect(sheet.getByText("Join an event that happened: 1", { exact: true })).toBeVisible();
-      await expect(sheet.getByText("Host an event: 3, plus 1 for each friend who joins, up to 5", { exact: true })).toBeVisible();
-      await expect(sheet.getByText(/Only the last 60 days count, so a quiet stretch lowers your taco/)).toBeVisible();
-      await expect(sheet.getByText("2 points expire in the next 7 days", { exact: true })).toBeVisible();
+      await expect(sheet.locator(".taco-level-row.current .taco-level-name")).toHaveText("Tortilla");
+      await expect(sheet.locator(".taco-level-row.current .taco-badge")).toHaveText("Your circle is here");
+      await expect(sheet.getByText(/points|expire|Join an event|Host an event/)).toHaveCount(0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 0, `${width}px has no sideways scroll`);
       await shot(page, `explainer-${scheme}-${width}.png`);

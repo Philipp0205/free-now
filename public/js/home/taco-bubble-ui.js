@@ -24,7 +24,7 @@ let reaction = "";
 /** The data the lines come from, read fresh from app state. */
 function data() {
   return {
-    loaded: !state.booting && !!state.me, meId: state.me?.user?.id, socials: state.socials, plans: state.plans, taco: state.me?.taco, heat: state.me?.circle?.heat, now: Date.now(), levelChanged, reason: currentReason(), spontiLines: state.me?.spontiLines,
+    loaded: !state.booting && !!state.me, meId: state.me?.user?.id, socials: state.socials, plans: state.plans, heat: state.me?.circle?.heat, now: Date.now(), levelChanged, reason: currentReason(), spontiLines: state.me?.spontiLines,
   };
 }
 
