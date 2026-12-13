@@ -8,7 +8,7 @@ import { buzzNote, flicPanel } from "./flic.js";
 import { busyHoursPanel, statusPanel } from "./status-ui.js";
 import { busyPreviewScreen, friendsViewPanel } from "./busy-preview.js";
 import { calendarFeedPanel, calendarSyncPanel, copyWithSelection, feedDate } from "./calendar-sync.js";
-import { isInstalled, notificationStatusLabel, onInstall, onTestPush, openNotifications } from "./push-install.js";
+import { canGuideIosInstall, isInstalled, notificationStatusLabel, onInstall, onTestPush, openNotifications } from "./push-install.js";
 import { openFeedback, openWhatsNewList } from "./whats-new-ui.js";
 import { copyText, el, field, icon, paymentUrlError, run, scheduleErrorClear, viewerTz, weroEmailError } from "./lib.js";
 import { avatar, onRemovePhoto, pickPhoto } from "./avatars.js";
@@ -179,7 +179,7 @@ function notificationsSection() {
             onclick: onTestPush,
           })
         : null,
-      state.installEvent
+      state.installEvent || canGuideIosInstall()
         ? el("button", { class: "btn secondary", type: "button", text: "Install app", onclick: onInstall })
         : null,
     ]),

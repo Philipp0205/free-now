@@ -14,6 +14,7 @@ import { loadCalendar, refreshMapAll } from "./events.js";
 import { closeSheet } from "./sheets.js";
 import { sheetLeaving } from "./sheet-out.js";
 import { closeInstallSteps, dismissJoinInstall } from "./push-install.js";
+import { closeIosInstallGuide } from "./app-meta/ios-install-guide.js";
 import { closeLightbox, lightboxIsOpen } from "./plans/event-photo-ui.js";
 import { closeWrapped } from "./wrapped/wrapped-ui.js";
 
@@ -38,6 +39,7 @@ function currentOverlayDepth() {
   if ((state.onboarding || state.joinInstall) && !state.sheet) depth += 1;
   if (state.installSheet) depth += 1;
   if (state.installSteps) depth += 1;
+  if (state.iosInstallGuide) depth += 1;
   if (state.sheet) depth += 1;
   if (!shellShown()) return depth;
   if (state.chatGif) depth += 1;
@@ -78,6 +80,10 @@ function shellShown() {
 function dismissTopOverlay() {
   if (lightboxIsOpen()) {
     closeLightbox();
+    return;
+  }
+  if (state.iosInstallGuide) {
+    closeIosInstallGuide();
     return;
   }
   if (state.confirm) {

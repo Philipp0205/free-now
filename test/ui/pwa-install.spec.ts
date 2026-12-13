@@ -295,7 +295,7 @@ test("the Account row calls prompt() too, and reads Installed once accepted", { 
   await context.close();
 });
 
-test("iPhone Safari gets three numbered steps and no button", { timeout: 60_000 }, async () => {
+test("iPhone Safari gets three numbered steps and an Install button", { timeout: 60_000 }, async () => {
   const token = await person();
   const context = await phone(360, 640, { token, userAgent: IOS_SAFARI });
   const page = await context.newPage();
@@ -308,7 +308,7 @@ test("iPhone Safari gets three numbered steps and no button", { timeout: 60_000 
   assert.match(steps[0], /Share/);
   assert.match(steps[1], /Add to Home Screen/);
   assert.match(steps[2], /Tap Add/);
-  assert.equal(await dialog.getByRole("button", { name: "Install", exact: true }).count(), 0, "no fake install button without a prompt");
+  assert.equal(await dialog.getByRole("button", { name: "Install", exact: true }).count(), 1, "iOS Safari has an Install button that opens the guide");
   assert.equal(await dialog.getByRole("button", { name: "Copy link" }).count(), 0, "Safari is already the right browser");
   await assertFits(page, 360, 640);
   await shot(page, "ios-safari-w360.png");

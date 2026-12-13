@@ -208,7 +208,9 @@ test("install reminders depend on the browser and how long ago Not now was", () 
   assert.equal(iosSheet.kind, "ios");
   assert.match(iosSheet.steps.join(" "), /Share button/);
   assert.match(iosSheet.steps.join(" "), /Add to Home Screen/);
-  assert.equal(iosSheet.offerInstall, false);
+  assert.equal(iosSheet.offerInstall, true);
+  assert.equal(installPrompt(readInstallSignals({ userAgent: IOS_CHROME })).offerInstall, false);
+  assert.equal(installPrompt(readInstallSignals({ userAgent: IOS_INSTAGRAM })).offerInstall, false);
   assert.equal(needsInstallForPush(ios), true);
   assert.equal(needsInstallForPush(readInstallSignals({ userAgent: IOS_SAFARI, standalone: true })), false);
 
@@ -260,10 +262,11 @@ test("the post-join install step uses the same steps per browser and skips insta
   assert.deepEqual(ios?.steps, installPrompt(signals(IOS_SAFARI)).steps);
   assert.match(ios?.steps.join(" ") ?? "", /Share button.*Add to Home Screen/);
   assert.match(ios?.lede ?? "", /notifications only work from there/);
-  assert.equal(ios?.offerInstall, false);
+  assert.equal(ios?.offerInstall, true);
 
   for (const userAgent of [IOS_CHROME, IOS_INSTAGRAM]) {
     const other = joinInstallStep(signals(userAgent));
+    assert.equal(other?.offerInstall, false);
     assert.equal(other?.kind, "ios-other");
     assert.match(other?.lede ?? "", /Open this page in Safari first/);
     assert.match(other?.steps.join(" ") ?? "", /Share, then Add to Home Screen/);
@@ -304,6 +307,7 @@ test("the install steps sheet reuses the install prompt steps and has a generic 
   assert.match(ios.steps.join(" "), /Share button/);
   assert.match(ios.steps.join(" "), /Add to Home Screen/);
   assert.equal(ios.copyLink, false);
+  assert.equal(ios.offerInstall, true);
 
   const other = installHowTo(signals(IOS_CHROME));
   assert.equal(other.kind, "ios-other");
@@ -340,9 +344,10 @@ test("the install dialog copy per platform: one primary action and Chrome advice
 
   const ios = installHowTo(signals(IOS_SAFARI));
   assert.deepEqual(ios.steps, ["Tap the Share button.", "Tap Add to Home Screen.", "Tap Add."]);
-  assert.equal(ios.offerInstall, false);
+  assert.equal(ios.offerInstall, true);
   assert.equal(ios.openInChrome, false);
   const iosOther = installHowTo(signals(IOS_CHROME));
+  assert.equal(iosOther.offerInstall, false);
   assert.equal(iosOther.copyLink, true);
   assert.match(iosOther.lede, /Safari/);
   assert.equal(iosOther.openInChrome, false);

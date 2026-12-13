@@ -7,6 +7,7 @@ import { render } from "./render.js";
 import { avatar } from "./avatars.js";
 import { base64UrlToUint8, copyText, el, run, scheduleErrorClear } from "./lib.js";
 import { closeSheet } from "./sheets.js";
+import { openIosInstallGuide } from "./app-meta/ios-install-guide.js";
 import { PUSH_REMINDER_KEY } from "./notifications/push-reminder-logic.js";
 
 window.addEventListener("beforeinstallprompt", (event) => {
@@ -138,6 +139,12 @@ export function pushSheet() {
       ]),
     ]),
   ]);
+}
+
+/** iOS Safari in a tab: no install prompt API, so Install shows the guided overlay. */
+export function canGuideIosInstall() {
+  const signals = currentSignals();
+  return signals.platform === "ios" && signals.safari && !signals.inApp && !isInstalled();
 }
 
 export function currentSignals() {
@@ -462,9 +469,10 @@ function localSubscriptionEndpoint() {
 }
 
 export async function onInstall() {
-  // No native prompt (iOS Safari, Firefox, or Chrome before it offers one): show the steps instead.
+  // No native prompt: iOS Safari gets the guided overlay; the rest get the steps.
   if (!state.installEvent) {
-    openInstallSteps();
+    if (canGuideIosInstall()) openIosInstallGuide();
+    else openInstallSteps();
     return;
   }
   state.installEvent.prompt();

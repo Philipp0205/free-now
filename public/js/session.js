@@ -482,6 +482,7 @@ export function clearSession() {
   state.emailDraft = "";
   state.joinInstall = false;
   state.installSteps = false;
+  state.iosInstallGuide = false;
   state.remindersChecked = false;
   state.displayReported = false;
   state.me = null;

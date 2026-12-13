@@ -88,6 +88,7 @@ export const state = {
   pushSnooze: false,
   installSheet: false,
   installSteps: false,
+  iosInstallGuide: false,
   remindersChecked: false,
   joinInstall: false,
   installPillHidden: false,

@@ -397,7 +397,7 @@ export function installPrompt(signals, { canPrompt = false } = {}) {
       steps: safari
         ? ["Tap the Share button.", "Tap Add to Home Screen.", "Tap Add."]
         : ["Open this page in Safari.", "Tap Share, then Add to Home Screen."],
-      offerInstall: false,
+      offerInstall: safari,
       copyLink: !safari,
     };
   }
