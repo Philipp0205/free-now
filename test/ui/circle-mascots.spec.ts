@@ -9,6 +9,7 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 const SHOT_DIR = path.resolve("test/ui/screenshots/circle-mascots");
 const hangry = useHangry();
 const NAMES = ["Tortilla", "Mild", "Medium", "Spicy", "Hot", "Fuego", "Volcán"];
+const FACES = ["neutral", "smile", "grin", "open", "glad", "beam", "stars"];
 
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -57,7 +58,7 @@ test("an admin picks a mascot in circle settings and sees it on home, You and in
       await expect(picker.locator(".mascot-choice.on")).toHaveAttribute("data-mascot", "taco");
       await shot(page, `picker-${width}.png`);
       const pick = width === 320 ? "bicycle" : width === 360 ? "fox" : "wine";
-      await picker.locator(`[data-mascot="${pick}"]`).click();
+      await picker.locator(`.mascot-choice[data-mascot="${pick}"]`).click();
       await expect(picker).toHaveCount(0);
       await expect(page.locator("#mascot-row")).toHaveAttribute("aria-label", /^Mascot: /);
 
@@ -81,7 +82,8 @@ test("an admin picks a mascot in circle settings and sees it on home, You and in
         await expect(art).toHaveAttribute("data-mascot", pick);
         await expect(art.locator("image")).toHaveCount(1);
         await expect(art.locator(".t-heat-flame")).toHaveCount([0, 0, 0, 0, 0, 5, 7][level]);
-        await expect(art.locator(".t-joy")).toHaveCount(0);
+        await expect(art.locator(".t-joy")).toHaveCount(level > 0 ? 1 : 0);
+        if (level > 0) await expect(art.locator(".t-joy")).toHaveAttribute("data-expression", FACES[level]);
         await expect(rows.nth(level).locator(".taco-level-name")).toHaveText(NAMES[level]);
       }
       await shot(page, `stages-${pick}-${width}.png`);

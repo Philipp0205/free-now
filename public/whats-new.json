@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-13-mascot-faces",
+    "date": "2026-12-13",
+    "title": "Every circle mascot shows its stage face",
+    "bullets": [
+      "Your circle's mascot now smiles, beams and sparkles as it levels up, just like the taco.",
+      "The mascot picker shows each mascot at your circle's current stage."
+    ]
+  },
+  {
     "id": "2026-12-13-circle-mascots",
     "date": "2026-12-13",
     "title": "Pick a mascot for your circle",

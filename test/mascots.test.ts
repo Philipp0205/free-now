@@ -38,7 +38,7 @@ test("a still mascot shows its object with the same stage effects at every level
   for (let level = 0; level <= 6; level++) {
     const svg = stillTaco(level, 56, "fox");
     assert.ok(svg.includes(objectArt(mascotById("fox"))));
-    assert.ok(!svg.includes("t-joy\""), "no drawn face on an object");
+    assert.equal(svg.includes("t-joy\""), level > 0, "the stage face shows from stage 1 up");
     assert.ok(svg.includes(`data-level="${level}"`));
   }
   assert.ok(stillTaco(6, 56, "fox").includes("t-heat-flame"));

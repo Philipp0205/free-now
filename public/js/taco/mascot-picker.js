@@ -5,8 +5,17 @@ import { closeSheet, openSheet } from "../sheets.js";
 import { youAreAdmin } from "../members.js";
 import { CATEGORIES, mascotOfCircle, mascotsIn } from "../home/mascots.js";
 import { MASCOT_COPY } from "./mascot-copy.js";
+import { stillTaco } from "../home/taco-gear-still.js";
+import { tacoLevel } from "../home/taco-joy.js";
 
 const icon = (mascot, size) => el("img", { class: "mascot-img", src: mascot.art, alt: "", width: String(size), height: String(size) });
+
+/** A mascot's still art at the circle's current stage, so its stage face shows in the picker. */
+function stillIcon(mascot, size) {
+  const holder = el("span", { class: "mascot-still" });
+  holder.innerHTML = stillTaco(tacoLevel(state.me?.circle?.heat), size, mascot.id);
+  return holder;
+}
 
 /** The "Mascot" row of the circle settings: it shows the current mascot, and opens the picker for admins only. */
 export function mascotRow() {
@@ -44,7 +53,7 @@ function choice(mascot, current) {
     "aria-pressed": on ? "true" : "false",
     "aria-label": mascot.label,
     onclick: () => { void pick(mascot.id); },
-  }, [icon(mascot, 48), el("span", { text: mascot.label })]);
+  }, [stillIcon(mascot, 48), el("span", { text: mascot.label })]);
 }
 
 /** The picker sheet: every mascot in its group (Friends, Sports, Interests, Food), the current one marked. */
