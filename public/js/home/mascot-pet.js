@@ -1,19 +1,16 @@
-// Long-press to pet the mascot: hold 500 ms without moving more than 10 px. The click that follows is swallowed.
+// Long-press to pet the mascot: hold 500 ms with the finger still on the taco (stroking it is fine). The click that follows is swallowed.
 import { pulse } from "./mascot-fx.js";
 import { petBubble } from "./taco-bubble-ui.js";
 
 const HOLD_MS = 500;
-const SLOP_PX = 10;
 const PET_MS = 1600;
 let swallow = false;
 
 /** Wire the hold on one button: pet it, vibrate where supported, and keep the free sheet from opening. */
 export function wirePet(btn) {
   let timer = 0;
-  let from = null;
   const stop = () => { clearTimeout(timer); timer = 0; };
-  btn.addEventListener("pointerdown", (event) => {
-    from = { x: event.clientX, y: event.clientY };
+  btn.addEventListener("pointerdown", () => {
     timer = setTimeout(() => {
       swallow = true;
       pulse("pet", PET_MS);
@@ -22,8 +19,11 @@ export function wirePet(btn) {
     }, HOLD_MS);
   });
   btn.addEventListener("pointermove", (event) => {
-    if (timer && Math.hypot(event.clientX - from.x, event.clientY - from.y) > SLOP_PX) stop();
+    if (!timer) return;
+    const r = btn.getBoundingClientRect();
+    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) stop();
   });
+  btn.addEventListener("pointerleave", stop);
   for (const type of ["pointerup", "pointercancel"]) {
     btn.addEventListener(type, () => { stop(); if (swallow) setTimeout(() => { swallow = false; }, 400); });
   }

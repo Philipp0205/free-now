@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-13-pet-the-taco",
+    "date": "2026-12-13",
+    "title": "Petting the taco works on phones",
+    "bullets": [
+      "Hold your finger on the taco and stroke it. It purrs.",
+      "Works on Android too."
+    ]
+  },
+  {
     "id": "2026-12-13-mascot-faces",
     "date": "2026-12-13",
     "title": "Every circle mascot shows its stage face",

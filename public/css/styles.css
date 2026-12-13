@@ -4208,7 +4208,7 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
   transition: transform 260ms ease-out;
 }
 /* Effects: tap wobble, a hold-to-pet purr, and the dance. They sit on .t-fx and beat the mood motion. */
-.orb.taco-shell { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.orb.taco-shell { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
 .taco-shell.fx-wobble .t-art .t-fx { animation: taco-wobble 450ms ease-in-out; }
 .taco-shell.fx-pet .t-art .t-fx { animation: taco-purr 220ms ease-in-out infinite; }
 .taco-shell.fx-dance .t-art .t-fx { animation: taco-dance 2s ease-in-out; }
