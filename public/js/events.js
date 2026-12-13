@@ -360,19 +360,22 @@ const CAL_CELL_STACKS = 2;
 /** Faces per event in the day list. */
 const CAL_ROW_FACES = 4;
 
-/** Who is in on one event: overlapping faces, then +N. The first face is ringed in the circle's colour. */
+/** Who is in on one event: overlapping faces, then +N. Each face is ringed in its person's own colour. */
 function crowdStack(entry, cap, size, cls) {
   const { faces, more, total } = eventCrowd(entry.item, cap);
   const names = faces.map((face) => face.person.name).filter(Boolean);
   const label = more ? `${names.join(", ")} and ${more} more` : names.join(", ");
   return el("span", {
     class: ["avatars", "cal-crowd", cls, entry.past || entry.item.endedAt ? "past" : ""].join(" ").trim(),
-    style: `--cal-ring: ${calColor(entry.item.circleId)}`,
     "data-in": String(total),
     "aria-label": cls === "cal-stack" ? null : `${label} ${total === 1 ? "is" : "are"} in`,
     role: cls === "cal-stack" ? null : "img",
   }, [
-    ...faces.map((face) => avatar(face.person, size, "cal-face")),
+    ...faces.map((face) => {
+      const wrap = avatar(face.person, size, "cal-face");
+      wrap.style.setProperty("--cal-ring", colorFor(face.person));
+      return wrap;
+    }),
     more ? el("span", { class: "avatar cal-face cal-face-more", text: `+${more}` }) : null,
   ]);
 }
