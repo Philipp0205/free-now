@@ -38,11 +38,27 @@ test("a still mascot shows its object with the same stage effects at every level
   for (let level = 0; level <= 6; level++) {
     const svg = stillTaco(level, 56, "fox");
     assert.ok(svg.includes(objectArt(mascotById("fox"))));
-    assert.equal(svg.includes("t-joy\""), level > 0, "the stage face shows from stage 1 up");
+    assert.equal(svg.includes("t-joy\""), level > 0, "an animal has its own face at stage 0 and the stage face from stage 1 up");
+    assert.ok(!svg.includes("sleepy"));
     assert.ok(svg.includes(`data-level="${level}"`));
   }
   assert.ok(stillTaco(6, 56, "fox").includes("t-heat-flame"));
   assert.ok(stillTaco(2, 56).includes("t-joy"), "the taco keeps its face");
+  assert.ok(!stillTaco(0, 56).includes("t-oface"), "the taco has no object face");
+});
+
+test("every object mascot has a calm sleepy face at stage 0, animals and the taco do not, stage 1+ is unchanged", () => {
+  for (const m of MASCOTS) {
+    const calm = m.category !== "friends";
+    const zero = stillTaco(0, 56, m.id);
+    assert.equal(zero.includes('data-expression="sleepy"'), calm, `${m.id} stage 0`);
+    if (m.id === "taco") assert.ok(!zero.includes("t-oface"));
+    for (let level = 1; level <= 6; level++) {
+      const svg = stillTaco(level, 56, m.id);
+      assert.ok(!svg.includes("sleepy"), `${m.id} stage ${level}`);
+      if (m.id !== "taco") assert.equal((svg.match(/t-joy"/g) ?? []).length, 1, `${m.id} stage ${level}`);
+    }
+  }
 });
 
 test("the built worker precaches the mascot svgs", () => {

@@ -4346,6 +4346,7 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 @keyframes joy-fall { 0% { opacity: 1; transform: translateY(-4px) rotate(0); } 100% { opacity: 0; transform: translateY(12px) rotate(200deg); } }
 /* The stage face replaces the generic face from stage 1 up, except while sad, asleep, excited or being petted. A hungry taco keeps its stage face and adds the drool. */
 .taco-shell .t-joy { opacity: 0; }
+.taco-shell .t-oface .t-joy[data-expression="sleepy"] { opacity: 1; }
 .taco-shell[data-heat]:not([data-heat="0"]):not(.mood-sad):not(.mood-sleepy):not(.mood-excited):not(.fx-pet) .t-joy { opacity: 1; }
 .taco-shell[data-heat]:not([data-heat="0"]):not(.mood-sad):not(.mood-sleepy):not(.mood-excited):not(.fx-pet)
   :is(.t-eyes-closed, .t-eyes-open, .t-eyes-dots, .t-eyes-big, .t-mouth:not(.t-m-hungry), .t-cheeks) { opacity: 0; }

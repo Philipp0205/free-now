@@ -82,8 +82,10 @@ test("an admin picks a mascot in circle settings and sees it on home, You and in
         await expect(art).toHaveAttribute("data-mascot", pick);
         await expect(art.locator("image")).toHaveCount(1);
         await expect(art.locator(".t-heat-flame")).toHaveCount([0, 0, 0, 0, 0, 5, 7][level]);
-        await expect(art.locator(".t-joy")).toHaveCount(level > 0 ? 1 : 0);
+        const calm = pick !== "fox";
+        await expect(art.locator(".t-joy")).toHaveCount(level > 0 || calm ? 1 : 0);
         if (level > 0) await expect(art.locator(".t-joy")).toHaveAttribute("data-expression", FACES[level]);
+        else if (calm) await expect(art.locator(".t-joy")).toHaveAttribute("data-expression", "sleepy");
         await expect(rows.nth(level).locator(".taco-level-name")).toHaveText(NAMES[level]);
       }
       await shot(page, `stages-${pick}-${width}.png`);
