@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/
+.env
+*.log
+.DS_Store
+.playwright-mcp/
+test/ui/screenshots/
+test-results/
+playwright-report/
+.oc/
