@@ -46,13 +46,14 @@ const SPARKLES = [[10, 26], [34, 6], [10, 56]]
   .map(([x, y]) => `<g transform="translate(${x} ${y})"><path class="t-sparkle" d="${STAR}" fill="#fff6b0"/></g>`).join("");
 
 // The arm sits on the front flap at the right edge so the wave stays visible; the face rides on the flap.
-const MASCOT =
-  `<g class="t-fx"><g class="t-bounce"><g class="t-body"><g transform="translate(6 16) scale(.88)"><g class="t-back">${paths(BACK_PATHS)}</g>` +
-  `<g class="t-front">${paths(FRONT_PATHS)}</g>${ARM}${FACE}</g></g></g>${ZS}${SPARKLES}</g>`;
+const wrap = (body) => `<g class="t-fx"><g class="t-bounce"><g class="t-body">${body}</g></g>${ZS}${SPARKLES}</g>`;
+const MASCOT = wrap(
+  `<g transform="translate(6 16) scale(.88)"><g class="t-back">${paths(BACK_PATHS)}</g><g class="t-front">${paths(FRONT_PATHS)}</g>${ARM}${FACE}</g>`,
+);
 
-/** Turn the home Now button into the sleepy taco mascot (art is aria-hidden). */
-export function tacoShell(btn) {
+/** Turn the home Now button into the sleepy taco mascot (art is aria-hidden). Another mascot passes its own art as `objectArt`. */
+export function tacoShell(btn, objectArt = "") {
   btn.classList.add("taco-shell");
-  btn.insertAdjacentHTML("beforeend", `<svg class="t-art" viewBox="0 0 124 124" aria-hidden="true">${MASCOT}</svg>`);
+  btn.insertAdjacentHTML("beforeend", `<svg class="t-art" viewBox="0 0 124 124" aria-hidden="true">${objectArt ? wrap(objectArt) : MASCOT}</svg>`);
   return btn;
 }

@@ -1,7 +1,7 @@
 /** All user-facing taco words. Stage names come from the server. */
 export const TACO_COPY = {
   title: "Circle taco",
-  artLabel: (level, name) => `Taco level ${level}: ${name}`,
+  artLabel: (level, name, mascot = "Taco") => `${mascot} level ${level}: ${name}`,
   howButton: "The circle taco stages",
   sheetTitle: "The circle taco stages",
   sheetIntro: "Your circle's taco goes through these stages as your circle gets up to more together.",

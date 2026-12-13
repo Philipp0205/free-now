@@ -12,6 +12,7 @@ import { avatar } from "./avatars.js";
 import { closeSheet } from "./sheets.js";
 import { DM_COPY } from "./chat/dm-copy.js";
 import { openDm } from "./chat/dm-inbox.js";
+import { mascotRow } from "./taco/mascot-picker.js";
 
 export function circleScreen() {
   const circle = state.me.circle;
@@ -25,6 +26,7 @@ export function circleScreen() {
             el("button", { class: "btn secondary", type: "submit", text: "Save circle name" }),
           ])
         : null,
+      mascotRow(),
       el("div", { class: "code-block", text: circle.inviteCode }),
       el("p", { class: "help", text: "Share the link. It lasts 14 days. New invite link turns the old one off." }),
       el("div", { class: "stack" }, [

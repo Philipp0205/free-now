@@ -11,6 +11,7 @@ import {
   removeMember,
   rotateInvite,
   setCircleAdmin,
+  updateCircleMascot,
   updateCircleName,
 } from "../db.js";
 import type { AuthedRouteContext } from "../lib/context.js";
@@ -29,6 +30,7 @@ import {
   requireLiveInvite,
 } from "./circles.js";
 import { pastDays } from "./past.js";
+import { isMascotId } from "./mascots.js";
 import { sweepOrphanPhotos } from "./event-photo.js";
 
 export async function handleCircleRoutes(ctx: AuthedRouteContext): Promise<boolean> {
@@ -80,6 +82,17 @@ export async function handleCircleRoutes(ctx: AuthedRouteContext): Promise<boole
     if (!isCircleAdmin(deps.db, circle.id, me.id)) throw new HttpError(403, "Only an admin can do that.");
     const name = cleanLabel(body.name, "circle name", 32);
     updateCircleName(deps.db, circle.id, name);
+    const fresh = getCircleById(deps.db, circle.id);
+    if (!fresh) throw new HttpError(500, "circle missing");
+    sendJson(res, 200, { circle: circlePayload(deps, req, fresh, me.id) });
+    return true;
+  }
+
+  if (method === "PUT" && pathname === "/api/circles/mascot") {
+    const circle = requireCircle(deps, me.id, requested);
+    requireAdmin(deps, circle.id, me.id);
+    if (!isMascotId(body.mascot)) throw new HttpError(400, "unknown mascot");
+    updateCircleMascot(deps.db, circle.id, body.mascot);
     const fresh = getCircleById(deps.db, circle.id);
     if (!fresh) throw new HttpError(500, "circle missing");
     sendJson(res, 200, { circle: circlePayload(deps, req, fresh, me.id) });

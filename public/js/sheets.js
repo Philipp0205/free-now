@@ -23,6 +23,7 @@ import { planFields, resetPlanOpen } from "./plans/plan-sheet-ui.js";
 import { planDock, planHead } from "./plans/plan-stepper-ui.js";
 import { askSheet } from "./plans/availability-poll-ui.js";
 import { tacoSheet } from "./taco/taco-sheet.js";
+import { mascotSheet } from "./taco/mascot-picker.js";
 
 export function sheet() {
   if (state.sheet === "new-circle") return circleNameSheet();
@@ -39,6 +40,7 @@ export function sheet() {
   if (state.sheet === "payment-reminder") return paymentReminderSheet();
   if (state.sheet === "availability-poll") return askSheet();
   if (state.sheet === "taco") return tacoSheet();
+  if (state.sheet === "mascot") return mascotSheet();
   if (state.sheet === "action") {
     return el("div", {}, [
       el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),

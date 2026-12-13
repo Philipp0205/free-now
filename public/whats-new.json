@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-13-circle-mascots",
+    "date": "2026-12-13",
+    "title": "Pick a mascot for your circle",
+    "bullets": [
+      "Circle admins can swap the taco for a cat, a bicycle, a wine glass and more in the circle settings.",
+      "Everyone in the circle sees the new mascot, and it levels up the same way."
+    ]
+  },
+  {
     "id": "2026-12-13-happier-taco",
     "date": "2026-12-13",
     "title": "The circle taco gets happier as it levels up",
