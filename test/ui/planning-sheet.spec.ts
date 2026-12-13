@@ -62,7 +62,7 @@ async function open(view: (typeof VIEWS)[number], token: string, circleId: strin
 /** Opens the Plan sheet on step 1 with every optional part closed. */
 async function openClosed(page: Page) {
   await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-  await page.locator("form.sheet").getByRole("button", { name: "Plan for another day" }).click();
+  await page.locator("#sheet-tab-plan").click();
   await page.locator("form.sheet [role=progressbar]").waitFor();
 }
 
@@ -90,23 +90,23 @@ test("the Plan sheet shows one step at a time, and every optional field is on it
       await openClosed(page);
       const sheet = page.locator("form.sheet");
       assert.equal(await sheet.getByRole("button", { name: "More options" }).count(), 0, "nothing is hidden behind More options");
-      assert.equal((await sheet.locator("h2").innerText()).trim(), "What's the plan?");
+      assert.equal((await sheet.locator("#plan-step-heading").innerText()).trim(), "What's the plan?");
       for (const id of ["#plan-when-panel", ".where", "#sheet-description", "#sheet-link", "#plan-repeat", ".invite-field"]) assert.equal(await sheet.locator(id).count(), 0, `${id} is not on step 1`);
-      const first = ["h2", "#plan-free-instead", "#sheet-note", "#plan-chip-category", ".event-photo-field"];
+      const first = ["h2", "#sheet-tab-plan", "#plan-step-heading", "#sheet-note", "#plan-chip-category", ".event-photo-field"];
       assertInOrder(first, await tops(page, first));
       await shot(page, `order-step1-${view.name}`);
 
       await goToPlanStep(page, 2);
-      assert.equal((await sheet.locator("h2").innerText()).trim(), "When and where?");
-      const second = ["h2", "#plan-when-panel", ".where"];
+      assert.equal((await sheet.locator("#plan-step-heading").innerText()).trim(), "When and where?");
+      const second = ["h2", "#plan-step-heading", "#plan-when-panel", ".where"];
       assertInOrder(second, await tops(page, second));
       assert.equal(await sheet.locator("#sheet-note").count(), 0, "the title is on step 1");
       await shot(page, `order-step2-${view.name}`);
 
       await goToPlanStep(page, 3);
-      assert.equal((await sheet.locator("h2").innerText()).trim(), "Anything else?");
+      assert.equal((await sheet.locator("#plan-step-heading").innerText()).trim(), "Anything else?");
       for (const name of ["End time", "Repeat", "Everyone"]) await openAddChip(page, name);
-      const third = ["h2", "#sheet-description", "#sheet-link", "#plan-add-end", "#plan-add-share", "#free-end-time", "#plan-repeat", ".invite-field"];
+      const third = ["h2", "#plan-step-heading", "#sheet-description", "#sheet-link", "#plan-add-end", "#plan-add-share", "#free-end-time", "#plan-repeat", ".invite-field"];
       assertInOrder(third, await tops(page, third));
       await shot(page, `order-step3-${view.name}`);
       await sheet.locator(".invite-field").scrollIntoViewIfNeeded();

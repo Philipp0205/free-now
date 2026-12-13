@@ -32,8 +32,8 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
 
     await openPlanSheet(page);
     const sheet = page.locator(".sheet");
-    await page.locator("#plan-free-instead").waitFor();
-    assert.equal(await sheet.getByRole("button", { name: "Plan for another day" }).count(), 0, "the plan sheet has no Plan for another day button");
+    await page.locator("#sheet-tab-now").waitFor();
+    assert.equal(await sheet.locator("#sheet-tab-plan").getAttribute("aria-selected"), "true");
     await goToPlanStep(page, 2);
     const date = page.locator("#plan-date");
     assert.equal(await date.inputValue(), addDays(d.today, 3));

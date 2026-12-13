@@ -11,7 +11,7 @@ import { testEmail } from "../http.js";
 const TZ = "Europe/Berlin";
 const SHOT_DIR = path.resolve(process.env.WH_SHOT_DIR || "test/ui/screenshots/when-hierarchy");
 const ORB = "Let friends know you're free now";
-const LINK = "Plan for another day";
+const LINK = "Plan for later";
 const VIEWPORTS = [
   { width: 320, height: 568, mobile: true },
   { width: 360, height: 640, mobile: true },
@@ -54,12 +54,12 @@ async function open(who: { token: string; circleId: string }, width = 360, heigh
   const later = page.locator(".sheet button.btn.ghost", { hasText: "Not now" });
   if (await later.waitFor({ timeout: 1500 }).then(() => true).catch(() => false)) await later.click();
   await page.getByRole("button", { name: ORB }).click();
-  await page.locator("form.sheet .segment").waitFor();
+  await page.locator("form.sheet .segment[role=group]").waitFor();
   return { page, errors };
 }
 
-const segment = (page: Page) => page.locator("form.sheet .segment");
-const link = (page: Page) => page.locator("form.sheet").getByRole("button", { name: LINK });
+const segment = (page: Page) => page.locator("form.sheet .segment[role=group]");
+const link = (page: Page) => page.locator("#sheet-tab-plan");
 
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -67,28 +67,28 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) });
 }
 
-/** The link sits inside the sheet's visible scroll area with the sheet scrolled to the top. */
+/** The tab sits in the pinned sheet head, inside the sheet and the window, above the scroll area, with the sheet scrolled to the top. */
 async function linkPlacement(page: Page) {
   return page.evaluate((name) => {
     const sheet = document.querySelector("form.sheet")!;
     const scroll = sheet.querySelector(".sheet-scroll") as HTMLElement;
     const button = [...sheet.querySelectorAll("button")].find((node) => node.textContent === name)!;
     const box = button.getBoundingClientRect();
+    const frame = sheet.getBoundingClientRect();
     const view = scroll.getBoundingClientRect();
-    const dock = sheet.querySelector(".sheet-dock")!.getBoundingClientRect();
     const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
     return {
       scrollTop: scroll.scrollTop,
       width: box.width,
       height: box.height,
-      inView: box.top >= view.top - 0.5 && box.bottom <= Math.min(view.bottom, dock.top) + 0.5
+      inView: box.top >= frame.top - 0.5 && box.bottom <= view.top + 0.5
         && box.left >= 0 && box.right <= window.innerWidth && box.bottom <= window.innerHeight,
       hit: Boolean(hit && (hit === button || button.contains(hit))),
     };
   }, LINK);
 }
 
-test("two equal choices, then a visible Plan for another day link at every size", { timeout: 120_000 }, async () => {
+test("two equal choices, then a visible Plan for later tab at every size", { timeout: 120_000 }, async () => {
   const who = await user();
   for (const { width, height, mobile } of VIEWPORTS) {
     const { page, errors } = await open(who, width, height, mobile);
@@ -103,7 +103,7 @@ test("two equal choices, then a visible Plan for another day link at every size"
       assert.ok(Math.abs(widths[0] - widths[1]) <= 1, `equal widths ${widths}`);
 
       assert.equal(await link(page).getAttribute("type"), "button");
-      assert.equal(await link(page).getAttribute("aria-pressed"), "false");
+      assert.equal(await link(page).getAttribute("aria-selected"), "false");
       const placed = await linkPlacement(page);
       assert.equal(placed.scrollTop, 0, JSON.stringify(placed));
       assert.ok(placed.inView && placed.hit, `link visible without scrolling at ${width}x${height}: ${JSON.stringify(placed)}`);
@@ -113,10 +113,10 @@ test("two equal choices, then a visible Plan for another day link at every size"
       await link(page).click();
       await openPlanDetails(page);
       await page.locator("#plan-date").waitFor();
-      assert.equal(await link(page).count(), 0, "the plan sheet has no Plan for another day button");
-      assert.equal(await segment(page).count(), 0, "the plan sheet has no Now / Later segment");
+      assert.equal(await link(page).getAttribute("aria-selected"), "true");
+      assert.equal(await page.locator("form.sheet .segment[role=group]").count(), 0, "the plan sheet has no Now / Later segment");
       await goToPlanStep(page, 1);
-      await page.locator("#plan-free-instead").waitFor();
+      await page.locator("#sheet-tab-now").waitFor();
       const today = isoDate(Date.now(), TZ);
       assert.equal((await page.locator(".sheet .sheet-intro .help").innerText()).trim(), `Friends can join. Stays up through ${dayLabel(addDays(today, 3), today)}.`);
       await shot(page, `date-path-${width}x${height}`);
@@ -155,7 +155,7 @@ test("Later today works as before", { timeout: 60_000 }, async () => {
     const later = segment(page).getByRole("button", { name: /^(Later today|Tomorrow)$/ });
     await later.click();
     assert.equal(await later.getAttribute("aria-pressed"), "true");
-    assert.equal(await link(page).getAttribute("aria-pressed"), "false");
+    assert.equal(await link(page).getAttribute("aria-selected"), "false");
     await page.locator("#later-time").waitFor();
     assert.equal(await page.locator("#plan-date").count(), 0);
     const submit = page.locator(".sheet-dock").getByRole("button", { name: "I'm free later" });
@@ -180,7 +180,7 @@ test("Later today works as before", { timeout: 60_000 }, async () => {
   }
 });
 
-test("Plan for another day adds a plan on the picked date and time", { timeout: 60_000 }, async () => {
+test("Plan for later adds a plan on the picked date and time", { timeout: 60_000 }, async () => {
   const who = await user();
   const { page, errors } = await open(who);
   try {
@@ -222,16 +222,16 @@ test("the picked date is kept after Now and back through the link", { timeout: 6
     await openPlanDetails(page);
     await page.locator("#plan-date").fill(target);
     await goToPlanStep(page, 1);
-    await page.locator("#plan-free-instead").click();
+    await page.locator("#sheet-tab-now").click();
     await page.locator("#plan-date").waitFor({ state: "detached" });
     assert.equal(await segment(page).getByRole("button", { name: "Now", exact: true }).getAttribute("aria-pressed"), "true");
-    assert.equal(await link(page).getAttribute("aria-pressed"), "false");
+    assert.equal(await link(page).getAttribute("aria-selected"), "false");
     await link(page).click();
     await openPlanDetails(page);
     assert.equal(await page.locator("#plan-date").inputValue(), target);
 
     await goToPlanStep(page, 1);
-    await page.locator("#plan-free-instead").click();
+    await page.locator("#sheet-tab-now").click();
     await segment(page).getByRole("button", { name: /^(Later today|Tomorrow)$/ }).click();
     await page.locator("#later-time").waitFor();
     await link(page).click();
@@ -248,26 +248,27 @@ test("keyboard: Tab reaches the link with a visible focus ring, Enter and Space 
   const { page, errors } = await open(who, 1280, 800, false);
   try {
     await segment(page).getByRole("button", { name: /^(Later today|Tomorrow)$/ }).focus();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Shift+Tab");
     const focused = await page.evaluate(() => {
       const node = document.activeElement as HTMLElement;
       const style = getComputedStyle(node);
       return { id: node.id, text: node.textContent, outline: style.outlineStyle, width: style.outlineWidth };
     });
-    assert.equal(focused.text, LINK, JSON.stringify(focused));
+    assert.equal(focused.id, "sheet-tab-plan", JSON.stringify(focused));
     assert.notEqual(focused.outline, "none", JSON.stringify(focused));
     await shot(page, "keyboard-focus-1280x800");
     await page.keyboard.press("Enter");
-    await page.locator("#plan-free-instead").waitFor();
-    assert.equal((await page.locator(".sheet h2").innerText()).trim(), "What's the plan?");
+    await page.locator("#sheet-tab-now").waitFor();
+    assert.equal((await page.locator("#plan-step-heading").innerText()).trim(), "What's the plan?");
     assert.equal(await page.evaluate(() => document.activeElement?.id), "sheet-note", "the title is focused");
 
-    await page.locator("#plan-free-instead").click();
+    await page.locator("#sheet-tab-now").click();
     await page.locator("#plan-date").waitFor({ state: "detached" });
     await link(page).focus();
     await page.keyboard.press("Space");
-    await page.locator("#plan-free-instead").waitFor();
-    assert.equal((await page.locator(".sheet h2").innerText()).trim(), "What's the plan?");
+    await page.locator("#sheet-tab-now").waitFor();
+    assert.equal((await page.locator("#plan-step-heading").innerText()).trim(), "What's the plan?");
     assert.deepEqual(errors, []);
   } finally {
     await page.context().close();

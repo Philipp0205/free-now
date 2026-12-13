@@ -21,6 +21,7 @@ import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
 import { moreOptions } from "./plans/more-options-ui.js";
 import { planFields, resetPlanOpen } from "./plans/plan-sheet-ui.js";
 import { planDock, planHead } from "./plans/plan-stepper-ui.js";
+import { sheetTitleTabs } from "./plans/free-now-tabs.js";
 import { askSheet } from "./plans/availability-poll-ui.js";
 import { tacoSheet } from "./taco/taco-sheet.js";
 import { mascotSheet } from "./taco/mascot-picker.js";
@@ -63,7 +64,7 @@ export function sheet() {
     el("form", { class: "sheet", role: "dialog", novalidate: planning ? "" : null, ...saveOnlyFromButton((event) => (state.sheet === "plan" ? onCreatePlan(event) : onFree(event))) }, [
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
-        ...(planning ? planHead(closeSheet) : [freeIntro({ editing, later, ttl })]),
+        ...(planning ? planHead() : [sheetTitleTabs(), freeIntro({ editing, later, ttl })]),
       ]),
       el("div", { class: "sheet-scroll" }, [
         el("div", { class: "sheet-form" }, planning ? planFields() : freeFields()),
@@ -84,10 +85,11 @@ export function sheet() {
   ]);
 }
 
-/** The heading and help of the Free now sheet. */
+/** The mode line and help of the Free now tab. The mode line shows only when updating or picking Later. */
 function freeIntro({ editing, later, ttl }) {
+  const mode = editing ? "Update" : later ? (offeringTomorrow() ? "Free tomorrow" : "Free later today") : "";
   return el("div", { class: "sheet-intro" }, [
-    el("h2", { text: editing ? "Update" : later ? (offeringTomorrow() ? "Free tomorrow" : "Free later today") : "Free now" }),
+    mode ? el("p", { class: "sheet-mode", text: mode }) : null,
     el("p", {
       class: "help",
       text: later

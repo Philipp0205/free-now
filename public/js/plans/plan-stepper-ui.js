@@ -2,6 +2,7 @@ import { el, icon } from "../lib.js";
 import { render } from "../render.js";
 import { state } from "../state.js";
 import { PICK_DATE_ERROR, chosenPlanDay, planThrough } from "../composer.js";
+import { sheetTitleTabs } from "./free-now-tabs.js";
 import { PLAN_SHEET_COPY as C } from "./plan-sheet-copy.js";
 import { PLAN_STEPS, canAdvance, nextStep, prevStep, stepHeaderText } from "./plan-sheet-logic.js";
 
@@ -35,16 +36,17 @@ export function advance() {
   goStep(nextStep(step));
 }
 
-function topRow(onClose) {
-  const first = state.planStep === 1;
+/** The step text, with Back on steps 2 and 3. Step 1 has no close button: the sheet has the scrim and grabber. */
+function topRow() {
+  const back = state.planStep === 1 ? null : el("button", {
+    id: "plan-step-nav",
+    class: "plan-nav",
+    type: "button",
+    "aria-label": C.back,
+    onclick: () => goStep(prevStep(state.planStep)),
+  }, [icon("back")]);
   return el("div", { class: "plan-top" }, [
-    el("button", {
-      id: "plan-step-nav",
-      class: "plan-nav",
-      type: "button",
-      "aria-label": first ? C.close : C.back,
-      onclick: first ? onClose : () => goStep(prevStep(state.planStep)),
-    }, [icon(first ? "close" : "back")]),
+    back,
     el("span", { class: "plan-top-text", text: stepHeaderText(state.planStep, state.noteDraft) }),
   ]);
 }
@@ -67,11 +69,12 @@ function stepHelp() {
   return state.planStep === 3 ? C.step3Help : "";
 }
 
-/** The head of the New plan sheet: top row (close or back, title and step), progress bar, step heading and help. */
-export function planHead(onClose) {
+/** The head of the Plan for later tab: title and tabs, back row on steps 2 and 3, progress bar, step heading and help. */
+export function planHead() {
   const help = stepHelp();
   return [
-    topRow(onClose),
+    sheetTitleTabs(),
+    topRow(),
     progressBar(),
     el("div", { class: "sheet-intro plan-intro" }, [
       el("h2", { id: "plan-step-heading", text: C.headings[state.planStep] }),
