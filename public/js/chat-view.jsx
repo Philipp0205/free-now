@@ -126,10 +126,7 @@ function ChatScreen() {
       ) : thread?.closed ? (
         <p class="chat-closed">This chat is closed.</p>
       ) : (
-        <>
-          {thread?.kind === "circle" ? <NewTopicButton A={A} /> : null}
-          <Composer />
-        </>
+        <Composer />
       )}
       <GifSheet />
       <PollSheet A={A} />
@@ -548,6 +545,7 @@ function Composer() {
             <Icon name="photo" />
           </button>
         )}
+        {kind === "circle" ? <NewTopicButton A={A} /> : null}
         {eventChat ? (
           <button class="chat-poll-btn" type="button" aria-label={POLL_START_LABEL} onMouseDown={keepFocus} onClick={() => A.openPoll()}>
             <Icon name="poll" />

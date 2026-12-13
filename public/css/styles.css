@@ -1989,7 +1989,9 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .topic-card-meta, .topic-card-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
 .topic-faces { flex: none; display: flex; }
 .topic-faces > span + span { margin-left: -8px; }
-.topic-new { align-self: flex-start; min-height: 44px; margin: 0 12px; }
+.topic-new { flex: none; width: 48px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: var(--lift); color: var(--text); }
+.topic-new .icon, .topic-new .icon svg { display: block; width: 22px; height: 22px; margin: auto; }
+@media (hover: hover) { .topic-new:hover { background: var(--hover); } }
 .chat-follow { min-height: 44px; min-width: 44px; }
 .chat-follow[aria-pressed="true"] { font-weight: 600; }
 .topic-sheet .sheet-scroll { display: flex; flex-direction: column; gap: 8px; }
