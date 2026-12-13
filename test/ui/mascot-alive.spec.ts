@@ -111,6 +111,55 @@ test("a long press pets the taco and does not open the sheet", { timeout: 60_000
   } finally { await page.context().close(); }
 });
 
+test("a touch hold stroking back and forth across the taco pets it and does not open the sheet", { timeout: 60_000 }, async () => {
+  const page = await phone(await fakeHost(), 14);
+  try {
+    const { x, y } = await center(page);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: string, px: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: px, y }] });
+    await touch("touchStart", x);
+    for (let i = 0; i < 14; i++) {
+      await touch("touchMove", x + (i % 2 ? -30 : 30));
+      await page.waitForTimeout(50);
+    }
+    await page.locator(".orb.taco-shell.fx-pet").waitFor({ timeout: 3000 });
+    await shot(page, "petted-touch-stroke");
+    await touch("touchEnd", x);
+    await page.waitForTimeout(600);
+    assert.equal(await page.locator("form.sheet").count(), 0, "the sheet stayed closed");
+  } finally { await page.context().close(); }
+});
+
+test("a touch that slides off the taco before the hold does not pet", { timeout: 60_000 }, async () => {
+  const page = await phone(await fakeHost(), 14);
+  try {
+    const { x, y } = await center(page);
+    const box = (await page.getByRole("button", { name: NAME }).boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: string, px: number, py: number) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: px, y: py }] });
+    await send("touchStart", x, y);
+    await page.waitForTimeout(100);
+    await send("touchMove", box.x + box.width + 40, y);
+    await page.waitForTimeout(800);
+    assert.equal(await page.locator(".orb.taco-shell.fx-pet").count(), 0, "not petted");
+    await send("touchEnd", x, y);
+  } finally { await page.context().close(); }
+});
+
+test("a quick touch tap still opens the free sheet", { timeout: 60_000 }, async () => {
+  const page = await phone(await fakeHost(), 14);
+  try {
+    const { x, y } = await center(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.locator("form.sheet").waitFor();
+    assert.equal(await page.locator(".orb.taco-shell.fx-pet").count(), 0);
+  } finally { await page.context().close(); }
+});
+
 test("while a finger is down the eyes lean toward it, and ease back on release", { timeout: 60_000 }, async () => {
   const page = await phone(await fakeHost(), 14);
   try {
