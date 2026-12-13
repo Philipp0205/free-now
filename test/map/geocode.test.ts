@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CACHE_MAX, isMapsLinkInput, looksLikeUrl, parseMapsLink, parseNominatim, parsePhoton, rankPlaces, resolveMapsLink, reversePlace, searchPlaces, type PlaceCandidate } from "../../src/map/geocode.js";
+import { CACHE_MAX, isMapsLinkInput, looksLikeUrl, parseMapsLink, parseNominatim, parsePhoton, rankPlaces, resolveMapsLink, reversePlace, searchPlaces, setSlotClock, type PlaceCandidate } from "../../src/map/geocode.js";
 import { api, withApp, testEmail } from "../http.js";
 
 const STUTTGART = { lat: 48.7784, lng: 9.18 };
@@ -487,4 +487,86 @@ test("place search cache drops the oldest query past CACHE_MAX", async () => {
   assert.equal(calls, 0, "recent query is served from cache");
   await searchPlaces("cap query 0", null, fetchJson);
   assert.ok(calls > 0, "oldest query was evicted and fetched again");
+});
+
+/** Fake clock for the Nominatim slot. sleep() moves the time instead of waiting. */
+function fakeClock() {
+  const clock = {
+    time: 1_000_000,
+    waits: [] as number[],
+    now: () => clock.time,
+    sleep: async (ms: number) => { clock.waits.push(ms); clock.time += ms; },
+  };
+  setSlotClock(clock);
+  return clock;
+}
+
+/** Fake upstream with simulated latency on the fake clock. Records each call's start time per provider. */
+function timedUpstream(clock: { time: number }, photonMs: number, nominatimMs: number) {
+  const started = { photon: [] as number[], nominatim: [] as number[] };
+  const t0 = clock.time;
+  const fetchJson = async (url: string) => {
+    const source = url.includes("photon") ? "photon" : "nominatim";
+    const begin = clock.time;
+    started[source].push(begin - t0);
+    await new Promise((resolve) => setImmediate(resolve)); // let the parallel call start before time moves
+    clock.time = Math.max(clock.time, begin + (source === "photon" ? photonMs : nominatimMs));
+    if (source === "photon") {
+      return { features: [{ geometry: { coordinates: [9.17, 48.77] }, properties: { name: "Timed Cafe", city: "Stuttgart", osm_key: "amenity", osm_value: "cafe" } }] };
+    }
+    return [{ lat: "48.78", lon: "9.18", name: "Timed Cafe Zwei", display_name: "Timed Cafe Zwei, Stuttgart", class: "amenity", type: "cafe", address: { city: "Stuttgart" } }];
+  };
+  return { fetchJson, started };
+}
+
+test("photon and nominatim run in parallel, and only nominatim is paced", async () => {
+  const clock = fakeClock();
+  const first = timedUpstream(clock, 100, 100);
+  const hits = await searchPlaces("timed", STUTTGART, first.fetchJson, true);
+  assert.deepEqual(hits.map((hit) => hit.name).sort(), ["Timed Cafe", "Timed Cafe Zwei"]);
+  assert.deepEqual([first.started.photon[0], first.started.nominatim[0]], [0, 0], "both start at once");
+  // Nominatim's slot is now busy for 1.1 s: the next search skips it, Photon answers alone and at once.
+  const second = timedUpstream(clock, 100, 100);
+  const alone = await searchPlaces("cafe timed", STUTTGART, second.fetchJson, true);
+  assert.deepEqual(alone.map((hit) => hit.name), ["Timed Cafe"]);
+  assert.equal(second.started.nominatim.length, 0, "nominatim skipped");
+  assert.deepEqual(clock.waits, [], "photon is not queued behind the pace");
+  assert.equal(second.started.photon.length, 1);
+  setSlotClock();
+});
+
+test("a nominatim slot less than 300 ms away is waited for", async () => {
+  const clock = fakeClock();
+  const start = clock.time;
+  await searchPlaces("slot one", STUTTGART, timedUpstream(clock, 1, 1).fetchJson, true);
+  clock.time = start + 900; // 900 ms after the first claim: 200 ms of the 1100 ms slot left
+  const next = timedUpstream(clock, 1, 1);
+  await searchPlaces("slot two", STUTTGART, next.fetchJson, true);
+  assert.deepEqual(clock.waits, [200], "waited for the slot");
+  assert.deepEqual(next.started.nominatim, [200]);
+  setSlotClock();
+});
+
+test("identical searches in flight share one upstream round", async () => {
+  const upstream = timedUpstream(fakeClock(), 80, 80);
+  const [a, b] = await Promise.all([
+    searchPlaces("timed cafe", STUTTGART, upstream.fetchJson),
+    searchPlaces("Timed Cafe ", STUTTGART, upstream.fetchJson),
+  ]);
+  assert.deepEqual(a, b);
+  assert.equal(upstream.started.photon.length, 1);
+  assert.equal(upstream.started.nominatim.length, 1);
+  setSlotClock();
+});
+
+test("the national fallback runs photon and nominatim in parallel", async () => {
+  const upstream = timedUpstream(fakeClock(), 60, 60);
+  // The fake answers are in Stuttgart, so a Berlin origin finds no local match and falls back.
+  await searchPlaces("fallback cafe", BERLIN, upstream.fetchJson);
+  assert.equal(upstream.started.photon.length, 2);
+  assert.equal(upstream.started.nominatim.length, 2);
+  const [localAt, nationalAt] = upstream.started.photon;
+  assert.equal(nationalAt - localAt, 60, "national starts right after local finished");
+  assert.equal(upstream.started.nominatim[1], nationalAt, "national photon and nominatim start together");
+  setSlotClock();
 });

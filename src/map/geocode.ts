@@ -24,6 +24,8 @@ const USER_AGENT = "Hangry/1.0 (+https://github.com/Philipp0205/free-now)";
 const CACHE_MS = 10 * 60 * 1000;
 export const CACHE_MAX = 500;
 const PACE_MS = 1100;
+/** A search skips Nominatim when its next free slot is further away than this. */
+const SLOT_WAIT_MAX_MS = 300;
 const LOCAL_KM = 30;
 const RESULT_CAP = 6;
 const NEAR_M = 2_000;
@@ -36,7 +38,7 @@ const GERMANY_BBOX = "5.8663,47.2701,15.0419,55.0815";
 type CacheEntry = { at: number; results: PlaceHit[]; strong?: boolean[] };
 
 const cache = new Map<string, CacheEntry>();
-let chain: Promise<void> = Promise.resolve();
+const inflight = new Map<string, Promise<unknown>>();
 let nextAt = 0;
 
 /** Store a cache entry. Drops the oldest entries past CACHE_MAX. */
@@ -48,14 +50,26 @@ function remember(key: string, value: CacheEntry): void {
 
 type JsonGetter = (url: string) => Promise<unknown>;
 
-function pace(): Promise<void> {
-  const job = chain.then(async () => {
-    const wait = Math.max(0, nextAt - Date.now());
-    if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
-    nextAt = Date.now() + PACE_MS;
-  });
-  chain = job.then(() => {}, () => {});
-  return job;
+/**
+ * Reserve the next Nominatim slot (max 1 request per second). Resolves false without reserving
+ * when the slot is more than maxWaitMs away, so the caller can skip Nominatim.
+ */
+async function claimNominatimSlot(maxWaitMs: number): Promise<boolean> {
+  const wait = Math.max(0, nextAt - clock.now());
+  if (wait > maxWaitMs) return false;
+  nextAt = clock.now() + wait + PACE_MS;
+  if (wait) await clock.sleep(wait);
+  return true;
+}
+
+type SlotClock = { now: () => number; sleep: (ms: number) => Promise<unknown> };
+const realClock: SlotClock = { now: () => Date.now(), sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) };
+let clock = realClock;
+
+/** Test helper: swap the Nominatim slot clock (none restores the real one) and clear the slot. */
+export function setSlotClock(next?: SlotClock): void {
+  clock = next ?? realClock;
+  nextAt = 0;
 }
 
 export function parsePhoton(payload: unknown): PlaceCandidate[] {
@@ -316,19 +330,37 @@ async function getJson(url: string): Promise<unknown> {
  *    the weak local results. With no local results at all, the weak national hits follow too.
  *    Capped at RESULT_CAP.
  */
-export async function searchPlaces(query: string, bias: SearchBias = null, fetchJson: JsonGetter = getJson): Promise<PlaceHit[]> {
+export async function searchPlaces(
+  query: string,
+  bias: SearchBias = null,
+  fetchJson: JsonGetter = getJson,
+  paced: boolean = fetchJson === getJson,
+): Promise<PlaceHit[]> {
   const q = query.trim().slice(0, 80);
   if (q.length < 2) return [];
   const point = bias && Number.isFinite(bias.lat) && Number.isFinite(bias.lng) ? bias : null;
-  if (!point) return (await nationalSearch(q, fetchJson)).results;
+  if (!point) return (await nationalSearch(q, fetchJson, paced)).results;
   const key = `${q.toLocaleLowerCase()}|${point.lat.toFixed(2)},${point.lng.toFixed(2)}`;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.results;
+  return shareInflight(key, () => localSearch(q, point, key, fetchJson, paced));
+}
+
+/** Identical searches running at once share one promise. */
+function shareInflight<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const running = inflight.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const job = run().finally(() => inflight.delete(key));
+  inflight.set(key, job);
+  return job;
+}
+
+async function localSearch(q: string, point: { lat: number; lng: number }, key: string, fetchJson: JsonGetter, paced: boolean): Promise<PlaceHit[]> {
   const words = queryWords(q);
-  const local = rankCandidates(await fetchCandidates(q, point, fetchJson), point, q);
+  const local = rankCandidates(await fetchCandidates(q, point, fetchJson, paced), point, q);
   let results = local.map(toHit);
   if (!local.some(({ hit }) => matchesQuery(hit, words))) {
-    const national = await nationalSearch(q, fetchJson);
+    const national = await nationalSearch(q, fetchJson, paced);
     const strong = national.results.filter((_, idx) => national.strong?.[idx]);
     // Nothing local at all: also keep the weak national hits (typos), as a search without an origin would.
     const weak = local.length ? [] : national.results.filter((_, idx) => !national.strong?.[idx]);
@@ -343,32 +375,43 @@ export async function searchPlaces(query: string, bias: SearchBias = null, fetch
 }
 
 /** The Germany-wide search with no origin. Cached with a strong-match flag per result for the fallback. */
-async function nationalSearch(q: string, fetchJson: JsonGetter): Promise<CacheEntry> {
+async function nationalSearch(q: string, fetchJson: JsonGetter, paced: boolean): Promise<CacheEntry> {
   const key = `${q.toLocaleLowerCase()}|de`;
   const cached = cache.get(key);
   if (cached?.strong && Date.now() - cached.at < CACHE_MS) return cached;
-  const words = queryWords(q);
-  const ranked = rankCandidates(await fetchCandidates(q, null, fetchJson), null, q);
-  const entry = { at: Date.now(), results: ranked.map(toHit), strong: ranked.map(({ hit }) => matchesQuery(hit, words)) };
-  remember(key, entry);
-  return entry;
+  return shareInflight(key, async () => {
+    const words = queryWords(q);
+    const ranked = rankCandidates(await fetchCandidates(q, null, fetchJson, paced), null, q);
+    const entry = { at: Date.now(), results: ranked.map(toHit), strong: ranked.map(({ hit }) => matchesQuery(hit, words)) };
+    remember(key, entry);
+    return entry;
+  });
 }
 
-async function fetchCandidates(q: string, point: SearchBias, fetchJson: JsonGetter): Promise<PlaceCandidate[]> {
-  const paced = fetchJson === getJson;
-  if (paced) await pace();
+/** Photon and Nominatim in parallel. Only Nominatim is paced, and it is skipped when its slot is busy. */
+async function fetchCandidates(q: string, point: SearchBias, fetchJson: JsonGetter, paced: boolean): Promise<PlaceCandidate[]> {
+  const [photon, nominatim] = await Promise.all([
+    fetchPhoton(q, point, fetchJson),
+    fetchNominatim(q, point, fetchJson, paced),
+  ]);
+  return [...photon, ...nominatim];
+}
+
+async function fetchPhoton(q: string, point: SearchBias, fetchJson: JsonGetter): Promise<PlaceCandidate[]> {
   // Documented Photon params only (q, limit, lat, lon, location_bias_scale, bbox).
   // getJson sends the User-Agent. A 403 or other non-OK is logged there, without the query.
   const photonUrl = point
     ? `https://photon.komoot.io/api/?limit=15&q=${encodeURIComponent(q)}&lat=${point.lat}&lon=${point.lng}&location_bias_scale=0.6&bbox=${bboxAround(point.lat, point.lng, LOCAL_KM)}`
     : `https://photon.komoot.io/api/?limit=15&q=${encodeURIComponent(q)}&bbox=${GERMANY_BBOX}`;
-  const photon = parsePhoton(await fetchJson(photonUrl).catch(() => null));
-  if (paced) await pace();
+  return parsePhoton(await fetchJson(photonUrl).catch(() => null));
+}
+
+async function fetchNominatim(q: string, point: SearchBias, fetchJson: JsonGetter, paced: boolean): Promise<PlaceCandidate[]> {
+  if (paced && !(await claimNominatimSlot(SLOT_WAIT_MAX_MS))) return [];
   const nominatimUrl = point
     ? `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q=${encodeURIComponent(q)}&viewbox=${nominatimViewbox(point.lat, point.lng, LOCAL_KM)}&bounded=0`
     : `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&q=${encodeURIComponent(q)}&countrycodes=de`;
-  const nominatim = parseNominatim(await fetchJson(nominatimUrl).catch(() => null));
-  return [...photon, ...nominatim];
+  return parseNominatim(await fetchJson(nominatimUrl).catch(() => null));
 }
 
 const VENUE_KEYS = new Set(["amenity", "shop", "leisure", "tourism", "craft", "office"]);
@@ -441,11 +484,10 @@ export async function reverseLookup(lat: number, lng: number, fetchJson: JsonGet
     return { place: hit?.name ?? "", area: hit?.address ?? "" };
   }
   const paced = fetchJson === getJson;
-  if (paced) await pace();
   const photon = await fetchJson(`https://photon.komoot.io/reverse?lon=${encodeURIComponent(String(lng))}&lat=${encodeURIComponent(String(lat))}`).catch(() => null);
   let nominatim: unknown = null;
   if (!labelNear(lat, lng, photon)) {
-    if (paced) await pace();
+    if (paced) await claimNominatimSlot(Infinity);
     nominatim = await fetchJson(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(String(lat))}&lon=${encodeURIComponent(String(lng))}`).catch(() => null);
   }
   const place = describeNearby(lat, lng, photon, nominatim);
