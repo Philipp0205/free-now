@@ -12,6 +12,8 @@ import { closeAlerts, onTab } from "./nav.js";
 
 // Alerts shown during this Alerts visit. Seen alerts leave the server list, but stay here until the visit ends.
 let hold = { key: "", notes: [] };
+// Read alerts fetched by "Show earlier". Null until asked; lives only for the visit.
+let earlier = null;
 
 /** Alerts is on screen: its tab is active and no chat covers it. */
 function alertsOnScreen() {
@@ -38,6 +40,7 @@ export function syncAlertsVisit() {
 /** The visit is over (tab switch, Back, chat opened): the next open shows only unseen alerts. */
 export function endAlertsVisit() {
   hold = { key: "", notes: [] };
+  earlier = null;
 }
 
 /** Fresh server list merged with the visit's hold, deduped by id, newest first. */
@@ -285,17 +288,18 @@ export function chatTargetUrl(target) {
 
 /** One alert row: the card that opens it and, as its sibling, the X that dismisses it. Title and body are untrusted text and only ever go through textContent. */
 function alertCard(note) {
-  const row = el("div", { class: "alert-row" }, [
-    el("button", { class: "alert-card", type: "button", onclick: () => openAlertRow(note) }, [
-      note.readAt ? null : el("span", { class: "unread", "aria-label": "Unread" }),
-      el("div", { class: "grow" }, [
-        el("div", { class: "alert-top" }, [
-          el("h3", { text: note.title }),
-          el("span", { class: "time", text: ago(note.createdAt) }),
-        ]),
-        el("p", { text: note.body }),
+  const card = el("button", { class: "alert-card", type: "button", onclick: () => openAlertRow(note) }, [
+    note.readAt ? null : el("span", { class: "unread", "aria-label": "Unread" }),
+    el("div", { class: "grow" }, [
+      el("div", { class: "alert-top" }, [
+        el("h3", { text: note.title }),
+        el("span", { class: "time", text: ago(note.createdAt) }),
       ]),
+      el("p", { text: note.body }),
     ]),
+  ]);
+  const row = el("div", { class: "alert-row" }, [
+    card,
     el("button", { id: `alert-x-${note.id}`, class: "alert-dismiss", type: "button", "aria-label": "Dismiss alert" }, [icon("close")]),
   ]);
   window.AppKit.swipeDismiss(row, {
@@ -330,6 +334,40 @@ function markAllRow(notes) {
   return el("div", { class: "mark-all-row" }, [button]);
 }
 
+/** A read alert for the Earlier list: just the card, with no X and no swipe (the row wrapper is dropped). */
+function pastCard(note) {
+  return alertCard(note).querySelector(".alert-card");
+}
+
+/** "Show earlier" fetches the already-read alerts once for this visit. */
+async function loadEarlier() {
+  const data = await api("/api/notifications?earlier=1");
+  earlier = (data.notifications || []).map((note) => ({ ...note, readAt: note.readAt ?? 1 }));
+  state.signature = "";
+  render();
+}
+
+/** Below the unread list: the Show earlier button, or the loaded read alerts (no X, no swipe). */
+function earlierSection() {
+  if (!earlier) {
+    return el("div", { class: "show-earlier-row" }, [
+      el("button", {
+        id: "show-earlier",
+        class: "text-btn",
+        type: "button",
+        text: "Show earlier",
+        onclick: () => { loadEarlier().catch(() => {}); },
+      }),
+    ]);
+  }
+  return el("section", { class: "alert-earlier-section" }, [
+    el("h2", { class: "alert-earlier-title", text: "Earlier" }),
+    earlier.length
+      ? el("div", { class: "alert-earlier" }, earlier.map(pastCard))
+      : el("p", { class: "help", style: "padding: 0 20px", text: "Nothing earlier." }),
+  ]);
+}
+
 export function alertsScreen() {
   const notes = shownAlerts();
   const items = notes.length
@@ -347,6 +385,7 @@ export function alertsScreen() {
     dev,
     markAllRow(notes),
     el("div", { class: "list" }, items),
+    earlierSection(),
   ]);
 }
 

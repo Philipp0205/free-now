@@ -105,6 +105,8 @@ for (const [width, height] of SIZES) {
       // middle of a drag replaces the row and drops that swipe, so let that poll land before swiping.
       await page.waitForTimeout(3500);
       await cards(page).nth(1).waitFor();
+      // The Show earlier row makes the page taller, so scroll to the end to keep the row above the tab bar.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
 
       // Swiping left removes one at once, and it stays gone after a reload.
       await swipeLeft(page, "Alpha plan");

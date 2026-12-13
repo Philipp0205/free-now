@@ -4,6 +4,7 @@ import {
   listCirclesForUser,
   listNotifications,
   listPersonalNotifications,
+  listReadNotifications,
   listPushSubs,
   markNotificationRead,
   markNotificationsRead,
@@ -98,7 +99,10 @@ export async function handlePushRoutes(ctx: AuthedRouteContext): Promise<boolean
     // Someone in no circle still reaches their own personal alerts. A named circle must still be theirs.
     const circle = !requested && listCirclesForUser(deps.db, me.id).length === 0 ? null : requireCircle(deps, me.id, requested);
     const keep = alertKeeper(deps.db, deps.now(), deps.config.tz);
-    const rows = circle ? listNotifications(deps.db, me.id, circle.id, 200).filter(keep).slice(0, 50) : listPersonalNotifications(deps.db, me.id);
+    const earlier = ctx.url.searchParams.get("earlier") === "1";
+    const rows = earlier
+      ? listReadNotifications(deps.db, me.id, circle ? circle.id : null, 200).filter(keep).slice(0, 50)
+      : circle ? listNotifications(deps.db, me.id, circle.id, 200).filter(keep).slice(0, 50) : listPersonalNotifications(deps.db, me.id);
     const notifications = rows.map((row) => ({
       id: row.id,
       title: row.title,
