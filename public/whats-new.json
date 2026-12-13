@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-13-happier-taco",
+    "date": "2026-12-13",
+    "title": "The circle taco gets happier as it levels up",
+    "bullets": [
+      "Each level has a bigger smile, a warmer glow and a livelier bounce.",
+      "From Medium up it sends out hearts and confetti, and Fuego and Volcán catch fire."
+    ]
+  },
+  {
     "id": "2026-12-13-circle-taco-only",
     "date": "2026-12-13",
     "title": "Only the circle taco levels up now",

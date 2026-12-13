@@ -11,8 +11,8 @@ const ADMIN = "a".repeat(32);
 const hangry = useHangry({ env: { ADMIN_TOKEN: ADMIN } });
 const SHOTS = new URL("./screenshots/mascot-flair/", import.meta.url);
 const NAME = "Let friends know you're free now";
-const GEAR_IDS = ["lime", "bandana", "maracas", "sauce", "poncho", "chain", "glints", "podium"];
-const GEAR_LEVEL: Record<string, number> = { lime: 1, bandana: 2, maracas: 3, sauce: 4, poncho: 5, chain: 6, glints: 6, podium: 6 };
+const FACES = ["neutral", "smile", "grin", "open", "glad", "beam", "stars"];
+const EFFECTS = [0, 2, 3, 5, 8, 16, 22];
 const HEAT = ["Tortilla", "Mild", "Medium", "Spicy", "Hot", "Fuego", "Volcán"];
 // Every mood hook must exist exactly once inside .t-body at every level.
 const HOOKS = [".t-face", ".t-eyes-open", ".t-eyes-closed", ".t-eyes-dots", ".t-eyes-big", ".t-cheeks", ".t-brows", ".t-tear", ".t-arm", ".t-back", ".t-front"];
@@ -109,9 +109,7 @@ async function rects(page: Page) {
       const shown = (n: Element) => { for (let e: Element | null = n; e && e !== face.parentElement; e = e.parentElement) if (Number(getComputedStyle(e).opacity) === 0) return false; return true; };
       return [...face.querySelectorAll("path, ellipse, circle")].filter(shown).map(rect).filter((r) => r.width > 0 && r.height > 0);
     };
-    document.querySelectorAll(".orb.taco-shell .t-gear").forEach((n) => {
-      gear[n.getAttribute("class")!.replace("t-gear t-gear-", "")] = [...n.querySelectorAll("path, rect, ellipse, circle, text")].map(rect);
-    });
+    gear.effects = [...document.querySelectorAll(".orb.taco-shell .t-joy-fx path")].map(rect);
     const spots: Record<string, Rect[]> = {};
     for (const sel of [".t-outfit-santa", ".t-outfit-party", ".t-outfit-shades", ".t-face"]) {
       const n = document.querySelector(`.orb.taco-shell ${sel}`);
@@ -121,7 +119,7 @@ async function rects(page: Page) {
   });
 }
 
-test("every level wears exactly its own gear and the lower pieces, with every mood hook once", { timeout: 120_000 }, async () => {
+test("every level shows its own stage, with every mood hook once", { timeout: 120_000 }, async () => {
   const who = await fakeUser();
   for (let level = 0; level <= 6; level++) {
     const page = await open(who, { level });
@@ -131,18 +129,14 @@ test("every level wears exactly its own gear and the lower pieces, with every mo
       assert.equal(await attr(page, "data-taco-form"), null);
       assert.equal(await page.locator("[class*='t-form-'], .t-evolving, .t-aura, .t-deco").count(), 0, "no creature forms");
       assert.equal(await page.locator(".orb.taco-shell .t-heat-flame").count() > 0, level >= 5, `level ${level} flames`);
-      assert.equal(await page.locator(".orb.taco-shell .t-heat-spark").count() > 0, level >= 5, `level ${level} sparkles`);
+      assert.equal(await page.locator(".orb.taco-shell .t-heat-spark").count() > 0, level >= 1, `level ${level} sparkles`);
       for (const hook of HOOKS) assert.equal(await page.locator(`.orb.taco-shell .t-body ${hook}`).count(), 1, `level ${level} ${hook}`);
       assert.equal(await page.locator(".orb.taco-shell .t-z").count(), 3);
       assert.equal(await page.locator(".orb.taco-shell .t-sparkle").count(), 3);
-      for (const id of GEAR_IDS) {
-        const want = GEAR_LEVEL[id] <= level ? 1 : 0;
-        assert.equal(await page.locator(`.orb.taco-shell .t-gear.t-gear-${id}`).count(), want, `level ${level} ${id}`);
-      }
-      assert.equal(await page.locator(".orb.taco-shell .t-gear").count(), GEAR_IDS.filter((id) => GEAR_LEVEL[id] <= level).length);
-      assert.equal(await page.locator(".orb.taco-shell .t-fx > .t-gear-sauce, .orb.taco-shell .t-fx > .t-gear-podium").count(), level >= 6 ? 2 : level >= 4 ? 1 : 0);
-      assert.equal(await page.locator(".orb.taco-shell .t-body .t-gear-sauce, .orb.taco-shell .t-body .t-gear-podium").count(), 0, "sauce and podium stay outside the body");
-      assert.equal(await page.locator(".orb.taco-shell .t-body .t-gear-poncho, .orb.taco-shell .t-body .t-gear-lime").count(), level >= 5 ? 2 : level >= 1 ? 1 : 0);
+      assert.equal(await page.locator(".orb.taco-shell .t-gear").count(), 0, "no accessories, the stage is the signal");
+      assert.equal(await page.locator(".orb.taco-shell .t-joy").count(), level > 0 ? 1 : 0);
+      if (level > 0) assert.equal(await page.locator(".orb.taco-shell .t-joy").getAttribute("data-expression"), FACES[level]);
+      assert.equal(await page.locator(".orb.taco-shell .t-joy-fx path, .orb.taco-shell .t-heat-flame").count(), EFFECTS[level], `level ${level} effects`);
       assert.equal(await page.getByRole("button", { name: NAME }).count(), 1);
       await shot(page, `level-${level}`);
     } finally {
@@ -151,15 +145,15 @@ test("every level wears exactly its own gear and the lower pieces, with every mo
   }
 });
 
-test("no gear covers the hat spot or the face, with every outfit on at level 6", { timeout: 90_000 }, async () => {
+test("no effect covers the hat spot or the face, with every outfit on at level 6", { timeout: 90_000 }, async () => {
   const cases: [string, string, boolean][] = [["santa", "2026-12-10T12:00:00", false], ["party-shades", "2026-07-10T12:00:00", true]];
   for (const [label, date, birthday] of cases) {
     const page = await open(await fakeUser(birthday), { level: 6, date, reduced: true });
     try {
-      await page.locator(".orb.taco-shell .t-gear-podium").waitFor({ state: "attached" });
+      await page.locator(".orb.taco-shell .t-joy-fx").waitFor({ state: "attached" });
       const { gear, spots } = await rects(page);
       assert.ok(spots["t-face"]?.length, "face");
-      assert.deepEqual(Object.keys(gear).sort(), [...GEAR_IDS].sort());
+      assert.equal(gear.effects.length, EFFECTS[6] - 7, "sparkles, hearts and confetti, the flames are behind the taco");
       assert.ok(Object.keys(spots).length >= 2, `${label} has an outfit`);
       for (const [spot, spotRects] of Object.entries(spots)) {
         for (const [id, parts] of Object.entries(gear)) assert.ok(!parts.some((part) => spotRects.some((spotRect) => overlaps(part, spotRect))), `${label}: ${id} overlaps ${spot}`);
@@ -171,7 +165,7 @@ test("no gear covers the hat spot or the face, with every outfit on at level 6",
   }
 });
 
-test("the gear stays beside the taco inside the Now row and the layout does not move", { timeout: 90_000 }, async () => {
+test("the effects stay beside the taco inside the Now row and the layout does not move", { timeout: 90_000 }, async () => {
   const who = await fakeUser();
   const plain = await open(who, { level: 0, date: DAY2, reduced: true });
   await plain.locator(".now-row .hint").waitFor();
@@ -194,36 +188,25 @@ test("the gear stays beside the taco inside the Now row and the layout does not 
   }
 });
 
-test("the maracas shake slowly with motion on from level 3, and hold still under reduced motion", { timeout: 60_000 }, async () => {
+test("the idle bounce runs with motion on, livelier at each level, and holds still under reduced motion", { timeout: 60_000 }, async () => {
   const who = await fakeUser();
-  const moving = await open(who, { level: 3 });
-  try {
-    await moving.waitForFunction(() => {
-      const nodes = [...document.querySelectorAll(".orb.taco-shell .t-maracas")];
-      return nodes.length === 2 && nodes.every((n) => n.getAnimations().some((a) => (a as CSSAnimation).animationName === "gear-shake"));
-    });
-  } finally {
-    await moving.context().close();
+  const periods: number[] = [];
+  for (const level of [1, 3, 6]) {
+    const moving = await open(who, { level });
+    try {
+      await moving.waitForFunction(() => document.querySelector(".orb.taco-shell .t-bounce")?.getAnimations().some((a) => (a as CSSAnimation).animationName === "taco-joy"));
+      periods.push(await moving.locator(".orb.taco-shell .t-bounce").evaluate((n) => parseFloat(getComputedStyle(n).animationDuration)));
+    } finally {
+      await moving.context().close();
+    }
   }
+  assert.ok(periods[0] > periods[1] && periods[1] > periods[2], `faster with level ${periods}`);
   const still = await open(who, { level: 6, reduced: true });
   try {
-    const name = (sel: string) => still.locator(`.orb.taco-shell ${sel}`).first().evaluate((n) => getComputedStyle(n).animationName);
-    // Chrome reports "none" or an empty name for an element with no animation.
-    assert.ok(["none", ""].includes(await name(".t-maracas")), `maracas animation ${await name(".t-maracas")}`);
-    assert.ok(["none", ""].includes(await name(".t-glint")), `glint animation ${await name(".t-glint")}`);
-    assert.equal(await still.locator(".orb.taco-shell .t-glint").count(), 3);
     assert.equal(await still.locator(".orb.taco-shell .t-art *").evaluateAll((nodes) => nodes.filter((n) => n.getAnimations().length > 0).length), 0);
+    assert.ok(await still.locator(".orb.taco-shell .t-joy-fx path").count() > 0, "effects still show");
   } finally {
     await still.context().close();
-  }
-});
-
-test("the level 6 glints twinkle with motion on", { timeout: 60_000 }, async () => {
-  const page = await open(await fakeUser(), { level: 6 });
-  try {
-    await page.waitForFunction(() => document.querySelector(".orb.taco-shell .t-glint")?.getAnimations().some((a) => (a as CSSAnimation).animationName === "gear-twinkle"));
-  } finally {
-    await page.context().close();
   }
 });
 
@@ -324,7 +307,7 @@ test("the speech bubble is always on, starts with the mood line, then explains c
 test("the bubble keeps its size and place across lines, clear of the taco and the screen edge at 320 and 360", { timeout: 90_000 }, async () => {
   const who = await fakeUser(false, true);
   for (const width of [320, 360]) {
-    const page = await open(who, { clock: true, level: 6, width });
+    const page = await open(who, { clock: true, level: 6, width, reduced: true });
     try {
       const bubble = page.locator(".now-row .taco-bubble");
       await bubble.waitFor({ timeout: 5000 });

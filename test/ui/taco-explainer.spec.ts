@@ -9,7 +9,7 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 const SHOT_DIR = path.resolve("test/ui/screenshots/taco-explainer");
 const hangry = useHangry();
 const NAMES = ["Tortilla", "Mild", "Medium", "Spicy", "Hot", "Fuego", "Volcán"];
-const GEAR_BY_LEVEL = [[], ["lime"], ["bandana"], ["maracas"], ["sauce"], ["poncho"], ["chain", "glints", "podium"]];
+const FACES = ["neutral", "smile", "grin", "open", "glad", "beam", "stars"];
 
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -41,7 +41,7 @@ async function open(who: { token: string; circleId: string }, width: number, hei
 }
 
 for (const scheme of ["dark", "light"] as const) {
-  test(`each stage row shows the still taco with that stage's gear and its heat name (${scheme})`, async () => {
+  test(`each stage row shows the still taco with that stage's face and its heat name (${scheme})`, async () => {
     const who = await seeded();
     const page = await open(who, 360, 740, scheme);
     try {
@@ -56,12 +56,12 @@ for (const scheme of ["dark", "light"] as const) {
         await expect(row.locator(".taco-level-name")).toHaveText(NAMES[level]);
         await expect(art).toHaveAttribute("role", "img");
         await expect(art).toHaveAttribute("aria-label", `Taco level ${level}: ${NAMES[level]}`);
-        const shown = GEAR_BY_LEVEL.slice(0, level + 1).flat();
-        await expect(art.locator(".t-gear")).toHaveCount(shown.length);
-        for (const id of shown) await expect(art.locator(`.t-gear-${id}`)).toHaveCount(1);
+        await expect(art.locator(".t-joy")).toHaveAttribute("data-expression", FACES[level]);
+        await expect(art.locator(".t-gear")).toHaveCount(0);
+        await expect(art.locator(".t-heat-flame")).toHaveCount([0, 0, 0, 0, 0, 5, 7][level]);
         await expect(art.locator(".t-face, .t-body, .t-outfit")).toHaveCount(0);
         await expect(art.locator('[class*="mood-"], .t-eyes-closed, .t-sparkle, .t-z')).toHaveCount(0);
-        assert.equal(await art.locator("ellipse").count() >= 2, true, "dot eyes");
+        assert.equal(await art.locator("ellipse").count() >= 2, true, "eyes");
         const box = (await art.boundingBox())!;
         assert.equal(Math.round(box.width), 56);
         assert.equal(Math.round(box.height), 56);

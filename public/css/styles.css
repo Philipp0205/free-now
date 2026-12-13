@@ -4128,12 +4128,9 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 .orb.taco-shell:active { transform: none; }
 .taco-shell .t-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 /* The orb's ::after glow is lost once its gradient background is removed, so the art glows with drop-shadow. */
-.taco-shell .t-art {
-  filter: drop-shadow(0 0 10px rgba(255, 50, 120, 0.6)) drop-shadow(0 0 24px rgba(255, 40, 80, 0.35));
-}
 .taco-shell.live .t-art { animation: taco-halo 2.8s ease-in-out infinite; }
 @keyframes taco-halo {
-  50% { filter: drop-shadow(0 0 16px rgba(255, 50, 120, 0.85)) drop-shadow(0 0 36px rgba(255, 40, 80, 0.5)); }
+  50% { filter: var(--joy-tint) drop-shadow(0 0 calc(var(--joy-glow) * 1.4px) rgba(var(--joy-rgb), 0.9)) drop-shadow(0 0 calc(var(--joy-glow) * 2.6px) rgba(var(--joy-rgb), 0.5)); }
 }
 .taco-shell .t-body, .taco-shell .t-arm, .taco-shell .t-sparkle { transform-box: fill-box; }
 .taco-shell .t-body { transform-origin: 50% 100%; }
@@ -4227,20 +4224,37 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
   .taco-shell.live .t-arm { transform: rotate(-40deg); }
   .taco-shell.live .t-sparkle { opacity: 1; }
 }
-/* Level gear: the maracas shake slowly, the gold glints twinkle. Reduced motion stops both (see above). */
-.taco-shell .t-maracas { transform-box: fill-box; transform-origin: 50% 100%; animation: gear-shake 2.2s ease-in-out infinite; }
-.taco-shell .t-glint { transform-box: fill-box; transform-origin: 50% 50%; animation: gear-twinkle 2.4s ease-in-out infinite; }
-@keyframes gear-shake { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
-@keyframes gear-twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1); } }
-/* Circle heat (data-heat 0..6 on the button): pale and cosy when cold, more colour and glow as the circle warms up, flames and sparkles at 5 and 6. */
-.taco-shell[data-heat="0"] .t-art { filter: saturate(0.4) brightness(1.08) drop-shadow(0 0 8px rgba(255, 255, 255, 0.22)); }
-.taco-shell[data-heat="1"] .t-art { filter: saturate(0.75) drop-shadow(0 0 10px rgba(255, 150, 120, 0.45)); }
-.taco-shell[data-heat="3"] .t-art, .taco-shell[data-heat="4"] .t-art { filter: saturate(1.15) drop-shadow(0 0 12px rgba(255, 110, 60, 0.65)) drop-shadow(0 0 26px rgba(255, 70, 40, 0.4)); }
-.taco-shell[data-heat="5"] .t-art, .taco-shell[data-heat="6"] .t-art { filter: saturate(1.3) drop-shadow(0 0 14px rgba(255, 120, 30, 0.8)) drop-shadow(0 0 32px rgba(255, 60, 20, 0.55)); }
-.taco-shell .t-heat-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: heat-flicker 1.1s ease-in-out infinite; }
-.taco-shell .t-heat-spark { transform-box: fill-box; transform-origin: 50% 50%; animation: heat-twinkle 1.8s ease-in-out infinite; }
+/* Circle stage (data-heat 0..6, the --joy-* values come from taco-joy.js): the shell warms and saturates, the glow grows,
+   the idle bounce gets bigger and faster, and more effects float around. Reduced motion stops the animation (see above), the rest stays. */
+.taco-shell { --joy-sat: 1; --joy-hue: 0deg; --joy-glow: 10; --joy-rgb: 255, 110, 60; --joy-bounce: 2; --joy-period: 2.5s; }
+.taco-shell, .taco-still { --joy-tint: saturate(var(--joy-sat)) hue-rotate(var(--joy-hue)); }
+.taco-shell .t-art {
+  filter: var(--joy-tint) drop-shadow(0 0 calc(var(--joy-glow) * 0.8px) rgba(var(--joy-rgb), 0.8)) drop-shadow(0 0 calc(var(--joy-glow) * 1.8px) rgba(var(--joy-rgb), 0.4));
+}
+.taco-still { filter: var(--joy-tint) drop-shadow(0 0 calc(var(--joy-glow) * 0.2px) rgba(var(--joy-rgb), 0.8)); }
+.taco-shell .t-bounce { transform-box: fill-box; transform-origin: 50% 100%; animation: taco-joy var(--joy-period) ease-in-out infinite; }
+.taco-shell.mood-sleepy .t-bounce, .taco-shell.mood-sad .t-bounce { animation: none; }
+@keyframes taco-joy {
+  0%, 100% { transform: rotate(calc(var(--joy-bounce) * -0.6deg)); }
+  50% { transform: translateY(calc(var(--joy-bounce) * -1px)) rotate(calc(var(--joy-bounce) * 0.6deg)); }
+}
+.taco-shell .t-heat-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: heat-flicker calc(var(--joy-period) * 0.8) ease-in-out infinite; }
+.taco-shell .t-heat-spark, .taco-shell .t-joy-heart, .taco-shell .t-joy-confetti { transform-box: fill-box; transform-origin: 50% 50%; }
+.taco-shell .t-heat-spark { animation: heat-twinkle calc(var(--joy-period) * 1.2) ease-in-out infinite; }
+.taco-shell .t-joy-heart { animation: joy-float calc(var(--joy-period) * 1.6) ease-out infinite; }
+.taco-shell .t-joy-confetti { animation: joy-fall calc(var(--joy-period) * 1.4) ease-in infinite; }
 @keyframes heat-flicker { 50% { transform: scale(0.8, 0.7); opacity: 0.75; } }
 @keyframes heat-twinkle { 0%, 100% { opacity: 0.4; transform: scale(0.5); } 50% { opacity: 1; transform: scale(1); } }
+@keyframes joy-float { 0% { opacity: 0; transform: translateY(5px) scale(0.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px) scale(1.1); } }
+@keyframes joy-fall { 0% { opacity: 1; transform: translateY(-4px) rotate(0); } 100% { opacity: 0; transform: translateY(12px) rotate(200deg); } }
+/* The stage face replaces the generic face from stage 1 up, except while sad, asleep, excited or being petted. A hungry taco keeps its stage face and adds the drool. */
+.taco-shell .t-joy { opacity: 0; }
+.taco-shell[data-heat]:not([data-heat="0"]):not(.mood-sad):not(.mood-sleepy):not(.mood-excited):not(.fx-pet) .t-joy { opacity: 1; }
+.taco-shell[data-heat]:not([data-heat="0"]):not(.mood-sad):not(.mood-sleepy):not(.mood-excited):not(.fx-pet)
+  :is(.t-eyes-closed, .t-eyes-open, .t-eyes-dots, .t-eyes-big, .t-mouth:not(.t-m-hungry), .t-cheeks) { opacity: 0; }
+.taco-shell[data-heat]:not([data-heat="0"]) .t-m-hungry ellipse { display: none; }
+.taco-shell .t-jeye ellipse { transform-box: fill-box; transform-origin: 50% 50%; }
+.taco-shell.blink .t-jeye ellipse { transform: scaleY(0.1); }
 /* Pet mood (data-pet-mood from the circle's tummy): sleepy is pale with half-closed eyes, ecstatic is brighter. */
 .taco-shell[data-pet-mood="sleepy"] .t-body { opacity: 0.8; }
 .taco-shell[data-pet-mood="sleepy"] .t-eyes-open ellipse, .taco-shell[data-pet-mood="sleepy"] .t-eyes-dots ellipse, .taco-shell[data-pet-mood="sleepy"] .t-eyes-big ellipse {

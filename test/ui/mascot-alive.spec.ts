@@ -68,7 +68,9 @@ test("moods: sleepy at night, hungry by day, excited with a plan today", { timeo
   try {
     await mood(day, "hungry");
     assert.equal(await opacity(day, ".t-eyes-closed"), "0");
-    assert.equal(await opacity(day, ".t-eyes-dots"), "1");
+    // From heat 1 up the stage face (smile) replaces the dot eyes; the drool still shows on top.
+    assert.equal(await opacity(day, ".t-eyes-dots"), "0");
+    assert.equal(await opacity(day, ".t-joy"), "1");
     assert.equal(await opacity(day, ".t-m-hungry"), "1");
     await shot(day, "hungry");
   } finally { await day.context().close(); }
@@ -136,7 +138,7 @@ test("reduced motion: static faces and nothing animates in the art", { timeout: 
       (nodes) => nodes.filter((node) => getComputedStyle(node).animationName !== "none").length);
     assert.equal(running, 0);
     assert.equal(await page.locator(".orb.taco-shell.fx-wobble").count(), 0);
-    assert.equal(await opacity(page, ".t-eyes-dots"), "1");
+    assert.equal(await opacity(page, ".t-joy"), "1", "the stage face stays under reduced motion");
     await shot(page, "hungry-reduced-motion");
   } finally { await page.context().close(); }
 });

@@ -89,15 +89,14 @@ for (const size of SIZES) {
     await expect(orb(page)).toHaveClass(/mood-sleepy/);
     await expect(orb(page).locator(".t-eyes-closed")).toHaveCSS("opacity", "1");
     await expect(orb(page).locator(".t-tear")).toHaveCSS("opacity", "0");
-    await expect(orb(page).locator(".t-gear")).toHaveCount(0);
-    await expect(orb(page).locator(".t-heat-flame, .t-heat-spark")).toHaveCount(0);
+    await expect(orb(page).locator(".t-joy, .t-heat-flame, .t-heat-spark, .t-joy-heart, .t-joy-confetti")).toHaveCount(0);
     const filter = await orb(page).locator(".t-art").evaluate((node) => getComputedStyle(node).filter);
-    assert.match(filter, /saturate\(0\.4\)/, "pale and desaturated");
+    assert.match(filter, /saturate\(0\.45\)/, "pale and desaturated");
     await shot(page, `heat-0-${size[0]}.png`);
     await page.context().close();
   });
 
-  test(`a busy circle has a geared taco with flames and sparkles at heat 5 and up (${size[0]}px)`, async () => {
+  test(`a busy circle has a starry taco with flames and sparkles at heat 5 and up (${size[0]}px)`, async () => {
     const busy = await circle(14);
     const page = await open(busy.ana, busy.circleId, size);
     await expect(orb(page)).toHaveAttribute("data-heat", "6");
@@ -106,8 +105,8 @@ for (const size of SIZES) {
     await meterFits(page, size[0]);
     await expect(orb(page).locator(".t-heat-flame").first()).toBeAttached();
     await expect(orb(page).locator(".t-heat-spark").first()).toBeAttached();
-    await expect(orb(page).locator(".t-gear-podium")).toHaveCount(1);
-    await expect(orb(page).locator(".t-gear-poncho")).toHaveCount(1);
+    await expect(orb(page).locator(".t-joy")).toHaveAttribute("data-expression", "stars");
+    await expect(orb(page).locator(".t-joy-heart").first()).toBeAttached();
     await expect(orb(page)).not.toHaveClass(/mood-sad/);
     await shot(page, `heat-6-${size[0]}.png`);
     await page.context().close();
