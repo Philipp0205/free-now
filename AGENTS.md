@@ -33,6 +33,8 @@ Full `scripts/check.sh` takes about 17 minutes with 4 workers, mostly `test:ui`.
 
 Every UI change needs a `test/ui/*.spec.ts` that asserts visible behavior and writes screenshots to gitignored `test/ui/screenshots/<feature>/`. Use fake data only: no real names, tokens, recovery codes, or production data. Mask secrets in shots (the calendar specs mask the feed URL). Read the PNGs before claiming the UI is done.
 
+When you remove or rename a button, label, heading or other visible text, use the grep tool on `test/` for the old text and role name, and update or delete every spec that still uses it in the same change (a spec still clicking a removed "Plan for another day" button stays red until someone else finds it). When you change the height or layout of a sheet or its header (new tabs, taller head, moved footer), also run `keyboard.spec.ts`, `free-sheet.spec.ts`, `map-edit-sheet.spec.ts` and `ios-safari.spec.ts` in your touched-spec run: they check the small sizes and keyboard-open layout, and a taller head breaks them without matching any changed selector.
+
 The install dialog opens on every app open while not installed, so it would block clicks in other specs. `test/ui/harness.ts` sets `localStorage.fn_no_install_modal = "1"` in every context made from its browsers (`launchBrowser` / `launchChrome`).
 A spec about install UI removes that flag in its own `addInitScript` (see `pwa-install.spec.ts`).
 
