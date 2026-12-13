@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-13-install-on-iphone",
+    "date": "2026-12-13",
+    "title": "Install on iPhone",
+    "bullets": [
+      "Tap Install and Spontaco shows you where Share and Add to Home Screen are.",
+      "Works in Safari on iPhone and iPad."
+    ]
+  },
+  {
     "id": "2026-12-13-chat-topics",
     "date": "2026-12-13",
     "title": "Topics in circle chat",

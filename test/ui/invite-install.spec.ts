@@ -124,7 +124,7 @@ for (const [width, height] of SIZES) {
     assert.match(steps[0], /Tap the Share button/);
     assert.match(steps[1], /Tap Add to Home Screen/);
     assert.match(steps[2], /Tap Add\./);
-    assert.equal(await sheet.getByRole("button", { name: "Install app" }).count(), 0, "no fake install button on iPhone");
+    assert.equal(await sheet.getByRole("button", { name: "Install app" }).count(), 1, "iPhone Safari gets an Install app button that opens the guide");
     const later = sheet.getByRole("button", { name: "Not now" });
     const box = await later.boundingBox();
     assert.ok(box && box.y + box.height <= height + 0.5, `Not now is on screen at ${width}`);

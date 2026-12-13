@@ -13,7 +13,8 @@ import { forgetShownAgentToken, youScreen } from "./you.js";
 import { forgetShownFeedLink } from "./calendar-sync.js";
 import { whatsNewSheet } from "./whats-new-ui.js";
 import { confirmSheet, liftSheetToast, sheet, sheetIsOpen } from "./sheets.js";
-import { installGuideView, installStepsSheet, joinInstallSheet, onboardingSheet, syncInstallDialog } from "./push-install.js";
+import { installGuideView, installStepsSheet, joinInstallSheet, onboardingSheet, syncInstallDialog, isInstalled } from "./push-install.js";
+import { iosInstallGuideView } from "./app-meta/ios-install-guide.js";
 import { mapScreen } from "./events.js";
 import { whereBag } from "./where.js";
 import { TIME_LATER_ERROR } from "./composer.js";
@@ -191,6 +192,7 @@ function view() {
     root.append(onboardingSheet());
   }
   if (state.installSteps && state.me?.circle && !state.confirm && !state.installOpen) root.append(installStepsSheet());
+  if (state.iosInstallGuide && !isInstalled()) root.append(iosInstallGuideView());
   if (state.banner) root.append(banner(state.banner));
   if (state.confirm) root.append(confirmSheet());
   if (state.error && state.error !== TIME_LATER_ERROR && !RETRY_NOTE.has(state.error)) {

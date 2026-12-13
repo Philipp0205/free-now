@@ -2975,6 +2975,56 @@ html.kb-open .sheet .help { margin-top: 0; }
 .install-steps .install-x { position: absolute; z-index: 4; top: 6px; right: 8px; font-size: 26px; line-height: 1; }
 .install-steps .guide-note { margin: 12px 0 0; }
 
+.ios-guide-scrim { z-index: 70; }
+.ios-guide-card {
+  position: fixed;
+  z-index: 71;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(360px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 18px 16px 16px;
+  background: var(--sheet);
+  color: var(--text);
+  border-radius: 18px;
+}
+.ios-guide-card h2 { margin: 0 0 12px; font-size: 18px; }
+.ios-guide-steps { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.ios-guide-steps li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.ios-guide-steps .n {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  background: var(--control);
+}
+.ios-guide-icon { flex: none; width: 28px; height: 28px; color: var(--link); }
+.ios-guide-icon svg { width: 100%; height: 100%; display: block; }
+.ios-guide-text { display: grid; gap: 2px; }
+.ios-guide-text small { color: var(--muted); font-size: 13px; }
+.ios-guide-card .btn { width: 100%; min-height: 44px; }
+.ios-guide-arrow {
+  position: fixed;
+  z-index: 71;
+  width: 36px;
+  height: 60px;
+  color: var(--text);
+  pointer-events: none;
+}
+.ios-guide-arrow svg { width: 100%; height: 100%; display: block; }
+.ios-guide-arrow.bottom { left: 50%; margin-left: -18px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
+.ios-guide-arrow.top { right: 24px; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: rotate(180deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .ios-guide-arrow.bottom { animation: ios-guide-bounce-down 1s ease-in-out infinite; }
+  .ios-guide-arrow.top { animation: ios-guide-bounce-up 1s ease-in-out infinite; }
+}
+@keyframes ios-guide-bounce-down { 50% { transform: translateY(10px); } }
+@keyframes ios-guide-bounce-up { 0%, 100% { transform: rotate(180deg); } 50% { transform: rotate(180deg) translateY(10px); } }
+
 .share-toggle {
   display: flex;
   align-items: center;
