@@ -6,8 +6,6 @@ import { CHAT_COLORS, chooseColor } from "./chat/chat-color.js";
 import { hashSecret } from "./app-kit/auth-code.ts";
 import { addDays, isTimeZone } from "./lib/time.js";
 import { classifyCategory, type Category } from "./social/category.js";
-import { SOURCES, eventTimeSql, hostPointsSql } from "./social/taco.js";
-import { HOST_POINTS } from "./social/taco-rules.js";
 
 export type UserRow = {
   id: string;
@@ -533,9 +531,7 @@ CREATE TABLE IF NOT EXISTS event_live (
   PRIMARY KEY (kind, event_id, user_id)
 );
 
--- Taco points: one row per person per event per role (join or host), kept after sweep() drops the event.
--- earned_at is when the event happened and points what it was worth; levels count the last 60 days only.
--- Polymorphic on kind, so no FK on the event; rows go only when the user goes.
+-- No longer read or written (per-user taco levels are gone); kept so existing databases stay valid.
 CREATE TABLE IF NOT EXISTS taco_points (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind TEXT NOT NULL,
@@ -545,7 +541,7 @@ CREATE TABLE IF NOT EXISTS taco_points (
   PRIMARY KEY (user_id, kind, event_id, role)
 );
 
--- The circle chat line made for a person's points from one event, so a later pass updates it instead of posting again.
+-- No longer read or written (per-user taco levels are gone); kept so existing databases stay valid.
 CREATE TABLE IF NOT EXISTS taco_notices (
   circle_id TEXT NOT NULL REFERENCES circles(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -690,33 +686,7 @@ export function openDb(dbPath: string): DatabaseSync {
   db.exec(CALENDAR_SYNC_SCHEMA);
   ensureColumn(db, "calendar_sync", "source", "source TEXT NOT NULL DEFAULT 'ics'");
   ensureColumn(db, "calendar_sync", "token_enc", "token_enc TEXT");
-  ensureColumn(db, "taco_points", "points", "points INTEGER NOT NULL DEFAULT 1");
-  migrateTacoPoints(db, Date.now());
   return db;
-}
-
-/**
- * Once: taco_points.earned_at becomes the event time, creators lose their self-join rows, and host rows get the
- * new host points. Rows whose event was already swept keep earned_at, and their host rows get the base points.
- */
-export function migrateTacoPoints(db: DatabaseSync, now: number): void {
-  const key = "taco_points_activity_v220";
-  if (db.prepare("SELECT 1 FROM app_meta WHERE key = ?").get(key)) return;
-  db.exec("BEGIN");
-  try {
-    db.prepare("UPDATE taco_points SET points = ? WHERE role = 'host'").run(HOST_POINTS);
-    for (const source of SOURCES) {
-      const own = `FROM ${source.table} e WHERE e.id = taco_points.event_id`;
-      db.prepare(`DELETE FROM taco_points WHERE kind = ? AND role = 'join' AND EXISTS (SELECT 1 ${own} AND e.creator_id = taco_points.user_id)`).run(source.kind);
-      db.prepare(`UPDATE taco_points SET earned_at = (SELECT ${eventTimeSql(source)} ${own}) WHERE kind = ? AND EXISTS (SELECT 1 ${own})`).run(now, source.kind);
-      db.prepare(`UPDATE taco_points SET points = (SELECT ${hostPointsSql(source)} ${own}) WHERE kind = ? AND role = 'host' AND EXISTS (SELECT 1 ${own})`).run(source.kind);
-    }
-    db.prepare("INSERT INTO app_meta (key, value) VALUES (?, '1')").run(key);
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
 }
 
 /**

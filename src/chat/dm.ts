@@ -65,7 +65,7 @@ export function dmInbox(db: DatabaseSync, userId: string): { conversations: Conv
     if (!chat.ref_id.split(":").includes(userId)) continue;
     const last = db.prepare(
       `SELECT m.body, m.kind, m.created_at, m.user_id, u.name FROM messages m JOIN users u ON u.id = m.user_id
-       WHERE m.chat_id = ? AND m.deleted_at IS NULL ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1`,
+       WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.kind != 'taco' ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1`,
     ).get(chat.id) as { body: string; kind: string; created_at: number; user_id: string; name: string } | undefined;
     const other = db.prepare("SELECT id, name, color, avatar_rev FROM users WHERE id = ?").get(dmOther(chat.ref_id, userId)) as
       | { id: string; name: string; color: number | null; avatar_rev: number | null }

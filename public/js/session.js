@@ -17,7 +17,6 @@ import { forgetEventPhotos } from "./plans/event-photo.js";
 import { forgetMomentPhotos, momentIsOpen } from "./plans/moment-logic.js";
 import { forgetChatPhotos } from "./chat/photo-cache.js";
 import { openDm, refreshInbox } from "./chat/dm-inbox.js";
-import { noteTacoLevel } from "./taco/taco-ui.js";
 import { noteMascot } from "./home/mascot.js";
 
 /**
@@ -246,7 +245,6 @@ export async function refresh({ initial = false } = {}) {
   else if (state.tab === "map" && state.mapAllCircles) await refreshMapAll();
   state.notifications = notifications.notifications;
   state.me = me;
-  noteTacoLevel(me);
   noteMascot();
   applyAlertUnread(notifications.unreadByCircle);
   state.chatSummary = summary;
@@ -271,7 +269,7 @@ export async function refresh({ initial = false } = {}) {
     notifications: state.notifications.map((note) => [note.id, note.readAt]),
     members: state.me?.circle?.members ?? null,
     circles: state.me?.circles ?? null,
-    taco: state.me?.taco?.points ?? null,
+    heat: state.me?.circle?.heat?.level ?? null,
     banner: state.banner?.id ?? null,
     chats: state.chatSummary,
     inbox: state.dmInbox ? state.dmList : null,

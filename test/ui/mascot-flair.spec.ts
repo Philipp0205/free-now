@@ -227,14 +227,13 @@ test("the level 6 glints twinkle with motion on", { timeout: 60_000 }, async () 
   }
 });
 
-test("the You screen keeps your own level private and names your next level with its heat name", { timeout: 60_000 }, async () => {
+test("the You screen shows the circle's heat name and no personal points", { timeout: 60_000 }, async () => {
   const page = await open(await fakeUser());
   try {
     await openYou(page);
-    const next = page.locator(".taco-card .taco-next");
-    await next.waitFor();
-    assert.match((await next.textContent())!, new RegExp(`^\\d+ more points? to ${HEAT[1]}$`));
+    await page.locator(".taco-card .taco-level").waitFor();
     assert.equal(await page.locator(".taco-card .taco-level").textContent(), HEAT[0]);
+    assert.equal(await page.locator(".taco-card .taco-next, .taco-card .taco-points, .taco-card .taco-bar").count(), 0);
   } finally {
     await page.context().close();
   }

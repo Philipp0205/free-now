@@ -25,7 +25,6 @@ import { notifyUsers } from "../push/notify.js";
 import type { PushSender } from "../app-kit/web-push.ts";
 import { canSeeEventId, inviteeIds } from "../social/visibility.js";
 import { isPlanCancelled, isRemoved, isSocialCancelled } from "../social/over.js";
-import { readTacoBody } from "../social/taco-notices.js";
 
 export class ChatError extends Error {
   constructor(
@@ -80,11 +79,10 @@ export function isPersonKind(kind: string): boolean {
 }
 /** What takes a reaction: a person's message, or a system line such as "X is in". Never the Goblin. */
 function isReactableKind(kind: string): boolean {
-  return isPersonKind(kind) || kind === "system" || kind === "taco";
+  return isPersonKind(kind) || kind === "system";
 }
 /** The words for a message in a preview, quote or notice. A GIF is its label, not its JSON. A poll is its question. */
 export function plainText(kind: string, body: string): string {
-  if (kind === "taco") return readTacoBody(body)?.text ?? "";
   if (kind === "poll") return pollText(body);
   if (kind === "bill") return BILL_LABEL;
   if (kind === "photo") return PHOTO_LABEL;
@@ -1022,19 +1020,13 @@ export function chatAudience(db: DatabaseSync, chat: ChatRow): MemberRow[] {
   return members.filter((member) => allowed.has(member.id));
 }
 
-/** What the client needs to draw a taco line: its type, the level it names and the points. */
-function tacoMeta(body: string) {
-  const line = readTacoBody(body);
-  return line ? { type: line.type, level: line.level, name: line.name, points: line.points } : null;
-}
-
 function threadPayload(deps: ChatDeps, access: Access, userId: string) {
   const messages = all<MessageRow>(
     deps.db,
     `SELECT m.id, m.user_id, m.body, m.kind, m.created_at, u.name, u.color, u.avatar_rev, m.reply_to, m.edited_at
      FROM messages m JOIN users u ON u.id = m.user_id
-     WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.rowid IN (
-       SELECT rowid FROM messages WHERE chat_id = ? AND deleted_at IS NULL
+     WHERE m.chat_id = ? AND m.deleted_at IS NULL AND m.kind != 'taco' AND m.rowid IN (
+       SELECT rowid FROM messages WHERE chat_id = ? AND deleted_at IS NULL AND kind != 'taco'
        ORDER BY created_at DESC, rowid DESC LIMIT 200)
      ORDER BY m.created_at ASC, m.rowid ASC`,
     access.chat.id,
@@ -1066,8 +1058,7 @@ function threadPayload(deps: ChatDeps, access: Access, userId: string) {
       poll: polls.get(message.id) ?? null,
       bill: bills.get(message.id) ?? null,
       at: message.created_at,
-      system: message.kind === "system" || message.kind === "taco",
-      taco: message.kind === "taco" ? tacoMeta(message.body) : null,
+      system: message.kind === "system",
       goblin: message.kind === "goblin",
       sponti: message.kind === "sponti",
       mine: message.kind !== "goblin" && message.kind !== "sponti" && message.user_id === userId,

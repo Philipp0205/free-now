@@ -679,6 +679,18 @@ test("the notifications entry comes first and reads plainly", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-12-plan-steps"));
 });
 
+test("the circle-taco-only entry is plain, within limits, and above the notifications entry", () => {
+  const top = byId("2026-12-13-circle-taco-only");
+  assert.ok(top, "circle taco only entry");
+  assert.equal(top.date, "2026-12-13");
+  assert.equal(top.title, "Only the circle taco levels up now");
+  assert.equal(top.bullets.length, 2);
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
+  assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-12-notifications-open-chat"));
+});
+
 test("the plan steps entry comes before the other entries and reads plainly", () => {
   const top = byId("2026-12-12-plan-steps");
   assert.ok(top, "plan steps entry");
@@ -731,9 +743,9 @@ test("entry dates read as a short day, month, and year", () => {
   assert.equal(SEEN_KEY, "fn_whats_new_seen");
 });
 
-test("the build label is hangry-v240 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v241 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v240");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v241");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

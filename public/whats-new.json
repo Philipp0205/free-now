@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-13-circle-taco-only",
+    "date": "2026-12-13",
+    "title": "Only the circle taco levels up now",
+    "bullets": [
+      "Your own taco level and points are gone. The circle's taco is the only one that levels up.",
+      "You will find it on the You tab, with all its stages."
+    ]
+  },
+  {
     "id": "2026-12-13-calendar-frames",
     "date": "2026-12-13",
     "title": "Calendar faces in your own colours",

@@ -11,7 +11,6 @@ import { createNoopPushSender, createWebPushSender } from "./app-kit/web-push.ts
 import { sweepOrphanPhotos } from "./social/event-photo.js";
 import { scheduleMoments, sendDueMoments } from "./social/moment.js";
 import { materializeRecurringPlans } from "./social/recurring-plans.js";
-import { awardTacoPoints } from "./social/taco.js";
 import { sendStartReminders } from "./push/remind.js";
 import { addDays, isoDate } from "./lib/time.js";
 
@@ -29,7 +28,6 @@ function sweepNow(): void {
       console.error("recurring plans failed", error instanceof Error ? error.name : "unknown");
     })
     .finally(() => {
-      awardTacoPoints(db, now, today);
       sweep(db, now, addDays(today, -HISTORY_DAYS), today);
       void sweepOrphanPhotos(db, config.eventPhotosDir);
     });
@@ -57,8 +55,6 @@ function clearLocationsNow(): void {
   });
 }
 
-// Backfill taco points from whatever events exist now, then the first sweep.
-awardTacoPoints(db, Date.now(), isoDate(Date.now(), config.tz));
 sweepNow();
 const sweepTimer = setInterval(sweepNow, 60 * 60 * 1000);
 const locationTimer = setInterval(clearLocationsNow, 60 * 1000);

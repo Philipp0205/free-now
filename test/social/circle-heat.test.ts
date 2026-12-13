@@ -204,6 +204,6 @@ test("GET /api/me puts heat on the circle, with no per-person fields and no memb
     for (const person of [ana, ben, cy]) assert.equal(text.includes(person.user.id), false, "no user id in the heat");
     assert.equal(text.includes("Ben") || text.includes("Cy"), false, "only the praised host is named");
     for (const member of me.circle.members) assert.equal("taco" in member, false, "no member level");
-    assert.equal(me.taco.points >= 0, true, "the viewer's own taco stays");
+    assert.equal("taco" in me, false, "no per-user taco on /api/me");
   });
 });
