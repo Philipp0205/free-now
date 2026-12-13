@@ -1358,6 +1358,7 @@ button.row {
 .mascot-group h3 { margin: 12px 0 6px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .mascot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
 .mascot-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; min-height: 44px; border: 2px solid transparent; border-radius: 12px; background: transparent; font: inherit; font-size: 12px; color: var(--ak-text); cursor: pointer; }
+.mascot-still { display: flex; }
 .mascot-choice.on { border-color: var(--ak-text); background: color-mix(in srgb, var(--ak-text) 10%, transparent); }
 .taco-badge {
   display: inline-flex;

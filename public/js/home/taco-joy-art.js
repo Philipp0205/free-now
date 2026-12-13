@@ -25,6 +25,13 @@ const FACES = {
 /** The face group of an expression, to put inside the taco's face group. */
 export const joyFace = (expression) => `<g class="t-joy" data-expression="${expression}">${FACES[expression]}</g>`;
 
+/** The stage face of an object mascot, placed by the mascot's own face anchor {x, y, scale, rotate}. */
+export function objectFace(mascot, expression) {
+  const { x, y, scale, rotate, skin } = mascot.face;
+  const patch = skin ? `<ellipse rx="22" ry="14" fill="${skin}"/>` : "";
+  return `<g class="t-oface" transform="translate(${x} ${y}) rotate(${rotate}) scale(${scale})">${patch}${joyFace(expression)}</g>`;
+}
+
 /** Inline custom properties that carry a stage's colour, glow and motion to the CSS. An object mascot keeps its own hues (no orange shift). */
 export function joyVars(level, mascot = null) {
   const s = stageFor(level);
