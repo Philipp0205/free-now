@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-13-buzz-not-music",
+    "date": "2026-12-13",
+    "title": "Buzz sound is no longer music",
+    "bullets": [
+      "The buzz sound no longer shows up as music on your phone.",
+      "No more media card on the lock screen after a buzz."
+    ]
+  },
+  {
     "id": "2026-12-12-notifications-open-chat",
     "date": "2026-12-12",
     "title": "Notifications open the chat",

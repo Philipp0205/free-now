@@ -17,12 +17,22 @@ async function seed() {
   return { alex, bea, link: `${hangry.baseUrl}/api/buzz/${alex.buzzToken}` };
 }
 
-/** Records every media play() (the sources it was asked for), and can make play() reject like iOS without a gesture. */
+/** Counts every AudioBufferSourceNode.start() (and can make it throw), and records any media element that is made or played. */
 const SPY = (blocked: boolean) => `
   window.__plays = [];
-  HTMLMediaElement.prototype.play = function () {
-    window.__plays.push(this.currentSrc || this.src);
-    return ${blocked ? 'Promise.reject(new DOMException("blocked", "NotAllowedError"))' : "Promise.resolve()"};
+  window.__media = [];
+  const realStart = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...args) {
+    window.__plays.push("start");
+    ${blocked ? 'throw new DOMException("blocked", "NotAllowedError");' : "return realStart.apply(this, args);"}
+  };
+  HTMLMediaElement.prototype.play = function () { window.__media.push("play"); return Promise.resolve(); };
+  const RealAudio = window.Audio;
+  window.Audio = function (...args) { window.__media.push("new Audio"); return new RealAudio(...args); };
+  const realCreate = Document.prototype.createElement;
+  Document.prototype.createElement = function (name, ...rest) {
+    if (/^(audio|video)$/i.test(String(name))) window.__media.push("createElement " + name);
+    return realCreate.call(this, name, ...rest);
   };
 `;
 
@@ -54,6 +64,14 @@ async function phone(token: string, blocked = false): Promise<{ context: Browser
 const press = async (link: string) => assert.ok([200, 201].includes((await fetch(link, { method: "POST" })).status));
 const plays = (page: Page) => page.evaluate("window.__plays") as Promise<string[]>;
 
+/** The clip is decoded asynchronously, so wait for the source to start, then check no media element ever existed. */
+async function heardOnce(page: Page) {
+  await page.waitForFunction("window.__plays.length >= 1", undefined, { timeout: 6000 });
+  assert.equal((await plays(page)).length, 1);
+  assert.equal(await page.locator("audio, video").count(), 0, "no media element in the page");
+  assert.deepEqual(await page.evaluate("window.__media"), [], "no media element made or played");
+}
+
 async function dismiss(page: Page) {
   await page.touchscreen.tap(195, 420);
   await page.locator(".buzzer").waitFor({ state: "detached", timeout: 2000 });
@@ -68,9 +86,7 @@ test("a buzz from another member plays the lizard clip with the overlay, and the
     await press(link);
     await page.locator(".buzzer").waitFor({ timeout: 6000 });
     assert.equal(await page.locator(".buzzer .buzzer-sr").textContent(), "Alex is free now");
-    const heard = await plays(page);
-    assert.equal(heard.length, 1);
-    assert.ok(heard[0].endsWith("/sounds/lizard.m4a"), heard[0]);
+    await heardOnce(page);
     await page.waitForTimeout(1100);
     await page.screenshot({ path: new URL("received-390.png", SHOTS).pathname });
     const file = await page.request.get(`${hangry.baseUrl}/sounds/lizard.m4a`);
@@ -92,8 +108,7 @@ test("the presser's own open page shows the overlay and plays the lizard clip to
     await press(link);
     await page.locator(".buzzer").waitFor({ timeout: 6000 });
     assert.equal(await page.locator(".buzzer .buzzer-sr").textContent(), "Alex is free now");
-    await page.waitForTimeout(500);
-    assert.equal((await plays(page)).length, 1);
+    await heardOnce(page);
     await dismiss(page);
     assert.deepEqual(errors, []);
   } finally {
@@ -113,9 +128,7 @@ test("Test buzzer plays the lizard clip and keeps the signed-in name on the over
     await test.click();
     await page.locator(".buzzer").waitFor();
     assert.equal(await page.locator(".buzzer .buzzer-sr").textContent(), "Alex is free now");
-    const heard = await plays(page);
-    assert.equal(heard.length, 1);
-    assert.ok(heard[0].endsWith("/sounds/lizard.m4a"), heard[0]);
+    await heardOnce(page);
     await page.waitForTimeout(1000);
     await page.screenshot({ path: new URL("test-buzzer-390.png", SHOTS).pathname, mask: [page.locator("pre.curl")] });
     await dismiss(page);
@@ -125,14 +138,15 @@ test("Test buzzer plays the lizard clip and keeps the signed-in name on the over
   }
 });
 
-test("a blocked play() breaks nothing: no page error and the overlay still shows and ends", { timeout: 60_000 }, async () => {
+test("a source that cannot start breaks nothing: no page error and the overlay still shows and ends", { timeout: 60_000 }, async () => {
   const { bea, link } = await seed();
   const { context, page, errors } = await phone(bea.token, true);
   try {
     await press(link);
     await page.locator(".buzzer").waitFor({ timeout: 6000 });
     assert.equal(await page.locator(".buzzer .buzzer-sr").textContent(), "Alex is free now");
-    assert.equal((await plays(page)).length, 1, "play() was tried");
+    await page.waitForFunction("window.__plays.length >= 1", undefined, { timeout: 6000 });
+    assert.deepEqual(await page.evaluate("window.__media"), [], "no media element made or played");
     await page.waitForTimeout(300);
     await page.locator(".buzzer").waitFor({ state: "detached", timeout: 5000 });
     assert.equal(await page.locator("text=/blocked|NotAllowed/i").count(), 0, "no toast about the sound");

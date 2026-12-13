@@ -2,28 +2,43 @@
 
 export const LIZARD_SRC = "/sounds/lizard.m4a";
 
-/** iOS only lets an element play later if it was started inside one of these (touchend and click, not pointerdown). */
+/** Gestures that may resume a suspended audio context (touchend and click count on iOS, pointerdown does not). */
 const GESTURES = ["click", "touchend", "keydown"];
 
+const defaultContext = () => new (globalThis.AudioContext || globalThis.webkitAudioContext)();
+const defaultFetch = (...args) => globalThis.fetch(...args);
+
 /**
- * One shared clip element. The first user gesture unlocks it (play, pause, rewind), so a buzz that arrives
- * from the poll can play on iOS. A blocked play() or any other failure is ignored.
+ * Plays the clip through Web Audio, never a media element, so the OS shows no media notification or now playing card.
+ * One lazy AudioContext, and the clip is fetched and decoded once. The first user gesture (and the first one after the
+ * app was in the background) resumes the context. Any failure is ignored.
  */
-export function createLizard({ make = () => new Audio(LIZARD_SRC), doc = typeof document === "undefined" ? null : document } = {}) {
-  let audio = null;
+export function createLizard({ makeContext = defaultContext, fetchClip = defaultFetch, doc = typeof document === "undefined" ? null : document } = {}) {
+  let ctx = null;
+  let decoded = null;
   let armed = false;
   let watching = false;
-  const element = () => (audio ??= make());
+  const context = () => (ctx ??= makeContext());
 
-  /** Runs inside a gesture: start the shared clip and stop it at once, which is what iOS counts as the unlock. */
+  /** Fetches and decodes the clip once. A failure is forgotten so the next call tries again. */
+  function buffer() {
+    if (!decoded) {
+      const loading = Promise.resolve()
+        .then(() => fetchClip(LIZARD_SRC))
+        .then((response) => response.arrayBuffer())
+        .then((bytes) => context().decodeAudioData(bytes));
+      loading.catch(() => { if (decoded === loading) decoded = null; });
+      decoded = loading;
+    }
+    return decoded;
+  }
+
+  /** Runs inside a gesture: resume the context and warm the clip, so a buzz from the poll can sound. */
   function unlock() {
     disarm();
     try {
-      const clip = element();
-      if (clip.paused === false) return; // a buzz is sounding right now: leave it alone
-      quiet(clip.play());
-      clip.pause();
-      rewind(clip);
+      quiet(context().resume(), arm);
+      quiet(buffer());
     } catch {
       /* the next gesture or the next backgrounding tries again */
     }
@@ -53,12 +68,13 @@ export function createLizard({ make = () => new Audio(LIZARD_SRC), doc = typeof 
     });
   }
 
-  /** Plays the clip from the start. A blocked play() asks for another unlock and is otherwise ignored. */
+  /** Starts a fresh source at the beginning of the clip. A context that is not running asks for another unlock. */
   function play() {
     try {
-      const clip = element();
-      rewind(clip);
-      quiet(clip.play(), arm);
+      const audio = context();
+      if (audio.state && audio.state !== "running") arm();
+      quiet(audio.resume?.(), arm);
+      quiet(buffer().then((clip) => start(audio, clip)), arm);
     } catch {
       /* no sound is fine */
     }
@@ -67,17 +83,16 @@ export function createLizard({ make = () => new Audio(LIZARD_SRC), doc = typeof 
   return { play, install };
 }
 
-function rewind(clip) {
-  try {
-    clip.currentTime = 0;
-  } catch {
-    /* metadata is not loaded yet */
-  }
+function start(audio, clip) {
+  const source = audio.createBufferSource();
+  source.buffer = clip;
+  source.connect(audio.destination);
+  source.start(0);
 }
 
-/** Swallows a rejected play() promise. `onBlocked` runs when it was rejected. */
-function quiet(started, onBlocked) {
-  if (started && typeof started.catch === "function") started.catch(() => onBlocked?.());
+/** Swallows a rejected promise. `onFail` runs when it was rejected. */
+function quiet(promise, onFail) {
+  if (promise && typeof promise.catch === "function") promise.catch(() => onFail?.());
 }
 
 const lizard = createLizard();
