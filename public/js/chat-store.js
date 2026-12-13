@@ -47,6 +47,8 @@ export const chatGif = signal(null);
 export const chatGifOn = signal(false);
 /** The open poll sheet: { question, options, busy, message }. Null when closed. */
 export const chatPoll = signal(null);
+/** The open new-topic sheet: { title, text, fromId, busy, message }. Null when closed. */
+export const chatTopic = signal(null);
 /** The open split-bill sheet: { step, scan, busy, message, items, tip, mode, skip }. Null when closed. */
 export const chatBill = signal(null);
 /** The message being edited in place: { id, text, busy }. Null when none. The draft lives in the box, not here. */
@@ -55,7 +57,7 @@ export const chatEdit = signal(null);
 export const chatPhoto = signal(null);
 
 /** The signal behind each chat field of `state`, by the same name. */
-export const CHAT_FIELDS = { chatDraft, chatMention, chatReactFor, chatWho, chatReplyTo, chatGif, chatPoll, chatBill, chatEdit, chatPhoto };
+export const CHAT_FIELDS = { chatDraft, chatMention, chatReactFor, chatWho, chatReplyTo, chatGif, chatPoll, chatTopic, chatBill, chatEdit, chatPhoto };
 
 /** Writes chat fields to the signals only. Callers write `state` first. Only the views that read a changed field repaint. */
 export function setChat(patch) {

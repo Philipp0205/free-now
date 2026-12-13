@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-13-chat-topics",
+    "date": "2026-12-13",
+    "title": "Topics in circle chat",
+    "bullets": [
+      "Start a topic for one subject, so the circle chat stays easy to follow.",
+      "Only people who join a topic get pinged about its replies.",
+      "Long-press a message and tap Start topic to turn it into one."
+    ]
+  },
+  {
     "id": "2026-12-13-chat-bell-dms",
     "date": "2026-12-13",
     "title": "Bell for mute, Private messages",

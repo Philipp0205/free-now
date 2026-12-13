@@ -37,7 +37,7 @@ function deepLinkFrom(params) {
   const chat = params.get("chat");
   const plan = params.get("plan");
   const social = params.get("social");
-  if (chat) return { kind: "chat", id: chat };
+  if (chat) return { kind: "chat", id: chat, topic: params.get("topic") || "" };
   if (plan) return { kind: "plan", id: plan, moment: params.get("moment") === "1" };
   if (social) return { kind: "social", id: social };
   return null;
@@ -57,6 +57,7 @@ if (state.deepLink || circleFocus || calendarLanding) {
   url.searchParams.delete("social");
   url.searchParams.delete("plan");
   url.searchParams.delete("chat");
+  url.searchParams.delete("topic");
   url.searchParams.delete("circle");
   url.searchParams.delete("moment");
   history.replaceState(history.state, "", `${url.pathname}${url.search}${url.hash}` || "/");
@@ -546,8 +547,10 @@ function consumeDeepLink() {
   if (!state.deepLink) return false;
   if (state.deepLink.kind === "chat") {
     const raw = state.deepLink.id;
+    const topic = state.deepLink.topic;
     state.deepLink = null;
-    if (raw === "circle") void openChat({ kind: "circle" });
+    if (raw === "circle" && topic) void openChat({ kind: "topic", id: topic });
+    else if (raw === "circle") void openChat({ kind: "circle" });
     else {
       const [kind, id] = String(raw).split(":");
       if ((kind === "social" || kind === "plan") && id) void openChat({ kind, id });
