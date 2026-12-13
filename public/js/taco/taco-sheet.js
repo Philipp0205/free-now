@@ -1,6 +1,7 @@
 import { el } from "../lib.js";
 import { state } from "../state.js";
 import { closeSheet } from "../sheets.js";
+import { mascotOfCircle } from "../home/mascots.js";
 import { TACO_COPY } from "./taco-copy.js";
 import { stageArt } from "./taco-ui.js";
 
@@ -18,13 +19,15 @@ function stageRow(entry, current) {
 export function tacoSheet() {
   const heat = state.me?.circle?.heat;
   if (!heat?.rules) return el("div");
+  const label = mascotOfCircle(state.me?.circle).label;
+  const title = TACO_COPY.sheetTitle(label);
   return el("div", {}, [
     el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
-    el("div", { class: "sheet taco-sheet", role: "dialog", "aria-label": TACO_COPY.sheetTitle }, [
+    el("div", { class: "sheet taco-sheet", role: "dialog", "aria-label": title }, [
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
-        el("h2", { text: TACO_COPY.sheetTitle }),
-        el("p", { class: "help", text: TACO_COPY.sheetIntro }),
+        el("h2", { text: title }),
+        el("p", { class: "help", text: TACO_COPY.sheetIntro(label) }),
       ]),
       el("div", { class: "sheet-scroll" }, [
         el("ul", { class: "taco-levels" }, heat.rules.levels.map((entry) => stageRow(entry, heat.level))),

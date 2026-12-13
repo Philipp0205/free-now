@@ -72,7 +72,8 @@ test("an admin picks a mascot in circle settings and sees it on home, You and in
       const card = page.locator(".taco-card");
       await expect(card.locator("svg.taco-still")).toHaveAttribute("data-mascot", pick);
       await card.locator(".taco-level-btn").click();
-      const sheet = page.getByRole("dialog", { name: "The circle taco stages", exact: true });
+      const sheet = page.getByRole("dialog", { name: `The circle ${pick} stages`, exact: true });
+      await expect(sheet.locator("h2")).toHaveText(`The circle ${pick} stages`);
       const rows = sheet.locator(".taco-level-row");
       await expect(rows).toHaveCount(7);
       for (let level = 0; level <= 6; level += 1) {

@@ -27,7 +27,7 @@ export function circleTacoCard(me) {
     el("button", {
       class: "taco-level taco-level-btn",
       type: "button",
-      "aria-label": TACO_COPY.howButton,
+      "aria-label": TACO_COPY.sheetTitle(mascotOfCircle(me?.circle).label),
       onclick: () => openSheet("taco"),
     }, [heat.name]),
     circleTacoSection(me),
