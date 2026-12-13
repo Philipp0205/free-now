@@ -9,7 +9,7 @@ Invite-only friends PWA. Product name Hangry; npm name `free-now`.
 
 ## Gates
 
-Before reporting a change done, run all three from the repo root and report pass, fail, and skip counts. Expect 0 skipped.
+The full check runs all three from the repo root (the bot runs it; see below for what you run). It reports pass, fail, and skip counts. Expect 0 skipped.
 
 - `npm run typecheck`
 - `npm test` runs `node:test` via tsx on `test/**/*.test.ts`. It talks to a real Hangry server with in-memory SQLite (`withApp` in `test/http.ts`, or `openDb(":memory:")`).
@@ -18,17 +18,15 @@ Before reporting a change done, run all three from the repo root and report pass
 Full `scripts/check.sh` takes about 17 minutes with 4 workers, mostly `test:ui`.
 
 - Build unit-test inputs in the shape the server really sends: copy them from an API response or the e2e seed, not hand-made objects. Private event objects include the host in `invitees` with no entry in `joined` (the host cannot reply to their own event); a fixture that leaves the host out can pass while the feature never fires. For logic that changes what users see, add at least one UI spec that drives it through the real app.
-- If you change existing markup or CSS (move or rename a class or id, add a wrapper, change a size), first use the grep tool on `test/` for each old selector, class and size, and run every spec file that matches before the full check. The full check often can't start (exit 75), so those specs are the only place a broken selector shows up.
-- Before the full check, run `npm run typecheck && npm test` (about 15 s, no lock) and fix every failure there first. Queue `scripts/check.sh` only once both are green: a full run that is red on a unit test or a type error wastes a 17 min slot in the shared lock queue.
-- Run it once, after your last edit, as `flock -w 900 -E 75 /tmp/free-now-check.lock scripts/check.sh` with a bash timeout of at least 3600000 ms (60 min). Never pipe it (`| tail -30`): a pipe makes `$?` the exit code of `tail` and hides exit 75. To keep the output short, redirect instead: `flock -w 900 -E 75 /tmp/free-now-check.lock scripts/check.sh > /tmp/opencode/check-$(basename "$PWD").out 2>&1; echo exit=$?`, then read the end of that file. Keep the worktree name in every scratch output file (`/tmp/opencode/<what>-$(basename "$PWD").out`, never a bare `check.out`, `unit.out` or `build.out`): several worktrees and bots run at once and a shared name gets overwritten by another checkout's run. Exit code 75 means the lock stayed busy for 15 min and the check never started: do not retry, wait, or poll; stop, and report that the full check was not run because the lock was busy and that the code is complete. Before you stop, if you edited anything after your last passing spec run, run `npm test` and every spec file you changed or that covers a file you changed since then, one time each (not the full check), and report their result. Never report a spec as passing that you didn't run after your last edit. If the call times out anyway, do not `sleep` and poll the lock or the logs: stop, and report that the check did not finish.
-- If it fails, fix the cause and rerun only the failing file (`npx playwright test test/ui/<name>.spec.ts` or `npx tsx --test test/<name>.test.ts`) until it passes. Then run the full check one final time.
-- If the full run is red only on UI specs that pass alone without changes (one or several), report each as a flake with its name and size, and stop. Start another full run only after you changed code to fix a real failure.
-- Once the full check is green after your last edit, stop testing. Do not rerun it or its parts just to re-confirm.
+- If you change existing markup or CSS (move or rename a class or id, add a wrapper, change a size), first use the grep tool on `test/` for each old selector, class and size, and run every spec file that matches. Those specs are the only ui tests you run, so they are the only place a broken selector shows up before the bot's full check.
+- Do not run `scripts/check.sh` or the full `npm run test:ui`: the dispatching bot runs the full check after your session, once, on the shared lock. Your verification is: `npm run build`, then `npm run typecheck && npm test` (fix every failure), then each spec file you added or changed and each spec that covers a file you changed, one file at a time (`npx playwright test test/ui/<name>.spec.ts > /tmp/opencode/ui-$(basename "$PWD").out 2>&1; echo exit=$?`), in the foreground. Keep the worktree name in every scratch output file (`/tmp/opencode/<what>-$(basename "$PWD").out`, never a bare `check.out`, `unit.out` or `build.out`): several worktrees and bots run at once and a shared name gets overwritten.
+- Run those once after your last edit. If a spec fails, fix the cause and rerun only that file until it passes. If a spec run hits load timeouts (`page.goto` or `beforeAll` timeouts across many tests), the box is overloaded: stop rerunning it and report it as not verified, with the timeout count.
+- In your final report, list exactly what ran after your last edit (build, typecheck, unit counts, each spec file and its result) and say "full check not run (left to the bot)". Never report a spec as passing that you didn't run after your last edit.
 
 ## Tools
 
-- Search code and logs with the grep tool, find files with the glob tool, and view files with the read tool (use offset/limit for long logs). Do not use `rg`, `grep`, `cat`, `sed -n`, `head`, `tail` or `ls -R` in bash to read or search files. Trimming a command's own output (`scripts/check.sh 2>&1 | tail -80`) is fine.
-- Bash is for running commands (`scripts/check.sh`, `npm`, `npx tsx --test`, git). Keep grep tool searches to `src/` or `test/` paths; searching `dist/` or log files can fail on minified lines over 64 KB.
+- Search code and logs with the grep tool, find files with the glob tool, and view files with the read tool (use offset/limit for long logs). Do not use `rg`, `grep`, `cat`, `sed -n`, `head`, `tail` or `ls -R` in bash to read or search files. Trimming a command's own output (`npm run typecheck 2>&1 | tail -80`) is fine.
+- Bash is for running commands (`npm run typecheck`, `npm`, `npx tsx --test`, git). Keep grep tool searches to `src/` or `test/` paths; searching `dist/` or log files can fail on minified lines over 64 KB.
 - Create new files with the write tool. Never `cat > file`, heredocs or `echo >` into repo files, also not behind `cd ... &&`.
 
 ## UI specs and screenshots
