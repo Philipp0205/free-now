@@ -9,7 +9,7 @@ Invite-only friends PWA. Product name Hangry; npm name `free-now`.
 
 ## Gates
 
-Before reporting a change done, run all three from the repo root and report pass, fail, and skip counts. Expect 0 skipped.
+The full check runs all three from the repo root (the bot runs it; see below for what you run). It reports pass, fail, and skip counts. Expect 0 skipped.
 
 - `npm run typecheck`
 - `npm test` runs `node:test` via tsx on `test/**/*.test.ts`. It talks to a real Hangry server with in-memory SQLite (`withApp` in `test/http.ts`, or `openDb(":memory:")`).
@@ -25,8 +25,8 @@ Full `scripts/check.sh` takes about 17 minutes with 4 workers, mostly `test:ui`.
 
 ## Tools
 
-- Search code and logs with the grep tool, find files with the glob tool, and view files with the read tool (use offset/limit for long logs). Do not use `rg`, `grep`, `cat`, `sed -n`, `head`, `tail` or `ls -R` in bash to read or search files. Trimming a command's own output (`scripts/check.sh 2>&1 | tail -80`) is fine.
-- Bash is for running commands (`scripts/check.sh`, `npm`, `npx tsx --test`, git). Keep grep tool searches to `src/` or `test/` paths; searching `dist/` or log files can fail on minified lines over 64 KB.
+- Search code and logs with the grep tool, find files with the glob tool, and view files with the read tool (use offset/limit for long logs). Do not use `rg`, `grep`, `cat`, `sed -n`, `head`, `tail` or `ls -R` in bash to read or search files. Trimming a command's own output (`npm run typecheck 2>&1 | tail -80`) is fine.
+- Bash is for running commands (`npm run typecheck`, `npm`, `npx tsx --test`, git). Keep grep tool searches to `src/` or `test/` paths; searching `dist/` or log files can fail on minified lines over 64 KB.
 - Create new files with the write tool. Never `cat > file`, heredocs or `echo >` into repo files, also not behind `cd ... &&`.
 
 ## UI specs and screenshots
