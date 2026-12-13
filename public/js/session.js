@@ -419,6 +419,10 @@ export async function api(path, options = {}) {
   // Only reads time out. Aborting a write that already reached the server could send it twice.
   const controller = method === "GET" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), API_GET_TIMEOUT_MS) : 0;
+  if (controller && options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener("abort", () => controller.abort(), { once: true });
+  }
   let response;
   let text;
   try {

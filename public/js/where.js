@@ -8,6 +8,13 @@ import { el, icon, scheduleErrorClear } from "./lib.js";
 const URL_HINT = "Paste a Google Maps link or type a place";
 
 let whereTimer = 0;
+const WHERE_DEBOUNCE_MS = 200;
+const WHERE_CACHE_MS = 10 * 60 * 1000;
+const WHERE_CACHE_MAX = 50;
+/** Finished searches by cacheKey, oldest first. */
+const whereCache = new Map();
+/** Aborts the in-flight /api/geocode request. */
+let whereAbort = null;
 /** Bumped on every new search or reset. Older answers see a different number and are dropped. */
 let whereSeq = 0;
 let skipWhereInput = false;
@@ -374,8 +381,40 @@ export function stopWhereSearch(bag) {
   clearTimeout(whereTimer);
   whereTimer = 0;
   whereSeq += 1;
+  whereAbort?.abort();
+  whereAbort = null;
   bag.whereSearching = false;
   bag.whereStatus = "";
+}
+
+/** Cache key: lowercased query plus the origin rounded to ~1 km. */
+function cacheKey(query, origin) {
+  const at = origin ? `${Number(origin.lat).toFixed(2)},${Number(origin.lng).toFixed(2)}` : "";
+  return `${query.toLowerCase()}|${at}`;
+}
+
+function cachedResults(key) {
+  const hit = whereCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > WHERE_CACHE_MS) {
+    whereCache.delete(key);
+    return null;
+  }
+  return hit.results;
+}
+
+function rememberResults(key, results) {
+  whereCache.delete(key);
+  whereCache.set(key, { at: Date.now(), results });
+  while (whereCache.size > WHERE_CACHE_MAX) whereCache.delete(whereCache.keys().next().value);
+}
+
+/** Show a finished answer in the picker. */
+function showWhereResults(bag, results) {
+  bag.whereResults = results;
+  bag.whereSearching = false;
+  bag.whereStatus = results.length ? "" : "empty";
+  rerenderWhere();
 }
 
 function scheduleWhereSearch(bag = state, { now = false } = {}) {
@@ -390,20 +429,26 @@ function scheduleWhereSearch(bag = state, { now = false } = {}) {
     refreshWhere(bag, before);
     return;
   }
+  const origin = maps ? null : searchOrigin();
+  const key = cacheKey(query, origin);
+  const hit = cachedResults(key);
+  if (hit) {
+    showWhereResults(bag, hit);
+    return;
+  }
   // Show Searching… straight away, through the debounce and the fetch.
   bag.whereSearching = true;
   refreshWhere(bag, before);
   const seq = whereSeq;
   const go = () => {
     whereTimer = 0;
-    const origin = searchOrigin();
-    const near = origin && !maps ? `&lat=${encodeURIComponent(origin.lat)}&lng=${encodeURIComponent(origin.lng)}` : "";
-    api(`/api/geocode?q=${encodeURIComponent(query)}${near}`).then((data) => {
+    const near = origin ? `&lat=${encodeURIComponent(origin.lat)}&lng=${encodeURIComponent(origin.lng)}` : "";
+    whereAbort = new AbortController();
+    api(`/api/geocode?q=${encodeURIComponent(query)}${near}`, { signal: whereAbort.signal }).then((data) => {
       if (seq !== whereSeq) return;
-      bag.whereResults = data?.results || [];
-      bag.whereSearching = false;
-      bag.whereStatus = bag.whereResults.length ? "" : "empty";
-      rerenderWhere();
+      const results = data?.results || [];
+      rememberResults(key, results);
+      showWhereResults(bag, results);
     }).catch(() => {
       if (seq !== whereSeq) return;
       bag.whereSearching = false;
@@ -413,7 +458,7 @@ function scheduleWhereSearch(bag = state, { now = false } = {}) {
     });
   };
   if (now) go();
-  else whereTimer = setTimeout(go, 400);
+  else whereTimer = setTimeout(go, WHERE_DEBOUNCE_MS);
 }
 
 /** Enter / the keyboard's search key runs the search now. It never saves the sheet. */

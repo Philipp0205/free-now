@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-13-faster-place-search",
+    "date": "2026-12-13",
+    "title": "Faster place search",
+    "bullets": [
+      "Places show up as you type, much faster.",
+      "Searching the same place again is instant."
+    ]
+  },
+  {
     "id": "2026-12-13-install-on-iphone",
     "date": "2026-12-13",
     "title": "Install on iPhone",
