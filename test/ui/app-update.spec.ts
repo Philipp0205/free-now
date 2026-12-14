@@ -26,7 +26,7 @@ async function startBuilds() {
   const upstream = new URL(hangry.baseUrl);
   const appJs = readBuilt("js/app.js");
   const swJs = readBuilt("sw.js");
-  assert.ok(appJs.includes("hangry-v265"), "the built bundle carries the version label");
+  assert.ok(appJs.includes("hangry-v266"), "the built bundle carries the version label");
   let current = "A";
   const counts = { sw: 0 };
   const server = http.createServer((req, res) => {
@@ -34,7 +34,7 @@ async function startBuilds() {
     const headers = { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-cache" };
     if (req.method === "GET" && pathname === "/js/app.js") {
       const label = current;
-      const body = `${appJs.replaceAll("hangry-v265", `hangry-v265-${label.toLowerCase()}`)}\nwindow.__HANGRY_BUILD__=${JSON.stringify(label)};\n`;
+      const body = `${appJs.replaceAll("hangry-v266", `hangry-v266-${label.toLowerCase()}`)}\nwindow.__HANGRY_BUILD__=${JSON.stringify(label)};\n`;
       res.writeHead(200, headers);
       res.end(body);
       return;

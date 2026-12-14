@@ -61,6 +61,21 @@ test("every object mascot has a calm sleepy face at stage 0, animals and the tac
   }
 });
 
+test("an object's face is drawn straight on it with no patch, an animal keeps its patch, books and coffee use a light ink", () => {
+  for (const m of MASCOTS) {
+    for (const level of [0, 3]) {
+      const svg = stillTaco(level, 56, m.id);
+      if (m.category === "friends" && m.id !== "taco" && level > 0) assert.ok(svg.includes("<ellipse rx=\"22\""), `${m.id} keeps its patch`);
+      if (m.category !== "friends") assert.ok(!svg.includes("<ellipse rx=\"22\""), `${m.id} stage ${level} has no patch`);
+    }
+  }
+  for (const id of ["books", "coffee", "wine"]) {
+    const face = stillTaco(0, 56, id).split("t-oface")[1];
+    assert.ok(face.includes("#fff1dc") && !face.includes("#4a2208"), `${id} uses a light ink`);
+  }
+  assert.ok(stillTaco(0, 56, "pizza").includes("#4a2208"), "pizza keeps the taco ink");
+});
+
 test("the built worker precaches the mascot svgs", () => {
   const cfg = fs.readFileSync("vite.config.ts", "utf8");
   assert.ok(cfg.includes('"mascots"') && cfg.includes("mascots/*.svg"));

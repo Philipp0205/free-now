@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-14-mascot-faces-drawn-on",
+    "date": "2026-12-14",
+    "title": "Mascot faces look drawn on",
+    "bullets": [
+      "Faces on object mascots like the guitar or the pizza now sit right on the object, with no pale patch behind them.",
+      "Dark objects like books and coffee get a light face so you can still see it."
+    ]
+  },
+  {
     "id": "2026-12-13-new-plan-sheet",
     "date": "2026-12-13",
     "title": "A new way to plan",

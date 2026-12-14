@@ -5,6 +5,7 @@ export const CATEGORIES = ["friends", "sports", "interests", "food"];
 
 // Where the stage face sits on an object in the 124x124 box: the centre of the object unless a mascot lists its own spot.
 // An animal with `skin` gets a patch of that colour behind the face, which hides its own eyes and mouth.
+// An object has no patch: its face is drawn straight on it, in `ink` where the default brown would not show.
 const MIDDLE = { x: 62, y: 66, scale: 0.8, rotate: 0 };
 const FACE_SPOTS = {
   cat: { x: 62, y: 72, scale: 1.3, skin: "#ffc022" },
@@ -14,18 +15,18 @@ const FACE_SPOTS = {
   penguin: { x: 47, y: 70, scale: 0.75, skin: "#ffffff" },
   unicorn: { x: 59, y: 63, scale: 0.9, skin: "#e8e8e8" },
   ghost: { x: 64, y: 60, scale: 1.3, skin: "#e6e6e6" },
-  bicycle: { x: 60, y: 66, scale: 0.75, skin: "#ffffffcc" },
-  biceps: { x: 66, y: 72, skin: "#ffd98a" },
-  "running-shoe": { x: 62, y: 70, scale: 0.8, skin: "#ffffffcc" },
-  "soccer-ball": { y: 62, scale: 0.95, skin: "#ffffffdd" },
-  wine: { y: 52, scale: 0.75, skin: "#ffffffcc" },
-  popcorn: { y: 76, scale: 0.95, skin: "#fff6e0dd" },
-  guitar: { x: 51, y: 64, scale: 0.85, rotate: -35, skin: "#ffffffcc" },
-  books: { x: 60, y: 60, scale: 0.85, skin: "#ffffffdd" },
-  coffee: { y: 58, scale: 0.8, skin: "#ffffffdd" },
-  pizza: { x: 56, y: 64, scale: 0.8, skin: "#ffe3a3dd" },
-  avocado: { y: 66, scale: 0.9, skin: "#d7e88add" },
-  burrito: { y: 62, scale: 0.8, rotate: 45, skin: "#f3dfb8dd" },
+  bicycle: { x: 60, y: 66, scale: 0.75 },
+  biceps: { x: 66, y: 72 },
+  "running-shoe": { x: 62, y: 70, scale: 0.8 },
+  "soccer-ball": { y: 76, scale: 0.85 },
+  wine: { y: 52, scale: 0.75, ink: "#fff1dc" },
+  popcorn: { y: 76, scale: 0.95 },
+  guitar: { x: 51, y: 64, scale: 0.85, rotate: -35 },
+  books: { x: 60, y: 60, scale: 0.85, ink: "#fff1dc" },
+  coffee: { y: 58, scale: 0.8, ink: "#fff1dc" },
+  pizza: { x: 56, y: 64, scale: 0.8 },
+  avocado: { y: 66, scale: 0.9 },
+  burrito: { y: 62, scale: 0.8, rotate: 45 },
 };
 
 const make = (category, list) => list.map(([id, label, code]) => ({ id, label, category, art: `/mascots/emoji_u${code}.svg`, face: { ...MIDDLE, ...FACE_SPOTS[id] } }));
