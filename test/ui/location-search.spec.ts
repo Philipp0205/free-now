@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page, Route } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openChipField, openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openChipField, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const SHOT_DIR = path.resolve(process.env.HANG_SHOT_DIR || "/workspace/hangry-shots/location-search/");
@@ -256,7 +256,7 @@ test("Enter in the place field searches at once and does not create the plan", {
   try {
     await home(page);
     await openPlanWhere(page);
-    await page.locator("#sheet-note").fill("Bagels");
+    await page.locator("#plan-card-title").fill("Bagels");
     await page.locator(".sheet button.where-row").isVisible();
     const query = page.locator("#where-query");
     await query.focus();
@@ -305,12 +305,16 @@ test("Enter in the plan text input or in the time field stays put, and neither c
     const note = page.locator("#sheet-note");
     await note.fill("Walk and din");
     await note.press("Enter");
+    await page.locator("#plan-card").waitFor();
+    const title = page.locator("#plan-card-title");
+    await title.press("Enter");
     await page.waitForTimeout(500);
     await page.locator("form.sheet").waitFor({ state: "visible" });
+    await openWhenEditor(page);
     await page.locator("#plan-time").press("Enter");
     await page.waitForTimeout(500);
     await page.locator("form.sheet").waitFor({ state: "visible" });
-    assert.equal(await note.inputValue(), "Walk and din");
+    assert.equal(await title.inputValue(), "Walk and din");
     assert.deepEqual(sent, []);
     const { plans } = await call("GET", "/api/plans", who.token);
     assert.equal(plans.length, 0);

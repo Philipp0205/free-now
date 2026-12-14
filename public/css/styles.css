@@ -2699,71 +2699,81 @@ form.sheet,
 html.kb-open .sheet-tabs-head h2, html.kb-open .sheet .sheet-mode { display: none; }
 /* A short window (a phone on its side, or a shrunken viewport) does the same: the tabs are the head. */
 @media (max-height: 480px) {
-  .sheet-tabs-head h2 { display: none; }
+  .sheet-tabs-head h2, .sheet-tabs-head .plan-intro { display: none; }
 }
 .sheet-mode { margin: 0; color: var(--muted); font-size: 14px; font-weight: 650; }
-input.plan-title {
+.plan-intro { margin: 0; line-height: 20px; }
+/* The text field of the New plan sheet: a transparent textarea over a mirror that paints the parsed parts. Both share one box and font. */
+.plan-field { display: grid; border-radius: 18px; background: var(--control); }
+.plan-mirror, textarea.plan-text {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
   width: 100%;
-  min-height: 52px;
-  padding: 0;
+  min-height: 96px;
+  margin: 0;
+  padding: 14px 16px;
   border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
+  border-radius: 18px;
   font: inherit;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-input.plan-title::placeholder { color: var(--faint); }
-input.plan-title:focus { outline: none; }
-.pchips { display: flex; flex-wrap: wrap; gap: 8px; }
-.pchip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  max-width: 100%;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--control);
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 600;
-}
-.pchip .icon { display: inline-flex; flex: none; width: 18px; height: 18px; }
-.pchip .icon svg { width: 100%; height: 100%; }
-.pchip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pchip-auto { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--wash-2); color: var(--pink-text); font-size: 10px; font-weight: 800; letter-spacing: 0.06em; }
-.pchip.add { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline); color: var(--muted); font-weight: 500; }
-.pchip.add.on { background: var(--control); box-shadow: none; color: var(--text); font-weight: 600; }
-.pchip-plus { flex: none; order: -1; font-size: 17px; line-height: 1; }
-.pchip:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
+.plan-mirror { color: var(--text); pointer-events: none; }
+/* With the keyboard up the field is snug, so it still fits above a short keyboard window. */
+html.kb-open .plan-mirror, html.kb-open textarea.plan-text { min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
+textarea.plan-text { height: 100%; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: var(--text); }
+textarea.plan-text::placeholder { color: var(--faint); }
+textarea.plan-text:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
+.hl { color: inherit; border-radius: 6px; }
+.hl-date, .hl-time { background: color-mix(in srgb, #ff4d8d 26%, transparent); box-shadow: 0 2px 0 #ff4d8d; }
+.hl-place { background: color-mix(in srgb, #3b9cff 26%, transparent); box-shadow: 0 2px 0 #3b9cff; }
+.plan-hint { align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--pink-text); font: inherit; font-size: 14px; font-weight: 650; touch-action: manipulation; }
+#plan-hint-slot:empty { display: none; }
 .sheet-intro h2:focus { outline: none; }
 /* With the keyboard up the sheet heading gives way to the fields. */
 html.kb-open .sheet .plan-intro { display: none; }
 /* The invite card of the New plan sheet: it fills in as the text above it is typed. */
-.invite-help { margin: -6px 0 0; }
 .invite-stack { display: contents; }
-.invite-card { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 18px; background: var(--control); color-scheme: light dark; }
-.invite-title { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; text-align: left; overflow-wrap: anywhere; touch-action: manipulation; }
-.invite-title.is-empty, .pchip.is-empty .pchip-text, .invite-place.is-empty .invite-place-text { color: var(--faint); }
-.invite-card .pchip { padding: 0 12px; background: var(--wash); }
-.invite-when { flex-wrap: nowrap; gap: 4px; align-items: center; }
-.invite-when .pchip { flex: 0 1 auto; min-width: 0; }
-.invite-place { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--wash); color: var(--text); font: inherit; font-size: 15px; font-weight: 600; text-align: left; touch-action: manipulation; }
-.invite-place-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.invite-place .icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--muted); }
-.invite-place .icon svg { width: 100%; height: 100%; }
-.invite-title:focus-visible, .invite-place:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); border-radius: 12px; }
-/* The native date and time inputs sit invisible in the card: the chips open them, and they stay fillable. */
-.sheet .invite-native { position: absolute; left: 14px; bottom: 14px; width: 1px; min-width: 0; max-width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; font-size: 16px; }
-.plan-extras { margin-top: 2px; }
-.plan-any-time { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--muted); touch-action: manipulation; }
-.plan-any-time .icon { display: inline-flex; width: 18px; height: 18px; }
-.plan-any-time .icon svg { width: 100%; height: 100%; }
-.plan-any-time:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); border-radius: 8px; }
+/* White on the gradient reads the same in the dark and the light theme. */
+.plan-card { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 22px; background: linear-gradient(135deg, #2b2f5e, #3b2a55); color: #fff; }
+.plan-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plan-pill { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, 0.25); color: #fff; font: inherit; font-size: 15px; font-weight: 650; touch-action: manipulation; }
+.plan-pill-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-camera { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.25); color: #fff; touch-action: manipulation; }
+.plan-camera .icon, .plan-row-glyph .icon, .plan-row-edit .icon { display: inline-flex; width: 20px; height: 20px; }
+.plan-camera .icon svg, .plan-row-glyph .icon svg, .plan-row-edit .icon svg { width: 100%; height: 100%; }
+/* input[type="text"] sets a box background and padding, so the title needs the same weight to stay plain. */
+.plan-card input.plan-card-title[type="text"] { width: 100%; min-height: 52px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #fff; caret-color: #fff; font: inherit; font-size: 26px; font-weight: 750; letter-spacing: -0.03em; }
+.plan-card-title::placeholder { color: rgba(255, 255, 255, 0.6); }
+.plan-card input.plan-card-title[type="text"]:focus { outline: none; box-shadow: none; }
+.plan-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.plan-row-glyph { flex: none; width: 24px; text-align: center; }
+.plan-row-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
+.plan-row-main { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; color: #fff; font: inherit; text-align: left; touch-action: manipulation; }
+.plan-row-main.is-empty .plan-row-text { color: rgba(255, 255, 255, 0.65); }
+.plan-row-main .icon { display: inline-flex; flex: none; width: 18px; height: 18px; }
+.plan-row-main .icon svg { width: 100%; height: 100%; }
+.plan-row-edit { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #fff; font-size: 20px; touch-action: manipulation; }
+.plan-pill:focus-visible, .plan-camera:focus-visible, .plan-row-main:focus-visible, .plan-row-edit:focus-visible, .plan-hint:focus-visible { outline: none; box-shadow: inset 0 0 0 2px #fff; border-radius: 12px; }
+.plan-when { padding: 12px; border-radius: 18px; background: var(--control); }
+.busy-at-plan .icon { display: inline-flex; flex: none; width: 18px; height: 18px; }
+.busy-at-plan .icon svg { width: 100%; height: 100%; }
+/* The More rows: one grouped card, each row an icon, a label, its value in grey and a chevron. */
+.more-list { display: flex; flex-direction: column; border-radius: 18px; background: var(--control); overflow: hidden; }
+.more-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; touch-action: manipulation; }
+.more-row:last-child { border-bottom: 0; }
+.more-row-icon { flex: none; width: 24px; text-align: center; }
+.more-row-label { flex: none; font-weight: 600; }
+.more-row-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); text-align: right; }
+.more-row .icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--muted); }
+.more-row .icon svg { width: 100%; height: 100%; }
+.more-row[aria-expanded="true"] > .icon { transform: rotate(90deg); }
+.more-list .share-toggle { min-height: 52px; padding: 0 14px; border-top: 1px solid var(--hairline); }
+.more-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
 /* No / plan for later on one row when it fits (390px): the Now / Later toggle, then the plan-for-another-day button. Narrower phones wrap it. */
 .when-compact { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 6px; }
 .when-compact .sheet-label { flex: 0 0 100%; }

@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openPlanDetails, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -56,6 +56,7 @@ test("the end date input sits next to End time and fits every phone", { timeout:
     const page = await phone(width, height, host.token, circle.id);
     try {
       await openPlanSheet(page);
+      await openPlanDetails(page);
       const sheet = page.locator("form.sheet");
       await sheet.locator("#plan-date").fill("2026-12-04");
       const date = sheet.getByLabel("End date", { exact: true });
@@ -89,6 +90,7 @@ test("a plan made for Fri to Sun shows its range on the card, details and compac
     await openPlanSheet(page);
     const sheet = page.locator("form.sheet");
     await sheet.locator("#sheet-note").fill("Cabin weekend");
+    await openWhenEditor(page);
     await sheet.locator("#plan-date").fill("2026-12-04");
     await sheet.getByLabel("End date", { exact: true }).fill("2026-12-06");
 

@@ -31,3 +31,15 @@ export function initialExtras(v) {
     who: Number(v.invited) > 0,
   };
 }
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Fri 18 Dec · 20:00" for a "YYYY-MM-DD" day and an optional "HH:MM"; the day alone without a time, "" without a day. */
+export function whenLine(day, time) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day || "")) return "";
+  const [year, month, date] = day.split("-").map(Number);
+  const weekday = DAYS[new Date(Date.UTC(year, month - 1, date)).getUTCDay()];
+  const text = `${weekday} ${date} ${MONTHS[month - 1]}`;
+  return time ? `${text} \u00b7 ${time}` : text;
+}

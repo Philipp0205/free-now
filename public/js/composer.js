@@ -3,7 +3,7 @@ import { untilText } from "./freebusy.js";
 import { emptyWhereSession, state } from "./state.js";
 import { api, refresh } from "./session.js";
 import { render } from "./render.js";
-import { appTz, el, run, viewerTz } from "./lib.js";
+import { appTz, el, icon, run, viewerTz } from "./lib.js";
 import { clockInstant } from "./replies.js";
 import { wherePayload } from "./where.js";
 import { sharedPoint } from "./map-card.js";
@@ -16,6 +16,7 @@ import { savePhotoDraft } from "./plans/event-photo.js";
 import { categoryBody } from "./plans/category-ui.js";
 import { askLink } from "./plans/availability-poll-ui.js";
 import { planTitle } from "./plans/invite-card-ui.js";
+import { INVITE_CARD_COPY } from "./plans/invite-card-copy.js";
 
 /** Now and Later make you free. The Plan for later tab makes a plan on a date. */
 export function whenBlock() {
@@ -200,6 +201,11 @@ export function busyAtBlock() {
   const names = new Map((state.me?.circle?.members || []).map((member) => [member.id, member.name]));
   const busy = people.filter((person) => person.state === "busy" && names.has(person.id) && person.id !== self);
   if (!busy.length) return node;
+  if (state.sheet === "plan") {
+    node.classList.add("busy-at-plan");
+    node.append(icon("clock"), el("span", { text: INVITE_CARD_COPY.busyAt(busy.map((person) => names.get(person.id)), state.planTime) }));
+    return node;
+  }
   const parts = busy.map((person) => Number.isFinite(person.until)
     ? `${names.get(person.id)} until ${untilText(person.until, from, viewerTz())}`
     : names.get(person.id));
@@ -331,7 +337,7 @@ function endBody(start, needsStart) {
   const error = endError(state.endDraft, start, needsStart);
   if (!error) return endPayload(state.endDraft);
   state.endDraft.error = error;
-  if (needsStart) state.planOpen.end = true;
+  if (needsStart) Object.assign(state.planOpen, { end: true, card: true });
   else state.moreOpen = true;
   render();
   return null;
@@ -367,7 +373,7 @@ export async function onCreatePlan(event) {
   if (!title) {
     state.planOpen.nameError = true;
     render();
-    document.getElementById("sheet-note")?.focus({ preventScroll: true });
+    (document.getElementById("sheet-note") || document.getElementById("plan-card-title"))?.focus({ preventScroll: true });
     return;
   }
   const picked = wherePayload(state.planWhere);

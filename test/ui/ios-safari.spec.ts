@@ -271,13 +271,14 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     await page.locator("form.sheet").waitFor();
     await noSidewaysScroll(page, "create sheet");
     await page.locator("#sheet-tab-plan").click();
+    await page.locator("#sheet-note").waitFor();
+    const nameCount = await fieldsAre16(page, ".sheet", "plan sheet, typing");
     await openPlanDetails(page);
     await page.locator("#plan-date").waitFor();
     await page.locator("#plan-time").waitFor();
 
-    const whenCount = await fieldsAre16(page, ".sheet", "plan sheet, step 2");
-    await page.locator("#sheet-note").waitFor();
-    const nameCount = await fieldsAre16(page, ".sheet", "plan sheet, step 1");
+    const whenCount = await fieldsAre16(page, ".sheet", "plan sheet, card");
+    await page.locator("#plan-card-title").waitFor();
     assert.ok(whenCount + nameCount >= 3, `the plan sheet has its note, date and time fields (${nameCount} + ${whenCount})`);
     for (const id of ["#plan-date", "#plan-time"]) {
       assert.equal(await page.locator(id).evaluate((node) => getComputedStyle(node).fontSize), "16px", id);
@@ -307,7 +308,7 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     assert.ok(Math.abs(parseFloat(capped) - 120) <= 1, `max-height follows --vv-height: ${capped}`);
 
     // The keyboard-ish case: a field is focused, then the layout viewport loses 45% of its height.
-    await page.locator("#sheet-note").focus();
+    await page.locator("#plan-card-title").focus();
     const full = page.viewportSize()!;
     await page.setViewportSize({ width: full.width, height: Math.round(full.height * 0.55) });
     await page.evaluate(() => {
@@ -330,7 +331,7 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
     });
     const noteInfo = JSON.stringify(noteBox);
     assert.ok(noteBox.view <= full.height * 0.55 + 1, `the viewport shrank ${noteInfo}`);
-    assert.equal(noteBox.focusedId, "sheet-note", noteInfo);
+    assert.equal(noteBox.focusedId, "plan-card-title", noteInfo);
     assert.ok(noteBox.hasScroll && noteBox.dock, noteInfo);
     assert.ok(noteBox.dock.top >= -1 && noteBox.dock.bottom <= noteBox.view + 1, `the dock is in view ${noteInfo}`);
     assert.ok(noteBox.note && noteBox.note.top >= -1 && noteBox.note.bottom <= noteBox.view + 1, `the focused field is in view ${noteInfo}`);
@@ -370,7 +371,7 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
   }
 });
 
-test("iOS Safari: the Plan card shows the day and time chips, mutes an empty time, and the sheet stays clipped under its head", TAG, async () => {
+test("iOS Safari: the Plan card shows the day and time, drops an empty time, and the sheet stays clipped under its head", TAG, async () => {
   const { host } = await seed();
   const { context, page, errors } = await signedIn(host.token);
   const dir = path.resolve("test/ui/screenshots/planning-sheet");
@@ -381,13 +382,9 @@ test("iOS Safari: the Plan card shows the day and time chips, mutes an empty tim
     await openPlanDetails(page);
     await page.locator("#plan-date").fill(new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10));
     await page.locator("#plan-time").fill("19:00");
-    assert.equal((await page.locator("#plan-card-time").innerText()).trim(), "19:00");
+    assert.match((await page.locator("#plan-card-when").innerText()).trim(), /\u00b7 19:00$/);
     await page.locator("#plan-any-time").click();
-    const colors = await page.evaluate(() => ({
-      empty: getComputedStyle(document.querySelector("#plan-card-time .pchip-text")!).color,
-      typed: getComputedStyle(document.querySelector("#plan-card-date .pchip-text")!).color,
-    }));
-    assert.notEqual(colors.empty, colors.typed, "an empty time is muted");
+    assert.match((await page.locator("#plan-card-when").innerText()).trim(), /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/, "an empty time drops from the card line");
     await page.locator("#plan-card").scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(dir, "webkit-plan-fields.png") });
 

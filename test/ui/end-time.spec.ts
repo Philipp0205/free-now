@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openMoreOptions, openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openMoreOptions, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -108,6 +108,7 @@ test("a plan with an end shows 19:00 - 22:00, Edit prefills it, and clearing it 
     await openPlanSheet(page);
     const sheet = page.locator("form.sheet");
     await sheet.locator("#sheet-note").fill("Ramen night");
+    await openWhenEditor(page);
     const endInput = sheet.getByLabel("End time", { exact: true });
 
     // An end without a start time is refused before anything is sent.

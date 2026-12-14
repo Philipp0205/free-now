@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-13-new-plan-sheet",
+    "date": "2026-12-13",
+    "title": "A new way to plan",
+    "bullets": [
+      "Type your plan and see the day, time and place light up right in the text.",
+      "Your plan turns into a card. Tap the pencil to change the day or time.",
+      "Friends who are busy then show up in one line under the card."
+    ]
+  },
+  {
     "id": "2026-12-13-mascot-sleepy-face",
     "date": "2026-12-13",
     "title": "Sleepy faces for object mascots",

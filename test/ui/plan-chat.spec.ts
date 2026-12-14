@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "@playwright/test";
 import type { Browser, Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openChipField, openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openChipField, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, launchChrome, startServer, testEmail } from "./harness.js";
 
 const HIT = { name: "RATTO Bistrobar", address: "Cottastraße 4", lat: 48.7674, lng: 9.1708, distanceM: 400 };
@@ -42,6 +42,7 @@ test("plan and edit sheets send a picked place and free text clears the pin", { 
     await signIn(page, "Alex");
     await openPlanSheet(page);
     await page.locator("#sheet-note").fill("Dinner");
+    await openWhenEditor(page);
     await page.locator("#plan-time").fill("19:00");
     await openChipField(page, "place");
     await page.locator("#where-query").fill("Ratto");

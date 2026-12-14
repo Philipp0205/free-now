@@ -137,8 +137,21 @@ test("only a day, only a time", () => {
 test("spans point at the matched words", () => {
   const text = "tacos tomorrow 7 at luigi's";
   const { spans } = parse(text);
-  assert.deepEqual(spans.map((s: { kind: string }) => s.kind), ["date", "time"]);
+  assert.deepEqual(spans.map((s: { kind: string }) => s.kind), ["date", "time", "place"]);
   assert.equal(text.slice(spans[0].start, spans[0].end), "tomorrow");
+});
+
+const spanTexts = (text: string) => parse(text).spans.map((s: { kind: string; start: number; end: number }) => [s.kind, text.slice(s.start, s.end)]);
+
+test("place sentences: title, day, time, place and spans", () => {
+  assert.deepEqual(pick("Kino: Dune 3 Freitag 20 Uhr im Delphi"), { title: "Kino: Dune 3", date: "2026-12-18", time: "20:00", place: "Delphi" });
+  assert.deepEqual(spanTexts("Kino: Dune 3 Freitag 20 Uhr im Delphi"), [["date", "Freitag"], ["time", "20 Uhr"], ["place", "im Delphi"]]);
+  assert.deepEqual(spanTexts("tacos tomorrow 7 at luigi's"), [["date", "tomorrow"], ["time", " 7"], ["place", "at luigi's"]]);
+  assert.deepEqual(pick("Pizza am Samstag um 19 bei Mario"), { title: "Pizza", date: "2026-12-19", time: "19:00", place: "Mario" });
+  assert.deepEqual(spanTexts("Pizza am Samstag um 19 bei Mario"), [["date", "am Samstag"], ["time", "um 19"], ["place", "bei Mario"]]);
+  assert.deepEqual(pick("Bowling next friday at 8pm in der Kegelbahn"), { title: "Bowling", date: "2026-12-18", time: "20:00", place: "Kegelbahn" });
+  assert.deepEqual(spanTexts("Bowling next friday at 8pm in der Kegelbahn"), [["date", "next friday"], ["time", "at 8pm"], ["place", "in der Kegelbahn"]]);
+  assert.equal(parse("tacos tomorrow").spans.some((s: { kind: string }) => s.kind === "place"), false);
 });
 
 test("the input is never thrown on", () => {

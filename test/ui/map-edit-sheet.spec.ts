@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openChipField, openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openChipField, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { FIELD_REVEAL_MS, UA as CHROME_UA, openEventsMap, testEmail, useHangry } from "./harness.js";
 
 const HITS = [
@@ -54,6 +54,7 @@ test("map card Edit and End sit clear of the host name and title", { timeout: 12
       await signIn(page, `Alex${width}`);
       await openPlanSheet(page);
       await page.locator("#sheet-note").fill("Bagels for lunch with everyone??");
+      await openWhenEditor(page);
       await page.locator("#plan-time").fill("12:45");
       await openChipField(page, "place");
       await page.locator("#where-query").fill("jomi");
@@ -139,7 +140,7 @@ test("the create plan sheet scrolls every field clear of the keyboard", { timeou
         await page.locator("#where-query").fill("jomi");
         await page.locator(".where-hit").nth(HITS.length - 1).waitFor();
         await page.waitForTimeout(FIELD_REVEAL_MS + 300);
-        await assertSheetReachable(page, label, ["#plan-card-time", ".sheet button.where-row", "#where-query", ".where-hit"]);
+        await assertSheetReachable(page, label, ["#plan-card-edit-when", ".sheet button.where-row", "#where-query", ".where-hit"]);
         const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
         await submitPlan(page);
         assert.equal((await created).status(), 201, label);

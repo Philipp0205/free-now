@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { addDays, dayLabel, isoDate } from "../../src/lib/time.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openPlanDetails, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, testEmail, useHangry } from "./harness.js";
 
 const TZ = "Europe/Berlin";
@@ -31,20 +31,19 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
     await addPlan(page, "Evening walk", "tomorrow", "18:00");
 
     await openPlanSheet(page);
-    const sheet = page.locator(".sheet");
     await page.locator("#sheet-tab-now").waitFor();
-    assert.equal(await sheet.locator("#sheet-tab-plan").getAttribute("aria-selected"), "true");
-    assert.equal(await sheet.getByRole("button", { name: "I'm free now instead" }).count(), 0, "the tabs replace the link back");
+    assert.equal(await page.locator(".sheet #sheet-tab-plan").getAttribute("aria-selected"), "true");
+    assert.equal(await page.locator(".sheet").getByRole("button", { name: "I'm free now instead" }).count(), 0, "the tabs replace the link back");
+    await page.locator("#sheet-note").fill("Sushi night");
+    await openWhenEditor(page);
     const date = page.locator("#plan-date");
     assert.equal(await date.inputValue(), "", "no date is guessed from nothing");
-    assert.equal((await page.locator("#plan-card-date").innerText()).trim(), "Pick a day");
+    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), "Pick a day");
     assert.equal(await date.getAttribute("min"), d.today);
     assert.equal(await date.getAttribute("max"), d.max);
     await date.fill(d.nextWeek);
     await page.locator("#plan-time").fill("19:30");
-    assert.equal((await page.locator("#plan-card-date").innerText()).trim(), d.nextWeekLabel);
-    assert.equal((await page.locator("#plan-card-time").innerText()).trim(), "19:30");
-    await page.locator("#sheet-note").fill("Sushi night");
+    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), `${d.nextWeekLabel} \u00b7 19:30`);
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
     await submitPlan(page);
     const posted = (await created).request().postDataJSON();
@@ -108,6 +107,7 @@ test("a date in the past is refused before it is sent", { timeout: 60_000 }, asy
     await signIn(page, "Hana");
     await openPlanSheet(page);
     await page.locator("#sheet-note").fill("Nothing");
+    await openWhenEditor(page);
     await page.locator("#plan-date").fill("");
     let posted = false;
     page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/api/plans")) posted = true; });
@@ -125,9 +125,17 @@ test("at 320x568 the text input and the place row are visible and clear of each 
     const d = days();
     await signIn(page, "Hana");
     await openPlanSheet(page);
+    await openPlanDetails(page);
+    await assertFieldsClear(page, ["#plan-card", ".more-list"]);
+    const inCard = await page.evaluate(() => {
+      const card = document.querySelector("#plan-card")!.getBoundingClientRect();
+      const place = document.querySelector("#plan-card-place")!.getBoundingClientRect();
+      const title = document.querySelector("#plan-card-title")!.getBoundingClientRect();
+      return place.height >= 44 && place.left >= card.left && place.right <= card.right && place.top >= title.bottom - 1;
+    });
+    assert.equal(inCard, true, "the place row sits in the card, under the title");
     await page.locator("#plan-date").fill(d.nextWeek);
-    await assertFieldsClear(page, ["#sheet-note", "#plan-card-place"]);
-    await page.locator("#sheet-note").fill("Tiny screen");
+    await page.locator("#plan-card-title").fill("Tiny screen");
     await submitPlan(page);
     await page.getByRole("heading", { name: "Tiny screen" }).waitFor();
     await page.getByRole("button", { name: "More for Tiny screen" }).click();
@@ -213,6 +221,7 @@ async function assertFieldsClear(page: Page, selectors: string[]) {
 async function addPlan(page: Page, note: string, day: "today" | "tomorrow", time: string) {
   await openPlanSheet(page);
   await page.locator("#sheet-note").fill(note);
+  await openWhenEditor(page);
   await page.locator("#plan-date").fill(day === "today" ? days().today : days().tomorrow);
   await page.locator("#plan-time").fill(time);
   await submitPlan(page);

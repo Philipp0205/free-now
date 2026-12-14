@@ -177,6 +177,14 @@ function tidy(text, spans, offset = 0) {
   return out;
 }
 
+/** The place span: the connector word up to the next day or time span, or the end of the text. */
+function placeSpanOf(raw, connector, spans) {
+  const next = spans.filter((s) => s.start >= connector.end).map((s) => s.start);
+  const end = Math.min(raw.length, ...next);
+  const text = raw.slice(connector.start, end).trimEnd();
+  return text.length > connector.end - connector.start ? { start: connector.start, end: connector.start + text.length, kind: "place" } : null;
+}
+
 const EMPTY = { title: "", date: "", time: "", place: "", spans: [] };
 
 /** Reads a plan from one line of text. `now` is a ms timestamp, `tz` an IANA zone. */
@@ -191,11 +199,14 @@ export function parsePlanText(text, now = Date.now(), tz = "UTC") {
     const connector = findConnector(raw, spans);
     const split = connector ? connector.end : raw.length;
     const headEnd = connector ? connector.start : raw.length;
+    const place = connector ? tidy(raw.slice(split), spans, split) : "";
+    const placeSpan = place ? placeSpanOf(raw, connector, spans) : null;
+    if (placeSpan) spans.push(placeSpan);
     return {
       title: tidy(raw.slice(0, headEnd), spans),
       date: day?.date || "",
       time: time?.time || "",
-      place: connector ? tidy(raw.slice(split), spans, split) : "",
+      place,
       spans: spans.sort((a, b) => a.start - b.start),
     };
   } catch {

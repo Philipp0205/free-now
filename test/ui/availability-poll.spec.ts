@@ -147,8 +147,8 @@ for (const view of VIEWPORTS) {
       await openPlanDetails(mine);
       await expect(sheet.locator("#plan-date")).toHaveValue("2026-11-12");
       await expect(sheet.locator("#plan-time")).toHaveValue("19:00");
-      await expect(mine.locator("#plan-card-date")).not.toHaveText("Pick a day");
-      await expect(mine.locator("#plan-card-time")).toHaveText("19:00");
+      await expect(mine.locator("#plan-card-when")).not.toHaveText("Pick a day");
+      await expect(mine.locator("#plan-card-when")).toHaveText(/ \u00b7 19:00$/);
       await shot(mine, size, "6-plan-sheet-prefilled");
       await mine.locator(".scrim").dispatchEvent("click"); // the tall plan sheet covers the scrim's corner
       await sheet.waitFor({ state: "detached" });

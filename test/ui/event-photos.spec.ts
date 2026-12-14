@@ -5,7 +5,7 @@ import zlib from "node:zlib";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openAddChip, openMoreOptions, openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openAddChip, openMoreOptions, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -180,6 +180,7 @@ test("a plan made with a photo shows it on the card and the details sheet, and E
     await choosePhoto(page, "Add photo");
     await sheet.locator(".event-photo-preview img").waitFor();
     await shot(page, "plan-sheet-picked");
+    await openWhenEditor(page);
     await sheet.locator("#plan-date").fill(daysAhead(1));
     await sheet.locator("#plan-time").fill("19:00");
     await submitPlan(page);
@@ -289,6 +290,7 @@ test("a photo picked just before Add plan or I'm free is still uploaded", { time
     await openAddChip(page, "Photo");
     await choosePhoto(page, "Add photo");
     assert.equal(await sheet.locator("#event-photo-pick").textContent(), "Preparing…");
+    await openWhenEditor(page);
     await sheet.locator("#plan-date").fill(daysAhead(1));
     await sheet.locator("#plan-time").fill("19:00");
     await submitPlan(page);
@@ -376,6 +378,7 @@ test("a plan made with a photo can be closed and reopened, with the photo openin
     await openAddChip(page, "Photo");
     await choosePhoto(page, "Add photo");
     await sheet.locator(".event-photo-preview img").waitFor();
+    await openWhenEditor(page);
     await sheet.locator("#plan-date").fill(daysAhead(1));
     await sheet.locator("#plan-time").fill("19:00");
     await submitPlan(page);

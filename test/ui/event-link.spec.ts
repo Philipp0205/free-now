@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -84,6 +84,7 @@ test("a host adds a link, guests tap it in the details, Edit changes and removes
     try {
       await openPlanSheet(page);
       await page.locator("#sheet-note").fill(note);
+      await openWhenEditor(page);
       await page.locator("#plan-date").fill(daysAhead(3));
       const field = page.locator("#sheet-link");
       assert.equal(await field.getAttribute("type"), "url");
@@ -148,6 +149,7 @@ test("a javascript: link is refused and the sheet shows the server error", { tim
   try {
     await openPlanSheet(page);
     await page.locator("#sheet-note").fill("Bad link");
+    await openWhenEditor(page);
     await page.locator("#plan-date").fill(daysAhead(3));
     await page.locator("#sheet-link").fill("javascript:alert(1)");
     await submitPlan(page);
