@@ -2736,7 +2736,7 @@ textarea.plan-text:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ring
 .hl-date, .hl-time { background: color-mix(in srgb, #ff4d8d 26%, transparent); box-shadow: 0 2px 0 #ff4d8d; }
 .hl-place { background: color-mix(in srgb, #3b9cff 26%, transparent); box-shadow: 0 2px 0 #3b9cff; }
 .plan-hint { align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--pink-text); font: inherit; font-size: 14px; font-weight: 650; touch-action: manipulation; }
-#plan-hint-slot:empty { display: none; }
+.plan-hint-slot:empty { display: none; }
 .sheet-intro h2:focus { outline: none; }
 /* With the keyboard up the sheet heading gives way to the fields. */
 html.kb-open .sheet .plan-intro { display: none; }

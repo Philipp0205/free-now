@@ -346,7 +346,7 @@ export function bindSheetSwipe() {
       if (header) {
         panel.classList.remove("snap-settle");
         panel.classList.add("dragging");
-        panel.setPointerCapture?.(event.pointerId);
+        // No capture yet: a tap on the head (the "New plan" title) must still get its click.
       }
     });
     panel.addEventListener("pointermove", (event) => {
@@ -354,6 +354,7 @@ export function bindSheetSwipe() {
       const dy = event.clientY - startY;
       samples.push({ t: event.timeStamp, y: event.clientY });
       if (samples.length > 12) samples.shift();
+      if (dragging && Math.abs(dy) >= 4 && !panel.hasPointerCapture?.(event.pointerId)) panel.setPointerCapture?.(event.pointerId);
       if (!dragging) {
         if (!startedAtTop || dy < -4) {
           tracking = false;

@@ -309,6 +309,6 @@ function cardStack() {
 
 /** The text field with its hint and busy line, or the card with its editors, depending on the state of the sheet. */
 export function inviteCardFields() {
-  const typing = [textField(), el("div", { id: "plan-hint-slot" }, [hintButton()]), busyAtBlock()];
+  const typing = [textField(), el("div", { id: "plan-hint-slot", class: "plan-hint-slot" }, [hintButton()]), busyAtBlock()];
   return [state.planOpen.card ? cardStack() : typing, nameError()].flat();
 }
