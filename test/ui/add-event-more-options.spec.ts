@@ -80,6 +80,8 @@ async function assertAboveTheFold(page: Page, ids: string[]) {
 
 test("the Free now sheet folds photo, ends and who it is for, and opens on its own when one is set", { timeout: 180_000 }, async () => {
   const { host, circle } = await seed("free");
+  // A live free post makes the orb open the Free now sheet (in its Update form).
+  await call("POST", "/api/socials", host.token, { note: "Coffee" });
   const page = await phone(host.token, circle.id);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -108,10 +110,10 @@ test("the Free now sheet folds photo, ends and who it is for, and opens on its o
     await row.click();
     assert.equal(await row.locator(".more-options-summary").innerText(), `Until ${end} · Private · with Bea`);
 
-    await sheet.getByRole("button", { name: "I'm free", exact: true }).click();
+    await sheet.getByRole("button", { name: "Update", exact: true }).click();
     await page.locator("[data-social]").waitFor();
 
-    // Posted with an end and a friend: the update sheet opens More options by itself.
+    // Posted with an end and a friend: the sheet opens More options by itself.
     await openFree(page);
     const again = moreRow(page);
     assert.equal(await again.getAttribute("aria-expanded"), "true", "opens on its own");

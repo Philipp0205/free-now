@@ -94,7 +94,7 @@ export function sheetTitle() {
   const planning = state.sheet === "plan";
   return el("div", { class: "sheet-intro sheet-tabs-head" }, [
     el("div", { class: "plan-title-row" }, [
-      el("h2", { text: planning ? P.planTitle : P.sheetTitle, onclick: planning ? toText : null, "data-no-sheet-drag": planning ? "" : null }),
+      el("h2", { text: planning ? P.planTitle : P.sheetTitle, onclick: planning ? toText : null }),
       planning ? helpButton() : null,
     ]),
     planning ? el("p", { class: "help plan-intro", text: P.planSubtitle }) : null,

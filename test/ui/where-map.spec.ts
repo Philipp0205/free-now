@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
+import { openChipField, typePlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, testEmail, useHangry } from "./harness.js";
 
 const PLACE = "Near Alexanderplatz, Berlin";
@@ -16,8 +17,8 @@ test("current location while the where map is open does not throw", { timeout: 9
   try {
     await signIn(page, "Philipp");
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-    await page.locator("#sheet-note").fill(NOTE);
-    await page.locator("button.where-row").click();
+    await typePlan(page, NOTE);
+    await openChipField(page, "place");
     await page.getByRole("button", { name: "Pick on map" }).click();
     await page.locator("#where-map .leaflet-marker-icon").waitFor({ timeout: 8000 });
     await page.getByRole("button", { name: "Use my current location" }).click();
@@ -25,7 +26,7 @@ test("current location while the where map is open does not throw", { timeout: 9
     await page.locator("#where-map .leaflet-marker-icon").waitFor({ timeout: 8000 });
     // invalidateSize is armed for 60ms and can fire twice (geolocation, then reverse geocode).
     await page.waitForTimeout(1000);
-    assert.equal(await page.locator("#sheet-note").inputValue(), NOTE);
+    assert.equal(await page.locator("#plan-card-title").inputValue(), NOTE);
     assert.equal(await page.locator("#where-map").count(), 1);
     assert.deepEqual(errors, []);
   } finally {

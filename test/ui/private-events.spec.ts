@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openMoreOptions, openPlanSheet, openWhenEditor, pickPerson, submitPlan } from "./plan-sheet.js";
+import { openAddChip, openPlanSheet, openWhenEditor, pickPerson, submitPlan, typePlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -61,10 +61,11 @@ test("the free sheet offers the picker, and one friend picked makes a private po
     page.on("pageerror", (error) => errors.push(error.message));
     try {
       await openFree(page);
-      await openMoreOptions(page);
+      await typePlan(page, "Coffee");
+      await openAddChip(page, "Who can see");
       const sheet = page.locator("form.sheet");
       const field = sheet.locator(".invite-field");
-      await field.scrollIntoViewIfNeeded();
+      await field.waitFor();
       await field.getByRole("combobox", { name: "Who is it for" }).click();
       assert.deepEqual(await field.locator(".invite-option").allInnerTexts(), ["Bea", "Cam"], "the host is not on the list");
       assert.equal(await field.locator(".invite-pick").count(), 0, "starts on everyone");
@@ -79,7 +80,7 @@ test("the free sheet offers the picker, and one friend picked makes a private po
       assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, `the picker fits ${width}`);
       await shot(page, "free-sheet-picked");
 
-      await sheet.getByRole("button", { name: "I'm free", exact: true }).click();
+      await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
       // Posts ended earlier in this loop stay on home for 48h, muted.
       const card = page.locator("[data-social]:not(.card-ended)");
       await card.waitFor();

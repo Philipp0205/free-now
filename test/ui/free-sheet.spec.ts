@@ -63,7 +63,7 @@ test("the free sheet reads as separate fields", { timeout: 90_000 }, async () =>
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   try {
-    await openFreeSheet(page, "Philipp");
+    await openLiveFreeSheet(page, "Philipp");
     await page.getByText("Note (optional)", { exact: true }).waitFor();
     await page.getByText("Pick a place", { exact: true }).waitFor();
     assert.equal(await page.getByText("Nowhere").count(), 0);
@@ -111,7 +111,7 @@ test("one delete clears an untouched current location in Chrome and Firefox", { 
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(String(error)));
     try {
-      await openFreeSheet(page, "Philipp");
+      await openLiveFreeSheet(page, "Philipp");
       await page.locator(".where-v", { hasText: PLACE }).waitFor({ timeout: 8000 });
       await page.locator("button.where-row").click();
       const query = page.locator("#where-query");
@@ -184,13 +184,13 @@ test("back, escape, and a swipe close the sheet without leaving", { timeout: 90_
 test("later today defaults to the next half hour", { timeout: 90_000 }, async () => {
   const page = await phonePage(CHROME_UA, false);
   try {
-    await openFreeSheet(page, "Philipp");
+    await openLiveFreeSheet(page, "Philipp");
     const choice = page.locator(".segment").getByRole("button", { name: /^(Later today|Tomorrow)$/ });
     await choice.click();
     const value = await page.locator("#later-time").inputValue();
     assert.match(value, /^\d{2}:(00|30|59)$/);
     const tomorrow = (await choice.innerText()).trim() === "Tomorrow";
-    assert.equal(await page.getByRole("button", { name: "I'm free later" }).isDisabled(), tomorrow);
+    assert.equal(await page.getByRole("button", { name: "Update", exact: true }).isDisabled(), tomorrow);
     await page.locator("#later-time").evaluate((input) => {
       const field = input as HTMLInputElement;
       field.value = "00:00";
@@ -487,7 +487,7 @@ test("panning the place map does not close the sheet", { timeout: 90_000 }, asyn
   const page = await phonePage(CHROME_UA, false);
   try {
     await page.setViewportSize({ width: 412, height: 915 });
-    await openFreeSheet(page, "Philipp");
+    await openLiveFreeSheet(page, "Philipp");
     await page.locator("button.where-row").click();
     await page.getByRole("button", { name: "Pick on map" }).click();
     await page.locator("#where-map .leaflet-marker-icon").waitFor({ timeout: 8000 });
@@ -554,7 +554,7 @@ test("a failed address lookup still names the pin", { timeout: 90_000 }, async (
     return new Promise(() => {});
   });
   try {
-    await openFreeSheet(page, "Philipp");
+    await openLiveFreeSheet(page, "Philipp");
     await page.locator("button.where-row").click();
     await page.getByRole("button", { name: "Pick on map" }).click();
     await page.locator("#where-map .leaflet-marker-icon").waitFor({ timeout: 8000 });
@@ -565,7 +565,7 @@ test("a failed address lookup still names the pin", { timeout: 90_000 }, async (
     }, null, { timeout: 8000 });
     const named = await page.locator(".where-v").innerText();
     assert.notEqual(named, "Finding address…");
-    await page.getByRole("button", { name: "I'm free" }).click();
+    await page.getByRole("button", { name: "Update", exact: true }).click();
     await page.getByRole("button", { name: /^More for / }).waitFor({ timeout: 8000 });
     await page.getByRole("button", { name: /^More for / }).click();
     await page.getByRole("menuitem", { name: "End" }).waitFor();
@@ -785,7 +785,7 @@ test("picking on the map drops a pin and names the place", { timeout: 90_000 }, 
     return route.fulfill({ json: { place: PLACE } });
   });
   try {
-    await openFreeSheet(page, "Philipp");
+    await openLiveFreeSheet(page, "Philipp");
     await page.locator("button.where-row").click();
     await page.getByRole("button", { name: "Pick on map" }).click();
     await page.locator("#where-map .leaflet-marker-icon").waitFor({ timeout: 8000 });
@@ -858,7 +858,9 @@ test("a sheet error toast paints above the sheet", { timeout: 90_000 }, async ()
       }
       return route.continue();
     });
-    await page.getByRole("button", { name: "I'm free" }).click();
+    await page.locator("#sheet-note").fill("Soup");
+    await page.locator("#sheet-note").press("Enter");
+    await page.locator("form.sheet").getByRole("button", { name: "Add plan", exact: true }).click();
     await page.getByText("Something went wrong. Try again.").waitFor();
     const layers = await page.evaluate(() => {
       const toast = document.querySelector(".toast") as HTMLElement;
@@ -905,7 +907,7 @@ test("a confirm sheet closes when its content is dragged at 412", { timeout: 90_
 test("the When label sits clear of the free sheet intro", { timeout: 90_000 }, async () => {
   const page = await phonePage(CHROME_UA, false);
   try {
-    await openFreeSheet(page, "Alex");
+    await openLiveFreeSheet(page, "Alex");
     const gap = await page.evaluate(() => {
       const help = document.querySelector("form.sheet .sheet-intro .help");
       const label = document.getElementById("when-label");
@@ -921,7 +923,7 @@ test("the When label sits clear of the free sheet intro", { timeout: 90_000 }, a
 test("the note label stays clear of the help text with the keyboard up", { timeout: 90_000 }, async () => {
   const page = await phonePage(CHROME_UA, false);
   try {
-    await openFreeSheet(page, "Alex");
+    await openLiveFreeSheet(page, "Alex");
     await page.locator("#sheet-note").focus();
     for (const viewport of [
       { height: 340, offsetTop: 0 },
@@ -968,7 +970,9 @@ test("a sheet error toast stays above the action button", { timeout: 90_000 }, a
         }
         return route.continue();
       });
-      await page.getByRole("button", { name: "I'm free" }).click();
+      await page.locator("#sheet-note").fill("Soup");
+      await page.locator("#sheet-note").press("Enter");
+      await page.locator("form.sheet").getByRole("button", { name: "Add plan", exact: true }).click();
       await page.getByText("Something went wrong. Try again.").waitFor();
       const boxes = await page.evaluate(() => {
         const toast = document.querySelector(".toast")?.getBoundingClientRect();
@@ -1074,7 +1078,7 @@ test("a confirm sheet closes when the gap is touch-dragged in Chromium", { timeo
 test("a swipe on the header or the top of the sheet closes it", { timeout: 90_000 }, async () => {
   const page = await phonePage(CHROME_UA, false);
   try {
-    await openFreeSheet(page, "Philipp");
+    await openLiveFreeSheet(page, "Philipp");
     const touch = await page.locator(".sheet-head").evaluate((node) => getComputedStyle(node).touchAction);
     assert.equal(touch, "none");
     await dragDown(page, page.locator("form.sheet h2"));
@@ -1667,9 +1671,10 @@ test("two circles stay separate when you switch, post, join, and leave", { timeo
     assert.ok(switchHeight >= 44, `switcher is ${switchHeight}px`);
     await page.getByRole("button", { name: "Now", exact: true }).click();
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-    await page.getByText("Posting to Home").waitFor();
+    await page.locator("#sheet-note").waitFor();
     await page.locator("#sheet-note").fill("Soup");
-    await page.getByRole("button", { name: "I'm free" }).click();
+    await page.locator("#sheet-note").press("Enter");
+    await page.locator("form.sheet").getByRole("button", { name: "Add plan", exact: true }).click();
     await page.getByRole("heading", { name: "Soup" }).waitFor();
 
     await page.getByRole("button", { name: "Switch circle" }).click();
@@ -1747,6 +1752,24 @@ async function openFreeSheet(page: Page, name: string) {
   if (await later.waitFor({ timeout: 1500 }).then(() => true).catch(() => false)) await later.click();
   await page.getByRole("button", { name: "Let friends know you're free now" }).click();
   await page.locator("#sheet-note").waitFor();
+}
+
+/** Signs in, posts a live free post through the API, and taps the orb: with one live, the orb opens the Free now sheet (Update). */
+async function openLiveFreeSheet(page: Page, name: string) {
+  await signIn(page, name);
+  const token = await page.evaluate(() => localStorage.getItem("fn_token"));
+  const posted = await fetch(`${hangry.baseUrl}/api/socials`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  assert.equal(posted.status, 201);
+  await page.reload();
+  const later = page.locator(".sheet button.btn.ghost", { hasText: "Not now" });
+  if (await later.waitFor({ timeout: 1500 }).then(() => true).catch(() => false)) await later.click();
+  await page.getByRole("button", { name: "Let friends know you're free now" }).click();
+  await page.locator("#sheet-note").waitFor();
+  await page.getByRole("button", { name: "Update", exact: true }).waitFor();
 }
 
 async function dragSheetContent(page: Page) {

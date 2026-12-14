@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openMoreOptions, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
+import { openMoreOptions, openPlanSheet, openWhenEditor, submitPlan, typePlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -50,6 +50,8 @@ const openFree = (page: Page) => page.getByRole("button", { name: "Let friends k
 
 test("the end time input fits every phone and starts empty", { timeout: 120_000 }, async () => {
   const { host, circle } = await signUp("Dana");
+  // A live free post makes the orb open the Free now sheet.
+  await call("POST", "/api/socials", host.token, { note: "Coffee" });
   for (const [width, height] of SIZES) {
     const page = await phone(width, height, host.token, circle.id);
     try {
@@ -78,9 +80,11 @@ test("free now with an end of 14:00 shows the range on the card and the event sh
   page.on("pageerror", (error) => errors.push(error.message));
   try {
     await openFree(page);
-    await openMoreOptions(page);
-    await page.locator("form.sheet").getByLabel("End time", { exact: true }).fill("14:00");
-    await page.locator("form.sheet").getByRole("button", { name: "I'm free", exact: true }).click();
+    await typePlan(page, "Coffee");
+    await openWhenEditor(page);
+    const sheet = page.locator("form.sheet");
+    await sheet.getByLabel("End time", { exact: true }).fill("14:00");
+    await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
     const card = page.locator("[data-social]");
     await card.waitFor();
     await card.getByText("Mira · Now - 14:00").waitFor();

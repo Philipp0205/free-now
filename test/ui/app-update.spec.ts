@@ -272,7 +272,8 @@ test("a focused field or unsent text holds the reload, and it applies once that 
     await page.waitForTimeout(3500);
     assert.equal(log.loads, 2, "no reload while the sheet holds text");
     assert.equal(await runningBuild(page), "B");
-    assert.equal(await note.inputValue(), "Rooftop coffee??", "the sheet text is not lost");
+    // Leaving the field shows the plan card, which keeps the text in its title.
+    assert.equal(await page.locator("#plan-card-title").inputValue(), "Rooftop coffee??", "the sheet text is not lost");
     await shot(page, "held-sheet");
 
     await page.locator(".scrim").tap({ position: { x: 5, y: 5 } });
