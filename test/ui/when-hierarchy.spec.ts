@@ -117,7 +117,7 @@ test("two equal choices, then a visible Plan for later tab at every size", { tim
       assert.equal(await page.locator("form.sheet .segment[role=group]").count(), 0, "the plan sheet has no Now / Later segment");
       await page.locator("#sheet-tab-now").waitFor();
       assert.equal(await page.getByRole("button", { name: "I'm free now instead" }).count(), 0, "the tabs replace the link back");
-      assert.equal((await page.locator(".sheet .invite-help").innerText()).trim(), "Type it like you would text it.");
+      assert.equal((await page.locator(".sheet .plan-intro").innerText()).trim(), "Type it like you would text it.");
       await shot(page, `date-path-${width}x${height}`);
       assert.deepEqual(errors, []);
     } finally {
@@ -192,8 +192,8 @@ test("Plan for later adds a plan on the picked date and time", { timeout: 60_000
     assert.equal(await date.getAttribute("min"), today);
     assert.equal(await date.getAttribute("max"), addDays(today, 365));
     await date.fill(target);
-    assert.equal((await page.locator("#plan-card-date").innerText()).trim(), dayLabel(target, today));
-    await page.locator("#sheet-note").fill("Lake day");
+    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), dayLabel(target, today));
+    await page.locator("#plan-card-title").fill("Lake day");
     await page.locator("#plan-time").fill("11:15");
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
     await submitPlan(page);
@@ -255,7 +255,7 @@ test("keyboard: Tab reaches the link with a visible focus ring, Enter and Space 
     await shot(page, "keyboard-focus-1280x800");
     await page.keyboard.press("Enter");
     await page.locator("#sheet-tab-now").waitFor();
-    assert.equal((await page.locator(".sheet .invite-help").innerText()).trim(), "Type it like you would text it.");
+    assert.equal((await page.locator(".sheet .plan-intro").innerText()).trim(), "Type it like you would text it.");
     assert.equal(await page.evaluate(() => document.activeElement?.id), "sheet-note", "the title is focused");
 
     await page.locator("#sheet-tab-now").click();
@@ -263,7 +263,7 @@ test("keyboard: Tab reaches the link with a visible focus ring, Enter and Space 
     await link(page).focus();
     await page.keyboard.press("Space");
     await page.locator("#sheet-tab-now").waitFor();
-    assert.equal((await page.locator(".sheet .invite-help").innerText()).trim(), "Type it like you would text it.");
+    assert.equal((await page.locator(".sheet .plan-intro").innerText()).trim(), "Type it like you would text it.");
     assert.deepEqual(errors, []);
   } finally {
     await page.context().close();
@@ -281,7 +281,7 @@ test("Enter in the place search on the date path does not add the plan", { timeo
     await link(page).click();
     await openPlanDetails(page);
     await page.locator("#plan-date").waitFor();
-    await page.locator("#sheet-note").fill("Picnic");
+    await page.locator("#plan-card-title").fill("Picnic");
     await openChipField(page, "place");
     await page.locator("#where-query").fill("park");
     await page.locator("#where-query").press("Enter");

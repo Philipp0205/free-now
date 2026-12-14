@@ -235,11 +235,11 @@ for (const [width, height] of SIZES) {
       const asked = page.waitForResponse((r) => r.url().includes("/api/circles/availability?at="));
       await page.locator("#plan-time").fill("11:30");
       assert.equal((await asked).status(), 200);
-      await page.locator(".busy-at", { hasText: "Busy then: Alex until 12:00" }).waitFor();
+      await page.locator(".busy-at", { hasText: "Alex is busy at 11:30" }).waitFor();
       await page.locator("#plan-time").fill("13:00");
       await page.waitForFunction(() => document.querySelector(".busy-at")?.textContent === "");
       await page.locator("#plan-time").fill("11:30");
-      await page.locator(".busy-at", { hasText: "Busy then: Alex until 12:00" }).waitFor();
+      await page.locator(".busy-at", { hasText: "Alex is busy at 11:30" }).waitFor();
       await page.locator(".busy-at").scrollIntoViewIfNeeded();
       await noSideScroll(page);
       await shot(page, "freebusy-planning-busy", width);

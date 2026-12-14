@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openMoreOptions, openPlanSheet, pickPerson, submitPlan } from "./plan-sheet.js";
+import { openMoreOptions, openPlanSheet, openWhenEditor, pickPerson, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -108,6 +108,7 @@ test("a private plan shows its marker on the card, the compact row and the sheet
     await openPlanSheet(page);
     const sheet = page.locator("form.sheet");
     await sheet.locator("#sheet-note").fill("Secret ramen");
+    await openWhenEditor(page);
     await sheet.locator("#plan-date").fill(daysAhead(1));
     await sheet.locator("#plan-time").fill("19:00");
     await pickPerson(sheet.locator(".invite-field"), "bea", "Bea");

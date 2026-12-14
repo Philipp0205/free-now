@@ -109,9 +109,9 @@ for (const [width, height] of SIZES) {
       await page.locator("#plan-date").waitFor();
       assert.equal(await page.locator("#plan-date").inputValue(), "2026-11-12");
       assert.equal(await page.locator("#plan-time").inputValue(), "");
-      assert.notEqual((await page.locator("#plan-card-date").innerText()).trim(), "Pick a day", "the card shows the preset day");
+      assert.notEqual((await page.locator("#plan-card-when").innerText()).trim(), "Pick a day", "the card shows the preset day");
       await shot(page, "calendar-day-sheet");
-      await page.locator("#sheet-note").fill("Tacos Amanda's");
+      await page.locator("#plan-card-title").fill("Tacos Amanda's");
       await submitPlan(page);
       await page.locator("form.sheet").waitFor({ state: "detached" });
 

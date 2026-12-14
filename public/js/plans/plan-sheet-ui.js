@@ -1,73 +1,72 @@
-import { el } from "../lib.js";
-import { render } from "../render.js";
+import { appTz, el, icon } from "../lib.js";
 import { state } from "../state.js";
-import { endBlock, repeatBlock } from "../composer.js";
-import { setShareLocation } from "../map-card.js";
+import { chosenPlanDay, repeatBlock } from "../composer.js";
 import { descriptionField, linkField } from "../event-sheets.js";
-import { draftHasPhoto } from "./event-photo-draft.js";
-import { photoField } from "./event-photo-ui.js";
+import { planDayRange } from "../when.js";
+import { shareToggle } from "../map-card.js";
+import { repeatRule } from "./repeat-rule.js";
+import { ruleSummary } from "./repeat-copy.js";
 import { invitePeople } from "./private-event.js";
 import { inviteField } from "./private-event-ui.js";
 import { INVITE_CARD_COPY as C } from "./invite-card-copy.js";
 import { PLAN_SHEET_COPY as P } from "./plan-sheet-copy.js";
-import { inviteCardFields, flip, pill, syncCard } from "./invite-card-ui.js";
+import { inviteCardFields, flip, syncCard } from "./invite-card-ui.js";
 import { initialExtras, noTouched } from "./invite-card-logic.js";
 
 const isOpen = (key) => Boolean(state.planOpen[key]);
 
-/** What each extra holds now, so its chip looks selected. */
-function hasValue(key) {
-  if (key === "description") return Boolean(state.planDraft.description);
-  if (key === "link") return Boolean(state.planDraft.link);
-  if (key === "end") return Boolean(state.endDraft.until || state.endDraft.day);
-  if (key === "repeat") return state.repeatDraft.kind !== "never";
-  if (key === "photo") return draftHasPhoto(state.photoDraft, null);
-  return state.inviteDraft.picked.size > 0;
+/** The host of the link, or the link itself when it does not parse. */
+function linkHost(link) {
+  try {
+    return new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`).hostname;
+  } catch {
+    return link;
+  }
 }
 
-/** An outlined "+" chip that reveals its field. It looks filled while the field is shown or has a value. */
-function extraChip(key) {
-  const shown = isOpen(key);
-  return pill({
-    id: `plan-add-${key}`,
-    text: C.extras[key],
-    cls: shown || hasValue(key) ? "add on" : "add",
-    attrs: { "aria-expanded": shown ? "true" : "false" },
-    extra: el("span", { class: "pchip-plus", "aria-hidden": "true", text: "+" }),
+/** What each More row shows in grey: the value now, or its empty word. */
+function rowValue(key) {
+  const draft = state.planDraft;
+  if (key === "description") return draft.description.trim() || C.add;
+  if (key === "link") return draft.link.trim() ? linkHost(draft.link.trim()) : C.add;
+  if (key === "repeat") return ruleSummary(repeatRule(state.repeatDraft, chosenPlanDay() || planDayRange(Date.now(), appTz()).today)) || C.never;
+  const picked = state.inviteDraft.picked.size;
+  return picked ? C.people(picked) : state.me?.circle?.name || "";
+}
+
+/** One More row: icon, label, current value, chevron. It toggles its editor under the list. */
+function moreRow(key) {
+  const row = C.rows[key];
+  return el("button", {
+    id: `plan-row-${key}`,
+    class: "more-row",
+    type: "button",
+    "aria-expanded": isOpen(key) ? "true" : "false",
     onclick: () => flip(key),
-  });
-}
-
-function shareChip() {
-  const on = state.shareLocation;
-  return pill({
-    id: "plan-add-share",
-    text: C.extras.share,
-    cls: on ? "add on" : "add",
-    attrs: { "aria-pressed": on ? "true" : "false" },
-    extra: el("span", { class: "pchip-plus", "aria-hidden": "true", text: "+" }),
-    onclick: () => { setShareLocation(!on); render(); },
-  });
-}
-
-/** The row of small "More" chips under the card. */
-function extraChips() {
-  return el("div", { class: "pchips plan-extras", role: "group", "aria-label": C.moreLabel }, [
-    ...["description", "link", "repeat", "end", "who", "photo"].map(extraChip),
-    shareChip(),
+  }, [
+    el("span", { class: "more-row-icon", "aria-hidden": "true" }, [icon(row.icon)]),
+    el("span", { class: "more-row-label", text: row.label }),
+    el("span", { class: "more-row-value", text: rowValue(key) }),
+    icon("chevron"),
   ]);
 }
 
-/** The extras that are open, in chip order, under the chips. */
+/** The grouped list card of More rows under the plan card, then the device location toggle. */
+function moreList() {
+  return el("div", { class: "more-list", role: "group", "aria-label": C.moreLabel }, [
+    ...["description", "link", "repeat", "who"].map(moreRow),
+    shareToggle(C.shareLocation),
+  ]);
+}
+
+/** The editors of the rows that are open, in row order, under the list. */
 function openExtras() {
   const people = invitePeople(state.me?.circle?.members, null, state.me?.user?.id);
   return [
     isOpen("description") ? descriptionField(state.planDraft, "sheet-description") : null,
     isOpen("link") ? linkField(state.planDraft, "sheet-link") : null,
     isOpen("repeat") ? repeatBlock() : null,
-    isOpen("end") ? endBlock(true) : null,
     isOpen("who") ? inviteField(state.inviteDraft, people) : null,
-    isOpen("photo") ? photoField(state.photoDraft, null, "plan", C.extras.photo) : null,
   ];
 }
 
@@ -85,15 +84,16 @@ export function resetPlanOpen() {
     touched: { ...noTouched(), date: Boolean(state.planDate), time: Boolean(state.planTime) },
     autoPlace: "",
     title: "",
+    card: false,
   };
   syncCard();
 }
 
-/** The body of the Plan for later tab: the text input and the invite card, then the extras. */
+/** The body of the Plan for later tab: the text field or the plan card, then the More rows and the open editors. */
 export function planFields() {
   return [
     ...inviteCardFields(),
-    extraChips(),
+    moreList(),
     ...openExtras(),
   ];
 }

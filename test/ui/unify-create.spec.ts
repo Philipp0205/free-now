@@ -125,13 +125,13 @@ test("red orb, Plan for later tab: starts with no day and adds a plan", { timeou
       await openChipField(page, "place");
       await page.locator(".sheet .where-row").waitFor();
       await page.locator("#sheet-tab-now").waitFor();
-      assert.equal((await page.locator(".sheet h2").innerText()).trim(), "Free now");
+      assert.equal((await page.locator(".sheet h2").innerText()).trim(), "New plan");
       assert.equal(await page.getByRole("button", { name: "I'm free now instead" }).count(), 0);
-      assert.equal((await page.locator(".sheet .invite-help").innerText()).trim(), "Type it like you would text it.");
-      await page.locator("#sheet-note").fill(note);
+      assert.equal((await page.locator(".sheet .plan-intro").innerText()).trim(), "Type it like you would text it.");
+      await page.locator("#plan-card-title").fill(note);
       await date.fill(inThree);
       await page.locator("#plan-time").fill("20:00");
-      await page.locator("#plan-add-share").waitFor();
+      await page.locator("#plan-row-who").waitFor();
       await shot(page, `orb-pick-date-${width}`);
       const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
       await submitPlan(page);

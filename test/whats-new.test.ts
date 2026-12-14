@@ -703,6 +703,18 @@ test("the install on iPhone entry comes first and reads plainly", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-chat-topics"));
 });
 
+test("the new plan sheet entry is the newest and reads plainly", () => {
+  const top = byId("2026-12-13-new-plan-sheet");
+  assert.ok(top, "new plan sheet entry");
+  assert.equal(top.date, "2026-12-13");
+  assert.equal(top.title, "A new way to plan");
+  assert.equal(top.bullets.length, 3);
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
+  assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
+});
+
 test("the sleepy face entry is the newest and reads plainly", () => {
   const top = byId("2026-12-13-mascot-sleepy-face");
   assert.ok(top, "sleepy face entry");
@@ -872,9 +884,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v264 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v265 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v264");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v265");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

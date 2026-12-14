@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { submitPlan } from "./plan-sheet.js";
+import { openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -76,11 +76,11 @@ test("the sheet is titled Free now with two tabs that switch back and forth", { 
       await shot(page, `now-tab-${width}`);
 
       await page.locator("#sheet-tab-plan").click();
-      await page.locator("#plan-card").waitFor();
+      await page.locator("form.sheet #sheet-note").waitFor();
       assert.equal(await selected(page, "#sheet-tab-plan"), "true");
       assert.equal(await page.locator("#plan-step-nav").count(), 0, "no stepper back button");
       assert.equal(await page.getByRole("button", { name: "I'm free now instead" }).count(), 0);
-      assert.equal(await page.getByRole("heading", { name: "New plan" }).count(), 0);
+      assert.equal(await page.getByRole("heading", { name: "New plan", exact: true }).count(), 1, "the Plan tab is titled New plan");
       await shot(page, `plan-tab-${width}`);
 
       await page.locator("#sheet-tab-now").click();
@@ -88,7 +88,7 @@ test("the sheet is titled Free now with two tabs that switch back and forth", { 
       assert.equal(await selected(page, "#sheet-tab-now"), "true");
       assert.equal(await page.locator("#plan-date").count(), 0);
       await page.locator("#sheet-tab-plan").click();
-      await page.locator("#plan-card").waitFor();
+      await page.locator("form.sheet #sheet-note").waitFor();
       assert.equal(await selected(page, "#sheet-tab-plan"), "true");
       assert.deepEqual(errors, []);
     } finally {
@@ -112,6 +112,7 @@ test("posts a Free now from the Now tab and adds a plan from the Plan for later 
     await page.getByRole("button", { name: ORB }).click();
     await page.locator("#sheet-tab-plan").click();
     await page.locator("#sheet-note").fill("Lake day");
+    await openWhenEditor(page);
     await page.locator("#plan-time").fill("11:15");
     await shot(page, "plan-tab-filled");
     const plan = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/plans"));

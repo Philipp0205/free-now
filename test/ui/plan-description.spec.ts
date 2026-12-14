@@ -54,7 +54,7 @@ test("host adds a description in Edit, the card clamps it to two lines, and a ta
     await openPlanSheet(page);
     await page.locator("#sheet-note").waitFor();
     assert.equal(await page.locator("#sheet-description").count(), 1, "the description is always on the sheet");
-    assert.equal(await page.locator(".sheet textarea").count(), 1);
+    assert.equal(await page.locator(".sheet textarea").count(), 2, "the text field and the description");
     assert.equal(await page.locator("#sheet-description").inputValue(), "");
     // The palette makes this sheet tall enough to cover the scrim's corner, so close it with the scrim's own click.
     await page.locator(".scrim").dispatchEvent("click");
