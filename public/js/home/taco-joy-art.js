@@ -26,11 +26,13 @@ const FACES = {
 /** The face group of an expression, to put inside the taco's face group. */
 export const joyFace = (expression) => `<g class="t-joy" data-expression="${expression}">${FACES[expression]}</g>`;
 
-/** The stage face of an object mascot, placed by the mascot's own face anchor {x, y, scale, rotate}. */
+/** The stage face of a mascot at its face anchor {x, y, scale, rotate}. Only an animal has a `skin` patch (it hides its own eyes and mouth); an object's face is drawn straight on it, in its own `ink` when the default brown would not show. */
 export function objectFace(mascot, expression) {
-  const { x, y, scale, rotate, skin } = mascot.face;
-  const patch = skin ? `<ellipse rx="22" ry="14" fill="${skin}"/>` : "";
-  return `<g class="t-oface" transform="translate(${x} ${y}) rotate(${rotate}) scale(${scale})">${patch}${joyFace(expression)}</g>`;
+  const { x, y, scale, rotate, skin, ink } = mascot.face;
+  const patch = skin && mascot.category === "friends" ? `<ellipse rx="22" ry="14" fill="${skin}"/>` : "";
+  let face = joyFace(expression);
+  if (ink) face = face.replaceAll("#4a2208", ink).replaceAll("#1c0e04", ink).replaceAll("#5b2a10", ink);
+  return `<g class="t-oface" transform="translate(${x} ${y}) rotate(${rotate}) scale(${scale})">${patch}${face}</g>`;
 }
 
 /** The face of a non-taco mascot at a level: its stage face, or at stage 0 a calm sleepy face for objects (animals keep their own). */
