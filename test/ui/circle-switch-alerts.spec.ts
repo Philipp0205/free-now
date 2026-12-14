@@ -176,6 +176,9 @@ for (const [width, height] of VIEWS) {
       for (const [index, [name, id, notes]] of trips.entries()) {
         await net.holdNextPoll();
         await switchTo(page, name, id);
+        // The switch closes Alerts; open it again to read this circle's list.
+        await page.locator(".screen-head .icon-btn[aria-label^='Alerts']").click();
+        await page.locator(".alert-card").first().waitFor();
         await assertListIs(page, [...notes], `switch ${index + 1} to ${name}`);
         await net.release();
         // The late answer was for the other circle: it must not repaint this one or banner its alerts.

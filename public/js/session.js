@@ -5,6 +5,7 @@ import { writeHomeFilter } from "./plans/home-filter.js";
 import { isTyping } from "./lib.js";
 import { render, useNamedCircleDefault } from "./render.js";
 import { afterAlertsLoaded, applyAlertUnread, chatTargetUrl, forgetOpenUnread, markChatAlertsRead, noteNewestAlert } from "./alerts.js";
+import { leaveAlerts } from "./nav.js";
 import { flushChatQueue, openChat, repaintOpenChat } from "./chat.js";
 import { noteRainThread } from "./emoji-rain.js";
 import { considerReminders, noteInviteJoin, reportDisplay, syncPushDetail } from "./push-install.js";
@@ -370,8 +371,18 @@ async function releaseMissingCircle() {
   return true;
 }
 
+let lastCircle = "";
+
+/** Alerts belongs to one circle, so it closes when the active circle really changes. */
+function closeAlertsOnSwitch(id) {
+  const from = state.circleId || lastCircle;
+  if (id && from && id !== from && state.tab === "alerts") leaveAlerts();
+  if (id) lastCircle = id;
+}
+
 export function rememberCircle(id) {
   if ((id || "") !== state.circleId) refreshFloor = refreshSeq + 1;
+  closeAlertsOnSwitch(id || "");
   state.circleId = id || "";
   if (state.circleId) localStorage.setItem(CIRCLE_KEY, state.circleId);
   else localStorage.removeItem(CIRCLE_KEY);
