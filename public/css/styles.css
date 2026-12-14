@@ -2918,6 +2918,8 @@ input[type="time"].sheet-control[data-empty] { color: var(--faint); }
 }
 html.kb-open .sheet .grabber { margin-bottom: 2px; }
 html.kb-open .sheet .sheet-dock { padding-top: 8px; }
+/* With the keyboard up the Update sheet has no room for End under the button: the field must stay clear of the dock. */
+html.kb-open .sheet-dock .sheet-end { display: none; }
 html.kb-open .sheet .help { margin-top: 0; }
 .sheet-head, .guide-head, .sheet-confirm .sheet-body { touch-action: none; }
 .sheet-confirm { overflow: hidden; touch-action: none; }

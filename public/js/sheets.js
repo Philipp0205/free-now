@@ -77,7 +77,7 @@ export function sheet() {
           disabled: later && !laterTimeChosen(),
         })]),
         !planning && mySocial()
-          ? el("button", { class: "btn ghost", type: "button", text: "End", onclick: () => endSocial(mySocial()) })
+          ? el("button", { class: "btn ghost sheet-end", type: "button", text: "End", onclick: () => endSocial(mySocial()) })
           : null,
       ]),
     ]),
