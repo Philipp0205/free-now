@@ -2853,6 +2853,9 @@ html[data-ak-scheme="light"] button.category-button { background-image: url("dat
 .whats-new-entry ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .whats-new-entry li { color: color-mix(in srgb, var(--ak-text) 86%, transparent); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .whats-new-entry + .whats-new-entry { padding-top: 20px; border-top: 1px solid var(--wash); }
+.whats-new-digest { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+.whats-new-digest li { color: var(--ak-text); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.whats-new-more { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
 /* iOS gives a native date field its own width and centred text. Keep it a normal row, with the value centred in the box. */
 input[type="date"].sheet-control,
 input[type="time"].sheet-control { display: block; -webkit-appearance: none; appearance: none; text-align: left; line-height: 52px; }

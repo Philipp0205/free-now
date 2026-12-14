@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-14-calm-whats-new",
+    "date": "2026-12-14",
+    "title": "A calmer What's new",
+    "bullets": [
+      "The update popup now shows at most every two days, as one short summary of what changed.",
+      "You can still read every change under You, What's new."
+    ]
+  },
+  {
     "id": "2026-12-14-mascot-faces-drawn-on",
     "date": "2026-12-14",
     "title": "Mascot faces look drawn on",

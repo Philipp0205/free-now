@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import {
-  POPUP_MAX,
+  DIGEST_MAX,
   SEEN_KEY,
+  SHOWN_KEY,
+  digestDue,
+  digestOf,
   formatEntryDate,
   latestId,
   newerSeen,
   normalizeEntries,
-  popupEntries,
   unseenEntries,
   validId,
 } from "../public/js/whats-new.js";
@@ -638,12 +640,34 @@ test("a retired seen id shows what is dated on or after its day, and a future id
   assert.equal(newerSeen(list, "n3", "2026-11-30-gone"), "n3");
 });
 
-test("the auto-opened popup shows at most the newest 5 unseen entries", () => {
-  const many = Array.from({ length: 12 }, (_, index) => entry(`e${index}`));
-  assert.equal(POPUP_MAX, 5);
-  assert.deepEqual(popupEntries(many).map((item) => item.id), ["e0", "e1", "e2", "e3", "e4"]);
-  assert.equal(popupEntries(many.slice(0, 3)).length, 3);
-  assert.deepEqual(popupEntries([]), []);
+test("the auto dialog digest keeps at most 5 title lines and counts the rest", () => {
+  const many = Array.from({ length: 8 }, (_, index) => entry(`e${index}`));
+  const digest = digestOf(many);
+  assert.equal(DIGEST_MAX, 5);
+  assert.deepEqual(digest.highlights, many.slice(0, 5).map((item) => item.title));
+  assert.equal(digest.more, "and 3 smaller fixes");
+  assert.equal(digestOf(many.slice(0, 6)).more, "and 1 smaller fix");
+  assert.deepEqual(digestOf(many.slice(0, 5)), { highlights: many.slice(0, 5).map((item) => item.title), more: "" });
+  assert.equal(digestOf(many.slice(0, 2)).more, "");
+});
+
+test("the auto dialog is due when never shown or 48 hours after the last showing", () => {
+  const now = Date.UTC(2026, 11, 14, 12);
+  const hours = (count: number) => String(now - count * 3_600_000);
+  assert.equal(SHOWN_KEY, "fn_whats_new_shown_at");
+  assert.equal(digestDue(null, now), true);
+  assert.equal(digestDue("not a number", now), true);
+  assert.equal(digestDue(hours(1), now), false);
+  assert.equal(digestDue(hours(47), now), false);
+  assert.equal(digestDue(hours(48), now), true);
+  assert.equal(digestDue(hours(100), now), true);
+});
+
+test("the calm what's new entry is shipped and sits before the mascot faces entry", () => {
+  const calm = byId("2026-12-14-calm-whats-new");
+  assert.ok(calm, "calm entry");
+  assert.equal(calm.title, "A calmer What's new");
+  assert.ok(RAW.findIndex((e) => e.id === calm.id) < RAW.findIndex((e) => e.id === "2026-12-14-mascot-faces-drawn-on"));
 });
 
 test("the topics entry comes first and reads plainly", () => {
@@ -895,9 +919,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v266 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v267 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v266");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v267");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
