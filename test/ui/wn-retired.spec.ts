@@ -116,7 +116,7 @@ test("retired seen id: a plain cold open shows What's new", { timeout: 60_000 },
   }
 });
 
-test("far behind: the popup shows the 5 newest changes and Settings still lists every entry", { timeout: 90_000 }, async () => {
+test("far behind: the digest shows the 5 newest titles and a count of the rest, and Settings still lists every entry", { timeout: 90_000 }, async () => {
   const host = await seed(ENTRIES[10].id);
   const context = await newContext(host.token, ENTRIES[10].id);
   try {
@@ -124,9 +124,11 @@ test("far behind: the popup shows the 5 newest changes and Settings still lists 
     await openPlain(page);
     const dialog = whatsNewDialog(page);
     await dialog.waitFor({ timeout: 15_000 });
-    const articles = dialog.locator("article.whats-new-entry");
-    assert.equal(await articles.count(), 5);
-    assert.equal(await articles.first().locator("h3").innerText(), ENTRIES[0].title);
+    assert.equal(await dialog.locator("article.whats-new-entry").count(), 0);
+    const lines = dialog.locator(".whats-new-digest li");
+    assert.equal(await lines.count(), 5);
+    assert.equal(await lines.first().innerText(), ENTRIES[0].title);
+    assert.equal(await dialog.locator(".whats-new-more").innerText(), "and 5 smaller fixes");
     await shot(page, "popup-capped");
     await gotIt(page);
     await dialog.waitFor({ state: "detached" });

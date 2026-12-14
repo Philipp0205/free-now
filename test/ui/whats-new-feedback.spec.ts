@@ -30,9 +30,10 @@ test("the popup shows unseen entries once, and Got it marks them seen on the pho
   try {
     const dialog = page.getByRole("dialog", { name: "What's new" });
     await dialog.waitFor();
-    // The popup is capped at the newest 5 unseen entries.
-    for (const entry of ENTRIES.slice(0, 5)) await dialog.getByRole("heading", { name: entry.title, exact: true }).waitFor({ state: "attached" });
-    await dialog.getByText("Since you last opened Spontaco.").waitFor();
+    // The digest is capped at the newest 5 unseen titles, one line each.
+    await dialog.getByRole("heading", { name: "New in Spontaco", exact: true }).waitFor();
+    assert.deepEqual(await dialog.locator(".whats-new-digest li").allInnerTexts(), ENTRIES.slice(0, 5).map((entry) => entry.title));
+    assert.equal(await dialog.locator(".whats-new-entry").count(), 0);
     await waitForSeen(alex.token, LATEST);
     assert.equal(await page.evaluate(() => localStorage.getItem("fn_whats_new_seen")), LATEST);
     await dialog.getByRole("button", { name: "Got it" }).click();
@@ -55,8 +56,8 @@ test("only entries newer than the last one seen are shown, and the account wins 
   try {
     const dialog = page.getByRole("dialog", { name: "What's new" });
     await dialog.waitFor();
-    await dialog.getByRole("heading", { name: ENTRIES[0].title, exact: true }).waitFor();
-    assert.equal(await dialog.locator(".whats-new-entry").count(), 1);
+    await dialog.getByRole("listitem").filter({ hasText: ENTRIES[0].title }).waitFor();
+    assert.equal(await dialog.locator(".whats-new-digest li").count(), 1);
     await dialog.getByRole("button", { name: "Got it" }).click();
     await dialog.waitFor({ state: "detached" });
     await waitForSeen(bea.token, LATEST);
@@ -282,8 +283,8 @@ test("pull to refresh opens What's new when something newer than the last seen e
     await page.evaluate((id) => localStorage.setItem("fn_whats_new_seen", id), ENTRIES[1].id);
     await pullDown(page);
     await dialog.waitFor();
-    await dialog.getByRole("heading", { name: ENTRIES[0].title, exact: true }).waitFor();
-    await dialog.getByText("Since you last opened Spontaco.").waitFor();
+    await dialog.getByRole("listitem").filter({ hasText: ENTRIES[0].title }).waitFor();
+    await dialog.getByRole("heading", { name: "New in Spontaco", exact: true }).waitFor();
     await settle(page);
     fs.mkdirSync(shotDir, { recursive: true });
     await page.screenshot({ path: path.join(shotDir, "pull-opens-whats-new-390x844.png") });
@@ -371,7 +372,7 @@ test("a plan deep link launch skips What's new, and a pull to refresh still open
     await pullDown(page);
     await dialog.waitFor();
     await settle(page);
-    assert.equal(await dialog.locator(".whats-new-entry").count(), 1);
+    assert.equal(await dialog.locator(".whats-new-digest li").count(), 1);
     await page.screenshot({ path: path.join(DEEPLINK_SHOTS, "plan-link-pull-opens-popup-390x844.png") });
   } finally {
     await page.context().close();
