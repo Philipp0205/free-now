@@ -4,7 +4,7 @@ import { zonedParts } from "../when.js";
 /** Pure rules of the invite card: what the typed text fills in, and what a hand edit keeps. No DOM. */
 
 /** An empty set of hand edited fields. */
-export const noTouched = () => ({ date: false, time: false });
+export const noTouched = () => ({ title: false, date: false, time: false });
 
 /**
  * The card fields for the typed text. A field the user set by hand keeps its `current` value.
@@ -14,7 +14,7 @@ export function cardFields(text, now, tz, { touched, autoPlace, current }) {
   const parsed = parsePlanText(text, now, tz);
   const placeByHand = current.place !== autoPlace;
   return {
-    title: parsed.title.slice(0, 80),
+    title: touched.title ? current.title : parsed.title.slice(0, 80),
     date: touched.date ? current.date : parsed.date,
     time: touched.time ? current.time : parsed.time,
     place: placeByHand ? current.place : parsed.place,

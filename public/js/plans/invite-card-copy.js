@@ -2,7 +2,6 @@
 export const INVITE_CARD_COPY = {
   inputLabel: "Describe your plan",
   placeholder: "tacos tomorrow 7 at luigi's",
-  hint: "\u2726 Got it. Tap to change",
   cardLabel: "Your plan",
   titleLabel: "Plan title",
   titleEmpty: "Name your plan",

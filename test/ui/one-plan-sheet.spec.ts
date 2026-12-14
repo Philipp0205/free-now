@@ -67,10 +67,9 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) });
 }
 
-/** Types the text and shows the card (Enter). */
+/** Types the text; the card under it fills live. */
 async function typeCard(page: Page, text: string) {
   await page.locator("#sheet-note").fill(text);
-  await page.locator("#sheet-note").press("Enter");
   await page.locator("#plan-card").waitFor();
 }
 

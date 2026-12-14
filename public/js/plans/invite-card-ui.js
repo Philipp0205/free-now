@@ -33,7 +33,7 @@ export function syncCard() {
   const next = cardFields(state.noteDraft, Date.now(), appTz(), {
     touched: open.touched,
     autoPlace: open.autoPlace,
-    current: { date: state.planDate, time: state.planTime, place: here.place || "" },
+    current: { title: open.title || "", date: state.planDate, time: state.planTime, place: here.place || "" },
   });
   open.title = next.title;
   open.autoPlace = next.autoPlace;
@@ -66,43 +66,27 @@ function mirrorNodes(text) {
 
 const paintMirror = () => document.getElementById("plan-mirror")?.replaceChildren(...mirrorNodes(state.noteDraft));
 
-/** Back from the card to the full text, with the cursor at its end. Tapping the "New plan" title does it. */
-export function toText() {
-  if (!state.planOpen.card) return;
-  state.planOpen.card = false;
-  state.focusSheet = true;
-  render();
-  const note = document.getElementById("sheet-note");
-  note?.setSelectionRange(note.value.length, note.value.length);
-}
-
-/** Switches the typing state to the card. Nothing happens for an empty text. */
-function toCard() {
-  if (state.sheet !== "plan" || state.planOpen.card || !state.noteDraft.trim()) return;
-  state.planOpen.card = true;
-  render();
-}
-
-/** On blur the card waits for the tap to finish (mouseup), so a tap on Add plan or a row is never lost to the layout change. */
-function cardAfterTap() {
-  const later = () => { if (document.activeElement?.id !== "sheet-note") toCard(); };
-  window.addEventListener("mouseup", () => setTimeout(later, 0), { once: true, capture: true });
-  setTimeout(later, 400);
-}
-
-/** The hint under the text field once something parsed. Tapping it shows the card. */
-function hintButton() {
-  if (!parsePlanText(state.noteDraft, Date.now(), appTz()).spans.length) return null;
-  return el("button", { id: "plan-hint", class: "plan-hint", type: "button", text: C.hint, onclick: toCard });
-}
-
-const paintHint = () => document.getElementById("plan-hint-slot")?.replaceChildren(...[hintButton()].filter(Boolean));
-
 function nameError() {
   return state.planOpen.nameError ? el("p", { id: "plan-name-error", class: "time-error", role: "alert", text: C.nameFirst }) : null;
 }
 
-/** Typing in the text field: reads it into the card values, repaints the highlights, the hint and the busy line. */
+/** Writes the parsed title, day, time and place into the fields on the page without a full render, so the text field keeps focus. */
+function paintFields() {
+  const title = document.getElementById("plan-card-title");
+  if (title && title.value !== planTitle()) title.value = planTitle();
+  const when = document.getElementById("plan-card-when");
+  if (when) when.textContent = whenText();
+  const date = document.getElementById("plan-date");
+  if (date) date.value = state.planDate || "";
+  const time = document.getElementById("plan-time");
+  if (time) markEmpty(Object.assign(time, { value: state.planTime || "" }));
+  const query = document.getElementById("where-query");
+  if (query && query.value !== state.planWhere.whereQuery) query.value = state.planWhere.whereQuery || "";
+  paintPlaceRow();
+  document.getElementById("plan-chip-category")?.replaceWith(categoryPill());
+}
+
+/** Typing in the text field: reads it into the fields live, repaints the highlights, the fields and the busy line. */
 function onTyped(event) {
   const value = event.target.value.replace(/\s*\n\s*/g, " ");
   if (value !== event.target.value) event.target.value = value;
@@ -110,14 +94,14 @@ function onTyped(event) {
   const day = state.planDate;
   syncCard();
   if (state.planDate !== day && isOpen("repeat")) render();
-  else { paintMirror(); paintHint(); paintBusyAt(); }
+  else { paintMirror(); paintFields(); paintBusyAt(); }
   if (state.planOpen.nameError && planTitle()) {
     state.planOpen.nameError = false;
     document.getElementById("plan-name-error")?.remove();
   }
 }
 
-/** The one big text field: a transparent textarea over the highlight layer. Enter shows the card instead of a new line. */
+/** The one big text field: a transparent textarea over the highlight layer. Enter does not start a new line. */
 function textField() {
   const area = el("textarea", {
     id: "sheet-note",
@@ -129,11 +113,8 @@ function textField() {
     autocomplete: "off",
     text: state.noteDraft,
     oninput: onTyped,
-    onblur: () => { if (state.noteDraft.trim()) cardAfterTap(); },
     onkeydown: (event) => {
-      if (event.key !== "Enter" || event.isComposing) return;
-      event.preventDefault();
-      toCard();
+      if (event.key === "Enter" && !event.isComposing) event.preventDefault();
     },
   });
   return el("div", { class: "plan-field" }, [el("div", { id: "plan-mirror", class: "plan-mirror", "aria-hidden": "true" }, mirrorNodes(state.noteDraft)), area]);
@@ -180,6 +161,7 @@ function titleInput() {
     value: planTitle(),
     oninput: (event) => {
       state.planOpen.title = event.target.value;
+      state.planOpen.touched.title = event.target.value.trim() !== "";
       if (state.planOpen.nameError && planTitle()) document.getElementById("plan-name-error")?.remove();
     },
   });
@@ -307,8 +289,7 @@ function cardStack() {
   ];
 }
 
-/** The text field with its hint and busy line, or the card with its editors, depending on the state of the sheet. */
+/** The text field, then the card with its editors and the busy line. */
 export function inviteCardFields() {
-  const typing = [textField(), el("div", { id: "plan-hint-slot", class: "plan-hint-slot" }, [hintButton()]), busyAtBlock()];
-  return [state.planOpen.card ? cardStack() : typing, nameError()].flat();
+  return [textField(), ...cardStack(), nameError()].flat();
 }
