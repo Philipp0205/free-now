@@ -12,7 +12,7 @@ test("typed text fills the card", () => {
 });
 
 test("a date or time set by hand is not overwritten by later typing", () => {
-  const touched = { date: true, time: true };
+  const touched = { ...noTouched(), date: true, time: true };
   const current = { date: "2026-12-20", time: "08:15", place: "" };
   const fields = cardFields("tacos tomorrow 7", NOW, TZ, { touched, autoPlace: "", current });
   assert.equal(fields.date, "2026-12-20");
@@ -27,6 +27,14 @@ test("a place picked by hand is kept, a place the parser wrote follows the text"
   assert.equal(followed.place, "luigi");
   const cleared = cardFields("tacos", NOW, TZ, { ...fresh, autoPlace: "luigi's", current: { date: "", time: "", place: "luigi's" } });
   assert.equal(cleared.place, "");
+});
+
+test("a title edited by hand is not overwritten by later typing", () => {
+  const touched = { ...noTouched(), title: true };
+  const fields = cardFields("tacos tomorrow 7 at luigi's", NOW, TZ, { touched, autoPlace: "", current: { title: "Taco night", date: "", time: "", place: "" } });
+  assert.equal(fields.title, "Taco night");
+  assert.equal(fields.time, "19:00");
+  assert.equal(cardFields("pizza", NOW, TZ, { touched: noTouched(), autoPlace: "", current: { title: "Taco night", date: "", time: "", place: "" } }).title, "pizza");
 });
 
 test("without a day word the date stays empty", () => {

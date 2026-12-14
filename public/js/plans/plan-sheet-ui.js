@@ -10,7 +10,7 @@ import { invitePeople } from "./private-event.js";
 import { inviteField } from "./private-event-ui.js";
 import { INVITE_CARD_COPY as C } from "./invite-card-copy.js";
 import { PLAN_SHEET_COPY as P } from "./plan-sheet-copy.js";
-import { inviteCardFields, flip, syncCard, toText } from "./invite-card-ui.js";
+import { inviteCardFields, flip, syncCard } from "./invite-card-ui.js";
 import { initialExtras, noTouched } from "./invite-card-logic.js";
 
 const isOpen = (key) => Boolean(state.planOpen[key]);
@@ -84,20 +84,20 @@ export function resetPlanOpen() {
     touched: { ...noTouched(), date: Boolean(state.planDate), time: Boolean(state.planTime) },
     autoPlace: "",
     title: "",
-    card: false,
   };
   syncCard();
 }
 
-/** The sheet head text: "New plan" with its (?) help button and hint, or "Free now" for a live social being updated. */
+/** The sheet head text: "New plan" with its (?) help button, subtitle and help panel, or "Free now" for a live social being updated. */
 export function sheetTitle() {
   const planning = state.sheet === "plan";
-  return el("div", { class: "sheet-intro sheet-tabs-head" }, [
+  return el("div", { class: planning ? "sheet-intro sheet-tabs-head is-plan" : "sheet-intro sheet-tabs-head" }, [
     el("div", { class: "plan-title-row" }, [
-      el("h2", { text: planning ? P.planTitle : P.sheetTitle, onclick: planning ? toText : null }),
+      el("h2", { text: planning ? P.planTitle : P.sheetTitle }),
       planning ? helpButton() : null,
     ]),
     planning ? el("p", { class: "help plan-intro", text: P.planSubtitle }) : null,
+    planning ? helpPanel() : null,
   ]);
 }
 
@@ -113,7 +113,7 @@ function helpButton() {
   }, ["?"]);
 }
 
-/** The plain-words panel of how the text is read. Shown at the top of the form while the (?) is on. */
+/** The plain-words panel of how the text is read. Shown in the sheet head while the (?) is on. */
 function helpPanel() {
   if (!isOpen("help")) return null;
   return el("div", { id: "plan-help-panel", class: "plan-help", role: "note" }, [
@@ -122,10 +122,9 @@ function helpPanel() {
   ]);
 }
 
-/** The body of the plan sheet: the help panel, the text field or the plan card, then the More rows and the open editors. */
+/** The body of the plan sheet: the text field, the plan fields under it, then the More rows and the open editors. */
 export function planFields() {
   return [
-    helpPanel(),
     ...inviteCardFields(),
     moreList(),
     ...openExtras(),

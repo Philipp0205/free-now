@@ -11,19 +11,18 @@ async function ensureExpanded(button: Locator): Promise<void> {
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
 }
 
-/** Types the plan into the text field of the open plan sheet, the way a user texts it. The card must not be shown yet. */
+/** Types the plan into the text field of the open plan sheet, the way a user texts it. The fields under it fill live. */
 export async function typePlan(page: Page, text: string): Promise<void> {
   await page.locator("form.sheet #sheet-note").fill(text);
 }
 
-/** Shows the plan card (Enter in the text field). It needs some text, so an empty field gets "Plan". Does nothing when the card is already there. */
+/** Waits for the plan fields under the text field. They are always there, so an empty title and text only get "Plan" typed into the text field. */
 export async function showCard(page: Page): Promise<void> {
   const card = page.locator("form.sheet #plan-card");
-  if (await card.count()) return;
+  await card.waitFor();
+  if ((await page.locator("form.sheet #plan-card-title").inputValue()).trim()) return;
   const note = page.locator("form.sheet #sheet-note");
   if (!(await note.inputValue()).trim()) await note.fill("Plan");
-  await note.press("Enter");
-  await card.waitFor();
 }
 
 /** Opens the When editor of the card: date, time and End time. It stays open if it already is. */

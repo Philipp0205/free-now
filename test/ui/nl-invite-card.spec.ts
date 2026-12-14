@@ -64,10 +64,9 @@ async function openPlan(page: Page) {
   await page.locator("form.sheet #sheet-note").waitFor();
 }
 
-/** Types the text and shows the card with Enter. */
+/** Types the text; the plan fields under it fill live. */
 async function toCard(page: Page, text: string) {
   await page.locator("#sheet-note").fill(text);
-  await page.locator("#sheet-note").press("Enter");
   await page.locator("#plan-card").waitFor();
 }
 
@@ -96,7 +95,6 @@ test("typing highlights the day, time and place inside the text", { timeout: 180
       await page.getByRole("heading", { name: "New plan", exact: true }).waitFor();
       await page.locator("form.sheet").getByText("Type it like you would text it.").waitFor();
       assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), TACOS);
-      assert.equal(await page.locator("#plan-hint").count(), 0, "no hint before anything parsed");
       assert.equal(await page.locator("#sheet-note").evaluate((node) => node.tagName), "TEXTAREA");
 
       await page.locator("#sheet-note").fill(TACOS);
@@ -110,12 +108,10 @@ test("typing highlights the day, time and place inside the text", { timeout: 180
       assert.notEqual(paint.date, "rgba(0, 0, 0, 0)", "the day is painted");
       assert.notEqual(paint.place, paint.date, "the place is blue, the day is pink");
       assert.equal(paint.text, "rgba(0, 0, 0, 0)", "the field text is transparent over the mirror");
-      assert.equal(await page.locator("#plan-hint").innerText(), "\u2726 Got it. Tap to change");
-      await assertTapTargets(page, ["#plan-hint"]);
       await shot(page, `typing-${width}`);
 
       await page.locator("#sheet-note").fill("board games");
-      assert.equal(await page.locator("#plan-hint").count(), 0, "nothing parsed, no hint");
+      assert.deepEqual(await marks(page, "place"), [], "nothing parsed, no highlight");
       await page.locator("#sheet-note").fill("Kino Freitag 20 Uhr im Delphi");
       assert.deepEqual(await marks(page, "place"), ["im Delphi"]);
       assert.equal(await page.locator("#sheet-note").inputValue(), "Kino Freitag 20 Uhr im Delphi");
@@ -125,17 +121,18 @@ test("typing highlights the day, time and place inside the text", { timeout: 180
   }
 });
 
-test("Enter, the hint and leaving the field show the plan card", { timeout: 180_000 }, async () => {
+test("the plan card sits under the text field and fills while typing", { timeout: 180_000 }, async () => {
   const cardIds = ["#plan-card-title", "#plan-card-edit-when", "#plan-card-place", "#plan-chip-category", "#plan-card-photo"];
   for (const [width, height] of SIZES) {
     const { page } = await signedIn(width, height);
     try {
       await openPlan(page);
+      await page.locator("#plan-card").waitFor();
       await page.locator("#sheet-note").press("Enter");
-      assert.equal(await page.locator("#plan-card").count(), 0, "Enter on an empty text shows nothing");
+      assert.equal(await page.locator("#sheet-note").inputValue(), "", "Enter does not add a line");
 
       await toCard(page, TACOS);
-      assert.equal(await page.locator("#sheet-note").count(), 0, "the card replaces the text field");
+      assert.equal(await page.locator("#sheet-note").count(), 1, "the text field stays");
       assert.deepEqual(await card(page), { title: "tacos", when: whenLine(tomorrow(), "19:00"), place: "luigi's" });
       assert.match(await page.locator("#plan-card-when").innerText(), /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \u00b7 19:00$/);
       assert.match(await page.locator("#plan-chip-category").innerText(), /\u2304/, "the category pill has a dropdown mark");
@@ -151,19 +148,10 @@ test("Enter, the hint and leaving the field show the plan card", { timeout: 180_
       await page.locator("#where-query").waitFor({ state: "detached" });
       await shot(page, `card-${width}`);
 
-      await page.locator("form.sheet h2").click();
-      assert.equal(await page.locator("#sheet-note").inputValue(), TACOS, "tapping the New plan title goes back to the full text");
-      await page.locator("#plan-hint").click();
-      await page.locator("#plan-card").waitFor();
-
-      await page.locator("form.sheet h2").click();
-      await page.locator("form.sheet h2").click();
-      await page.locator("#plan-card").waitFor();
-      assert.equal(await page.locator("#plan-card-title").inputValue(), "tacos", "leaving the field shows the card");
-
       await page.locator("#plan-card-title").fill("Taco night");
       await page.locator("#plan-card-title").click();
-      assert.equal(await page.locator("#plan-card-title").inputValue(), "Taco night", "the title is editable and a tap into it stays on the card");
+      assert.equal(await page.locator("#plan-card-title").inputValue(), "Taco night", "the title is editable");
+      assert.equal(await page.locator("#sheet-note").inputValue(), TACOS, "the text field keeps the typed text");
     } finally {
       await page.context().close();
     }
@@ -206,16 +194,12 @@ test("the When editor changes the day and time, and a hand edit survives more ty
     assert.equal((await card(page)).place, "Delphi", "the card follows the place picker as it is typed in");
     await shot(page, "when-editor");
 
-    await page.locator("form.sheet h2").click();
     await page.locator("#sheet-note").fill("pizza friday 9 at somewhere");
-    await page.locator("#sheet-note").press("Enter");
     assert.deepEqual(await card(page), { title: "pizza", when: whenLine(later, "21:15"), place: "Delphi" });
 
     await page.locator("#plan-any-time").click();
     assert.equal((await card(page)).when, whenLine(later, ""), "Any time drops the time");
-    await page.locator("form.sheet h2").click();
     await page.locator("#sheet-note").fill("pizza friday 9 at somewhere else");
-    await page.locator("#sheet-note").press("Enter");
     assert.equal((await card(page)).when, whenLine(later, ""), "Any time stays after more typing");
   } finally {
     await page.context().close();
@@ -270,16 +254,12 @@ test("a busy friend is one amber line under the text and under the card", { time
     assert.ok(typingBox && fieldBox && typingBox.y >= fieldBox.y + fieldBox.height - 1, "the line is below the text field");
     await shot(page, "busy-typing");
 
-    await page.locator("#sheet-note").press("Enter");
-    await page.locator("#plan-card").waitFor();
-    await line.filter({ hasText: "Ben is busy at 21:00" }).waitFor();
     const cardBox = await page.locator("#plan-card").boundingBox();
     const cardLine = await line.boundingBox();
     assert.ok(cardBox && cardLine && cardLine.y >= cardBox.y + cardBox.height - 1, "the line is below the card");
     await shot(page, "busy-card");
 
     busy = [];
-    await page.locator("form.sheet h2").click();
     await page.locator("#sheet-note").fill("tacos tomorrow 10 at luigi's");
     await page.waitForTimeout(600);
     assert.equal(await line.count(), 0, "nobody busy, no line");
@@ -364,8 +344,6 @@ test("a long text and a long place never make the sheet wider than the phone", {
       await page.locator("#sheet-note").fill(long);
       assert.deepEqual(await tooWide(page), [], `long text at ${width}`);
       await shot(page, `long-typing-${width}`);
-      await page.locator("#sheet-note").press("Enter");
-      await page.locator("#plan-card").waitFor();
       for (const key of ["description", "link", "repeat", "who"]) await page.locator(`#plan-row-${key}`).click();
       await page.locator("#plan-card-edit-when").click();
       await page.locator("#sheet-description").fill("x".repeat(200));

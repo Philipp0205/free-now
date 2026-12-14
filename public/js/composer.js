@@ -339,7 +339,7 @@ function endBody(start, needsStart) {
   const error = endError(state.endDraft, start, needsStart);
   if (!error) return endPayload(state.endDraft);
   state.endDraft.error = error;
-  if (needsStart || state.sheet === "plan") Object.assign(state.planOpen, { end: true, card: true });
+  if (needsStart || state.sheet === "plan") Object.assign(state.planOpen, { end: true });
   else state.moreOpen = true;
   render();
   return null;

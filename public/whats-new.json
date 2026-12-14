@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-14-plan-fields",
+    "date": "2026-12-14",
+    "title": "New plan: fields fill in as you type",
+    "bullets": [
+      "Title, date and place now sit under the text and fill in live as you type. You can fix any of them by hand.",
+      "The New plan title and hint stay visible while the keyboard is open."
+    ]
+  },
+  {
     "id": "2026-12-14-one-plan-sheet",
     "date": "2026-12-14",
     "title": "One sheet to plan everything",
