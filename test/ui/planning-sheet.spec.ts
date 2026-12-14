@@ -62,7 +62,6 @@ async function open(view: (typeof VIEWS)[number], token: string, circleId: strin
 /** Opens the Plan sheet with every optional part closed. */
 async function openClosed(page: Page) {
   await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-  await page.locator("#sheet-tab-plan").click();
   await page.locator("form.sheet #sheet-note").waitFor();
 }
 
@@ -90,12 +89,12 @@ test("the Plan sheet is one screen: input, card and the extras chips, with every
       await openClosed(page);
       const sheet = page.locator("form.sheet");
       assert.equal(await sheet.getByRole("button", { name: "More options" }).count(), 0, "nothing is hidden behind More options");
-      assert.equal(await sheet.getByRole("heading", { name: "New plan", exact: true }).count(), 1, "the Plan tab is titled New plan");
-      assert.equal(await sheet.getByRole("heading", { name: "Free now", exact: true }).count(), 0, "no Free now title on the Plan tab");
-      assert.equal(await sheet.getByRole("button", { name: "I'm free now instead" }).count(), 0, "no link back, the Now tab does it");
+      assert.equal(await sheet.getByRole("heading", { name: "New plan", exact: true }).count(), 1, "the sheet is titled New plan");
+      assert.equal(await sheet.getByRole("heading", { name: "Free now", exact: true }).count(), 0, "no Free now title on the plan sheet");
+      assert.equal(await sheet.getByRole("button", { name: "I'm free now instead" }).count(), 0, "no link back to a Free now sheet");
       assert.equal(await sheet.getByRole("button", { name: "Add plan", exact: true }).count(), 1, "one submit button");
       for (const id of [".where", "#sheet-description", "#sheet-link", "#plan-repeat", ".invite-field", "#free-end-time"]) assert.equal(await sheet.locator(id).count(), 0, `${id} starts closed`);
-      const first = ["h2", "#sheet-tab-plan", "#sheet-note", "#plan-row-description"];
+      const first = ["h2", "#plan-help", "#sheet-note", "#plan-row-description"];
       assertInOrder(first, await tops(page, first));
       for (const key of ["description", "link", "repeat", "who"]) assert.equal(await sheet.locator(`#plan-row-${key}`).count(), 1, `${key} row`);
       assert.equal(await sheet.locator(".more-list").getByText("Share my location").count(), 1, "Share my location row");

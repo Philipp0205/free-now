@@ -171,7 +171,7 @@ test("I'm free overrides Busy, and a past end is not shown", async () => {
 
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
     await page.locator("#sheet-note").fill("Coffee");
-    await page.getByRole("button", { name: "I'm free" }).click();
+    await page.getByRole("button", { name: "Add plan", exact: true }).click();
     await page.getByRole("heading", { name: "Coffee" }).waitFor();
     await shot(page, "free-after-busy.png");
 

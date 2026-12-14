@@ -16,6 +16,7 @@ import { savePhotoDraft } from "./plans/event-photo.js";
 import { categoryBody } from "./plans/category-ui.js";
 import { askLink } from "./plans/availability-poll-ui.js";
 import { planTitle } from "./plans/invite-card-ui.js";
+import { planKind } from "./plans/invite-card-logic.js";
 import { INVITE_CARD_COPY } from "./plans/invite-card-copy.js";
 
 /** Now and Later make you free. The Plan for later tab makes a plan on a date. */
@@ -160,7 +161,8 @@ export function timeBlock() {
 function sheetBusyAt(now = Date.now()) {
   if (state.sheet === "plan") {
     const day = chosenPlanDay();
-    if (!day || !/^\d{2}:\d{2}$/.test(state.planTime || "")) return null;
+    if (!/^\d{2}:\d{2}$/.test(state.planTime || "")) return planKind(state.planDate, "", now, appTz()) === "now" ? "now" : null;
+    if (!day) return null;
     const at = clockInstant(day, state.planTime);
     return Number.isFinite(at) ? at : null;
   }
@@ -201,7 +203,7 @@ export function busyAtBlock() {
   const names = new Map((state.me?.circle?.members || []).map((member) => [member.id, member.name]));
   const busy = people.filter((person) => person.state === "busy" && names.has(person.id) && person.id !== self);
   if (!busy.length) return node;
-  if (state.sheet === "plan") {
+  if (state.sheet === "plan" && at !== "now") {
     node.classList.add("busy-at-plan");
     node.append(icon("clock"), el("span", { text: INVITE_CARD_COPY.busyAt(busy.map((person) => names.get(person.id)), state.planTime) }));
     return node;
@@ -337,7 +339,7 @@ function endBody(start, needsStart) {
   const error = endError(state.endDraft, start, needsStart);
   if (!error) return endPayload(state.endDraft);
   state.endDraft.error = error;
-  if (needsStart) Object.assign(state.planOpen, { end: true, card: true });
+  if (needsStart || state.sheet === "plan") Object.assign(state.planOpen, { end: true, card: true });
   else state.moreOpen = true;
   render();
   return null;
@@ -367,6 +369,22 @@ export async function onFree(event) {
   });
 }
 
+/** A now plan from the one plan sheet: the same POST /api/socials as the Free now sheet, with the card title as the note. */
+async function createNowPlan(title, spot) {
+  const end = endBody("", false);
+  if (!end) return;
+  await run(async () => {
+    const data = await api("/api/socials", { method: "POST", body: { note: title, ...spot, startsAt: null, ...end, invitees: inviteBody(state.inviteDraft) } });
+    const photoNote = await savePhotoDraft("social", data?.social?.id, state.photoDraft);
+    state.sheet = null;
+    state.planPollId = "";
+    state.whereMap = false;
+    state.planWhere.whereMap = false;
+    await refresh({ initial: true });
+    if (photoNote) state.error = photoNote;
+  });
+}
+
 export async function onCreatePlan(event) {
   event.preventDefault();
   const title = planTitle();
@@ -390,6 +408,10 @@ export async function onCreatePlan(event) {
     place = "";
   }
   const time = document.getElementById("plan-time")?.value || state.planTime || null;
+  if (planKind(state.planDate, time || "", Date.now(), appTz()) === "now") {
+    await createNowPlan(title, { place, lat, lng, precise });
+    return;
+  }
   const date = chosenPlanDay();
   if (!date) {
     state.error = PICK_DATE_ERROR;

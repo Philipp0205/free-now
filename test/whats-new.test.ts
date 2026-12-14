@@ -727,15 +727,16 @@ test("the install on iPhone entry comes first and reads plainly", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-chat-topics"));
 });
 
-test("the drawn-on faces entry is the newest and reads plainly", () => {
-  const top = byId("2026-12-14-mascot-faces-drawn-on");
-  assert.ok(top, "drawn-on faces entry");
+test("the one plan sheet entry is the newest and reads plainly", () => {
+  const top = byId("2026-12-14-one-plan-sheet");
+  assert.ok(top, "one plan sheet entry");
   assert.equal(top.date, "2026-12-14");
-  assert.equal(top.bullets.length, 2);
+  assert.equal(top.title, "One sheet to plan everything");
+  assert.equal(top.bullets.length, 3);
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
   assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-mascot-sleepy-face"));
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-new-plan-sheet"));
 });
 
 test("the new plan sheet entry reads plainly", () => {
@@ -750,7 +751,7 @@ test("the new plan sheet entry reads plainly", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the sleepy face entry reads plainly", () => {
+test("the sleepy face entry is the newest and reads plainly", () => {
   const top = byId("2026-12-13-mascot-sleepy-face");
   assert.ok(top, "sleepy face entry");
   assert.equal(top.date, "2026-12-13");

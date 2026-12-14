@@ -52,44 +52,23 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) });
 }
 
-const selected = (page: Page, id: string) => page.locator(id).getAttribute("aria-selected");
-
-test("the sheet is titled Free now with two tabs that switch back and forth", { timeout: 120_000 }, async () => {
+test("the sheet is titled New plan, has no tabs, and keeps what was typed", { timeout: 120_000 }, async () => {
   const who = await user();
   for (const [width, height] of SIZES) {
     const { page, errors } = await open(who, width, height);
     try {
       const sheet = page.locator("form.sheet");
-      assert.equal((await sheet.locator(".sheet-head h2").first().innerText()).trim(), "Free now");
-      const list = sheet.locator("[role=tablist]");
-      assert.equal(await list.locator("[role=tab]").count(), 2);
-      assert.equal((await page.locator("#sheet-tab-now").innerText()).trim(), "Now");
-      assert.equal((await page.locator("#sheet-tab-plan").innerText()).trim(), "Plan for later");
-      assert.equal(await selected(page, "#sheet-tab-now"), "true");
-      assert.equal(await selected(page, "#sheet-tab-plan"), "false");
-      for (const id of ["#sheet-tab-now", "#sheet-tab-plan"]) {
-        const box = (await page.locator(id).boundingBox())!;
-        assert.ok(box.height >= 44, `${id} is ${box.height}px tall at ${width}`);
-      }
+      assert.equal((await sheet.locator(".sheet-head h2").first().innerText()).trim(), "New plan");
+      assert.equal(await sheet.locator("[role=tablist], [role=tab]").count(), 0);
+      assert.equal(await page.locator("#sheet-tab-now, #sheet-tab-plan").count(), 0);
       assert.equal(await page.getByRole("button", { name: "Plan for another day" }).count(), 0);
-      await sheet.locator("#sheet-note").fill("Kept note");
-      await shot(page, `now-tab-${width}`);
-
-      await page.locator("#sheet-tab-plan").click();
-      await page.locator("form.sheet #sheet-note").waitFor();
-      assert.equal(await selected(page, "#sheet-tab-plan"), "true");
       assert.equal(await page.locator("#plan-step-nav").count(), 0, "no stepper back button");
       assert.equal(await page.getByRole("button", { name: "I'm free now instead" }).count(), 0);
-      assert.equal(await page.getByRole("heading", { name: "New plan", exact: true }).count(), 1, "the Plan tab is titled New plan");
-      await shot(page, `plan-tab-${width}`);
-
-      await page.locator("#sheet-tab-now").click();
-      await page.locator("#later-time, .sheet-summary").first().waitFor();
-      assert.equal(await selected(page, "#sheet-tab-now"), "true");
-      assert.equal(await page.locator("#plan-date").count(), 0);
-      await page.locator("#sheet-tab-plan").click();
-      await page.locator("form.sheet #sheet-note").waitFor();
-      assert.equal(await selected(page, "#sheet-tab-plan"), "true");
+      await sheet.locator("#sheet-note").fill("Kept note");
+      await sheet.locator("#sheet-note").press("Enter");
+      await page.locator("#plan-card").waitFor();
+      assert.equal(await page.locator("#plan-card-title").inputValue(), "Kept note");
+      await shot(page, `one-sheet-${width}`);
       assert.deepEqual(errors, []);
     } finally {
       await page.context().close();
@@ -97,20 +76,27 @@ test("the sheet is titled Free now with two tabs that switch back and forth", { 
   }
 });
 
-test("posts a Free now from the Now tab and adds a plan from the Plan for later tab", { timeout: 120_000 }, async () => {
+test("a now plan goes live, the orb then opens Free now to update or end, and a later plan is added after", { timeout: 120_000 }, async () => {
   const who = await user();
   const { page, errors } = await open(who, 360, 740);
   try {
     await page.locator("#sheet-note").fill("Coffee run");
     const social = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/socials"));
-    await page.locator(".sheet-dock").getByRole("button", { name: "I'm free", exact: true }).click();
+    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan", exact: true }).click();
     assert.ok((await social).ok());
     await page.locator("form.sheet").waitFor({ state: "detached" });
     await page.locator(".card-now").getByRole("heading", { name: "Coffee run" }).waitFor();
     await shot(page, "home-free-now");
 
     await page.getByRole("button", { name: ORB }).click();
-    await page.locator("#sheet-tab-plan").click();
+    const live = page.locator("form.sheet");
+    assert.equal((await live.locator(".sheet-head h2").first().innerText()).trim(), "Free now");
+    await live.getByRole("button", { name: "Update", exact: true }).waitFor();
+    await live.getByRole("button", { name: "End", exact: true }).click();
+    await page.locator(".sheet-confirm").getByRole("button", { name: "End", exact: true }).click();
+    await page.locator(".card-now:not(.card-ended)").waitFor({ state: "detached" });
+
+    await page.getByRole("button", { name: ORB }).click();
     await page.locator("#sheet-note").fill("Lake day");
     await openWhenEditor(page);
     await page.locator("#plan-time").fill("11:15");

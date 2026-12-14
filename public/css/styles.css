@@ -2695,12 +2695,16 @@ form.sheet,
 .more-options-body > * { flex-shrink: 0; }
 /* The Plan sheet (quick-add chips): a big title, filled chips for the core fields, outlined "+" chips for the optional ones. */
 .sheet-tabs-head { gap: 8px; }
-/* With the keyboard up the tabs alone are the head: the "Free now" title gives its room to the fields. */
-html.kb-open .sheet-tabs-head h2, html.kb-open .sheet .sheet-mode { display: none; }
-/* A short window (a phone on its side, or a shrunken viewport) does the same: the tabs are the head. */
+/* With the keyboard up the title row gives its room to the fields. */
+html.kb-open .sheet-tabs-head .plan-title-row, html.kb-open .sheet .sheet-mode { display: none; }
+/* A short window (a phone on its side, or a shrunken viewport) does the same. */
 @media (max-height: 480px) {
-  .sheet-tabs-head h2, .sheet-tabs-head .plan-intro { display: none; }
+  .sheet-tabs-head .plan-title-row, .sheet-tabs-head .plan-intro { display: none; }
 }
+.plan-title-row { display: flex; align-items: center; gap: 8px; }
+.plan-help-btn { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--control); color: var(--muted); font: inherit; font-size: 15px; font-weight: 700; touch-action: manipulation; }
+.plan-help { padding: 12px 14px; border-radius: 14px; background: var(--control); font-size: 14px; line-height: 20px; }
+.plan-help ul { margin: 6px 0 0; padding-left: 18px; }
 .sheet-mode { margin: 0; color: var(--muted); font-size: 14px; font-weight: 650; }
 .plan-intro { margin: 0; line-height: 20px; }
 /* The text field of the New plan sheet: a transparent textarea over a mirror that paints the parsed parts. Both share one box and font. */

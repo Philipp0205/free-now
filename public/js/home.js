@@ -30,7 +30,7 @@ export function home() {
           type: "button",
           "aria-label": "Let friends know you're free now",
           "aria-pressed": mine ? "true" : "false",
-          onclick: () => openSheet("free"),
+          onclick: () => openSheet(mine ? "free" : "plan"),
         }),
       )),
       mine

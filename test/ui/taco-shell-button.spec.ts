@@ -67,7 +67,7 @@ async function goFree(page: Page) {
   await page.getByRole("button", { name: NAME }).click();
   await page.locator("form.sheet").waitFor();
   await page.locator("#sheet-note").fill("Tacos");
-  await page.locator(".sheet-dock").getByRole("button", { name: "I'm free", exact: true }).click();
+  await page.locator(".sheet-dock").getByRole("button", { name: "Add plan", exact: true }).click();
   await page.locator("form.sheet").waitFor({ state: "detached" });
   await page.locator(".orb.taco-shell.live").waitFor();
 }
