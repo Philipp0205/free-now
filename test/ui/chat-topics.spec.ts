@@ -42,9 +42,9 @@ for (const [width, height] of SIZES) {
       await page.locator(".chat-screen").waitFor();
       await page.locator(".chat-msg", { hasText: "hello everyone" }).waitFor();
 
-      const newTopic = page.getByRole("button", { name: "New topic", exact: true });
+      const newTopic = page.locator(".chat-compose-actions").getByRole("button", { name: "New topic", exact: true });
       const box = await newTopic.boundingBox();
-      assert.ok(box && box.height >= 44, "the New topic action is at least 44px tall");
+      assert.ok(box && box.height >= 40 && box.width >= 40, "the New topic action is at least 40px square");
       await newTopic.click();
       await page.locator("#topic-title").fill(`Trip ${width}`);
       await page.locator("#topic-text").fill("Where should we go?");

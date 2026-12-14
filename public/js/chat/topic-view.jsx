@@ -1,4 +1,5 @@
 import { avatar } from "../avatars.js";
+import { ICONS } from "../lib.js";
 import { chatTopic } from "../chat-store.js";
 import { TOPIC_COPY, TOPIC_TEXT_MAX, TOPIC_TITLE_MAX } from "./topic-copy.js";
 import { topicPayload } from "./topic-logic.js";
@@ -15,10 +16,12 @@ export function FollowButton({ topic, A }) {
   );
 }
 
-/** The New topic action, just above the circle chat's composer. */
+/** The New topic icon button, in the circle chat composer's action row. */
 export function NewTopicButton({ A }) {
   return (
-    <button class="text-btn topic-new" type="button" onMouseDown={keepFocus} onClick={() => A.openTopicSheet(null)}>{TOPIC_COPY.newTopic}</button>
+    <button class="topic-new" type="button" aria-label={TOPIC_COPY.newTopic} onMouseDown={keepFocus} onClick={() => A.openTopicSheet(null)}>
+      <span class="icon" dangerouslySetInnerHTML={{ __html: ICONS.topic }} />
+    </button>
   );
 }
 

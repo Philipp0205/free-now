@@ -126,10 +126,7 @@ function ChatScreen() {
       ) : thread?.closed ? (
         <p class="chat-closed">This chat is closed.</p>
       ) : (
-        <>
-          {thread?.kind === "circle" ? <NewTopicButton A={A} /> : null}
-          <Composer />
-        </>
+        <Composer />
       )}
       <GifSheet />
       <PollSheet A={A} />
@@ -509,7 +506,7 @@ function bindInput(node) {
 function Composer() {
   const kind = chatThread.value.thread?.kind ?? A.target()?.kind;
   const eventChat = kind === "social" || kind === "plan";
-  const textOnly = kind === "dm" || kind === "topic";
+  const textOnly = kind === "topic";
   return (
     <form class="chat-compose" onSubmit={(event) => A.send(event)}>
       <ReplyPreview />
@@ -548,6 +545,7 @@ function Composer() {
             <Icon name="photo" />
           </button>
         )}
+        {kind === "circle" ? <NewTopicButton A={A} /> : null}
         {eventChat ? (
           <button class="chat-poll-btn" type="button" aria-label={POLL_START_LABEL} onMouseDown={keepFocus} onClick={() => A.openPoll()}>
             <Icon name="poll" />

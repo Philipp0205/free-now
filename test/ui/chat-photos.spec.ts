@@ -114,6 +114,40 @@ async function photoLoaded(page: Page): Promise<void> {
   });
 }
 
+test("a dm takes a photo too, and only the other person sees it", { timeout: 120_000 }, async () => {
+  const { hana, bea, circle } = await seed("dm");
+  const open = async (token: string, other: string): Promise<Page> => {
+    const page = await openChat(360, 640, token, circle.id);
+    await page.goto(`${hangry.baseUrl}/?chat=${encodeURIComponent(`dm:${other}`)}`);
+    await page.locator(".chat-head h1").waitFor();
+    return page;
+  };
+  const page = await open(hana.token, bea.user.id);
+  try {
+    const compose = page.locator(".chat-compose");
+    await compose.getByRole("button", { name: "Add a photo" }).waitFor();
+    assert.equal(await compose.getByRole("button", { name: "Start a poll" }).count(), 0, "still no poll in a dm");
+    await pickPhoto(page);
+    await compose.locator(".photo-preview img").waitFor();
+    const posted = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith(`/api/dms/${bea.user.id}/chat/photo`));
+    await compose.locator(".chat-send").tap();
+    assert.equal((await posted).status(), 201);
+    await photoLoaded(page);
+    await shot(page, "dm-sent");
+
+    const friend = await open(bea.token, hana.user.id);
+    try {
+      await friend.locator(".chat-log .chat-photo").waitFor();
+      await photoLoaded(friend);
+      await shot(friend, "dm-friend-sees");
+    } finally {
+      await friend.context().close();
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
 for (const [width, height] of SIZES) {
   test(`a photo is staged, sent, opened large and seen by a friend at ${width}`, { timeout: 180_000 }, async () => {
     const { hana, bea, circle } = await seed(`s${width}`);

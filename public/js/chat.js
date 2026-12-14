@@ -47,12 +47,13 @@ import {
 } from "./chat-store.js";
 import { mountChatView, paintChatView, unmountChatView } from "./chat-view.jsx";
 
-export async function openChat(target) {
+/** Opens a chat and fetches its thread. `warm` means a thread is already on screen: refresh it in place and keep the scroll. */
+export async function openChat(target, { warm = false } = {}) {
   state.chatReturn = state.tab;
   state.chat = target;
   // The inbox only stays up for a conversation opened from it.
   state.dmInbox = state.dmInbox && target.kind === "dm";
-  state.chatStick = true;
+  if (!warm) state.chatStick = true;
   state.chatReplyTo = null;
   forgetOpenUnread(target);
   // Whatever is in the chat when it opens is old: the first thread only marks messages seen.
@@ -131,7 +132,18 @@ export function chatScreen() {
   // The draft is the textarea's value. Something other than typing changed it (a send kept only the unsent tail).
   const input = host.querySelector("#chat-input");
   if (input && input.value !== state.chatDraft) input.value = state.chatDraft;
+  watchTopicCards();
   return host;
+}
+
+/** Topic cards measure after the first paint (fonts, faces), which grows the log. Re-pin to the end when they resize while the log is at the end. */
+let tailWatch = null;
+function watchTopicCards() {
+  const cards = host?.querySelector(".topic-cards");
+  if (!cards || typeof ResizeObserver === "undefined") return;
+  if (!tailWatch) tailWatch = new ResizeObserver(() => stickChatLog());
+  tailWatch.disconnect();
+  tailWatch.observe(cards);
 }
 
 /** render() calls this after it swaps the page in: a host that did not make it back into the page means chat was left. */
@@ -167,7 +179,7 @@ function syncChatSignals() {
     chatMeId.value = state.me?.user?.id ?? null;
     chatMeName.value = state.me?.user?.name || "";
     chatStatus.value = state.statusMessage || "";
-    chatGifOn.value = Boolean(state.meta?.giphy) && state.chat?.kind !== "dm" && state.chat?.kind !== "topic";
+    chatGifOn.value = Boolean(state.meta?.giphy) && state.chat?.kind !== "topic";
     setChat({
       chatDraft: state.chatDraft,
       chatMention: state.chatMention,

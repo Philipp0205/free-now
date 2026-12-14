@@ -9,7 +9,8 @@ import { HttpError, sendJson } from "../lib/http.js";
 import { parseId, readRequestedCircle } from "../lib/validate.js";
 import { postPhoto, readChatPhoto } from "./chat.js";
 
-const UPLOAD_PATH = /^\/api\/(?:circles\/chat|(socials|plans)\/([^/]+)\/chat)\/photo$/;
+const UPLOAD_PATH = /^\/api\/(?:circles\/chat|(socials|plans|dms)\/([^/]+)\/chat)\/photo$/;
+const UPLOAD_KINDS: Record<string, "social" | "plan" | "dm"> = { socials: "social", plans: "plan", dms: "dm" };
 const SERVE_PATH = /^\/api\/messages\/([^/]+)\/photo$/;
 
 /** True for the chat photo upload routes and for GET /api/messages/:id/photo. */
@@ -57,7 +58,7 @@ export async function handleChatPhoto(
 async function uploadPhoto(req: http.IncomingMessage, res: http.ServerResponse, deps: AppDeps, url: URL, me: UserRow): Promise<void> {
   const match = UPLOAD_PATH.exec(url.pathname);
   if (!match) throw new HttpError(404, "not found");
-  const kind = match[1] === "socials" ? "social" : match[1] === "plans" ? "plan" : "circle";
+  const kind = UPLOAD_KINDS[match[1] ?? ""] ?? "circle";
   const refId = match[2] ? parseId(match[2]) : "";
   const data = await readAvatarBody(req, EVENT_PHOTO_MAX_BYTES);
   if (!data) throw new HttpError(413, "That photo is too big.");

@@ -13,7 +13,7 @@ function withDm(fn: (ctx: AppCtx<SentPush>) => Promise<void>) {
     } finally {
       await flushChatNotices(true);
     }
-  }, { sent: "envelope" });
+  }, { sent: "envelope", env: { GIPHY_API_KEY: "test-giphy-key" }, giphyFetch: async () => { throw new Error("no Giphy call is expected here"); } });
 }
 
 type Person = { token: string; user: { id: string; name: string } };
@@ -148,11 +148,15 @@ test("you cannot message a stranger, yourself or an unknown person", async () =>
   });
 });
 
-test("a dm is text only, and its length rule is the circle chat's", async () => {
+test("a dm takes text and a GIF but no poll, bill or photo field, and its length rule is the circle chat's", async () => {
   await withDm(async ({ port }) => {
     const { alice, bea } = await setup(port);
     const gif = { id: "g1", title: "x", width: 10, height: 10, url: "https://media.giphy.com/media/g1/giphy.gif" };
-    for (const extra of [{ gif }, { poll: { question: "q?", options: ["a", "b"] } }, { photo: "data" }]) {
+    const sent = await send(port, alice, bea, { gif });
+    assert.deepEqual(sent.chat.messages.map((message: { gif?: { id: string } }) => message.gif?.id), ["g1"]);
+    const bad = { ...gif, url: "https://example.com/g1.gif" };
+    assert.equal((await api({ port }, "POST", `/api/dms/${bea.user.id}/chat`, { token: alice.token, body: { gif: bad } })).status, 400, "a GIF from elsewhere is refused");
+    for (const extra of [{ poll: { question: "q?", options: ["a", "b"] } }, { bill: { total: 10 } }, { photo: "data" }]) {
       const result = await api({ port }, "POST", `/api/dms/${bea.user.id}/chat`, { token: alice.token, body: { text: "hi", ...extra } });
       assert.equal(result.status, 400, JSON.stringify(extra));
     }
