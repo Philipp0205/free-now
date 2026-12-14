@@ -20,6 +20,7 @@ const FACES = {
   glad: CHEEKS + HAPPY_EYES + mouth("M-8 3q8 9 16 0"),
   beam: CHEEKS + HAPPY_EYES + OPEN,
   stars: CHEEKS + STAR_EYES + OPEN,
+  sleepy: `<path d="M-13-6q4 5 8 0M5-6q4 5 8 0" ${INK}/>` + mouth("M-3 7q3 2 6 0"),
 };
 
 /** The face group of an expression, to put inside the taco's face group. */
@@ -30,6 +31,12 @@ export function objectFace(mascot, expression) {
   const { x, y, scale, rotate, skin } = mascot.face;
   const patch = skin ? `<ellipse rx="22" ry="14" fill="${skin}"/>` : "";
   return `<g class="t-oface" transform="translate(${x} ${y}) rotate(${rotate}) scale(${scale})">${patch}${joyFace(expression)}</g>`;
+}
+
+/** The face of a non-taco mascot at a level: its stage face, or at stage 0 a calm sleepy face for objects (animals keep their own). */
+export function mascotFace(mascot, level) {
+  if (level > 0) return objectFace(mascot, stageFor(level).expression);
+  return mascot.category === "friends" ? "" : objectFace(mascot, "sleepy");
 }
 
 /** Inline custom properties that carry a stage's colour, glow and motion to the CSS. An object mascot keeps its own hues (no orange shift). */

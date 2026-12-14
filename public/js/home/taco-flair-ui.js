@@ -1,7 +1,7 @@
 import { state } from "../state.js";
 import { tacoShell } from "./taco-shell.js";
 import { stageFor, tacoLevel } from "./taco-joy.js";
-import { flames, joyFace, joyVars, objectFace, particles } from "./taco-joy-art.js";
+import { flames, joyFace, joyVars, mascotFace, particles } from "./taco-joy-art.js";
 import { isBirthdayUser, outfitsFor } from "./taco-outfit.js";
 import { outfitLayer } from "./taco-outfit-art.js";
 import { petMood, tummyOf } from "./taco-pet.js";
@@ -13,7 +13,7 @@ export function flairTaco(btn, now = new Date()) {
   const mascot = mascotOfCircle(state.me?.circle);
   const drawn = isDrawn(mascot);
   const outfits = drawn ? outfitsFor(now, isBirthdayUser(state.me?.user)) : [];
-  const art = drawn ? "" : objectArt(mascot) + (level > 0 ? objectFace(mascot, stageFor(level).expression) : "");
+  const art = drawn ? "" : objectArt(mascot) + mascotFace(mascot, level);
   tacoShell(btn, art);
   const body = btn.querySelector(".t-body");
   body.insertAdjacentHTML("afterbegin", flames(level));

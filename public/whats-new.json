@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-13-mascot-sleepy-face",
+    "date": "2026-12-13",
+    "title": "Sleepy faces for object mascots",
+    "bullets": [
+      "Object mascots like the biceps now have a calm, sleepy face when the circle is cold.",
+      "The face wakes up as the circle heats up, like it always did."
+    ]
+  },
+  {
     "id": "2026-12-13-chat-polish",
     "date": "2026-12-13",
     "title": "Photos and GIFs in private chats",
