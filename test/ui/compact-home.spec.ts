@@ -325,7 +325,7 @@ test("with no events there is no toggle, even when compact is saved", { timeout:
   try {
     await page.evaluate((key) => localStorage.setItem(key, "1"), KEY);
     await page.reload();
-    await page.getByRole("button", { name: "Past events" }).waitFor();
+    await page.locator(".home-chip[data-filter=past]").waitFor();
     await dismissPaymentReminder(page, 500);
     assert.equal(await toggle(page).count(), 0, "no toggle without events");
     assert.equal(await page.locator(".compact-row, .card").count(), 0);

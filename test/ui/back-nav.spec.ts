@@ -62,7 +62,7 @@ async function back(page: Page) {
 async function atRest(page: Page) {
   await heading(page, "Now").waitFor();
   await page.waitForFunction(() => !(history.state && "hangryOverlay" in history.state));
-  assert.equal(await page.locator(".sheet, .guide, .chat-screen, .past-screen, .circle-menu").count(), 0);
+  assert.equal(await page.locator(".sheet, .guide, .chat-screen, .circle-menu").count(), 0);
 }
 
 for (const [width, height] of SIZES) {
@@ -135,14 +135,6 @@ for (const [width, height] of SIZES) {
       await shot(page, "back-chat");
       await back(page);
       await page.locator(".chat-screen").waitFor({ state: "detached" });
-      await atRest(page);
-
-      // Past events.
-      await page.getByRole("button", { name: "Past events", exact: true }).click();
-      await page.locator(".past-screen").waitFor();
-      await shot(page, "back-past");
-      await back(page);
-      await page.locator(".past-screen").waitFor({ state: "detached" });
       await atRest(page);
 
       // Circle switcher menu.

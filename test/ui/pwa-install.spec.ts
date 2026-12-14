@@ -222,7 +222,7 @@ test("the setup screen and the notification sheet do not stack with the install 
   await context.close();
 });
 
-test("the dialog stays out of chat and the past list, and does not come back after it was closed", { timeout: 60_000 }, async () => {
+test("the dialog stays out of chat, and does not come back after it was closed", { timeout: 60_000 }, async () => {
   const token = await person();
   const context = await phone(360, 640, { token });
   const page = await context.newPage();
@@ -236,10 +236,6 @@ test("the dialog stays out of chat and the past list, and does not come back aft
   assert.equal(await dialogOf(page).count(), 0, "not in chat");
   await page.getByRole("button", { name: "Back", exact: true }).first().click();
   await page.locator("nav.tabbar").waitFor();
-  await page.getByRole("button", { name: "Past events", exact: true }).click();
-  await page.locator(".past-screen").waitFor();
-  await page.waitForTimeout(400);
-  assert.equal(await dialogOf(page).count(), 0, "not in the past list");
   assert.deepEqual(errors, []);
   await context.close();
 });

@@ -48,7 +48,6 @@ function blocked() {
     || sheetIsOpen()
     || state.cardMenu
     || state.chat
-    || state.past
     || isTyping()
     // The push and install steps go first.
     || !state.remindersChecked,

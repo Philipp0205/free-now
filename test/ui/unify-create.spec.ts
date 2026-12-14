@@ -74,7 +74,7 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) });
 }
 
-test("Now has no section headings and no Plan button, Past events stays", { timeout: 60_000 }, async () => {
+test("Now has no section headings and no Plan button, the Past chip stays", { timeout: 60_000 }, async () => {
   const who = await user();
   for (const [width, height] of [[320, 568], [360, 640], [412, 915]]) {
     const { page, errors } = await phone(who, width, height);
@@ -85,7 +85,8 @@ test("Now has no section headings and no Plan button, Past events stays", { time
       }
       assert.equal(await page.locator(".text-btn", { hasText: /^Plan$/ }).count(), 0);
       assert.equal(await page.getByRole("button", { name: "Nothing planned yet" }).count(), 0);
-      await page.getByRole("button", { name: "Past events" }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Past events" }).count(), 0);
+      await page.locator(".home-chip[data-filter=past]").waitFor();
       await page.locator(".home-chips").waitFor();
       await shot(page, `now-empty-${width}`);
       assert.deepEqual(errors, []);
@@ -212,7 +213,7 @@ test("live social, later social, today plan and a far plan share one feed in ord
       for (const name of ["Later today", "Today & tomorrow", "Upcoming"]) {
         assert.equal(await page.getByRole("heading", { name, exact: true }).count(), 0, name);
       }
-      await page.getByRole("button", { name: "Past events" }).waitFor();
+      await page.locator(".home-chip[data-filter=past]").waitFor();
       const scroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
       assert.ok(scroll, `no sideways scroll at ${width}`);
       await shot(page, `feed-${width}`);

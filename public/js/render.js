@@ -4,7 +4,7 @@ import { RETRY_NOTE, calendarLanding, onRecover, onStart } from "./session.js";
 import { mountMap, mountWhereMap } from "./map-card.js";
 import { anchorOpenSheet, revealWhereResults } from "./keyboard-ui.js";
 import { alertsScreen, banner, circleUnread, personalAlerts, syncAlertsVisit } from "./alerts.js";
-import { home, pastScreen } from "./home.js";
+import { home } from "./home.js";
 import { circleScreen } from "./members.js";
 import { chatScreen, growComposer, releaseChatScreen, setChatLogPlace, stickChatLog } from "./chat.js";
 import { dmInboxScreen, dmUnread, inboxShown } from "./chat/dm-inbox.js";
@@ -104,7 +104,7 @@ export function render() {
   }
   if (bag.whereResults.length && picking) queueMicrotask(() => revealWhereResults());
   document.documentElement.classList.toggle("sheet-open", sheetIsOpen());
-  if (!state.chat && !state.past && !state.wrapped && !sheetIsOpen() && document.scrollingElement) {
+  if (!state.chat && !state.wrapped && !sheetIsOpen() && document.scrollingElement) {
     // Back from a sheet, chat or place: the document scroll collapsed while covered, so use the saved one.
     // This runs after sheet-open is toggled off, or the collapsed document would clamp it to 0.
     const switched = (wasCovered || shownTab !== state.tab) && !freshTab;
@@ -358,10 +358,6 @@ function shell() {
     phone.append(inboxShown() ? dmInboxScreen() : chatScreen());
     // The event details sheet opened from the chat title stacks on top of the chat.
     if (state.sheet === "event-detail") phone.append(sheet());
-    return phone;
-  }
-  if (state.past) {
-    phone.append(pastScreen());
     return phone;
   }
   if (state.wrapped) {

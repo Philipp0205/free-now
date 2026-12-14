@@ -2248,7 +2248,6 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
   text-align: left;
   padding: 12px 14px;
 }
-.past-screen { min-height: 100dvh; background: var(--bg); }
 /* Home reminder to turn notifications on. Sits in the column, unlike the fixed alert toast (.banner). */
 .push-reminder {
   margin: 8px 16px 0;
@@ -2262,9 +2261,6 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .push-reminder .copy span { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); }
 .push-reminder .actions { display: flex; gap: 8px; margin-top: 10px; }
 .push-reminder .actions .btn { flex: 1; min-height: 44px; }
-.past-entry { padding: 8px 20px 28px; }
-.past-entry .text-btn { min-height: 44px; }
-.past-empty { padding: 8px 20px; }
 /* Wrapped: the home card, the full-screen story and its cards. Colours come from the theme variables, so light and dark both read. */
 .wrapped-entry {
   margin: 8px 16px 0;
@@ -2371,10 +2367,6 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .section .past-day { padding: 0; }
 .section .past-day h2 { margin: 14px 0 8px 4px; }
 .section .past-day:first-child h2 { margin-top: 4px; }
-.past-card { padding: 14px 0; border-bottom: 1px solid var(--hairline); }
-.past-card h3 { margin: 0; font-size: 17px; }
-.past-card p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
-.past-card .text-btn { min-height: 44px; padding-left: 0; }
 
 /* The tab bar hides while the keyboard covers it. kb-open is kept from the kit's ak-kb-open, and only when a tab bar was on the page. */
 html.kb-open .tabbar {

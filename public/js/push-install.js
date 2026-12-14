@@ -507,7 +507,6 @@ function installPromptWanted() {
   return Boolean(state.token && state.me?.circle)
     && state.remindersChecked
     && !state.chat
-    && !state.past
     && !isInstalled()
     && !state.sheet
     && !state.confirm

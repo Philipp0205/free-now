@@ -101,7 +101,7 @@ async function shareFeedLink(url) {
 /** The feed link shows once. Once the Availability & calendar screen is not on show, it is gone for good. */
 export function forgetShownFeedLink() {
   if (!state.calendarFeed?.url) return;
-  if (state.tab === "you" && state.youSection === "availability" && !state.chat && !state.past) return;
+  if (state.tab === "you" && state.youSection === "availability" && !state.chat) return;
   state.calendarFeed = { ...state.calendarFeed, url: "", webcalUrl: "" };
 }
 

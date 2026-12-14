@@ -107,14 +107,14 @@ test("All is the default, Joining and Repeating filter the cards, Past lists end
     const past = page.locator(".card", { hasText: "Old hike" });
     await past.waitFor();
     assert.equal(await page.locator(".card").count(), 1, "only the ended card on Past");
-    assert.equal(await page.locator(".past-card").count(), 0, "no small past cards on the Past chip");
     assert.equal(await page.locator(".past-day h2").first().textContent(), "Yesterday", "day heading stays");
     assert.ok(await past.evaluate((node) => node.classList.contains("card-ended")), "muted ended look");
     assert.equal(await past.locator(".ended-label").count(), 1);
     assert.equal(await past.getByRole("button", { name: "I'm in", exact: true }).count(), 0, "no joining on an ended card");
     assert.equal(await past.locator(".in-toggle").count(), 0);
     assert.equal(await past.locator(".chat-row").count(), 1, "the chat is reachable");
-    assert.equal(await page.getByRole("button", { name: "Past events", exact: true }).count(), 1, "the Past events button stays");
+    assert.equal(await page.getByRole("button", { name: "Past events", exact: true }).count(), 0, "no bottom Past events button, the Past chip is the only way in");
+    assert.equal(await page.locator(".past-entry").count(), 0);
     await shot(page, "past-360");
 
     await past.locator(".chat-row").click();
@@ -181,7 +181,7 @@ test("a person with no events sees the chips, an empty All, and a friendly line 
       await page.locator(".joining-empty", { hasText: line }).waitFor();
       await shot(page, `empty-${name.toLowerCase()}-360`);
     }
-    await page.getByRole("button", { name: "Past events", exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Past events", exact: true }).count(), 0);
   } finally {
     await page.context().close();
   }
