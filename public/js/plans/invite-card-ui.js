@@ -7,7 +7,7 @@ import { whereBlock } from "../where.js";
 import { CATEGORY_COPY } from "./category-copy.js";
 import { categoryField } from "./category-ui.js";
 import { categoryOptions, guessCategory } from "./category-match.js";
-import { cardFields, whenLine } from "./invite-card-logic.js";
+import { cardFields, planKind, whenLine } from "./invite-card-logic.js";
 import { parsePlanText } from "./plan-parse.js";
 import { INVITE_CARD_COPY as C } from "./invite-card-copy.js";
 import { PLAN_SHEET_COPY as P } from "./plan-sheet-copy.js";
@@ -66,8 +66,9 @@ function mirrorNodes(text) {
 
 const paintMirror = () => document.getElementById("plan-mirror")?.replaceChildren(...mirrorNodes(state.noteDraft));
 
-/** Back from the card to the full text, with the cursor at its end. Tapping the active Plan for later tab does it. */
+/** Back from the card to the full text, with the cursor at its end. Tapping the "New plan" title does it. */
 export function toText() {
+  if (!state.planOpen.card) return;
   state.planOpen.card = false;
   state.focusSheet = true;
   render();
@@ -184,9 +185,15 @@ function titleInput() {
   });
 }
 
-/** The card line for the day and time: "Fri 18 Dec · 20:00". */
+/** The card line for the day and time: "Fri 18 Dec · 20:00", or "Now" for a now plan. */
 function whenText() {
+  if (isNowPlan()) return C.now;
   return whenLine(chosenPlanDay(), state.planTime) || C.pickDay;
+}
+
+/** True when the card's day and time make a now plan (a social), false for a scheduled plan. */
+export function isNowPlan() {
+  return planKind(state.planDate, state.planTime, Date.now(), appTz()) === "now";
 }
 
 /** A line of the card: a glyph, the text and a trailing control. */
@@ -302,6 +309,6 @@ function cardStack() {
 
 /** The text field with its hint and busy line, or the card with its editors, depending on the state of the sheet. */
 export function inviteCardFields() {
-  const typing = [textField(), el("div", { id: "plan-hint-slot" }, [hintButton()]), busyAtBlock()];
+  const typing = [textField(), el("div", { id: "plan-hint-slot", class: "plan-hint-slot" }, [hintButton()]), busyAtBlock()];
   return [state.planOpen.card ? cardStack() : typing, nameError()].flat();
 }

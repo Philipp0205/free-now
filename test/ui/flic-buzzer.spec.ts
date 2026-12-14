@@ -106,7 +106,8 @@ test("the in-app free now orb plays no overlay for anyone", { timeout: 60_000 },
   const mine = await phone(alex.token);
   try {
     await mine.page.getByRole("button", { name: "Let friends know you're free now" }).click();
-    await mine.page.getByRole("button", { name: "I'm free", exact: true }).click();
+    await mine.page.locator("#sheet-note").fill("Lunch");
+    await mine.page.getByRole("button", { name: "Add plan", exact: true }).click();
     await mine.page.locator("form.sheet").waitFor({ state: "detached" });
     assert.equal(await socialCount(bea.token), 1);
     // Two polls on each phone.

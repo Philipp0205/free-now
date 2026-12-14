@@ -333,7 +333,7 @@ test("Enter in the free-now note or place field does not post", { timeout: 60_00
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
     await page.locator("form.sheet #sheet-note").fill("Coffee?");
     await page.locator("#sheet-note").press("Enter");
-    await page.locator(".sheet button.where-row").click();
+    await openChipField(page, "place");
     await page.locator("#where-query").fill("jo");
     await page.locator("#where-query").press("Enter");
     await page.locator(".where-hit").first().waitFor();

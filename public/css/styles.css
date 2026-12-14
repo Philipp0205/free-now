@@ -2695,12 +2695,16 @@ form.sheet,
 .more-options-body > * { flex-shrink: 0; }
 /* The Plan sheet (quick-add chips): a big title, filled chips for the core fields, outlined "+" chips for the optional ones. */
 .sheet-tabs-head { gap: 8px; }
-/* With the keyboard up the tabs alone are the head: the "Free now" title gives its room to the fields. */
-html.kb-open .sheet-tabs-head h2, html.kb-open .sheet .sheet-mode { display: none; }
-/* A short window (a phone on its side, or a shrunken viewport) does the same: the tabs are the head. */
+/* With the keyboard up the title row gives its room to the fields. */
+html.kb-open .sheet-tabs-head .plan-title-row, html.kb-open .sheet .sheet-mode { display: none; }
+/* A short window (a phone on its side, or a shrunken viewport) does the same. */
 @media (max-height: 480px) {
-  .sheet-tabs-head h2, .sheet-tabs-head .plan-intro { display: none; }
+  .sheet-tabs-head .plan-title-row, .sheet-tabs-head .plan-intro { display: none; }
 }
+.plan-title-row { display: flex; align-items: center; gap: 8px; }
+.plan-help-btn { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--control); color: var(--muted); font: inherit; font-size: 15px; font-weight: 700; touch-action: manipulation; }
+.plan-help { padding: 12px 14px; border-radius: 14px; background: var(--control); font-size: 14px; line-height: 20px; }
+.plan-help ul { margin: 6px 0 0; padding-left: 18px; }
 .sheet-mode { margin: 0; color: var(--muted); font-size: 14px; font-weight: 650; }
 .plan-intro { margin: 0; line-height: 20px; }
 /* The text field of the New plan sheet: a transparent textarea over a mirror that paints the parsed parts. Both share one box and font. */
@@ -2732,7 +2736,7 @@ textarea.plan-text:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ring
 .hl-date, .hl-time { background: color-mix(in srgb, #ff4d8d 26%, transparent); box-shadow: 0 2px 0 #ff4d8d; }
 .hl-place { background: color-mix(in srgb, #3b9cff 26%, transparent); box-shadow: 0 2px 0 #3b9cff; }
 .plan-hint { align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--pink-text); font: inherit; font-size: 14px; font-weight: 650; touch-action: manipulation; }
-#plan-hint-slot:empty { display: none; }
+.plan-hint-slot:empty { display: none; }
 .sheet-intro h2:focus { outline: none; }
 /* With the keyboard up the sheet heading gives way to the fields. */
 html.kb-open .sheet .plan-intro { display: none; }
@@ -2914,6 +2918,8 @@ input[type="time"].sheet-control[data-empty] { color: var(--faint); }
 }
 html.kb-open .sheet .grabber { margin-bottom: 2px; }
 html.kb-open .sheet .sheet-dock { padding-top: 8px; }
+/* With the keyboard up the Update sheet has no room for End under the button: the field must stay clear of the dock. */
+html.kb-open .sheet-dock .sheet-end { display: none; }
 html.kb-open .sheet .help { margin-top: 0; }
 .sheet-head, .guide-head, .sheet-confirm .sheet-body { touch-action: none; }
 .sheet-confirm { overflow: hidden; touch-action: none; }

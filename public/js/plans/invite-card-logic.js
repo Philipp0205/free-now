@@ -1,4 +1,5 @@
 import { parsePlanText } from "./plan-parse.js";
+import { zonedParts } from "../when.js";
 
 /** Pure rules of the invite card: what the typed text fills in, and what a hand edit keeps. No DOM. */
 
@@ -30,6 +31,22 @@ export function initialExtras(v) {
     repeat: Boolean(v.repeatKind && v.repeatKind !== "never"),
     who: Number(v.invited) > 0,
   };
+}
+
+/** How far ahead a typed time still counts as "now". */
+export const NOW_WINDOW_MIN = 60;
+
+/**
+ * "now" or "later" for a plan card. No day and no time, or today with no time, or a time from now up to
+ * about an hour ahead today is "now". Any other day, a day with no time on another day, or a later time is "later".
+ */
+export function planKind(date, time, now, tz) {
+  const here = zonedParts(now, tz);
+  if (date && date !== here.day) return "later";
+  const match = /^(\d{2}):(\d{2})$/.exec(time || "");
+  if (!match) return "now";
+  const ahead = Number(match[1]) * 60 + Number(match[2]) - (here.hour * 60 + here.minute);
+  return ahead >= 0 && ahead <= NOW_WINDOW_MIN ? "now" : "later";
 }
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

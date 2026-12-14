@@ -30,7 +30,7 @@ const hangry = useHangry({ tz: "UTC", env: { GIPHY_API_KEY: "test-giphy-key" }, 
 
 const GIF_IMAGE = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150" viewBox="0 0 200 150"><rect width="200" height="150" fill="#ff4d8d"/><circle cx="100" cy="75" r="40" fill="#fff"/></svg>';
 
-type Seed = { host: { token: string }; friend: { token: string }; inviteCode: string };
+type Seed = { host: { token: string }; friend: { token: string }; planner: { token: string }; inviteCode: string };
 let seeded: Promise<Seed> | undefined;
 
 /** Alex hosts Friends with a Ramen social (Bea is in, and has written) and a Pizza night plan tomorrow with a pin. */
@@ -40,6 +40,8 @@ function seed(): Promise<Seed> {
     const host = await post("/api/auth/start", { email: testEmail(), name: "Alex" });
     const { circle } = await post("/api/circles", { name: "Friends" }, host.token);
     const friend = await post("/api/auth/start", { email: testEmail(), name: "Bea", code: circle.inviteCode });
+    // Cleo has no live free post, so the red orb opens the New plan sheet for her.
+    const planner = await post("/api/auth/start", { email: testEmail(), name: "Cleo", code: circle.inviteCode });
     hangry.confirmEmails();
     const social = await post("/api/socials", { note: "Ramen" }, host.token);
     await post(`/api/socials/${social.social.id}/reply`, { reply: "in" }, friend.token);
@@ -47,7 +49,7 @@ function seed(): Promise<Seed> {
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     const plan = await post("/api/plans", { note: "Pizza night", date: tomorrow, time: "19:00", place: "Schlossplatz", lat: 48.7784, lng: 9.18, precise: true }, host.token);
     await post(`/api/plans/${plan.plan.id}/reply`, { reply: "in" }, friend.token);
-    return { host, friend, inviteCode: circle.inviteCode as string };
+    return { host, friend, planner, inviteCode: circle.inviteCode as string };
   })();
   return seeded;
 }
@@ -264,13 +266,12 @@ test("iOS Safari: Now, compact list and map fit the width", TAG, async () => {
 });
 
 test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay in view when the viewport shrinks", TAG, async () => {
-  const { host } = await seed();
-  const { context, page, errors } = await signedIn(host.token);
+  const { planner } = await seed();
+  const { context, page, errors } = await signedIn(planner.token);
   try {
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
     await page.locator("form.sheet").waitFor();
     await noSidewaysScroll(page, "create sheet");
-    await page.locator("#sheet-tab-plan").click();
     await page.locator("#sheet-note").waitFor();
     const nameCount = await fieldsAre16(page, ".sheet", "plan sheet, typing");
     await openPlanDetails(page);
@@ -372,13 +373,12 @@ test("iOS Safari: the plan sheet keeps 16px fields, and its dock and fields stay
 });
 
 test("iOS Safari: the Plan card shows the day and time, drops an empty time, and the sheet stays clipped under its head", TAG, async () => {
-  const { host } = await seed();
-  const { context, page, errors } = await signedIn(host.token);
+  const { planner } = await seed();
+  const { context, page, errors } = await signedIn(planner.token);
   const dir = path.resolve("test/ui/screenshots/planning-sheet");
   fs.mkdirSync(dir, { recursive: true });
   try {
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-    await page.locator("#sheet-tab-plan").click();
     await openPlanDetails(page);
     await page.locator("#plan-date").fill(new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10));
     await page.locator("#plan-time").fill("19:00");
@@ -426,13 +426,12 @@ async function isPlain(page: Page, png: Buffer): Promise<boolean> {
 }
 
 test("iOS Safari: scrolled Plan sheet content leaves a clear gap under the head help line", TAG, async () => {
-  const { host } = await seed();
-  const { context, page, errors } = await signedIn(host.token);
+  const { planner } = await seed();
+  const { context, page, errors } = await signedIn(planner.token);
   const dir = path.resolve("test/ui/screenshots/sheet-head-overlap");
   fs.mkdirSync(dir, { recursive: true });
   try {
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-    await page.locator("#sheet-tab-plan").click();
     await openPlanDetails(page);
     for (const [name, at] of [["mid", 0.5], ["bottom", 1]] as const) {
       await page.locator(".sheet-scroll").evaluate((node, f) => { node.scrollTop = (node.scrollHeight - node.clientHeight) * f; }, at);

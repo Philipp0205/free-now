@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardFields, initialExtras, noTouched } from "../public/js/plans/invite-card-logic.js";
+import { cardFields, initialExtras, noTouched, planKind } from "../public/js/plans/invite-card-logic.js";
 
 const NOW = Date.parse("2026-12-13T12:00:00Z"); // a Sunday
 const TZ = "Europe/Berlin";
@@ -31,6 +31,33 @@ test("a place picked by hand is kept, a place the parser wrote follows the text"
 
 test("without a day word the date stays empty", () => {
   assert.equal(cardFields("tacos", NOW, TZ, fresh).date, "");
+});
+
+// NOW is 13:00 in Berlin on 2026-12-13.
+test("no time, or a time within the next hour today, is a now plan", () => {
+  assert.equal(planKind("", "", NOW, TZ), "now");
+  assert.equal(planKind("2026-12-13", "", NOW, TZ), "now");
+  assert.equal(planKind("", "13:00", NOW, TZ), "now");
+  assert.equal(planKind("2026-12-13", "14:00", NOW, TZ), "now");
+});
+
+test("a later time, another day, or a day with no time is a later plan", () => {
+  assert.equal(planKind("2026-12-13", "14:01", NOW, TZ), "later");
+  assert.equal(planKind("", "20:00", NOW, TZ), "later");
+  assert.equal(planKind("2026-12-13", "12:59", NOW, TZ), "later");
+  assert.equal(planKind("2026-12-14", "", NOW, TZ), "later");
+  assert.equal(planKind("2026-12-14", "13:30", NOW, TZ), "later");
+});
+
+test("the typed text decides now or later", () => {
+  const kind = (text: string) => {
+    const f = cardFields(text, NOW, TZ, fresh);
+    return planKind(f.date, f.time, NOW, TZ);
+  };
+  assert.equal(kind("Pizza"), "now");
+  assert.equal(kind("Kino heute 20:00 Delphi"), "later");
+  assert.equal(kind("Kaffee morgen"), "later");
+  assert.equal(kind("Kaffee um 13:30"), "now");
 });
 
 test("an extra that already holds a value starts open", () => {

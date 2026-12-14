@@ -19,8 +19,7 @@ import { draftHasPhoto, releaseDraft, resetPhotoDraft } from "./plans/event-phot
 import { photoField } from "./plans/event-photo-ui.js";
 import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
 import { moreOptions } from "./plans/more-options-ui.js";
-import { planDock, planFields, resetPlanOpen } from "./plans/plan-sheet-ui.js";
-import { sheetTitleTabs } from "./plans/free-now-tabs.js";
+import { planDock, planFields, resetPlanOpen, sheetTitle } from "./plans/plan-sheet-ui.js";
 import { askSheet } from "./plans/availability-poll-ui.js";
 import { tacoSheet } from "./taco/taco-sheet.js";
 import { mascotSheet } from "./taco/mascot-picker.js";
@@ -63,7 +62,7 @@ export function sheet() {
     el("form", { class: "sheet", role: "dialog", novalidate: planning ? "" : null, ...saveOnlyFromButton((event) => (state.sheet === "plan" ? onCreatePlan(event) : onFree(event))) }, [
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
-        sheetTitleTabs(),
+        sheetTitle(),
         ...(planning ? [] : [freeIntro({ editing, later, ttl })]),
       ]),
       el("div", { class: "sheet-scroll" }, [
@@ -78,7 +77,7 @@ export function sheet() {
           disabled: later && !laterTimeChosen(),
         })]),
         !planning && mySocial()
-          ? el("button", { class: "btn ghost", type: "button", text: "End", onclick: () => endSocial(mySocial()) })
+          ? el("button", { class: "btn ghost sheet-end", type: "button", text: "End", onclick: () => endSocial(mySocial()) })
           : null,
       ]),
     ]),

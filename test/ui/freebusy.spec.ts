@@ -227,7 +227,6 @@ for (const [width, height] of SIZES) {
       await noSideScroll(page);
       await shot(page, "freebusy-plan-sheet", width);
 
-      await page.locator("#sheet-tab-plan").click();
       await openPlanDetails(page);
       await page.locator("#plan-date").waitFor();
       await page.locator("#plan-date").fill(nowParts().tomorrow);

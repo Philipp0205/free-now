@@ -72,12 +72,25 @@ for (const [width, height] of SIZES) {
     await call("POST", "/api/circles", host.token, { name: `Other ${width}` });
     const friend = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Finn", code: circle.inviteCode });
     await call("POST", "/api/socials", friend.token, { note: `Coffee ${width}`, place: "Schlossplatz", lat: 48.7784, lng: 9.18 });
-    await call("POST", `/api/socials?circle=${circle.id}`, host.token, { note: "Around" });
 
     const page = await phone(width, height, host.token, circle.id);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     try {
+      await page.goto(hangry.baseUrl);
+      await dismiss(page);
+      await atRest(page);
+
+      // Plan sheet: the orb opens it while the host has no live free post.
+      await openPlanSheet(page);
+      await page.locator("form.sheet").waitFor();
+      await shot(page, "back-plan");
+      await back(page);
+      await page.locator("form.sheet").waitFor({ state: "detached" });
+      await atRest(page);
+
+      // With a live free post the orb opens the Free now sheet instead.
+      await call("POST", `/api/socials?circle=${circle.id}`, host.token, { note: "Around" });
       await page.goto(hangry.baseUrl);
       await dismiss(page);
       await atRest(page);
@@ -100,14 +113,6 @@ for (const [width, height] of SIZES) {
       await back(page);
       await confirm.waitFor({ state: "detached" });
       await page.locator("form.sheet").waitFor();
-      await back(page);
-      await page.locator("form.sheet").waitFor({ state: "detached" });
-      await atRest(page);
-
-      // Plan sheet.
-      await openPlanSheet(page);
-      await page.locator("form.sheet").waitFor();
-      await shot(page, "back-plan");
       await back(page);
       await page.locator("form.sheet").waitFor({ state: "detached" });
       await atRest(page);

@@ -96,7 +96,7 @@ test("Now has no section headings and no Plan button, the Past chip stays", { ti
   }
 });
 
-test("red orb, Plan for later tab: starts with no day and adds a plan", { timeout: 90_000 }, async () => {
+test("red orb opens the one plan sheet: starts with no day and adds a plan", { timeout: 90_000 }, async () => {
   const who = await user();
   for (const [width, height] of [[320, 568], [360, 640], [412, 915]]) {
     const { page, errors } = await phone(who, width, height);
@@ -106,12 +106,9 @@ test("red orb, Plan for later tab: starts with no day and adds a plan", { timeou
       const note = `Bowling ${width}`;
       await home(page);
       await page.getByRole("button", { name: ORB }).click();
-      const segment = page.locator("form.sheet .segment");
-      await segment.getByRole("button", { name: "Now", exact: true }).waitFor();
-      await segment.getByRole("button", { name: /^(Later today|Tomorrow)$/ }).waitFor();
-      assert.equal(await page.locator("#plan-date").count(), 0, "free mode has no date");
-      const other = page.locator("#sheet-tab-plan");
-      await other.click();
+      await page.locator("form.sheet #sheet-note").waitFor();
+      assert.equal(await page.locator("#sheet-tab-now, #sheet-tab-plan").count(), 0, "no tabs");
+      assert.equal(await page.locator("#plan-date").count(), 0, "no date before the card");
       await openPlanDetails(page);
       const date = page.locator("#plan-date");
       await date.waitFor();
@@ -124,7 +121,6 @@ test("red orb, Plan for later tab: starts with no day and adds a plan", { timeou
       await page.locator("#plan-time").waitFor();
       await openChipField(page, "place");
       await page.locator(".sheet .where-row").waitFor();
-      await page.locator("#sheet-tab-now").waitFor();
       assert.equal((await page.locator(".sheet h2").innerText()).trim(), "New plan");
       assert.equal(await page.getByRole("button", { name: "I'm free now instead" }).count(), 0);
       assert.equal((await page.locator(".sheet .plan-intro").innerText()).trim(), "Type it like you would text it.");
@@ -150,30 +146,24 @@ test("red orb, Plan for later tab: starts with no day and adds a plan", { timeou
   }
 });
 
-test("red orb, Now, I'm free: posts a social", { timeout: 60_000 }, async () => {
+test("red orb, no time typed: posts a social", { timeout: 60_000 }, async () => {
   const who = await user();
   const { page, errors } = await phone(who, 360, 740);
   try {
     await home(page);
     await page.getByRole("button", { name: ORB }).click();
-    const segment = page.locator("form.sheet .segment");
-    // Visit the Plan for later tab and come back: the free sheet is as it was.
-    await page.locator("#sheet-tab-plan").click();
-    await openPlanDetails(page);
-    await page.locator("#plan-date").waitFor();
-    await page.locator("#sheet-tab-now").click();
-    await page.locator("#plan-date").waitFor({ state: "detached" });
-    assert.equal(await page.locator("#plan-time").count(), 0);
-    assert.equal(await segment.getByRole("button", { name: "Now", exact: true }).getAttribute("aria-pressed"), "true");
-    await page.locator(".sheet-summary").waitFor();
     await page.locator("#sheet-note").fill("Coffee");
+    await page.locator("#sheet-note").press("Enter");
+    await page.locator("#plan-card").waitFor();
+    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), "Now");
     let planned = false;
     page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/api/plans")) planned = true; });
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/socials"));
-    await page.locator(".sheet-dock").getByRole("button", { name: "I'm free", exact: true }).click();
+    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan", exact: true }).click();
     const response = await created;
     assert.ok(response.ok());
     assert.equal(response.request().postDataJSON().startsAt, null);
+    assert.equal(response.request().postDataJSON().note, "Coffee");
     await page.locator("form.sheet").waitFor({ state: "detached" });
     await page.locator(".card-now").getByRole("heading", { name: "Coffee" }).waitFor();
     assert.equal(planned, false);

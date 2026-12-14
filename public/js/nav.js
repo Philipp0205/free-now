@@ -327,6 +327,12 @@ export function bindSheetSwipe() {
       const span = last.t - first.t;
       return span > 0 ? (last.y - first.y) / span : 0;
     };
+    // Moves and the release are heard on window while a press is tracked, so a drag that leaves the sheet is not lost.
+    const unlisten = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+    };
     panel.addEventListener("pointerdown", (event) => {
       if (event.button != null && event.button !== 0) return;
       if (handsOff(event)) return;
@@ -346,10 +352,14 @@ export function bindSheetSwipe() {
       if (header) {
         panel.classList.remove("snap-settle");
         panel.classList.add("dragging");
-        panel.setPointerCapture?.(event.pointerId);
+        // No capture: a tap on the head (the "New plan" title) must still get its click.
       }
+      unlisten();
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
     });
-    panel.addEventListener("pointermove", (event) => {
+    const onMove = (event) => {
       if (!tracking || event.pointerId !== pointerId) return;
       const dy = event.clientY - startY;
       samples.push({ t: event.timeStamp, y: event.clientY });
@@ -357,6 +367,7 @@ export function bindSheetSwipe() {
       if (!dragging) {
         if (!startedAtTop || dy < -4) {
           tracking = false;
+          unlisten();
           return;
         }
         if (dy < 8) return;
@@ -372,10 +383,11 @@ export function bindSheetSwipe() {
       size(Math.min(full, Math.max(lowest, target)));
       drag = Math.max(0, lowest - target);
       place();
-    });
+    };
     const finish = (event) => {
       if (!tracking || (event.pointerId != null && event.pointerId !== pointerId)) return;
       tracking = false;
+      unlisten();
       const wasDragging = dragging;
       dragging = false;
       panel.classList.remove("dragging");
@@ -415,8 +427,6 @@ export function bindSheetSwipe() {
       }
       settle(snaps[next]);
     };
-    panel.addEventListener("pointerup", finish);
-    panel.addEventListener("pointercancel", finish);
     panel.addEventListener("touchmove", (event) => {
       if (!tracking || !event.touches.length) return;
       const dy = event.touches[0].clientY - startY;

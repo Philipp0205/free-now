@@ -11,11 +11,9 @@ async function ensureExpanded(button: Locator): Promise<void> {
   if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
 }
 
-/** Types the plan into the text field of the open Plan sheet, the way a user texts it. Back from the card first when the card is shown. */
+/** Types the plan into the text field of the open plan sheet, the way a user texts it. The card must not be shown yet. */
 export async function typePlan(page: Page, text: string): Promise<void> {
-  const note = page.locator("form.sheet #sheet-note");
-  if (!(await note.count())) await page.locator("#sheet-tab-plan").click();
-  await note.fill(text);
+  await page.locator("form.sheet #sheet-note").fill(text);
 }
 
 /** Shows the plan card (Enter in the text field). It needs some text, so an empty field gets "Plan". Does nothing when the card is already there. */
@@ -90,12 +88,11 @@ export async function openAllPlanFields(page: Page): Promise<void> {
 }
 
 /**
- * Red orb, then the Plan for later tab: the one way to start a plan from Now. Then every More row is
+ * Red orb: the one plan sheet. Then every More row is
  * opened (openAllPlanFields), so a spec can reach any of them. The text field starts empty.
  */
 export async function openPlanSheet(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-  await page.locator("#sheet-tab-plan").click();
   await openAllPlanFields(page);
 }
 

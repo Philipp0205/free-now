@@ -58,10 +58,9 @@ async function signedIn(width: number, height: number, friends: string[] = [], b
   return { page, token: host.token };
 }
 
-/** Red orb, then the Plan for later tab: the plan sheet with nothing typed. */
+/** Red orb: the plan sheet with nothing typed. */
 async function openPlan(page: Page) {
   await page.getByRole("button", { name: "Let friends know you're free now" }).click();
-  await page.locator("#sheet-tab-plan").click();
   await page.locator("form.sheet #sheet-note").waitFor();
 }
 
@@ -152,12 +151,12 @@ test("Enter, the hint and leaving the field show the plan card", { timeout: 180_
       await page.locator("#where-query").waitFor({ state: "detached" });
       await shot(page, `card-${width}`);
 
-      await page.locator("#sheet-tab-plan").click();
-      assert.equal(await page.locator("#sheet-note").inputValue(), TACOS, "tapping the active Plan for later tab goes back to the full text");
+      await page.locator("form.sheet h2").click();
+      assert.equal(await page.locator("#sheet-note").inputValue(), TACOS, "tapping the New plan title goes back to the full text");
       await page.locator("#plan-hint").click();
       await page.locator("#plan-card").waitFor();
 
-      await page.locator("#sheet-tab-plan").click();
+      await page.locator("form.sheet h2").click();
       await page.locator("form.sheet h2").click();
       await page.locator("#plan-card").waitFor();
       assert.equal(await page.locator("#plan-card-title").inputValue(), "tacos", "leaving the field shows the card");
@@ -207,14 +206,14 @@ test("the When editor changes the day and time, and a hand edit survives more ty
     assert.equal((await card(page)).place, "Delphi", "the card follows the place picker as it is typed in");
     await shot(page, "when-editor");
 
-    await page.locator("#sheet-tab-plan").click();
+    await page.locator("form.sheet h2").click();
     await page.locator("#sheet-note").fill("pizza friday 9 at somewhere");
     await page.locator("#sheet-note").press("Enter");
     assert.deepEqual(await card(page), { title: "pizza", when: whenLine(later, "21:15"), place: "Delphi" });
 
     await page.locator("#plan-any-time").click();
     assert.equal((await card(page)).when, whenLine(later, ""), "Any time drops the time");
-    await page.locator("#sheet-tab-plan").click();
+    await page.locator("form.sheet h2").click();
     await page.locator("#sheet-note").fill("pizza friday 9 at somewhere else");
     await page.locator("#sheet-note").press("Enter");
     assert.equal((await card(page)).when, whenLine(later, ""), "Any time stays after more typing");
@@ -223,17 +222,15 @@ test("the When editor changes the day and time, and a hand edit survives more ty
   }
 });
 
-test("a plan with no day cannot be sent, and a past day is refused", { timeout: 120_000 }, async () => {
+test("a plan with no day is a now plan, and a past day is refused", { timeout: 120_000 }, async () => {
   const { page } = await signedIn(390, 844);
   try {
     await openPlan(page);
     let posted = false;
     page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/api/plans")) posted = true; });
     await toCard(page, "tacos at luigi's");
-    assert.equal((await card(page)).when, "Pick a day");
+    assert.equal((await card(page)).when, "Now", "no day and no time is a now plan");
     const add = page.locator(".sheet-dock").getByRole("button", { name: "Add plan", exact: true });
-    await add.click();
-    await page.locator(".toast", { hasText: "Pick a date from today on." }).waitFor();
     await page.locator("#plan-card-edit-when").click();
     assert.equal(await page.locator("#plan-date").inputValue(), "", "no date is guessed from nothing");
     await page.locator("#plan-date").fill(addDays(today(), -2));
@@ -282,7 +279,7 @@ test("a busy friend is one amber line under the text and under the card", { time
     await shot(page, "busy-card");
 
     busy = [];
-    await page.locator("#sheet-tab-plan").click();
+    await page.locator("form.sheet h2").click();
     await page.locator("#sheet-note").fill("tacos tomorrow 10 at luigi's");
     await page.waitForTimeout(600);
     assert.equal(await line.count(), 0, "nobody busy, no line");

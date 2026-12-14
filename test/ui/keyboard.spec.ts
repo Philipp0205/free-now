@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import { devices, type Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanSheet } from "./plan-sheet.js";
+import { openChipField, openPlanSheet } from "./plan-sheet.js";
 import { FIELD_REVEAL_MS, testEmail, useHangry } from "./harness.js";
 
 type Measure = {
@@ -209,7 +209,7 @@ test("join form clears a 280px keyboard on a 360x640 phone", { timeout: 90_000 }
   }
 });
 
-test("where search stays above the pinned I'm free bar", { timeout: 90_000 }, async () => {
+test("where search stays above the pinned Add plan bar", { timeout: 90_000 }, async () => {
   const page = await mobilePage(true);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -219,7 +219,7 @@ test("where search stays above the pinned I'm free bar", { timeout: 90_000 }, as
     await createCircle(page);
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
     await page.locator("#sheet-note").waitFor();
-    await page.locator("button.where-row").click();
+    await openChipField(page, "place");
     const query = page.locator("#where-query");
     await query.waitFor();
     await query.focus();

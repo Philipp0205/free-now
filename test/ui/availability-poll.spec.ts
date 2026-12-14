@@ -60,15 +60,13 @@ async function assertNoSideScroll(page: Page) {
   assert.equal(wide, false, "no horizontal scroll");
 }
 
+/** The poll link lives on the Free now sheet that a live free post opens, so the caller already has one. */
 async function ask(page: Page, size: string) {
   await page.getByRole("button", { name: "Let friends know you're free now" }).click();
   const free = page.locator("form.sheet");
   const link = free.getByRole("button", { name: "Ask when people are free", exact: true });
   await link.waitFor();
-  const other = await free.locator("#sheet-tab-plan").boundingBox();
-  const mine = await link.boundingBox();
-  assert.ok(other && mine && mine.y > other.y, "the link sits under the Plan for later tab");
-  assert.ok(mine.height >= 44, "a 44px tap target");
+  assert.ok((await link.boundingBox())!.height >= 44, "a 44px tap target");
   await shot(page, size, "1-free-sheet");
   await link.click();
   const sheet = page.locator("form.sheet[aria-label='When are you free?']");
@@ -86,6 +84,7 @@ for (const view of VIEWPORTS) {
   const size = `${view.w}x${view.h}`;
   test(`ask when people are free, vote, make it a plan (${size})`, { timeout: 180_000 }, async () => {
     const { alex, bea, circle } = await seed();
+    await hangry.call("POST", "/api/socials", alex.token, { note: "Coffee" });
     const mine = await open(alex.token, circle.id, view, view.desktop ? "light" : "dark");
     const errors: string[] = [];
     mine.on("pageerror", (error) => errors.push(error.message));

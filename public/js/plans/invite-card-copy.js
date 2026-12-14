@@ -7,6 +7,7 @@ export const INVITE_CARD_COPY = {
   titleLabel: "Plan title",
   titleEmpty: "Name your plan",
   pickDay: "Pick a day",
+  now: "Now",
   pickPlace: "Pick a place",
   nameFirst: "Name your plan first",
   editWhen: "Edit date and time",

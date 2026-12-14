@@ -5,7 +5,7 @@ import zlib from "node:zlib";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openAddChip, openMoreOptions, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
+import { openAddChip, openPlanSheet, openWhenEditor, submitPlan, typePlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -124,7 +124,8 @@ test("a free post made with a photo shows it on the card, opens it large, and le
     try {
       await page.getByRole("button", { name: "Let friends know you're free now" }).click();
       const sheet = page.locator("form.sheet");
-      await openMoreOptions(page);
+      await typePlan(page, "Coffee");
+      await openAddChip(page, "Photo");
       const field = sheet.locator(".event-photo-field");
       await field.scrollIntoViewIfNeeded();
       await field.getByRole("button", { name: "Add photo" }).waitFor();
@@ -137,7 +138,7 @@ test("a free post made with a photo shows it on the card, opens it large, and le
       assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, `the photo row fits ${width}`);
       await shot(page, "free-sheet-picked");
 
-      await sheet.getByRole("button", { name: "I'm free", exact: true }).click();
+      await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
       // Posts ended earlier in this loop stay on home for 48h, muted.
       const card = page.locator("[data-social]:not(.card-ended)");
       await card.waitFor();
@@ -300,10 +301,11 @@ test("a photo picked just before Add plan or I'm free is still uploaded", { time
 
     await page.getByRole("button", { name: "Let friends know you're free now" }).click();
     const free = page.locator("form.sheet");
-    await openMoreOptions(page);
+    await typePlan(page, "Race now");
+    await openAddChip(page, "Photo");
     await choosePhoto(page, "Add photo");
     assert.equal(await free.locator("#event-photo-pick").textContent(), "Preparing…");
-    await free.getByRole("button", { name: "I'm free", exact: true }).click();
+    await free.getByRole("button", { name: "Add plan", exact: true }).click();
     await page.locator("[data-social] .event-photo").waitFor();
     assert.ok((await call("GET", "/api/socials", host.token)).socials[0].photoRev, "the free post has its photo");
     assert.deepEqual(errors, []);

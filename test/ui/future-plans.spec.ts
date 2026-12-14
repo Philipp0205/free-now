@@ -31,14 +31,13 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
     await addPlan(page, "Evening walk", "tomorrow", "18:00");
 
     await openPlanSheet(page);
-    await page.locator("#sheet-tab-now").waitFor();
-    assert.equal(await page.locator(".sheet #sheet-tab-plan").getAttribute("aria-selected"), "true");
-    assert.equal(await page.locator(".sheet").getByRole("button", { name: "I'm free now instead" }).count(), 0, "the tabs replace the link back");
+    assert.equal(await page.locator("#sheet-tab-now, #sheet-tab-plan").count(), 0, "one sheet, no tabs");
+    assert.equal((await page.locator(".sheet h2").innerText()).trim(), "New plan");
     await page.locator("#sheet-note").fill("Sushi night");
     await openWhenEditor(page);
     const date = page.locator("#plan-date");
     assert.equal(await date.inputValue(), "", "no date is guessed from nothing");
-    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), "Pick a day");
+    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), "Now");
     assert.equal(await date.getAttribute("min"), d.today);
     assert.equal(await date.getAttribute("max"), d.max);
     await date.fill(d.nextWeek);
@@ -108,7 +107,7 @@ test("a date in the past is refused before it is sent", { timeout: 60_000 }, asy
     await openPlanSheet(page);
     await page.locator("#sheet-note").fill("Nothing");
     await openWhenEditor(page);
-    await page.locator("#plan-date").fill("");
+    await page.locator("#plan-date").fill(addDays(isoDate(Date.now(), TZ), -2));
     let posted = false;
     page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/api/plans")) posted = true; });
     await page.locator(".sheet-dock").getByRole("button", { name: "Add plan", exact: true }).click();

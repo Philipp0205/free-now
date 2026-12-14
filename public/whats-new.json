@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-14-one-plan-sheet",
+    "date": "2026-12-14",
+    "title": "One sheet to plan everything",
+    "bullets": [
+      "The red button now opens one sheet. Type your plan, no more tabs.",
+      "No time, or a time in the next hour, tells friends you are free now. A later time makes a plan.",
+      "Tap the ? next to the title to see how your text is read."
+    ]
+  },
+  {
     "id": "2026-12-14-calm-whats-new",
     "date": "2026-12-14",
     "title": "A calmer What's new",
