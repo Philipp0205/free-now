@@ -69,7 +69,7 @@ test("an object's face is drawn straight on it with no patch, an animal keeps it
       if (m.category !== "friends") assert.ok(!svg.includes("<ellipse rx=\"22\""), `${m.id} stage ${level} has no patch`);
     }
   }
-  for (const id of ["books", "coffee", "wine"]) {
+  for (const id of ["books", "coffee"]) {
     const face = stillTaco(0, 56, id).split("t-oface")[1];
     assert.ok(face.includes("#fff1dc") && !face.includes("#4a2208"), `${id} uses a light ink`);
   }

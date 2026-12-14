@@ -19,7 +19,7 @@ const FACE_SPOTS = {
   biceps: { x: 66, y: 72 },
   "running-shoe": { x: 62, y: 70, scale: 0.8 },
   "soccer-ball": { y: 76, scale: 0.85 },
-  wine: { y: 52, scale: 0.75, ink: "#fff1dc" },
+  wine: { y: 52, scale: 0.75 },
   popcorn: { y: 76, scale: 0.95 },
   guitar: { x: 51, y: 64, scale: 0.85, rotate: -35 },
   books: { x: 60, y: 60, scale: 0.85, ink: "#fff1dc" },
