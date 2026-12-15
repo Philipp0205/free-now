@@ -7,6 +7,7 @@ export const INVITE_CARD_COPY = {
   pickDay: "Pick a day",
   now: "Now",
   nameFirst: "Name your plan first",
+  notInCircle: "(not in your circle)",
   photoLabel: "Add a photo",
   photoChip: "Photo",
   /** Each row: its label, and the muted hint that shows while it is empty and tells what to type in the text field. */

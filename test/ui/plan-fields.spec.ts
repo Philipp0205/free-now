@@ -259,6 +259,37 @@ test("typing the example fills and colours every row and underlines each part in
   }
 });
 
+test("a with-phrase of strangers is its own who mark, not details, and is listed as not in the circle", { timeout: 120_000 }, async () => {
+  const page = await openPlan(390, 844);
+  try {
+    await page.locator("#sheet-note").fill(EXAMPLE);
+    await page.locator("#plan-card-place", { hasText: "luigis" }).waitFor();
+    assert.deepEqual((await page.locator("#plan-mirror mark.hl-who").allInnerTexts()).map((text) => text.trim()), ["with max, tim"]);
+    assert.deepEqual((await page.locator("#plan-mirror mark.hl-description").allInnerTexts()).map((text) => text.trim()), ["Bring cash"]);
+    const details = (await page.locator("#plan-row-description .prow-value").innerText()).trim();
+    assert.equal(details, "Bring cash");
+    assert.ok(!details.includes("with"), "details leave out the with-phrase");
+    assert.equal((await page.locator("#plan-row-who .prow-value").innerText()).trim(), "max, tim (not in your circle)");
+    await shot(page, "strangers");
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("the same example with real friends fills the Who row with their names", { timeout: 120_000 }, async () => {
+  const page = await openPlan(390, 844, ["Ben", "Clara"]);
+  try {
+    await page.locator("#sheet-note").fill("Tacos every tuesday 7pm at luigis. Bring cash https://luigis.example/menu with ben, clara");
+    await page.locator("#plan-card-place", { hasText: "luigis" }).waitFor();
+    assert.equal((await page.locator("#plan-row-who .prow-value").innerText()).trim(), "Ben, Clara");
+    assert.deepEqual((await page.locator("#plan-mirror mark.hl-who").allInnerTexts()).map((text) => text.trim()), ["with ben, clara"]);
+    assert.equal((await page.locator("#plan-row-description .prow-value").innerText()).trim(), "Bring cash");
+    await shot(page, "friends");
+  } finally {
+    await page.context().close();
+  }
+});
+
 test("the example is sent as a repeating plan with its link, details and friends", { timeout: 120_000 }, async () => {
   const page = await openPlan(390, 844, ["Max", "Tim"]);
   try {

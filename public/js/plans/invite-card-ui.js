@@ -34,6 +34,7 @@ export function syncCard() {
   open.title = next.title;
   open.autoPlace = next.autoPlace;
   open.auto = next.auto;
+  open.unmatched = next.unmatched;
   state.planDay = "pick";
   state.planDate = next.date;
   state.planTime = next.time;

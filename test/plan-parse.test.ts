@@ -210,7 +210,8 @@ test("with and mit name circle friends", () => {
   assert.deepEqual(full("Tacos with Max Muster & Tim at luigis").who.map((p: { id: string }) => p.id), ["u-max", "u-tim"]);
   assert.equal(full("Tacos with Max Muster & Tim at luigis").place, "luigis");
   assert.deepEqual(full("Tacos with nobody").who, []);
-  assert.equal(full("Tacos with nobody").title, "Tacos with nobody");
+  assert.equal(full("Tacos with nobody").title, "Tacos", "a with-phrase is never part of the title");
+  assert.deepEqual(full("Tacos with nobody").unmatched, ["nobody"]);
   assert.deepEqual(parse("Tacos with max").who, [], "no friends, no names");
   assert.deepEqual(full("Tacos with Tina").who.map((p: { id: string }) => p.id), ["u-tina"], "a unique first name is enough");
 });
@@ -240,6 +241,30 @@ test("the full example: title, when and repeat, place, link, who and no descript
   assert.deepEqual(spanTexts(text, FRIENDS).map(([kind]) => kind), ["title", "repeat", "time", "place", "link", "who"]);
 });
 
+test("a with-phrase is its own who span, friends or not, and never part of the description", () => {
+  const text = "Tacos every tuesday 7pm at luigis. Bring cash https://luigis.example/menu with max, tim";
+  const none = parsePlanText(text, NOW, TZ, []);
+  const spans = none.spans.map((s: Span) => [s.kind, text.slice(s.start, s.end)]);
+  assert.deepEqual(spans.filter(([kind]: string[]) => kind === "who"), [["who", "with max, tim"]]);
+  assert.deepEqual(spans.filter(([kind]: string[]) => kind === "description"), [["description", "Bring cash"]]);
+  assert.deepEqual({ description: none.description, who: none.who, unmatched: none.unmatched, link: none.link, place: none.place, title: none.title }, { description: "Bring cash", who: [], unmatched: ["max", "tim"], link: "https://luigis.example/menu", place: "luigis", title: "Tacos" });
+});
+
+test("a partly matched with-phrase invites the friends and lists the rest as unmatched", () => {
+  const read = parsePlanText("Tacos tomorrow with max, zed", NOW, TZ, [{ id: "u-max", name: "Max" }]);
+  assert.deepEqual(read.who.map((p: { id: string }) => p.id), ["u-max"]);
+  assert.deepEqual(read.unmatched, ["zed"]);
+  assert.equal(read.title, "Tacos");
+});
+
+test("German mit and and-joined names, with the names ending at the next field", () => {
+  const read = parsePlanText("Pizza mit Max und Tim um 19", NOW, TZ, []);
+  assert.deepEqual(read.unmatched, ["Max", "Tim"]);
+  assert.equal(read.time, "19:00");
+  assert.equal(read.title, "Pizza");
+  assert.deepEqual(parsePlanText("Essen with ben, clara", NOW, TZ, []).unmatched, ["ben", "clara"]);
+});
+
 test("a short word before a full stop, or a number, is not a sentence end", () => {
   assert.equal(full("Sa. 20 Uhr Kino").description, "");
   assert.equal(full("Kino am 18.12. um 20 Uhr").description, "");
@@ -261,4 +286,13 @@ test("the day follows the zone", () => {
   const lateUtc = Date.parse("2026-12-13T23:30:00Z"); // already Monday 14th in Berlin
   assert.equal(parsePlanText("x today", lateUtc, "Europe/Berlin").date, "2026-12-14");
   assert.equal(parsePlanText("x today", lateUtc, "America/New_York").date, "2026-12-13");
+});
+
+test("with everyone / with the team is not a list of unknown names", () => {
+  for (const text of ["Bagels for lunch with everyone??", "Dinner with the team"]) {
+    const out = parse(text);
+    assert.deepEqual(out.unmatched, []);
+    assert.equal(out.spans.some((s) => s.kind === "who"), false);
+    assert.ok(out.title.includes("with"));
+  }
 });

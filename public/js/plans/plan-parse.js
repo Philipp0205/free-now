@@ -227,22 +227,32 @@ function personAt(text, at, people, used) {
   return best;
 }
 
-/** "with max, tim" / "mit Max und Tim": the friends of `people` named after with/mit. Returns { people, span } or null. */
+/** The name at `at` that is no friend: one word (letters, digits, ' and -), as { name, end } or null. */
+const NOT_NAMES = /^(everyone|everybody|anyone|all|alle|jeder|jede|the|a|an|my|our|friends|family|us|me|you|him|her|them|mich|uns|dir|euch|der|die|das|meinen|meiner)$/i;
+function strangerAt(text, at, taken) {
+  const word = /^[\p{L}\p{N}][\p{L}\p{N}'’-]*/u.exec(text.slice(at));
+  if (!word || NOT_NAMES.test(word[0]) || taken.some((s) => at >= s.start && at < s.end)) return null;
+  return { name: word[0], end: at + word[0].length };
+}
+
+/** "with max, tim" / "mit Max und Tim": the names after with/mit, friends of `people` or not. Returns { people, unmatched, span } or null. */
 function findWho(text, people, taken) {
-  if (!people.length) return null;
   for (const hit of hits(WITH_RE, text, taken)) {
     const found = [];
+    const unmatched = [];
     let end = hit.end;
     for (let at = hit.end; at < text.length;) {
-      const next = personAt(text, at, people, found);
+      const friend = personAt(text, at, people, found);
+      const next = friend || strangerAt(text, at, taken);
       if (!next) break;
-      found.push(next.person);
+      if (friend) found.push(friend.person);
+      else unmatched.push(next.name);
       end = next.end;
       const gap = text.slice(end).match(NAME_GAP_RE);
       if (!gap) break;
       at = end + gap[0].length;
     }
-    if (found.length) return { people: found, span: { start: hit.start, end, kind: "who" } };
+    if (found.length || unmatched.length) return { people: found, unmatched, span: { start: hit.start, end, kind: "who" } };
   }
   return null;
 }
@@ -290,7 +300,7 @@ function gaps(text, from, to, spans, kind) {
   return out;
 }
 
-const EMPTY = { title: "", date: "", time: "", place: "", repeat: "", link: "", description: "", who: [], spans: [] };
+const EMPTY = { title: "", date: "", time: "", place: "", repeat: "", link: "", description: "", who: [], unmatched: [], spans: [] };
 
 /** The date a repeat means: the day found in the text when it is a day of the repeat, else the repeat's own next day. Drops a repeat the day contradicts. */
 function repeatDay(repeat, day) {
@@ -333,9 +343,10 @@ export function parsePlanText(text, now = Date.now(), tz = "UTC", people = []) {
       link: linkValue(spans),
       description: notes.map((s) => raw.slice(s.start, s.end)).join(" ").slice(0, 280),
       who: who?.people || [],
+      unmatched: who?.unmatched || [],
       spans: [...spans, ...(title ? gaps(head, 0, headEnd, spans, "title") : []), ...notes].sort((a, b) => a.start - b.start),
     };
   } catch {
-    return { ...EMPTY, who: [], spans: [] };
+    return { ...EMPTY, who: [], unmatched: [], spans: [] };
   }
 }

@@ -52,9 +52,13 @@ function linkHost(link) {
 /** The friends the host can pick, from the circle without the host. */
 export const planPeople = () => invitePeople(state.me?.circle?.members, null, state.me?.user?.id);
 
+/** Friends picked, then the typed names that match nobody, marked as not in the circle. */
 function whoText() {
   const picked = planPeople().filter((person) => state.inviteDraft.picked.has(person.id));
-  return picked.map((person) => person.name).join(", ");
+  const names = picked.map((person) => person.name).join(", ");
+  const strangers = state.planOpen.unmatched || [];
+  if (!strangers.length) return names;
+  return `${names ? `${names} + ` : ""}${strangers.join(", ")} ${C.notInCircle}`;
 }
 
 function repeatText() {
@@ -63,11 +67,11 @@ function repeatText() {
 }
 
 /** One row: a colour dot, its label, its value (muted hint while empty) and a chevron. The whole row is the button. */
-function pickRow({ key, field, id, valueId, text, open, onclick, missing = !text, label = C.rows[key].label }) {
+function pickRow({ key, field, id, valueId, text, open, onclick, missing = !text, warn = false, label = C.rows[key].label }) {
   const hint = C.rows[key].hint;
   return el("button", {
     id,
-    class: missing ? "prow is-missing" : "prow",
+    class: ["prow", missing ? "is-missing" : "", warn ? "is-warn" : ""].filter(Boolean).join(" "),
     type: "button",
     "data-row": key,
     "data-f": field,
@@ -125,7 +129,7 @@ const ROWS = {
   place: () => pickRow({ key: "place", field: "place", id: "plan-row-place", valueId: "plan-card-place", text: state.planWhere.where.place, open: state.planWhere.whereOpen, onclick: togglePlace }),
   description: () => pickRow({ key: "description", field: "description", id: "plan-row-description", text: state.planDraft.description.trim(), open: isOpen("description"), onclick: () => flip("description") }),
   link: () => pickRow({ key: "link", field: "link", id: "plan-row-link", text: state.planDraft.link.trim() && linkHost(state.planDraft.link.trim()), open: isOpen("link"), onclick: () => flip("link") }),
-  who: () => pickRow({ key: "who", field: "who", id: "plan-row-who", text: whoText(), open: isOpen("who"), onclick: () => flip("who") }),
+  who: () => pickRow({ key: "who", field: "who", id: "plan-row-who", text: whoText(), warn: Boolean(state.planOpen.unmatched?.length), open: isOpen("who"), onclick: () => flip("who") }),
 };
 
 /** The category dropdown pill: a manual choice, or the guess from the title. It opens the category field. */

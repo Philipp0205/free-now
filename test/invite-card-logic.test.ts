@@ -10,7 +10,7 @@ test("typed text fills the card", () => {
   const fields = cardFields("tacos tomorrow 7 at luigi's", NOW, TZ, fresh);
   assert.deepEqual(fields, {
     title: "tacos", date: "2026-12-14", time: "19:00", place: "luigi's", autoPlace: "luigi's",
-    description: "", link: "", repeat: "", who: "", auto: noAuto(),
+    description: "", link: "", repeat: "", who: "", unmatched: [], auto: noAuto(),
   });
 });
 
@@ -40,6 +40,18 @@ test("a field the parser wrote follows the text, and empties when the words go",
   assert.deepEqual({ link: changed.link, repeat: changed.repeat, who: changed.who }, { link: "https://other.example", repeat: "daily", who: "u-tim" });
   const gone = cardFields("Tacos", NOW, TZ, withPeople({ link: changed.link, repeat: changed.repeat, who: changed.who }, changed.auto));
   assert.deepEqual({ link: gone.link, repeat: gone.repeat, who: gone.who, description: gone.description }, { link: "", repeat: "", who: "", description: "" });
+});
+
+test("a with-phrase of strangers is unmatched, not invited, and not the description", () => {
+  const text = "Tacos every tuesday 7pm at luigis. Bring cash https://luigis.example/menu with max, tim";
+  const none = cardFields(text, NOW, TZ, { ...fresh, current: { date: "", time: "", place: "" } });
+  assert.deepEqual({ description: none.description, who: none.who, unmatched: none.unmatched, link: none.link }, { description: "Bring cash", who: "", unmatched: ["max", "tim"], link: "https://luigis.example/menu" });
+  const part = cardFields(text, NOW, TZ, withPeople({}));
+  assert.deepEqual({ who: whoIds(part.who), unmatched: part.unmatched, description: part.description }, { who: ["u-max", "u-tim"], unmatched: [], description: "Bring cash" });
+  const half = cardFields("Tacos with max, zed", NOW, TZ, withPeople({}));
+  assert.deepEqual({ who: whoIds(half.who), unmatched: half.unmatched }, { who: ["u-max"], unmatched: ["zed"] });
+  const de = cardFields("Pizza mit Max und Zed. Kasse", NOW, TZ, withPeople({}));
+  assert.deepEqual({ who: whoIds(de.who), unmatched: de.unmatched, description: de.description }, { who: ["u-max"], unmatched: ["Zed"], description: "Kasse" });
 });
 
 test("a description is filled from the text and kept when edited by hand", () => {

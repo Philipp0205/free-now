@@ -2772,6 +2772,7 @@ html[data-ak-scheme="light"] { --f-title: #a05800; --f-when: #b8165a; --f-place:
 .prow-value:has(+ .prow-hint) { flex: none; color: var(--muted); }
 .prow.is-missing .prow-value, .prow.is-missing .prow-label { color: var(--muted); font-weight: 500; }
 .prow.is-missing .prow-dot, .prow-title:has(input:placeholder-shown) .prow-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--fc); }
+.prow.is-warn .prow-value { color: var(--muted); font-style: italic; font-weight: 500; }
 .prow .icon { display: inline-flex; flex: none; width: 16px; height: 16px; color: var(--muted); }
 .prow .icon svg { width: 100%; height: 100%; }
 .prow[aria-expanded="true"] > .icon { transform: rotate(90deg); }
