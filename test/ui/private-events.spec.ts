@@ -64,18 +64,16 @@ test("the free sheet offers the picker, and one friend picked makes a private po
       await typePlan(page, "Coffee");
       await openAddChip(page, "Who can see");
       const sheet = page.locator("form.sheet");
-      const field = sheet.locator(".invite-field");
+      const field = sheet.locator("#plan-row-who");
       await field.waitFor();
       await field.getByRole("combobox", { name: "Who is it for" }).click();
       assert.deepEqual(await field.locator(".invite-option").allInnerTexts(), ["Bea", "Cam"], "the host is not on the list");
       assert.equal(await field.locator(".invite-pick").count(), 0, "starts on everyone");
-      await field.getByText("Everyone in the circle can see it.").waitFor();
 
       await pickPerson(field, "be", "Bea");
-      const picker = sheet.locator(".invite-field");
+      const picker = sheet.locator("#plan-row-who");
       await picker.getByRole("button", { name: "Remove Bea", exact: true }).waitFor();
       assert.equal(await picker.getByRole("option", { name: "Bea", exact: true }).count(), 0, "a picked friend leaves the list");
-      await picker.getByText(/only they can see it/).waitFor();
       const box = await picker.boundingBox();
       assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, `the picker fits ${width}`);
       await shot(page, "free-sheet-picked");
@@ -112,7 +110,7 @@ test("a private plan shows its marker on the card, the compact row and the sheet
     await openWhenEditor(page);
     await sheet.locator("#plan-date").fill(daysAhead(1));
     await sheet.locator("#plan-time").fill("19:00");
-    await pickPerson(sheet.locator(".invite-field"), "bea", "Bea");
+    await pickPerson(sheet.locator("#plan-row-who"), "bea", "Bea");
     await shot(page, "plan-sheet-picked");
     await submitPlan(page);
 

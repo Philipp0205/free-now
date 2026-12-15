@@ -22,7 +22,7 @@ test("current location while the where map is open does not throw", { timeout: 9
     await page.getByRole("button", { name: "Pick on map" }).click();
     await page.locator("#where-map .leaflet-marker-icon").waitFor({ timeout: 8000 });
     await page.getByRole("button", { name: "Use my current location" }).click();
-    await page.locator(".where-v", { hasText: PLACE }).waitFor({ timeout: 8000 });
+    await page.waitForFunction((place) => (document.getElementById("where-query") as HTMLInputElement | null)?.value === place, PLACE, { timeout: 8000 });
     await page.locator("#where-map .leaflet-marker-icon").waitFor({ timeout: 8000 });
     // invalidateSize is armed for 60ms and can fire twice (geolocation, then reverse geocode).
     await page.waitForTimeout(1000);

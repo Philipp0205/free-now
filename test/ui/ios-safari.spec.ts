@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 import { devices, type BrowserContext, type Page } from "playwright-core";
 import type { GiphyFetch } from "../../src/chat/giphy.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanDetails } from "./plan-sheet.js";
+import { closeRow, openPlanDetails } from "./plan-sheet.js";
 import { FIELD_REVEAL_MS, dismissPaymentReminder, openEventsMap, openYou, openYouSection, testEmail, useHangry } from "./harness.js";
 
 // The iOS Safari set: WebKit with the iPhone 13 device, run only by the iphone-webkit project (playwright.config.ts).
@@ -382,8 +382,11 @@ test("iOS Safari: the Plan card shows the day and time, drops an empty time, and
     await openPlanDetails(page);
     await page.locator("#plan-date").fill(new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10));
     await page.locator("#plan-time").fill("19:00");
+    await closeRow(page, "#plan-card-edit-when");
     assert.match((await page.locator("#plan-card-when").innerText()).trim(), /\u00b7 19:00$/);
+    await page.locator("#plan-card-edit-when").click();
     await page.locator("#plan-any-time").click();
+    await closeRow(page, "#plan-card-edit-when");
     assert.match((await page.locator("#plan-card-when").innerText()).trim(), /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/, "an empty time drops from the card line");
     await page.locator("#plan-card").scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(dir, "webkit-plan-fields.png") });

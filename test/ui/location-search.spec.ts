@@ -257,7 +257,7 @@ test("Enter in the place field searches at once and does not create the plan", {
     await home(page);
     await openPlanWhere(page);
     await page.locator("#plan-card-title").fill("Bagels");
-    await page.locator(".sheet button.where-row").isVisible();
+    await page.locator("#plan-row-place #where-query").waitFor();
     const query = page.locator("#where-query");
     await query.focus();
     await page.keyboard.insertText("jo");
@@ -272,7 +272,7 @@ test("Enter in the place field searches at once and does not create the plan", {
     // Sheet stays, nothing was picked, nothing was saved.
     await page.locator("form.sheet").waitFor({ state: "visible" });
     assert.equal(await page.locator("#where-query").inputValue(), "jo");
-    assert.equal(await page.locator(".where-v").textContent(), "jo");
+    assert.equal(await page.locator("#plan-row-place .prow-pop .where-hit").count(), HITS.length, "the suggestions are in the dropdown of the place row");
     assert.deepEqual(sent, []);
     const { plans } = await call("GET", "/api/plans", who.token);
     assert.equal(plans.length, 0);

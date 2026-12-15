@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanDetails, submitPlan } from "./plan-sheet.js";
+import { closeRow, openPlanDetails, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -146,6 +146,7 @@ for (const view of VIEWPORTS) {
       await openPlanDetails(mine);
       await expect(sheet.locator("#plan-date")).toHaveValue("2026-11-12");
       await expect(sheet.locator("#plan-time")).toHaveValue("19:00");
+      await closeRow(mine, "#plan-card-edit-when");
       await expect(mine.locator("#plan-card-when")).not.toHaveText("Pick a day");
       await expect(mine.locator("#plan-card-when")).toHaveText(/ \u00b7 19:00$/);
       await shot(mine, size, "6-plan-sheet-prefilled");

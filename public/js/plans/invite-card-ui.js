@@ -1,14 +1,12 @@
 import { appTz, el, markEmpty } from "../lib.js";
 import { render } from "../render.js";
 import { state } from "../state.js";
-import { PICK_DATE_ERROR, busyAtBlock, chosenPlanDay, endBlock, paintBusyAt } from "../composer.js";
-import { planDayRange } from "../when.js";
-import { whereBlock } from "../where.js";
+import { busyAtBlock, paintBusyAt } from "../composer.js";
 import { categoryField } from "./category-ui.js";
 import { cardFields, noAuto, whoIds } from "./invite-card-logic.js";
 import { parsePlanText } from "./plan-parse.js";
 import { INVITE_CARD_COPY as C } from "./invite-card-copy.js";
-import { chipRow, isOpen, paintRow, paintRows, photoEditor, planPeople, planRows, planTitle } from "./plan-rows-ui.js";
+import { chipRow, isOpen, paintRows, photoEditor, planPeople, planRows, planTitle } from "./plan-rows-ui.js";
 
 export { flip, isNowPlan, planTitle } from "./plan-rows-ui.js";
 
@@ -137,55 +135,20 @@ function textField() {
   return el("div", { class: "plan-field" }, [el("div", { id: "plan-mirror", class: "plan-mirror", "aria-hidden": "true" }, mirrorNodes(state.noteDraft)), area]);
 }
 
-/** The When editor: the date and time inputs and the End time block. */
-function whenEditor() {
-  const range = planDayRange(Date.now(), appTz());
-  const date = el("input", {
-    id: "plan-date", class: "sheet-control", type: "date", min: range.min, max: range.max, value: state.planDate || "",
-    onchange: (event) => {
-      state.planDate = event.target.value;
-      state.planOpen.touched.date = true;
-      if (state.error === PICK_DATE_ERROR) state.error = "";
-      render();
-    },
-  });
-  const time = el("input", {
-    id: "plan-time", class: "sheet-control", type: "time", value: state.planTime, "data-empty": state.planTime ? null : "true",
-    oninput: (event) => setTime(markEmpty(event.target).value),
-  });
-  const clear = el("button", { id: "plan-any-time", class: "btn ghost", type: "button", text: "Any time", onclick: () => { setTime(""); time.value = ""; markEmpty(time); } });
-  return el("div", { id: "plan-when-editor", class: "sheet-group plan-when" }, [
-    el("label", { class: "sheet-group" }, [el("span", { class: "sheet-label", text: "Date" }), date]),
-    el("label", { class: "sheet-group" }, [el("span", { class: "sheet-label", text: "Time" }), time]),
-    clear,
-    endBlock(true),
-  ]);
-}
-
-/** Sets the time by hand and repaints the when row and the busy line. */
-function setTime(value) {
-  state.planTime = value;
-  state.planOpen.touched.time = true;
-  paintRow("when");
-  paintBusyAt();
-}
-
-/** The rows with what their buttons open under them: category, photo, When editor, place picker. */
+/** The rows (each opens as an inline editor in place), the chips, the busy line, and the category and photo fields. */
 function cardStack() {
   return [
-    el("div", { class: "invite-stack", oninput: (event) => { if (event.target.id === "where-query") paintRow("place"); } }, [
+    el("div", { class: "invite-stack" }, [
       planRows(),
       chipRow(),
       busyAtBlock(),
       isOpen("category") ? categoryField(state.planDraft, "sheet-category") : null,
       photoEditor(),
-      isOpen("end") ? whenEditor() : null,
-      state.planWhere.whereOpen ? whereBlock(state.planWhere) : null,
     ]),
   ];
 }
 
-/** The text field, then the plan rows with their editors and the busy line. */
+/** The text field, then the plan rows and the busy line. */
 export function inviteCardFields() {
   return [textField(), ...cardStack(), nameError()].flat();
 }

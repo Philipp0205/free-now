@@ -164,7 +164,7 @@ test("a plan added with a description shows it on the card, the details and the 
       await page.locator("#sheet-note").fill("Tacos on the roof");
       const area = page.locator("#sheet-description");
       await area.waitFor();
-      assert.equal(await page.locator(".sheet-group", { hasText: "Description" }).count(), 1);
+      assert.equal(await page.locator("#plan-row-description .prow-label", { hasText: "Details" }).count(), 1);
       assert.equal(await area.getAttribute("maxlength"), "280");
       assert.equal(await page.locator("#admin-description").count(), 0);
       await area.fill(LONG);

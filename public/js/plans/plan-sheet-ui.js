@@ -1,37 +1,15 @@
 import { el } from "../lib.js";
 import { state } from "../state.js";
-import { repeatBlock } from "../composer.js";
-import { descriptionField, linkField } from "../event-sheets.js";
-import { invitePeople } from "./private-event.js";
-import { inviteField } from "./private-event-ui.js";
 import { PLAN_SHEET_COPY as P } from "./plan-sheet-copy.js";
 import { inviteCardFields, flip, syncCard } from "./invite-card-ui.js";
 import { initialExtras, noAuto, noTouched } from "./invite-card-logic.js";
 
 const isOpen = (key) => Boolean(state.planOpen[key]);
 
-/** The editors of the rows that are open, in row order, under the list. */
-function openExtras() {
-  const people = invitePeople(state.me?.circle?.members, null, state.me?.user?.id);
-  return [
-    isOpen("description") ? descriptionField(state.planDraft, "sheet-description") : null,
-    isOpen("link") ? linkField(state.planDraft, "sheet-link") : null,
-    isOpen("repeat") ? repeatBlock() : null,
-    isOpen("who") ? inviteField(state.inviteDraft, people) : null,
-  ];
-}
-
-/** Starts the sheet from what the drafts already hold: extras with a value open, hand set date and time kept, no typed text yet. */
+/** Starts the sheet from what the drafts already hold: every row closed (a value shows as the row's value, not as an editor), hand set date and time kept, no typed text yet. */
 export function resetPlanOpen() {
   state.planOpen = {
-    ...initialExtras({
-      description: state.planDraft.description,
-      link: state.planDraft.link,
-      endUntil: state.endDraft.until,
-      endDay: state.endDraft.day,
-      repeatKind: state.repeatDraft.kind,
-      invited: state.inviteDraft.picked.size,
-    }),
+    ...initialExtras({}),
     touched: { ...noTouched(), date: Boolean(state.planDate), time: Boolean(state.planTime) },
     autoPlace: "",
     auto: noAuto(),
@@ -74,12 +52,9 @@ function helpPanel() {
   ]);
 }
 
-/** The body of the plan sheet: the text field, the plan rows under it, then the open editors. */
+/** The body of the plan sheet: the text field, then the plan rows (their editors open inside the rows). */
 export function planFields() {
-  return [
-    ...inviteCardFields(),
-    ...openExtras(),
-  ];
+  return inviteCardFields();
 }
 
 /** The dock: one Add plan button. */

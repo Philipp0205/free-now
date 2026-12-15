@@ -120,7 +120,7 @@ test("red orb opens the one plan sheet: starts with no day and adds a plan", { t
       assert.equal(await page.locator(".sheet-summary").count(), 0);
       await page.locator("#plan-time").waitFor();
       await openChipField(page, "place");
-      await page.locator(".sheet .where-row").waitFor();
+      await page.locator("#plan-row-place #where-query").waitFor();
       assert.equal((await page.locator(".sheet h2").innerText()).trim(), "New plan");
       assert.equal(await page.getByRole("button", { name: "I'm free now instead" }).count(), 0);
       assert.equal((await page.locator(".sheet .plan-intro").innerText()).trim(), "Type it like you would text it.");

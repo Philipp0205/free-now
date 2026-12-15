@@ -25,6 +25,11 @@ export async function showCard(page: Page): Promise<void> {
   if (!(await note.inputValue()).trim()) await note.fill("Plan");
 }
 
+/** Closes an open plan row (its editor turns back into the value) with the chevron at the end of the row. `row` is the row's selector, e.g. "#plan-row-place". */
+export async function closeRow(page: Page, row: string): Promise<void> {
+  await page.locator(`form.sheet ${row} .prow-close`).click();
+}
+
 /** Opens the When editor of the card: date, time and End time. It stays open if it already is. */
 export async function openWhenEditor(page: Page): Promise<void> {
   await showCard(page);
@@ -69,7 +74,7 @@ export async function openChipField(page: Page, id: "place" | "category"): Promi
   await showCard(page);
   if (id === "place") {
     await ensureExpanded(page.locator("form.sheet #plan-row-place"));
-    await page.locator("form.sheet .where").waitFor();
+    await page.locator("form.sheet #where-query").waitFor();
     return;
   }
   await ensureExpanded(page.locator("form.sheet #plan-chip-category"));

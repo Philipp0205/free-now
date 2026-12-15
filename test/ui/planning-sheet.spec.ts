@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openAddChip, openPlanDetails, openPlanSheet, openWhenEditor, pickPerson, showCard, submitPlan } from "./plan-sheet.js";
+import { closeRow, openAddChip, openPlanDetails, openPlanSheet, openWhenEditor, pickPerson, showCard, submitPlan } from "./plan-sheet.js";
 import { UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -81,7 +81,7 @@ function assertInOrder(order: string[], found: Array<number | null>) {
   assert.deepEqual(found, sorted, `field order ${order.join(" > ")}: ${found.join(", ")}`);
 }
 
-test("the Plan sheet is one screen: input, card and the extras chips, with every opened extra below in order", { timeout: 120_000 }, async () => {
+test("the Plan sheet is one screen: input, card and the extras chips, with every opened extra inside its row in order", { timeout: 120_000 }, async () => {
   const { host, circle } = await seed();
   for (const view of VIEWS) {
     const page = await open(view, host.token, circle.id);
@@ -93,7 +93,7 @@ test("the Plan sheet is one screen: input, card and the extras chips, with every
       assert.equal(await sheet.getByRole("heading", { name: "Free now", exact: true }).count(), 0, "no Free now title on the plan sheet");
       assert.equal(await sheet.getByRole("button", { name: "I'm free now instead" }).count(), 0, "no link back to a Free now sheet");
       assert.equal(await sheet.getByRole("button", { name: "Add plan", exact: true }).count(), 1, "one submit button");
-      for (const id of [".where", "#sheet-description", "#sheet-link", "#plan-repeat", ".invite-field", "#free-end-time"]) assert.equal(await sheet.locator(id).count(), 0, `${id} starts closed`);
+      for (const id of ["#where-query", "#sheet-description", "#sheet-link", "#plan-repeat", ".invite-field", "#free-end-time"]) assert.equal(await sheet.locator(id).count(), 0, `${id} starts closed`);
       const first = ["h2", "#plan-help", "#sheet-note", "#plan-row-description"];
       assertInOrder(first, await tops(page, first));
       for (const key of ["description", "link", "repeat", "who"]) assert.equal(await sheet.locator(`#plan-row-${key}`).count(), 1, `${key} row`);
@@ -103,10 +103,11 @@ test("the Plan sheet is one screen: input, card and the extras chips, with every
       await showCard(page);
       for (const id of ["#plan-card-edit-when", "#plan-card-photo"]) assert.equal(await sheet.locator(id).count(), 1, `${id} on the card`);
       for (const name of ["Description", "Link", "Repeat", "End time", "Who can see"]) await openAddChip(page, name);
-      const open = ["#plan-card", "#plan-row-who", "#free-end-time", "#sheet-description", "#sheet-link", "#plan-repeat", ".invite-field"];
+      const open = ["#plan-card-edit-when", "#free-end-time", "#plan-repeat", "#sheet-description", "#sheet-link", "#invite-query"];
       assertInOrder(open, await tops(page, open));
+      for (const id of open) assert.equal(await sheet.locator(`#plan-card ${id}`).count(), 1, `${id} is inside its row in the list`);
       await shot(page, `order-open-${view.name}`);
-      await sheet.locator(".invite-field").scrollIntoViewIfNeeded();
+      await sheet.locator("#invite-query").scrollIntoViewIfNeeded();
       await shot(page, `order-bottom-${view.name}`);
     } finally {
       await page.context().close();
@@ -125,13 +126,14 @@ test("the card keeps its day and time while the extras open and close", { timeou
       await openPlanDetails(page);
       await page.locator("#plan-date").fill(day);
       await page.locator("#plan-time").fill("19:00");
-      assert.match((await page.locator("#plan-card-when").innerText()).trim(), /\u00b7 19:00$/);
-      await shot(page, `card-filled-${view.name}`);
       await page.locator("#free-end-time").fill("21:00");
       assert.equal(await page.locator("#plan-card-title").inputValue(), "Tacos");
       assert.equal(await page.locator("#plan-date").inputValue(), day);
       assert.equal(await page.locator("#plan-time").inputValue(), "19:00");
       assert.equal(await page.locator("#plan-card-edit-when").getAttribute("aria-expanded"), "true");
+      await shot(page, `card-filled-${view.name}`);
+      await closeRow(page, "#plan-card-edit-when");
+      assert.match((await page.locator("#plan-card-when").innerText()).trim(), /\u00b7 19:00$/);
     } finally {
       await page.context().close();
     }
@@ -144,10 +146,9 @@ test("Who is it for finds friends despite typos, adds chips, and keeps Enter fro
     const page = await open(view, host.token, circle.id);
     try {
       await openPlanSheet(page);
-      const field = page.locator("form.sheet .invite-field");
+      const field = page.locator("#plan-row-who");
       const box = field.getByRole("combobox", { name: "Who is it for" });
       await box.scrollIntoViewIfNeeded();
-      await field.getByText("Everyone in the circle can see it.").waitFor();
       let posted = false;
       page.on("request", (request) => { if (request.method() === "POST" && request.url().endsWith("/api/plans")) posted = true; });
 
@@ -170,7 +171,6 @@ test("Who is it for finds friends despite typos, adds chips, and keeps Enter fro
       await box.click();
       await box.press("Backspace");
       assert.equal(await chips(page).count(), 0, "Backspace on an empty input removes the last chip");
-      await field.getByText("Everyone in the circle can see it.").waitFor();
       await box.press("Escape");
       assert.equal(await box.getAttribute("aria-expanded"), "false");
     } finally {
@@ -195,7 +195,7 @@ test("saving creates a plan with the note, date, time, end, description, repeat 
       await page.locator("#sheet-description").fill("Bring a jacket");
       await page.locator("#plan-repeat").selectOption("weekly");
       assert.match(await page.locator("#plan-repeat").locator("option:checked").innerText(), /^Weekly on /);
-      const field = page.locator("form.sheet .invite-field");
+      const field = page.locator("#plan-row-who");
       await pickPerson(field, "camile", "Camille");
       await pickPerson(field, "dnaiel", "Daniel");
       await shot(page, `before-save-${view.name}`);
@@ -225,7 +225,7 @@ test("an end time error opens the End time field so it is never hidden", { timeo
     await page.locator("#plan-date").fill(daysAhead(3));
     const end = page.locator("#plan-card-edit-when");
     await page.locator("#free-end-time").fill("21:00");
-    await end.click();
+    await closeRow(page, "#plan-card-edit-when");
     assert.equal(await end.getAttribute("aria-expanded"), "false");
     await page.locator("form.sheet").getByRole("button", { name: "Add plan", exact: true }).click();
     assert.equal(await end.getAttribute("aria-expanded"), "true", "the error opened the field");

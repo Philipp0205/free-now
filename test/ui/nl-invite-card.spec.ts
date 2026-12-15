@@ -6,7 +6,7 @@ import type { Page } from "playwright-core";
 import { addDays, isoDate } from "../../src/lib/time.js";
 import { whenLine } from "../../public/js/plans/invite-card-logic.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openChipField, pickPerson } from "./plan-sheet.js";
+import { closeRow, openChipField, pickPerson } from "./plan-sheet.js";
 import { SIZES, UA, dismissPaymentReminder, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
@@ -148,7 +148,7 @@ test("the plan rows sit under the text field and fill while typing", { timeout: 
       }
       await page.locator("#plan-row-place").click();
       await page.locator("#where-query").waitFor();
-      await page.locator("#plan-row-place").click();
+      await page.locator("#plan-row-place .prow-close").click();
       await page.locator("#where-query").waitFor({ state: "detached" });
       await shot(page, `card-${width}`);
 
@@ -192,16 +192,20 @@ test("the When editor changes the day and time, and a hand edit survives more ty
     const later = addDays(today(), 5);
     await page.locator("#plan-date").fill(later);
     await page.locator("#plan-time").fill("21:15");
+    await closeRow(page, "#plan-card-edit-when");
     assert.equal((await card(page)).when, whenLine(later, "21:15"));
     await openChipField(page, "place");
     await page.locator("#where-query").fill("Delphi");
-    assert.equal((await card(page)).place, "Delphi", "the card follows the place picker as it is typed in");
+    await closeRow(page, "#plan-row-place");
+    assert.equal((await card(page)).place, "Delphi", "the closed place row shows what was typed in it");
     await shot(page, "when-editor");
 
     await page.locator("#sheet-note").fill("pizza friday 9 at somewhere");
     assert.deepEqual(await card(page), { title: "pizza", when: whenLine(later, "21:15"), place: "Delphi" });
 
+    await page.locator("#plan-card-edit-when").click();
     await page.locator("#plan-any-time").click();
+    await closeRow(page, "#plan-card-edit-when");
     assert.equal((await card(page)).when, whenLine(later, ""), "Any time drops the time");
     await page.locator("#sheet-note").fill("pizza friday 9 at somewhere else");
     assert.equal((await card(page)).when, whenLine(later, ""), "Any time stays after more typing");
@@ -222,10 +226,12 @@ test("a plan with no day is a now plan, and a past day is refused", { timeout: 1
     await page.locator("#plan-card-edit-when").click();
     assert.equal(await page.locator("#plan-date").inputValue(), "", "no date is guessed from nothing");
     await page.locator("#plan-date").fill(addDays(today(), -2));
+    await closeRow(page, "#plan-card-edit-when");
     assert.equal((await card(page)).when, "Pick a day", "a past day does not count");
     await add.click();
     await page.locator(".toast", { hasText: "Pick a date from today on." }).waitFor();
 
+    await page.locator("#plan-card-edit-when").click();
     await page.locator("#plan-date").fill(addDays(today(), 2));
     await page.locator("#plan-card-title").fill("");
     await add.click();
@@ -299,25 +305,25 @@ test("the detail rows show their hints while empty and their values after, each 
 
       await row("description").click();
       await page.locator("#sheet-description").fill("Bring cash");
-      await row("description").click();
-      assert.equal(await page.locator("#sheet-description").count(), 0, "the second tap closes the editor");
+      await closeRow(page, "#plan-row-description");
+      assert.equal(await page.locator("#sheet-description").count(), 0, "the chevron closes the editor");
       assert.equal(await row("description").locator(".prow-value").innerText(), "Bring cash");
 
       await row("link").click();
       await page.locator("#sheet-link").fill("https://luigis.example/menu");
-      await row("link").click();
+      await closeRow(page, "#plan-row-link");
       assert.equal(await row("link").locator(".prow-value").innerText(), "luigis.example");
 
       await row("repeat").click();
       await page.locator("#plan-repeat").selectOption("daily");
-      await row("repeat").click();
+      await closeRow(page, "#plan-row-repeat");
       assert.equal(await row("repeat").locator(".prow-value").innerText(), "Every day");
 
       await row("who").click();
-      await page.locator(".invite-field").waitFor();
+      await page.locator("#invite-query").waitFor();
       await pickPerson(page.locator("form.sheet"), "Be", "Ben");
       await shot(page, `more-open-${width}`);
-      await row("who").click();
+      await closeRow(page, "#plan-row-who");
       assert.equal(await row("who").locator(".prow-value").innerText(), "Ben");
     } finally {
       await page.context().close();

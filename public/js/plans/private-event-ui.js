@@ -42,12 +42,12 @@ function optionRow(person, active, onPick) {
  * The "Who is it for" combobox: picked friends as chips, a search box, and a listbox of the rest.
  * Writes the picks to draft.picked. Nothing picked means everyone. No friends to pick means no row.
  */
-export function inviteField(draft, people) {
+export function inviteField(draft, people, inline = false) {
   if (!people.length) return null;
   const view = viewOf(draft);
   const input = el("input", {
     id: "invite-query",
-    class: "sheet-control",
+    class: inline ? "prow-input" : "sheet-control",
     type: "text",
     role: "combobox",
     autocomplete: "off",
@@ -64,6 +64,7 @@ export function inviteField(draft, people) {
     toggleInvite(draft, person.id);
     Object.assign(view, { query: "", active: 0, open: true });
     render();
+    if (inline) queueMicrotask(() => document.getElementById("invite-query")?.focus());
   };
   const paint = () => {
     const found = choices(draft, people, view);
@@ -90,10 +91,12 @@ export function inviteField(draft, people) {
   paint();
   const picked = people.filter((person) => draft.picked.has(person.id));
   const everyone = draft.picked.size === 0;
+  const chips = picked.map((person) => pickedChip(person, () => { toggleInvite(draft, person.id); render(); }));
+  if (inline) return [el("div", { class: "invite-picks" }, chips), input, list];
   return el("div", { class: "sheet-group invite-field" }, [
     el("label", { class: "sheet-label", for: "invite-query", text: PRIVATE_COPY.label }),
     el("div", { class: "invite-picks" }, [
-      ...picked.map((person) => pickedChip(person, () => { toggleInvite(draft, person.id); render(); })),
+      ...chips,
     ]),
     input,
     list,

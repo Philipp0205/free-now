@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-15-plan-inline-edit",
+    "date": "2026-12-15",
+    "title": "New plan: edit each row right where it is",
+    "bullets": [
+      "Tap a row in the plan list and its text becomes the editor. Nothing opens under the list any more.",
+      "When, repeat, place, details, link and who all edit inside their row. Place and friend suggestions float over the list.",
+      "Your hand edits stay as you set them while you keep typing in the text field."
+    ]
+  },
+  {
     "id": "2026-12-15-chat-threads-inline",
     "date": "2026-12-15",
     "title": "Circle chat: topics in the timeline",

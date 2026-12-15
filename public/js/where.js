@@ -125,32 +125,57 @@ export function whereBlock(bag = state) {
   ]);
 }
 
+/** The place search input with its handlers. `className` is the picker's control or the plan row's plain input. */
+function whereInput(bag, className = "sheet-control") {
+  return el("input", {
+    id: "where-query",
+    class: className,
+    type: "text",
+    value: bag.whereQuery,
+    placeholder: "Search for a place or paste a Maps link",
+    maxlength: "2000",
+    autocomplete: "off",
+    enterkeyhint: "search",
+    onbeforeinput: (event) => onWhereBeforeInput(bag, event),
+    oninput: (event) => onWhereInput(bag, event),
+    onkeydown: (event) => onWhereKeydown(bag, event),
+  });
+}
+
+/** The list of search hits, or null when there are none. */
+function whereHits(bag) {
+  if (!bag.whereResults.length) return null;
+  return el("div", { class: "where-results" }, bag.whereResults.map((hit) => el("button", {
+    class: "where-hit",
+    type: "button",
+    onclick: () => chooseWhereHit(bag, hit),
+  }, [
+    el("span", { class: "where-hit-name", text: hit.name }),
+    hitMeta(hit) ? el("span", { class: "where-hit-meta", text: hitMeta(hit) }) : null,
+  ])));
+}
+
+/** The place row's editor: the search input in the row, and a small dropdown (status, hits, current location, map, Clear) anchored to the row. */
+export function whereInline(bag = state) {
+  const hasValue = !whereIsEmpty(bag);
+  return [
+    whereInput(bag, "prow-input"),
+    el("div", { class: bag.whereMap ? "where-picker prow-pop has-map" : "where-picker prow-pop", onmousedown: (event) => event.preventDefault() }, [
+      whereStatusRow(bag),
+      whereHits(bag),
+      el("button", { class: "where-action", type: "button", text: "Use my current location", onclick: () => { void useCurrentWhere(bag); } }),
+      el("button", { class: "where-action", type: "button", text: bag.whereMap ? "Hide map" : "Pick on map", onclick: () => { bag.whereMap = !bag.whereMap; render(); } }),
+      bag.whereMap ? el("div", { id: "where-map", class: "where-map", "data-no-sheet-drag": "1" }) : null,
+      hasValue ? el("button", { class: "where-action", type: "button", text: "Clear place", onclick: () => clearWhereSelection(bag, true) }) : null,
+    ]),
+  ];
+}
+
 function wherePicker(bag = state) {
   return el("div", { class: "where-picker" }, [
-    el("input", {
-      id: "where-query",
-      class: "sheet-control",
-      type: "text",
-      value: bag.whereQuery,
-      placeholder: "Search for a place or paste a Maps link",
-      maxlength: "2000",
-      autocomplete: "off",
-      enterkeyhint: "search",
-      onbeforeinput: (event) => onWhereBeforeInput(bag, event),
-      oninput: (event) => onWhereInput(bag, event),
-      onkeydown: (event) => onWhereKeydown(bag, event),
-    }),
+    whereInput(bag),
     whereStatusRow(bag),
-    bag.whereResults.length
-      ? el("div", { class: "where-results" }, bag.whereResults.map((hit) => el("button", {
-          class: "where-hit",
-          type: "button",
-          onclick: () => chooseWhereHit(bag, hit),
-        }, [
-          el("span", { class: "where-hit-name", text: hit.name }),
-          hitMeta(hit) ? el("span", { class: "where-hit-meta", text: hitMeta(hit) }) : null,
-        ])))
-      : null,
+    whereHits(bag),
     el("button", {
       class: "where-action",
       type: "button",
