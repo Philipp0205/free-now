@@ -192,8 +192,17 @@ const REPEAT_DAILY_RE = new RegExp(`${WORD}(?:every\\s*day|each\\s+day|daily|jed
 const REPEAT_WEEKLY_RE = new RegExp(`${WORD}(?:every\\s+week|each\\s+week|weekly|jede\\s+woche|w[oö]chentlich|woechentlich)${END}`, "giu");
 const WITH_RE = new RegExp(`${WORD}(?:with|mit)\\s+`, "giu");
 const NAME_GAP_RE = /^\s*(?:,|&|\+|\band\b|\bund\b)\s*/iu;
-const SEPARATOR_RE = /(?:(?<=\p{L}{3})\.(?=\s+\S)|[!?](?=\s+\S)|[;|])/gu;
+const SEPARATOR_RE = /(?:(?<=\p{L}{3}|\d(?:am|pm))\.(?=\s+\S)|[!?](?=\s+\S)|[;|])/gu;
+const ABBREV_RE = /(?:\p{L}str|^(?:st|rd|ave|ln|blvd|dr|nr|mr|mrs|ms|ca|bzw|ggf|inkl))$/iu;
+const STREET_DE_RE = /^\p{L}[\p{L}'-]{2,}(?:str\.?|stra(?:ß|ss)e|weg|platz|allee|gasse|ring|damm|ufer)(?:\s+\d{1,4}[a-z]?)?\.?$/iu;
+const STREET_EN_RE = /^(?:\d{1,4}\s+)?(?:\p{L}[\p{L}'-]*\s+){1,3}(?:street|st\.?|road|rd\.?|avenue|ave\.?|lane|ln\.?|boulevard|blvd\.?)(?:\s+\d{1,4})?\.?$/iu;
 const inside = (index, spans) => spans.some((s) => index >= s.start && index < s.end);
+
+/** True when `match` of SEPARATOR_RE ends a sentence: a full stop after an abbreviation ("str.", "St.") does not. */
+const endsSentence = (text, match) => match[0] !== "." || !ABBREV_RE.test(/\p{L}*$/u.exec(text.slice(0, match.index))[0]);
+
+/** True when a standalone segment reads as a street or place ("Augustenstr. 12", "Main Street"). */
+const looksLikePlace = (text) => text.length <= 40 && (STREET_DE_RE.test(text) || STREET_EN_RE.test(text));
 
 /** The links in the text as spans. The first one is the plan's link (a "www." one gets https://). */
 function findLinks(text) {
@@ -262,7 +271,7 @@ function findWho(text, people, taken) {
 /** Where the main sentence ends: a sentence end (not after a short word or a number), ";" or "|", outside the spans. */
 function findSeparator(raw, spans) {
   for (const match of raw.matchAll(SEPARATOR_RE)) {
-    if (match.index === 0 || inside(match.index, spans)) continue;
+    if (match.index === 0 || inside(match.index, spans) || !endsSentence(raw, match)) continue;
     const end = match.index + match[0].length;
     return { start: match.index, end: end + (raw.slice(end).match(/^\s*/)?.[0].length ?? 0) };
   }
@@ -302,6 +311,33 @@ function gaps(text, from, to, spans, kind) {
   return out;
 }
 
+/** One gap cut into its sentences, as spans of `kind`. The full stop or other separator is dropped. */
+function sentences(raw, piece) {
+  const text = raw.slice(piece.start, piece.end);
+  const cuts = [...text.matchAll(SEPARATOR_RE)].filter((m) => endsSentence(text, m)).map((m) => [m.index, m.index + 1]);
+  const out = [];
+  let at = 0;
+  for (const [from, to] of [...cuts, [text.length, text.length]]) {
+    out.push(...gaps(text, at, from, [], piece.kind).map((s) => ({ ...s, start: s.start + piece.start, end: s.end + piece.start })));
+    at = to;
+  }
+  return out;
+}
+
+/** The text after the first sentence as spans: one sentence that looks like a street is the place (when `wantPlace`), the rest is description. */
+function tailSpans(raw, from, spans, wantPlace) {
+  const out = [];
+  let found = !wantPlace;
+  for (const piece of gaps(raw, from, raw.length, spans, "description")) {
+    for (const part of sentences(raw, piece)) {
+      const isPlace = !found && looksLikePlace(raw.slice(part.start, part.end));
+      if (isPlace) found = true;
+      out.push(isPlace ? { ...part, kind: "place" } : part);
+    }
+  }
+  return out;
+}
+
 const EMPTY = { title: "", date: "", time: "", place: "", repeat: "", link: "", description: "", who: [], unmatched: [], spans: [] };
 
 /** The date a repeat means: the day found in the text when it is a day of the repeat, else the repeat's own next day. Drops a repeat the day contradicts. */
@@ -334,19 +370,21 @@ export function parsePlanText(text, now = Date.now(), tz = "UTC", people = []) {
     const placeSpan = place ? placeSpanOf(head, connector, spans) : null;
     if (placeSpan) spans.push(placeSpan);
     const title = tidy(head.slice(0, headEnd), spans);
-    const notes = sep ? gaps(raw, sep.end, raw.length, spans, "description") : [];
+    const tail = sep ? tailSpans(raw, sep.end, spans, !place) : [];
+    const street = tail.find((s) => s.kind === "place");
+    const notes = tail.filter((s) => s !== street);
     const when = repeatDay(repeat, day);
     return {
       title,
       date: when.date,
       time: time?.time || "",
-      place,
+      place: street ? raw.slice(street.start, street.end).replace(/(?<=\d)\.$/, "") : place,
       repeat: when.repeat,
       link: linkValue(spans),
       description: notes.map((s) => raw.slice(s.start, s.end)).join(" ").slice(0, 280),
       who: who?.people || [],
       unmatched: who?.unmatched || [],
-      spans: [...spans, ...(title ? gaps(head, 0, headEnd, spans, "title") : []), ...notes].sort((a, b) => a.start - b.start),
+      spans: [...spans, ...(title ? gaps(head, 0, headEnd, spans, "title") : []), ...tail].sort((a, b) => a.start - b.start),
     };
   } catch {
     return { ...EMPTY, who: [], unmatched: [], spans: [] };
