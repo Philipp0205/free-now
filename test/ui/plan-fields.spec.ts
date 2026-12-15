@@ -23,10 +23,11 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) });
 }
 
-/** A phone signed in as Hana with the New plan sheet open. */
-async function openPlan(width: number, height: number) {
+/** A phone signed in as Hana with the New plan sheet open. `friends` join her circle. */
+async function openPlan(width: number, height: number, friends: string[] = []) {
   const host = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Hana" });
   const { circle } = await call("POST", "/api/circles", host.token, { name: "Fields" });
+  for (const name of friends) await call("POST", "/api/auth/start", undefined, { email: testEmail(), name, code: circle.inviteCode });
   hangry.confirmEmails();
   const context = await hangry.browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, userAgent: UA });
   await skipWhatsNew(context);
@@ -134,6 +135,236 @@ test("with the text field focused and the viewport shrunk, the New plan title an
       assert.ok(seen.note && seen.dock, `the text field and dock are in view ${info}`);
       assert.equal((await page.locator("form.sheet h2").innerText()).trim(), "New plan");
       await shot(page, `shrunk-${width}`);
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
+test("with the keyboard up the focused text field is fully visible and Description clears the dock", { timeout: 180_000 }, async () => {
+  for (const [width, height, shrunk] of [[390, 844, Math.round(844 * 0.55)], [412, 915, 500]]) {
+    const page = await openPlan(width, height);
+    try {
+      await page.locator("#sheet-note").focus();
+      await page.setViewportSize({ width, height: shrunk });
+      await page.evaluate(() => {
+        window.visualViewport?.dispatchEvent(new Event("resize"));
+        window.dispatchEvent(new Event("resize"));
+      });
+      await page.waitForTimeout(600);
+      const compact = await page.evaluate(() => ({
+        rows: [...document.querySelectorAll(".plan-rows .prow")].map((row) => row.getBoundingClientRect().height),
+        list: document.querySelector(".plan-rows")!.getBoundingClientRect().height,
+      }));
+      assert.ok(compact.rows.length === 7 && compact.rows.every((h) => h <= 36.5), `the rows are compact ${JSON.stringify(compact)}`);
+      assert.ok(compact.list < 300, `the list is short ${JSON.stringify(compact)}`);
+      const measure = () => page.evaluate(() => {
+        const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        const scroll = rect(".sheet-scroll");
+        return { top: scroll.top + 12, note: rect("#sheet-note"), description: rect("#plan-row-description"), dock: rect(".sheet-dock").top };
+      });
+      const seen = await measure();
+      const info = JSON.stringify(seen);
+      assert.ok(seen.note.top >= seen.top, `the text field top is not under the head ${info}`);
+      assert.ok(seen.note.bottom <= seen.dock, `the text field is above the dock ${info}`);
+      await shot(page, `kb-note-${width}x${shrunk}`);
+      await page.locator(".sheet-scroll").evaluate((node) => { node.scrollTop = node.scrollHeight; });
+      const end = await measure();
+      assert.ok(end.description.bottom <= end.dock + 1, `Description is above the dock ${JSON.stringify(end)}`);
+      await shot(page, `kb-bottom-${width}x${shrunk}`);
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
+const EXAMPLE = "Tacos every tuesday 7pm at luigis. Bring cash https://luigis.example/menu with max, tim";
+const FIELDS = ["title", "when", "place", "description", "link", "who"];
+
+/** The next Tuesday from now (UTC), today included unless 19:00 has passed. */
+function nextTuesday() {
+  const now = new Date();
+  const weekday = now.getUTCDay();
+  const passed = now.getUTCHours() * 60 + now.getUTCMinutes() > 19 * 60;
+  const ahead = (2 - weekday + 7) % 7;
+  return addDays(isoDate(Date.now(), TZ), ahead === 0 && passed ? 7 : ahead);
+}
+
+/** The colour a row's dot is painted in, and the colour of the box-shadow underline of the first mark of that field. */
+const colours = (page: Page, field: string) => page.evaluate((f) => {
+  const dot = getComputedStyle(document.querySelector(`.prow[data-f="${f}"] .prow-dot`)!);
+  const mark = document.querySelector(`#plan-mirror mark.hl-${f}`);
+  const shadow = mark ? getComputedStyle(mark).boxShadow : "";
+  return { dot: dot.backgroundColor, boxShadow: dot.boxShadow, underline: shadow, hasMark: Boolean(mark) };
+}, field);
+
+test("an empty sheet guides the text with muted hints, and each row is one compact line", { timeout: 180_000 }, async () => {
+  for (const [width, height] of SIZES) {
+    const page = await openPlan(width, height);
+    try {
+      const hints: Record<string, string> = {
+        "#plan-card-place": "add a place, e.g. 'at luigi's'",
+        "#plan-row-description .prow-value": "add details after a full stop",
+        "#plan-row-link .prow-value": "paste a link, e.g. https://...",
+        "#plan-row-repeat .prow-value": "add 'every tuesday'",
+        "#plan-row-who .prow-value": "everyone, or add 'with max, tim'",
+        "#plan-card-edit-when .prow-hint": "add a time, e.g. 'tomorrow 7pm'",
+      };
+      for (const [selector, text] of Object.entries(hints)) assert.equal((await page.locator(selector).innerText()).trim(), text, selector);
+      assert.equal(await page.locator("#plan-card-title").getAttribute("placeholder"), "start with a name, e.g. 'Tacos'");
+      assert.equal(await page.locator(".plan-rows .prow.is-missing").count(), 6, "every row but the title shows muted");
+      const heights = await page.locator(".plan-rows .prow").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+      assert.equal(heights.length, 7);
+      for (const h of heights) assert.ok(h >= 36 && h <= 40.5, `a row is 36 to 40px tall: ${heights}`);
+      assert.equal(await page.locator("#plan-card .plan-camera, #plan-card .plan-card-top, .plan-card").count(), 0, "the gradient card is gone");
+      await shot(page, `hints-${width}`);
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
+test("typing the example fills and colours every row and underlines each part in the text", { timeout: 180_000 }, async () => {
+  for (const [width, height] of SIZES) {
+    const page = await openPlan(width, height, ["Max", "Tim"]);
+    try {
+      await page.locator("#sheet-note").fill(EXAMPLE);
+      await page.locator("#plan-card-place", { hasText: "luigis" }).waitFor();
+      assert.equal(await page.locator("#plan-card-title").inputValue(), "Tacos");
+      assert.equal((await page.locator("#plan-card-when").innerText()).trim(), whenLine(nextTuesday(), "19:00"));
+      assert.match((await page.locator("#plan-row-repeat .prow-value").innerText()).trim(), /Tue/);
+      assert.equal((await page.locator("#plan-card-place").innerText()).trim(), "luigis");
+      assert.equal((await page.locator("#plan-row-description .prow-value").innerText()).trim(), "Bring cash");
+      assert.equal((await page.locator("#plan-row-link .prow-value").innerText()).trim(), "luigis.example");
+      assert.equal((await page.locator("#plan-row-who .prow-value").innerText()).trim(), "Max, Tim");
+      assert.equal(await page.locator(".plan-rows .prow.is-missing").count(), 0, "nothing is missing");
+      const marks = async (kind: string) => (await page.locator(`#plan-mirror mark.hl-${kind}`).allInnerTexts()).map((text) => text.trim());
+      assert.deepEqual(await marks("title"), ["Tacos"]);
+      assert.deepEqual(await marks("when"), ["every tuesday 7pm"]);
+      assert.deepEqual(await marks("place"), ["at luigis"]);
+      assert.deepEqual(await marks("description"), ["Bring cash"]);
+      assert.deepEqual(await marks("link"), ["https://luigis.example/menu"]);
+      assert.deepEqual(await marks("who"), ["with max, tim"]);
+      for (const field of FIELDS) {
+        const seen = await colours(page, field);
+        assert.ok(seen.hasMark && seen.underline.includes(seen.dot), `the ${field} row dot ${seen.dot} matches its underline ${seen.underline}`);
+      }
+      const all = await Promise.all(FIELDS.map(async (field) => (await colours(page, field)).dot));
+      assert.equal(new Set(all).size, FIELDS.length, `each field has its own colour ${all}`);
+      assert.equal(await page.locator("#sheet-note").inputValue(), EXAMPLE, "the text stays as typed");
+      await shot(page, `example-${width}`);
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
+test("a with-phrase of strangers is its own who mark, not details, and is listed as not in the circle", { timeout: 120_000 }, async () => {
+  const page = await openPlan(390, 844);
+  try {
+    await page.locator("#sheet-note").fill(EXAMPLE);
+    await page.locator("#plan-card-place", { hasText: "luigis" }).waitFor();
+    assert.deepEqual((await page.locator("#plan-mirror mark.hl-who").allInnerTexts()).map((text) => text.trim()), ["with max, tim"]);
+    assert.deepEqual((await page.locator("#plan-mirror mark.hl-description").allInnerTexts()).map((text) => text.trim()), ["Bring cash"]);
+    const details = (await page.locator("#plan-row-description .prow-value").innerText()).trim();
+    assert.equal(details, "Bring cash");
+    assert.ok(!details.includes("with"), "details leave out the with-phrase");
+    assert.equal((await page.locator("#plan-row-who .prow-value").innerText()).trim(), "max, tim (not in your circle)");
+    await shot(page, "strangers");
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("the same example with real friends fills the Who row with their names", { timeout: 120_000 }, async () => {
+  const page = await openPlan(390, 844, ["Ben", "Clara"]);
+  try {
+    await page.locator("#sheet-note").fill("Tacos every tuesday 7pm at luigis. Bring cash https://luigis.example/menu with ben, clara");
+    await page.locator("#plan-card-place", { hasText: "luigis" }).waitFor();
+    assert.equal((await page.locator("#plan-row-who .prow-value").innerText()).trim(), "Ben, Clara");
+    assert.deepEqual((await page.locator("#plan-mirror mark.hl-who").allInnerTexts()).map((text) => text.trim()), ["with ben, clara"]);
+    assert.equal((await page.locator("#plan-row-description .prow-value").innerText()).trim(), "Bring cash");
+    await shot(page, "friends");
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("the example is sent as a repeating plan with its link, details and friends", { timeout: 120_000 }, async () => {
+  const page = await openPlan(390, 844, ["Max", "Tim"]);
+  try {
+    await page.locator("#sheet-note").fill(EXAMPLE);
+    await page.locator("#plan-card-place", { hasText: "luigis" }).waitFor();
+    const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
+    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan", exact: true }).click();
+    const posted = (await created).request().postDataJSON();
+    assert.equal(posted.note, "Tacos");
+    assert.equal(posted.date, nextTuesday());
+    assert.equal(posted.time, "19:00");
+    assert.equal(posted.place, "luigis");
+    assert.equal(posted.link, "https://luigis.example/menu");
+    assert.equal(posted.description, "Bring cash");
+    assert.equal(posted.invitees.length, 2);
+    assert.deepEqual({ freq: posted.recurrence.freq, byDay: posted.recurrence.byDay }, { freq: "weekly", byDay: [2] });
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("a link, repeat, details or friends edited by hand survive more typing", { timeout: 120_000 }, async () => {
+  const page = await openPlan(390, 844, ["Max", "Tim"]);
+  try {
+    await page.locator("#sheet-note").fill(EXAMPLE);
+    await page.locator("#plan-card-place", { hasText: "luigis" }).waitFor();
+    await page.locator("#plan-row-link").click();
+    await page.locator("#sheet-link").fill("https://mine.example");
+    await page.locator("#plan-row-description").click();
+    await page.locator("#sheet-description").fill("Mine");
+    await page.locator("#plan-row-repeat").click();
+    await page.locator("#plan-repeat").selectOption("daily");
+    await page.locator("#plan-row-who").click();
+    await page.locator(".invite-picks .invite-pick-x").first().click();
+    await page.locator("#sheet-note").fill("Tacos every friday 8pm at luigis. Other words https://other.example with max");
+    await page.locator("#plan-card-place", { hasText: "luigis" }).waitFor();
+    assert.equal(await page.locator("#sheet-link").inputValue(), "https://mine.example");
+    assert.equal(await page.locator("#sheet-description").inputValue(), "Mine");
+    assert.equal(await page.locator("#plan-repeat").inputValue(), "daily");
+    assert.equal((await page.locator("#plan-row-who .prow-value").innerText()).trim(), "Tim", "friends the host removed or kept by hand stay as they are");
+    await shot(page, "by-hand");
+  } finally {
+    await page.context().close();
+  }
+});
+
+/** The contrast ratio of two CSS colours, as the page computes them. */
+const contrast = (page: Page, foreground: string, background: string) => page.evaluate(([fg, bg]) => {
+  const channels = (color: string) => (color.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+  const lum = (color: string) => {
+    const [r, g, b] = channels(color).map((c) => { const s = c / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+  return (hi + 0.05) / (lo + 0.05);
+}, [foreground, background]);
+
+test("the field colours read in the dark and light theme", { timeout: 180_000 }, async () => {
+  for (const scheme of ["dark", "light"] as const) {
+    const page = await openPlan(390, 844, ["Max", "Tim"]);
+    try {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.locator("#sheet-note").fill(EXAMPLE);
+      await page.locator("#plan-card-place", { hasText: "luigis" }).waitFor();
+      const list = await page.locator(".plan-rows").evaluate((node) => getComputedStyle(node).backgroundColor);
+      for (const field of FIELDS) {
+        const label = await page.locator(`.prow[data-f="${field}"] .prow-label`).first().evaluate((node) => getComputedStyle(node).color);
+        const ratio = await contrast(page, label, list);
+        assert.ok(ratio >= 4.5, `${scheme}: the ${field} label ${label} on ${list} has contrast ${ratio.toFixed(2)}`);
+        const dot = await page.locator(`.prow[data-f="${field}"] .prow-dot`).first().evaluate((node) => getComputedStyle(node).backgroundColor);
+        assert.ok((await contrast(page, dot, list)) >= 3, `${scheme}: the ${field} dot is visible`);
+      }
+      const hint = await page.locator("#plan-row-repeat .prow-value").evaluate((node) => getComputedStyle(node).color);
+      assert.ok((await contrast(page, hint, list)) >= 3, `${scheme}: a value reads`);
+      await shot(page, `colours-${scheme}`);
     } finally {
       await page.context().close();
     }

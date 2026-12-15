@@ -185,31 +185,170 @@ function placeSpanOf(raw, connector, spans) {
   return text.length > connector.end - connector.start ? { start: connector.start, end: connector.start + text.length, kind: "place" } : null;
 }
 
-const EMPTY = { title: "", date: "", time: "", place: "", spans: [] };
+const LINK_RE = /(?:https?:\/\/|www\.)[^\s<>"]+/giu;
+const LINK_TAIL_RE = /[.,;:!?)\]'"]+$/u;
+const REPEAT_WEEKDAY_RE = new RegExp(`${WORD}(?:every|each|jeden|jede|jeder)\\s+(${DAY_NAMES})${END}`, "giu");
+const REPEAT_DAILY_RE = new RegExp(`${WORD}(?:every\\s*day|each\\s+day|daily|jeden\\s+tag|t[aä]glich|taeglich)${END}`, "giu");
+const REPEAT_WEEKLY_RE = new RegExp(`${WORD}(?:every\\s+week|each\\s+week|weekly|jede\\s+woche|w[oö]chentlich|woechentlich)${END}`, "giu");
+const WITH_RE = new RegExp(`${WORD}(?:with|mit)\\s+`, "giu");
+const NAME_GAP_RE = /^\s*(?:,|&|\+|\band\b|\bund\b)\s*/iu;
+const SEPARATOR_RE = /(?:(?<=\p{L}{3})\.(?=\s+\S)|[!?](?=\s+\S)|[;|])/gu;
+const inside = (index, spans) => spans.some((s) => index >= s.start && index < s.end);
 
-/** Reads a plan from one line of text. `now` is a ms timestamp, `tz` an IANA zone. */
-export function parsePlanText(text, now = Date.now(), tz = "UTC") {
+/** The links in the text as spans. The first one is the plan's link (a "www." one gets https://). */
+function findLinks(text) {
+  const out = [];
+  for (const match of text.matchAll(LINK_RE)) {
+    const url = match[0].replace(LINK_TAIL_RE, "");
+    if (url.length > 8 || /^www\./i.test(url)) out.push({ start: match.index, end: match.index + url.length, kind: "link", url });
+  }
+  return out;
+}
+
+const linkValue = (spans) => {
+  const first = spans.find((s) => s.kind === "link");
+  if (!first) return "";
+  return /^www\./i.test(first.url) ? `https://${first.url}` : first.url;
+};
+
+/** The circle friend whose full name, or unique first name, starts at `at`: { person, end } or null. Longest name wins. */
+function personAt(text, at, people, used) {
+  let best = null;
+  for (const person of people) {
+    if (used.includes(person)) continue;
+    const first = person.name.trim().split(/\s+/)[0];
+    const unique = people.filter((p) => p.name.trim().split(/\s+/)[0].toLowerCase() === first.toLowerCase()).length === 1;
+    for (const label of unique ? [person.name.trim(), first] : [person.name.trim()]) {
+      const end = at + label.length;
+      const fits = label && text.slice(at, end).toLowerCase() === label.toLowerCase() && !/^[\p{L}\p{N}]/u.test(text.slice(end, end + 1));
+      if (fits && (!best || end > best.end)) best = { person, end };
+    }
+  }
+  return best;
+}
+
+/** The name at `at` that is no friend: one word (letters, digits, ' and -), as { name, end } or null. */
+const NOT_NAMES = /^(everyone|everybody|anyone|all|alle|jeder|jede|the|a|an|my|our|friends|family|us|me|you|him|her|them|mich|uns|dir|euch|der|die|das|meinen|meiner)$/i;
+function strangerAt(text, at, taken) {
+  const word = /^[\p{L}\p{N}][\p{L}\p{N}'’-]*/u.exec(text.slice(at));
+  if (!word || NOT_NAMES.test(word[0]) || taken.some((s) => at >= s.start && at < s.end)) return null;
+  return { name: word[0], end: at + word[0].length };
+}
+
+/** "with max, tim" / "mit Max und Tim": the names after with/mit, friends of `people` or not. Returns { people, unmatched, span } or null. */
+function findWho(text, people, taken) {
+  for (const hit of hits(WITH_RE, text, taken)) {
+    const found = [];
+    const unmatched = [];
+    let end = hit.end;
+    for (let at = hit.end; at < text.length;) {
+      const friend = personAt(text, at, people, found);
+      const next = friend || strangerAt(text, at, taken);
+      if (!next) break;
+      if (friend) found.push(friend.person);
+      else unmatched.push(next.name);
+      end = next.end;
+      const gap = text.slice(end).match(NAME_GAP_RE);
+      if (!gap) break;
+      at = end + gap[0].length;
+    }
+    // One lowercase stranger ("with drinks") is part of the title, not a person; a list or a capitalised name is people.
+    const lone = !found.length && unmatched.length === 1 && !/^\p{Lu}/u.test(unmatched[0]);
+    if (found.length || (unmatched.length && !lone)) return { people: found, unmatched, span: { start: hit.start, end, kind: "who" } };
+  }
+  return null;
+}
+
+/** Where the main sentence ends: a sentence end (not after a short word or a number), ";" or "|", outside the spans. */
+function findSeparator(raw, spans) {
+  for (const match of raw.matchAll(SEPARATOR_RE)) {
+    if (match.index === 0 || inside(match.index, spans)) continue;
+    const end = match.index + match[0].length;
+    return { start: match.index, end: end + (raw.slice(end).match(/^\s*/)?.[0].length ?? 0) };
+  }
+  return null;
+}
+
+/** "every tuesday", "every day", "weekly", "jeden dienstag", "täglich": { repeat, date, weekday, span } or null. `date` is the next such weekday. */
+function findRepeat(text, now, tz, taken) {
+  const here = today(now, tz);
+  for (const hit of hits(REPEAT_WEEKDAY_RE, text, taken)) {
+    const entry = WEEKDAYS.find(([names]) => names.split("|").includes(hit.match[1].toLowerCase()));
+    if (!entry) continue;
+    const date = plusDays(here.day, (entry[1] - here.weekday + 7) % 7);
+    return { repeat: "weekly", date, weekday: entry[1], span: { start: hit.start, end: hit.end, kind: "repeat" } };
+  }
+  for (const [re, repeat] of [[REPEAT_DAILY_RE, "daily"], [REPEAT_WEEKLY_RE, "weekly"]]) {
+    for (const hit of hits(re, text, taken)) return { repeat, date: "", weekday: -1, span: { start: hit.start, end: hit.end, kind: "repeat" } };
+  }
+  return null;
+}
+
+/** The pieces of text[from, to) that no span covers, trimmed, as spans of `kind`. Pieces with no letter or digit are dropped. */
+function gaps(text, from, to, spans, kind) {
+  const out = [];
+  let at = from;
+  const push = (end) => {
+    const piece = text.slice(at, end);
+    const lead = piece.length - piece.trimStart().length;
+    const body = piece.trim();
+    if (/[\p{L}\p{N}]/u.test(body)) out.push({ start: at + lead, end: at + lead + body.length, kind });
+  };
+  for (const span of spans.filter((s) => s.end > from && s.start < to).sort((a, b) => a.start - b.start)) {
+    if (span.start > at) push(Math.min(span.start, to));
+    at = Math.max(at, span.end);
+  }
+  if (at < to) push(to);
+  return out;
+}
+
+const EMPTY = { title: "", date: "", time: "", place: "", repeat: "", link: "", description: "", who: [], unmatched: [], spans: [] };
+
+/** The date a repeat means: the day found in the text when it is a day of the repeat, else the repeat's own next day. Drops a repeat the day contradicts. */
+function repeatDay(repeat, day) {
+  if (!repeat) return { repeat: "", date: day?.date || "" };
+  if (!day) return { repeat: repeat.repeat, date: repeat.date };
+  const clash = repeat.weekday >= 0 && new Date(dayMs(day.date)).getUTCDay() !== repeat.weekday;
+  return { repeat: clash ? "" : repeat.repeat, date: day.date };
+}
+
+/** Reads a plan from one line of text. `now` is a ms timestamp, `tz` an IANA zone, `people` the circle friends ({ id, name }) a "with a, b" can name. */
+export function parsePlanText(text, now = Date.now(), tz = "UTC", people = []) {
   try {
     const raw = String(text ?? "");
-    const spans = [];
-    const day = findDay(raw, now, tz, spans);
+    const spans = findLinks(raw);
+    const who = findWho(raw, people, spans);
+    if (who) spans.push(who.span);
+    const sep = findSeparator(raw, spans);
+    const head = sep ? raw.slice(0, sep.start) : raw;
+    const repeat = findRepeat(head, now, tz, spans);
+    if (repeat) spans.push(repeat.span);
+    const day = findDay(head, now, tz, spans);
     if (day) spans.push(day.span);
-    const time = findTime(raw, day, spans);
+    const time = findTime(head, day || repeat, spans);
     if (time) spans.push(time.span);
-    const connector = findConnector(raw, spans);
-    const split = connector ? connector.end : raw.length;
-    const headEnd = connector ? connector.start : raw.length;
-    const place = connector ? tidy(raw.slice(split), spans, split) : "";
-    const placeSpan = place ? placeSpanOf(raw, connector, spans) : null;
+    const connector = findConnector(head, spans);
+    const split = connector ? connector.end : head.length;
+    const headEnd = connector ? connector.start : head.length;
+    const place = connector ? tidy(head.slice(split), spans, split) : "";
+    const placeSpan = place ? placeSpanOf(head, connector, spans) : null;
     if (placeSpan) spans.push(placeSpan);
+    const title = tidy(head.slice(0, headEnd), spans);
+    const notes = sep ? gaps(raw, sep.end, raw.length, spans, "description") : [];
+    const when = repeatDay(repeat, day);
     return {
-      title: tidy(raw.slice(0, headEnd), spans),
-      date: day?.date || "",
+      title,
+      date: when.date,
       time: time?.time || "",
       place,
-      spans: spans.sort((a, b) => a.start - b.start),
+      repeat: when.repeat,
+      link: linkValue(spans),
+      description: notes.map((s) => raw.slice(s.start, s.end)).join(" ").slice(0, 280),
+      who: who?.people || [],
+      unmatched: who?.unmatched || [],
+      spans: [...spans, ...(title ? gaps(head, 0, headEnd, spans, "title") : []), ...notes].sort((a, b) => a.start - b.start),
     };
   } catch {
-    return { ...EMPTY, spans: [] };
+    return { ...EMPTY, who: [], unmatched: [], spans: [] };
   }
 }

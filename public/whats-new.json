@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-15-plan-rows",
+    "date": "2026-12-15",
+    "title": "New plan: type it, see every field",
+    "bullets": [
+      "Type your plan in one text field. Title, when, repeat, place, details, link and who get their own colour, in the text and in a compact list.",
+      "Missing fields show a hint of what to type, like 'at luigi's'.",
+      "With the keyboard open the text field is no longer cut off at the top."
+    ]
+  },
+  {
     "id": "2026-12-14-plan-fields",
     "date": "2026-12-14",
     "title": "New plan: fields fill in as you type",

@@ -137,21 +137,139 @@ test("only a day, only a time", () => {
 test("spans point at the matched words", () => {
   const text = "tacos tomorrow 7 at luigi's";
   const { spans } = parse(text);
-  assert.deepEqual(spans.map((s: { kind: string }) => s.kind), ["date", "time", "place"]);
-  assert.equal(text.slice(spans[0].start, spans[0].end), "tomorrow");
+  assert.deepEqual(spans.map((s: { kind: string }) => s.kind), ["title", "date", "time", "place"]);
+  assert.equal(text.slice(spans[0].start, spans[0].end), "tacos");
+  assert.equal(text.slice(spans[1].start, spans[1].end), "tomorrow");
 });
 
-const spanTexts = (text: string) => parse(text).spans.map((s: { kind: string; start: number; end: number }) => [s.kind, text.slice(s.start, s.end)]);
+type Span = { kind: string; start: number; end: number };
+const spanTexts = (text: string, people: unknown[] = []) => parsePlanText(text, NOW, TZ, people as never).spans.map((s: Span) => [s.kind, text.slice(s.start, s.end)]);
+/** The date, time and place spans only: the title span is checked on its own. */
+const fieldSpans = (text: string) => spanTexts(text).filter(([kind]) => kind !== "title");
 
 test("place sentences: title, day, time, place and spans", () => {
   assert.deepEqual(pick("Kino: Dune 3 Freitag 20 Uhr im Delphi"), { title: "Kino: Dune 3", date: "2026-12-18", time: "20:00", place: "Delphi" });
-  assert.deepEqual(spanTexts("Kino: Dune 3 Freitag 20 Uhr im Delphi"), [["date", "Freitag"], ["time", "20 Uhr"], ["place", "im Delphi"]]);
-  assert.deepEqual(spanTexts("tacos tomorrow 7 at luigi's"), [["date", "tomorrow"], ["time", " 7"], ["place", "at luigi's"]]);
+  assert.deepEqual(fieldSpans("Kino: Dune 3 Freitag 20 Uhr im Delphi"), [["date", "Freitag"], ["time", "20 Uhr"], ["place", "im Delphi"]]);
+  assert.deepEqual(fieldSpans("tacos tomorrow 7 at luigi's"), [["date", "tomorrow"], ["time", " 7"], ["place", "at luigi's"]]);
   assert.deepEqual(pick("Pizza am Samstag um 19 bei Mario"), { title: "Pizza", date: "2026-12-19", time: "19:00", place: "Mario" });
-  assert.deepEqual(spanTexts("Pizza am Samstag um 19 bei Mario"), [["date", "am Samstag"], ["time", "um 19"], ["place", "bei Mario"]]);
+  assert.deepEqual(fieldSpans("Pizza am Samstag um 19 bei Mario"), [["date", "am Samstag"], ["time", "um 19"], ["place", "bei Mario"]]);
   assert.deepEqual(pick("Bowling next friday at 8pm in der Kegelbahn"), { title: "Bowling", date: "2026-12-18", time: "20:00", place: "Kegelbahn" });
-  assert.deepEqual(spanTexts("Bowling next friday at 8pm in der Kegelbahn"), [["date", "next friday"], ["time", "at 8pm"], ["place", "in der Kegelbahn"]]);
+  assert.deepEqual(fieldSpans("Bowling next friday at 8pm in der Kegelbahn"), [["date", "next friday"], ["time", "at 8pm"], ["place", "in der Kegelbahn"]]);
   assert.equal(parse("tacos tomorrow").spans.some((s: { kind: string }) => s.kind === "place"), false);
+});
+
+const FRIENDS = [{ id: "u-max", name: "Max Muster" }, { id: "u-tim", name: "Tim" }, { id: "u-tina", name: "Tina Turner" }];
+const full = (text: string) => parsePlanText(text, NOW, TZ, FRIENDS);
+
+test("a repeat is read together with its day and time, in English and German", () => {
+  const en = full("Tacos every tuesday 7pm at luigis");
+  assert.deepEqual({ title: en.title, date: en.date, time: en.time, place: en.place, repeat: en.repeat }, { title: "Tacos", date: "2026-12-15", time: "19:00", place: "luigis", repeat: "weekly" });
+  assert.deepEqual(spanTexts("Tacos every tuesday 7pm at luigis").map(([kind]) => kind), ["title", "repeat", "time", "place"]);
+  assert.equal(spanTexts("Tacos every tuesday 7pm at luigis")[1][1], "every tuesday");
+  const de = full("Pizza jeden Dienstag 19 Uhr bei Mario");
+  assert.deepEqual({ title: de.title, date: de.date, time: de.time, place: de.place, repeat: de.repeat }, { title: "Pizza", date: "2026-12-15", time: "19:00", place: "Mario", repeat: "weekly" });
+  assert.equal(full("Lauf jeden Sonntag").date, "2026-12-13", "today is a Sunday");
+});
+
+test("every day and weekly words give a repeat with no day of their own", () => {
+  for (const [text, repeat] of [["Yoga every day 7pm", "daily"], ["Yoga täglich 19 Uhr", "daily"], ["Yoga jeden Tag", "daily"], ["Yoga daily", "daily"], ["Chor weekly", "weekly"], ["Chor jede Woche", "weekly"]]) {
+    const read = full(text);
+    assert.equal(read.repeat, repeat, text);
+    assert.equal(read.date, "", `${text} has no day of its own`);
+    assert.ok(read.title.length >= 3 && !/every|jeden|jede|daily|weekly|täglich/i.test(read.title), `${text}: title ${read.title}`);
+  }
+  assert.equal(full("Yoga every day 7pm").time, "19:00");
+  assert.equal(full("Yoga täglich 19 Uhr").time, "19:00");
+});
+
+test("a repeat that a different day contradicts is shown but not read as a repeat", () => {
+  const read = full("Tacos every tuesday tomorrow");
+  assert.equal(read.repeat, "");
+  assert.equal(read.date, "2026-12-14");
+  assert.ok(read.spans.some((s: Span) => s.kind === "repeat"));
+  assert.equal(full("Tacos every monday tomorrow").repeat, "weekly", "tomorrow is a Monday");
+});
+
+test("a link is read as a span and a value", () => {
+  const read = full("Tacos tomorrow https://luigis.example/menu?a=1,");
+  assert.equal(read.link, "https://luigis.example/menu?a=1");
+  assert.equal(read.title, "Tacos");
+  assert.deepEqual(spanTexts("Tacos www.luigis.example.").filter(([kind]) => kind === "link"), [["link", "www.luigis.example"]]);
+  assert.equal(full("Tacos www.luigis.example.").link, "https://www.luigis.example");
+  assert.equal(full("Tacos").link, "");
+  assert.equal(full("Tacos https://x.example/at/7pm").time, "", "a time inside a link is not read");
+});
+
+test("with and mit name circle friends", () => {
+  const en = full("Tacos tomorrow with max, tim");
+  assert.deepEqual(en.who.map((p: { id: string }) => p.id), ["u-max", "u-tim"]);
+  assert.equal(en.title, "Tacos");
+  assert.deepEqual(spanTexts("Tacos tomorrow with max, tim", FRIENDS).filter(([kind]) => kind === "who"), [["who", "with max, tim"]]);
+  assert.deepEqual(full("Pizza mit Tim und Tina Turner um 19").who.map((p: { id: string }) => p.id), ["u-tim", "u-tina"]);
+  assert.equal(full("Pizza mit Tim und Tina Turner um 19").time, "19:00");
+  assert.deepEqual(full("Tacos with Max Muster & Tim at luigis").who.map((p: { id: string }) => p.id), ["u-max", "u-tim"]);
+  assert.equal(full("Tacos with Max Muster & Tim at luigis").place, "luigis");
+  assert.deepEqual(full("Tacos with Nobody").who, []);
+  assert.equal(full("Tacos with Nobody").title, "Tacos", "a with-phrase is never part of the title");
+  assert.deepEqual(full("Tacos with Nobody").unmatched, ["Nobody"]);
+  assert.deepEqual(parse("Tacos with max").who, [], "no friends, no names");
+  assert.deepEqual(full("Tacos with Tina").who.map((p: { id: string }) => p.id), ["u-tina"], "a unique first name is enough");
+});
+
+test("an ambiguous first name needs the full name", () => {
+  const twins = [{ id: "a", name: "Max Muster" }, { id: "b", name: "Max Meier" }];
+  assert.deepEqual(parsePlanText("Tacos with max", NOW, TZ, twins).who, []);
+  assert.deepEqual(parsePlanText("Tacos with max meier", NOW, TZ, twins).who.map((p: { id: string }) => p.id), ["b"]);
+});
+
+test("text after the main sentence is the description, minus the other fields", () => {
+  const read = full("Tacos tomorrow 7 at luigis. Bring cash and an appetite");
+  assert.deepEqual({ title: read.title, place: read.place, description: read.description }, { title: "Tacos", place: "luigis", description: "Bring cash and an appetite" });
+  assert.deepEqual(spanTexts("Tacos tomorrow 7 at luigis. Bring cash").pop(), ["description", "Bring cash"]);
+  assert.equal(full("Kino heute 20 Uhr; Treffpunkt Kasse").description, "Treffpunkt Kasse");
+  const mixed = full("Tacos at luigis. Menu https://luigis.example with max");
+  assert.deepEqual({ place: mixed.place, link: mixed.link, who: mixed.who.length, description: mixed.description }, { place: "luigis", link: "https://luigis.example", who: 1, description: "Menu" });
+});
+
+test("the full example: title, when and repeat, place, link, who and no description", () => {
+  const text = "Tacos every tuesday 7pm at luigis. https://luigis.example/x with max, tim";
+  const read = full(text);
+  assert.deepEqual(
+    { title: read.title, date: read.date, time: read.time, repeat: read.repeat, place: read.place, link: read.link, who: read.who.map((p: { id: string }) => p.id), description: read.description },
+    { title: "Tacos", date: "2026-12-15", time: "19:00", repeat: "weekly", place: "luigis", link: "https://luigis.example/x", who: ["u-max", "u-tim"], description: "" },
+  );
+  assert.deepEqual(spanTexts(text, FRIENDS).map(([kind]) => kind), ["title", "repeat", "time", "place", "link", "who"]);
+});
+
+test("a with-phrase is its own who span, friends or not, and never part of the description", () => {
+  const text = "Tacos every tuesday 7pm at luigis. Bring cash https://luigis.example/menu with max, tim";
+  const none = parsePlanText(text, NOW, TZ, []);
+  const spans = none.spans.map((s: Span) => [s.kind, text.slice(s.start, s.end)]);
+  assert.deepEqual(spans.filter(([kind]: string[]) => kind === "who"), [["who", "with max, tim"]]);
+  assert.deepEqual(spans.filter(([kind]: string[]) => kind === "description"), [["description", "Bring cash"]]);
+  assert.deepEqual({ description: none.description, who: none.who, unmatched: none.unmatched, link: none.link, place: none.place, title: none.title }, { description: "Bring cash", who: [], unmatched: ["max", "tim"], link: "https://luigis.example/menu", place: "luigis", title: "Tacos" });
+});
+
+test("a partly matched with-phrase invites the friends and lists the rest as unmatched", () => {
+  const read = parsePlanText("Tacos tomorrow with max, zed", NOW, TZ, [{ id: "u-max", name: "Max" }]);
+  assert.deepEqual(read.who.map((p: { id: string }) => p.id), ["u-max"]);
+  assert.deepEqual(read.unmatched, ["zed"]);
+  assert.equal(read.title, "Tacos");
+});
+
+test("German mit and and-joined names, with the names ending at the next field", () => {
+  const read = parsePlanText("Pizza mit Max und Tim um 19", NOW, TZ, []);
+  assert.deepEqual(read.unmatched, ["Max", "Tim"]);
+  assert.equal(read.time, "19:00");
+  assert.equal(read.title, "Pizza");
+  assert.deepEqual(parsePlanText("Essen with ben, clara", NOW, TZ, []).unmatched, ["ben", "clara"]);
+});
+
+test("a short word before a full stop, or a number, is not a sentence end", () => {
+  assert.equal(full("Sa. 20 Uhr Kino").description, "");
+  assert.equal(full("Kino am 18.12. um 20 Uhr").description, "");
+  assert.equal(full("Kino am 18.12. um 20 Uhr").date, "2026-12-18");
+  assert.equal(full("Kino. ").description, "");
 });
 
 test("the input is never thrown on", () => {
@@ -168,4 +286,25 @@ test("the day follows the zone", () => {
   const lateUtc = Date.parse("2026-12-13T23:30:00Z"); // already Monday 14th in Berlin
   assert.equal(parsePlanText("x today", lateUtc, "Europe/Berlin").date, "2026-12-14");
   assert.equal(parsePlanText("x today", lateUtc, "America/New_York").date, "2026-12-13");
+});
+
+test("with everyone / with the team is not a list of unknown names", () => {
+  for (const text of ["Bagels for lunch with everyone??", "Dinner with the team"]) {
+    const out = parse(text);
+    assert.deepEqual(out.unmatched, []);
+    assert.equal(out.spans.some((s) => s.kind === "who"), false);
+    assert.ok(out.title.includes("with"));
+  }
+});
+
+test("one lowercase word after with stays in the title, a capitalised name or a list is people", () => {
+  assert.equal(parse("Movie night with drinks").title, "Movie night with drinks");
+  assert.deepEqual(parse("Movie night with drinks").unmatched, []);
+  assert.deepEqual(parse("Coffee with Sarah").unmatched, ["Sarah"]);
+  assert.deepEqual(parse("Tacos with max, tim").unmatched, ["max", "tim"]);
+  const friend = [{ id: "m", name: "Max" }];
+  const hit = parsePlanText("Tacos tomorrow 7pm with max", NOW, TZ, friend);
+  assert.deepEqual(hit.who.map((p) => p.name), ["Max"], "with max is a who span when max is a friend");
+  assert.equal(hit.title, "Tacos");
+  assert.ok(hit.spans.some((sp) => sp.kind === "who" && "Tacos tomorrow 7pm with max".slice(sp.start, sp.end) === "with max"));
 });

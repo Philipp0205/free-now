@@ -6,21 +6,49 @@ import { zonedParts } from "../when.js";
 /** An empty set of hand edited fields. */
 export const noTouched = () => ({ title: false, date: false, time: false });
 
+/** What the parser last wrote into the fields that have no `touched` flag. A field whose value differs from it was changed by hand. */
+export const noAuto = () => ({ description: "", link: "", repeat: "", who: "" });
+
+/** The friend ids of a "who" value ("id,id", sorted) as a list. */
+export const whoIds = (who) => (who ? who.split(",") : []);
+
+const plusDay = (day, count) => new Date(Date.parse(`${day}T00:00:00Z`) + count * 86400000).toISOString().slice(0, 10);
+
+/** The day a typed repeat starts: its own day, else today. A time that has passed today moves it to the next turn of the repeat. */
+function startDay(parsed, now, tz) {
+  if (!parsed.repeat) return parsed.date;
+  const here = zonedParts(now, tz);
+  const date = parsed.date || here.day;
+  const passed = parsed.time && date === here.day && parsed.time < `${String(here.hour).padStart(2, "0")}:${String(here.minute).padStart(2, "0")}`;
+  return passed ? plusDay(date, parsed.repeat === "weekly" ? 7 : 1) : date;
+}
+
 /**
  * The card fields for the typed text. A field the user set by hand keeps its `current` value.
- * The place counts as set by hand when it differs from `autoPlace`, the last place the parser wrote.
+ * The place, description, link, repeat and who count as set by hand when they differ from what the parser last wrote
+ * (`autoPlace`, `auto`). `people` are the circle friends a "with a, b" can name; `current.who` is a sorted "id,id" string.
  */
-export function cardFields(text, now, tz, { touched, autoPlace, current }) {
-  const parsed = parsePlanText(text, now, tz);
+export function cardFields(text, now, tz, { touched, autoPlace, current, people = [], auto = noAuto() }) {
+  const parsed = parsePlanText(text, now, tz, people);
   const placeByHand = current.place !== autoPlace;
+  const read = { description: parsed.description, link: parsed.link, repeat: parsed.repeat, who: parsed.who.map((p) => p.id).sort().join(",") };
+  const byHand = (key) => (current[key] ?? "") !== auto[key];
+  const keep = (key) => (byHand(key) ? current[key] : read[key]);
   return {
     title: touched.title ? current.title : parsed.title.slice(0, 80),
-    date: touched.date ? current.date : parsed.date,
+    date: touched.date ? current.date : startDay(parsed, now, tz),
     time: touched.time ? current.time : parsed.time,
     place: placeByHand ? current.place : parsed.place,
     autoPlace: placeByHand ? autoPlace : parsed.place,
+    description: keep("description"),
+    link: keep("link"),
+    repeat: keep("repeat"),
+    who: keep("who"),
+    unmatched: parsed.unmatched,
+    auto: Object.fromEntries(Object.keys(auto).map((key) => [key, byHand(key) ? auto[key] : read[key]])),
   };
 }
+
 
 /** The extras that start open, so a value already in a draft is never hidden. `v` holds what each field has now. */
 export function initialExtras(v) {

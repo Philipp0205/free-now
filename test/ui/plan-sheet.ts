@@ -68,7 +68,7 @@ export async function openAddChip(page: Page, name: string): Promise<void> {
 export async function openChipField(page: Page, id: "place" | "category"): Promise<void> {
   await showCard(page);
   if (id === "place") {
-    await ensureExpanded(page.locator("form.sheet #plan-card-place"));
+    await ensureExpanded(page.locator("form.sheet #plan-row-place"));
     await page.locator("form.sheet .where").waitFor();
     return;
   }
