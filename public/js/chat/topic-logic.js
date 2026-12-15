@@ -14,6 +14,24 @@ export function topicPayload(draft) {
   return draft.fromId ? { title, text, fromMessageId: draft.fromId } : { title, text };
 }
 
+/** Messages with each topic placed after the last message at or before its start. Older than all messages goes first. Keeps order. */
+export function timelineItems(messages, topics) {
+  const pending = [...(topics || [])].sort((a, b) => a.createdAt - b.createdAt);
+  const items = [];
+  const flush = (limit) => {
+    while (pending.length && pending[0].createdAt <= limit) items.push({ topic: pending.shift() });
+  };
+  const first = messages[0]?.at;
+  if (first != null) flush(first - 1);
+  messages.forEach((message, index) => {
+    items.push({ message, index });
+    const next = messages[index + 1]?.at;
+    flush(next == null ? Infinity : next - 1);
+  });
+  flush(Infinity);
+  return items;
+}
+
 /** The friendly line for a failed start. */
 export function topicErrorText(error) {
   if (error.status === 0) return TOPIC_COPY.offline;

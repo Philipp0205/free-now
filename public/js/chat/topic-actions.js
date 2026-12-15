@@ -29,6 +29,31 @@ export function openTopicSheet(from = null) {
   document.getElementById("topic-title")?.focus({ preventScroll: true });
 }
 
+/** Opens the active-topics list over the circle chat. */
+export function openTopicList() {
+  if (state.chat?.kind !== "circle") return;
+  state.chatTopicList = true;
+  setChat({ chatTopicList: true });
+  render();
+}
+
+/** Closes the active-topics list. */
+export function closeTopicList() {
+  if (!state.chatTopicList) return false;
+  state.chatTopicList = false;
+  setChat({ chatTopicList: false });
+  render();
+  document.querySelector(".chat-topics-btn")?.focus({ preventScroll: true });
+  return true;
+}
+
+/** Opens a topic picked from the list: the list closes first. */
+export function openTopicFromList(id) {
+  state.chatTopicList = false;
+  setChat({ chatTopicList: false });
+  return openTopic(id);
+}
+
 /** Closes the sheet and drops the draft. */
 export function closeTopicSheet() {
   if (!state.chatTopic) return false;

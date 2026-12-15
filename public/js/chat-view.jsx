@@ -27,7 +27,8 @@ import { DM_COPY } from "./chat/dm-copy.js";
 import { badgeText } from "./chat/dm-logic.js";
 import { PollSheet, PollBody } from "./chat/poll-view.jsx";
 import { BillSheet, BillBody } from "./chat/bill-view.jsx";
-import { FollowButton, NewTopicButton, TopicCards, TopicSheet } from "./chat/topic-view.jsx";
+import { FollowButton, NewTopicButton, TopicCard, TopicList, TopicSheet, TopicsButton } from "./chat/topic-view.jsx";
+import { timelineItems } from "./chat/topic-logic.js";
 import { TOPIC_COPY } from "./chat/topic-copy.js";
 import { BILL_START_LABEL } from "./chat/bill-copy.js";
 import { POLL_START_LABEL } from "./chat/poll-copy.js";
@@ -116,7 +117,7 @@ function ChatScreen() {
           ) : null}
         </div>
         {thread?.kind === "circle" ? (
-          <div class="chat-head-actions"><MessagesButton /></div>
+          <div class="chat-head-actions"><TopicsButton topics={thread.topics} A={A} /><MessagesButton /></div>
         ) : null}
       </header>
       <PinBar />
@@ -131,6 +132,7 @@ function ChatScreen() {
       <GifSheet />
       <PollSheet A={A} />
       <TopicSheet A={A} />
+      {thread?.kind === "circle" ? <TopicList topics={thread.topics} A={A} when={messageWhen} /> : null}
       <BillSheet A={A} />
     </>
   );
@@ -180,13 +182,14 @@ function ChatLog() {
   return (
     <div class="chat-log" id="chat-log" onScroll={(event) => A.onLogScroll(event)}>
       {thread
-        ? thread.messages.map((message, index) => (
-            message.system
-              ? <SystemLine key={message.id ?? `i${index}`} message={message} />
-              : <MessageRow key={message.id ?? `i${index}`} message={message} />
+        ? (thread.kind === "circle" ? timelineItems(thread.messages, thread.topics) : thread.messages.map((message, index) => ({ message, index }))).map((item) => (
+            item.topic
+              ? <div class="topic-inline" key={`t${item.topic.id}`}><TopicCard topic={item.topic} when={messageWhen(item.topic.lastActivity || item.topic.createdAt)} onOpen={() => { void A.openTopic(item.topic.id); }} /></div>
+              : item.message.system
+                ? <SystemLine key={item.message.id ?? `i${item.index}`} message={item.message} />
+                : <MessageRow key={item.message.id ?? `i${item.index}`} message={item.message} />
           ))
         : <p class="help">Loading…</p>}
-      {thread?.kind === "circle" ? <TopicCards topics={thread.topics} A={A} /> : null}
     </div>
   );
 }

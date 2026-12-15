@@ -164,6 +164,8 @@ export const state = {
   chatPoll: null,
   /** The open new-topic sheet: { title, text, fromId, busy, message }. Null when closed. It counts as an overlay for Back. */
   chatTopic: null,
+  /** The active-topics list is open over the circle chat. It counts as an overlay for Back. */
+  chatTopicList: false,
   /** The open split-bill sheet: { step, scan, busy, message, items, tip, mode, skip }. Null when closed. It counts as an overlay for Back. */
   chatBill: null,
   /** The message being edited in place: { id, text, busy }. Null when none. */

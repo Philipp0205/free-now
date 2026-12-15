@@ -59,9 +59,13 @@ function topicCard(db: DatabaseSync, topic: TopicRow, userId: string) {
     topic.id,
     userId,
   )?.n ?? 0);
+  const starter = one<{ id: string; name: string; color: number | null }>(db, "SELECT id, name, color FROM users WHERE id = ?", topic.starter_id);
   return {
     id: topic.id,
     title: topic.title,
+    createdAt: topic.created_at,
+    lastActivity: topic.last_activity,
+    starter: starter ? { id: starter.id, name: starter.name, color: colorHex(starter.id, starter.color) } : null,
     replyCount: Math.max(0, count - 1),
     participants: faces.map((face) => ({ id: face.id, name: face.name, color: colorHex(face.id, face.color), avatarRev: face.avatar_rev || null })),
     lastReply: last ? { name: last.name, text: plainText(last.kind, last.body).replace(/\s+/g, " ").trim().slice(0, PREVIEW_MAX) } : null,

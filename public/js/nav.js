@@ -4,7 +4,7 @@ import { render } from "./render.js";
 import { endAlertsVisit } from "./alerts.js";
 import { clearReply, closeChat, closeGif, closeReactUi, openChat } from "./chat.js";
 import { closePoll } from "./chat/poll-actions.js";
-import { closeTopicSheet } from "./chat/topic-actions.js";
+import { closeTopicList, closeTopicSheet } from "./chat/topic-actions.js";
 import { closeInbox, dmLayers, inboxShown } from "./chat/dm-inbox.js";
 import { closeBill } from "./chat/bill-actions.js";
 import { closeYouSection } from "./you.js";
@@ -44,6 +44,7 @@ function currentOverlayDepth() {
   if (state.chatGif) depth += 1;
   if (state.chatPoll) depth += 1;
   if (state.chatTopic) depth += 1;
+  if (state.chatTopicList) depth += 1;
   if (state.chatBill) depth += 1;
   if (state.circleMenu) depth += 1;
   if (state.chat) depth += 1;
@@ -135,6 +136,10 @@ function dismissTopOverlay() {
   }
   if (state.chatTopic) {
     closeTopicSheet();
+    return;
+  }
+  if (state.chatTopicList) {
+    closeTopicList();
     return;
   }
   if (state.chatBill) {

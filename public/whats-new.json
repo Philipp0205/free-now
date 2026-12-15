@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-15-chat-threads-inline",
+    "date": "2026-12-15",
+    "title": "Circle chat: topics in the timeline",
+    "bullets": [
+      "Topics now sit in the circle chat where they started and scroll up with the chat, instead of staying at the bottom.",
+      "Each topic shows its replies and last activity. Tap it to open the thread.",
+      "The list icon in the chat header opens all topics, most recently active first."
+    ]
+  },
+  {
     "id": "2026-12-15-plan-text-places",
     "date": "2026-12-15",
     "title": "Plan text: streets and every row editable",
