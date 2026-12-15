@@ -302,4 +302,9 @@ test("one lowercase word after with stays in the title, a capitalised name or a 
   assert.deepEqual(parse("Movie night with drinks").unmatched, []);
   assert.deepEqual(parse("Coffee with Sarah").unmatched, ["Sarah"]);
   assert.deepEqual(parse("Tacos with max, tim").unmatched, ["max", "tim"]);
+  const friend = [{ id: "m", name: "Max" }];
+  const hit = parsePlanText("Tacos tomorrow 7pm with max", NOW, TZ, friend);
+  assert.deepEqual(hit.who.map((p) => p.name), ["Max"], "with max is a who span when max is a friend");
+  assert.equal(hit.title, "Tacos");
+  assert.ok(hit.spans.some((sp) => sp.kind === "who" && "Tacos tomorrow 7pm with max".slice(sp.start, sp.end) === "with max"));
 });
