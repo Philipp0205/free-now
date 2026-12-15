@@ -252,7 +252,9 @@ function findWho(text, people, taken) {
       if (!gap) break;
       at = end + gap[0].length;
     }
-    if (found.length || unmatched.length) return { people: found, unmatched, span: { start: hit.start, end, kind: "who" } };
+    // One lowercase stranger ("with drinks") is part of the title, not a person; a list or a capitalised name is people.
+    const lone = !found.length && unmatched.length === 1 && !/^\p{Lu}/u.test(unmatched[0]);
+    if (found.length || (unmatched.length && !lone)) return { people: found, unmatched, span: { start: hit.start, end, kind: "who" } };
   }
   return null;
 }

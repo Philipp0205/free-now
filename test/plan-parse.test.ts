@@ -209,9 +209,9 @@ test("with and mit name circle friends", () => {
   assert.equal(full("Pizza mit Tim und Tina Turner um 19").time, "19:00");
   assert.deepEqual(full("Tacos with Max Muster & Tim at luigis").who.map((p: { id: string }) => p.id), ["u-max", "u-tim"]);
   assert.equal(full("Tacos with Max Muster & Tim at luigis").place, "luigis");
-  assert.deepEqual(full("Tacos with nobody").who, []);
-  assert.equal(full("Tacos with nobody").title, "Tacos", "a with-phrase is never part of the title");
-  assert.deepEqual(full("Tacos with nobody").unmatched, ["nobody"]);
+  assert.deepEqual(full("Tacos with Nobody").who, []);
+  assert.equal(full("Tacos with Nobody").title, "Tacos", "a with-phrase is never part of the title");
+  assert.deepEqual(full("Tacos with Nobody").unmatched, ["Nobody"]);
   assert.deepEqual(parse("Tacos with max").who, [], "no friends, no names");
   assert.deepEqual(full("Tacos with Tina").who.map((p: { id: string }) => p.id), ["u-tina"], "a unique first name is enough");
 });
@@ -295,4 +295,11 @@ test("with everyone / with the team is not a list of unknown names", () => {
     assert.equal(out.spans.some((s) => s.kind === "who"), false);
     assert.ok(out.title.includes("with"));
   }
+});
+
+test("one lowercase word after with stays in the title, a capitalised name or a list is people", () => {
+  assert.equal(parse("Movie night with drinks").title, "Movie night with drinks");
+  assert.deepEqual(parse("Movie night with drinks").unmatched, []);
+  assert.deepEqual(parse("Coffee with Sarah").unmatched, ["Sarah"]);
+  assert.deepEqual(parse("Tacos with max, tim").unmatched, ["max", "tim"]);
 });
