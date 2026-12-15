@@ -408,7 +408,7 @@ export async function onCreatePlan(event) {
     place = "";
   }
   const time = document.getElementById("plan-time")?.value || state.planTime || null;
-  if (planKind(state.planDate, time || "", Date.now(), appTz()) === "now") {
+  if (state.repeatDraft.kind === "never" && planKind(state.planDate, time || "", Date.now(), appTz()) === "now") {
     await createNowPlan(title, { place, lat, lng, precise });
     return;
   }

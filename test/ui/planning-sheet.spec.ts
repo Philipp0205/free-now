@@ -97,13 +97,13 @@ test("the Plan sheet is one screen: input, card and the extras chips, with every
       const first = ["h2", "#plan-help", "#sheet-note", "#plan-row-description"];
       assertInOrder(first, await tops(page, first));
       for (const key of ["description", "link", "repeat", "who"]) assert.equal(await sheet.locator(`#plan-row-${key}`).count(), 1, `${key} row`);
-      assert.equal(await sheet.locator(".more-list").getByText("Share my location").count(), 1, "Share my location row");
+      assert.equal(await sheet.locator(".plan-rows").getByText("Share my location").count(), 1, "Share my location row");
       await shot(page, `order-closed-${view.name}`);
 
       await showCard(page);
       for (const id of ["#plan-card-edit-when", "#plan-card-photo"]) assert.equal(await sheet.locator(id).count(), 1, `${id} on the card`);
       for (const name of ["Description", "Link", "Repeat", "End time", "Who can see"]) await openAddChip(page, name);
-      const open = ["#plan-card", "#free-end-time", "#plan-row-who", "#sheet-description", "#sheet-link", "#plan-repeat", ".invite-field"];
+      const open = ["#plan-card", "#plan-row-who", "#free-end-time", "#sheet-description", "#sheet-link", "#plan-repeat", ".invite-field"];
       assertInOrder(open, await tops(page, open));
       await shot(page, `order-open-${view.name}`);
       await sheet.locator(".invite-field").scrollIntoViewIfNeeded();

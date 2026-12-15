@@ -81,7 +81,7 @@ async function card(page: Page) {
 async function assertTapTargets(page: Page, ids: string[]) {
   for (const id of ids) {
     const box = await page.locator(id).boundingBox();
-    assert.ok(box && box.height >= 43.5 && box.width >= 43.5, `${id} is at least 44px: ${box?.width}x${box?.height}`);
+    assert.ok(box && box.height >= 35.5 && box.width >= 43.5, `${id} is a compact but tappable row: ${box?.width}x${box?.height}`);
   }
 }
 
@@ -98,15 +98,15 @@ test("typing highlights the day, time and place inside the text", { timeout: 180
       assert.equal(await page.locator("#sheet-note").evaluate((node) => node.tagName), "TEXTAREA");
 
       await page.locator("#sheet-note").fill(TACOS);
-      assert.deepEqual(await marks(page, "date"), ["tomorrow"]);
-      assert.deepEqual(await marks(page, "time"), ["7"]);
+      assert.deepEqual(await marks(page, "title"), ["tacos"]);
+      assert.deepEqual(await marks(page, "when"), ["tomorrow 7"]);
       assert.deepEqual(await marks(page, "place"), ["at luigi's"]);
       const paint = await page.evaluate(() => {
         const color = (selector: string) => getComputedStyle(document.querySelector(selector)!).backgroundColor;
-        return { date: color("#plan-mirror .hl-date"), place: color("#plan-mirror .hl-place"), text: getComputedStyle(document.getElementById("sheet-note")!).color };
+        return { when: color("#plan-mirror .hl-when"), place: color("#plan-mirror .hl-place"), text: getComputedStyle(document.getElementById("sheet-note")!).color };
       });
-      assert.notEqual(paint.date, "rgba(0, 0, 0, 0)", "the day is painted");
-      assert.notEqual(paint.place, paint.date, "the place is blue, the day is pink");
+      assert.notEqual(paint.when, "rgba(0, 0, 0, 0)", "the day is painted");
+      assert.notEqual(paint.place, paint.when, "the place and the day have their own colours");
       assert.equal(paint.text, "rgba(0, 0, 0, 0)", "the field text is transparent over the mirror");
       await shot(page, `typing-${width}`);
 
@@ -121,8 +121,8 @@ test("typing highlights the day, time and place inside the text", { timeout: 180
   }
 });
 
-test("the plan card sits under the text field and fills while typing", { timeout: 180_000 }, async () => {
-  const cardIds = ["#plan-card-title", "#plan-card-edit-when", "#plan-card-place", "#plan-chip-category", "#plan-card-photo"];
+test("the plan rows sit under the text field and fill while typing", { timeout: 180_000 }, async () => {
+  const cardIds = ["#plan-card-title", "#plan-card-edit-when", "#plan-row-place", "#plan-chip-category", "#plan-card-photo"];
   for (const [width, height] of SIZES) {
     const { page } = await signedIn(width, height);
     try {
@@ -137,14 +137,18 @@ test("the plan card sits under the text field and fills while typing", { timeout
       assert.match(await page.locator("#plan-card-when").innerText(), /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \u00b7 19:00$/);
       assert.match(await page.locator("#plan-chip-category").innerText(), /\u2304/, "the category pill has a dropdown mark");
       await assertTapTargets(page, cardIds);
-      const gradient = await page.locator("#plan-card").evaluate((node) => getComputedStyle(node).backgroundImage);
-      assert.match(gradient, /linear-gradient/);
-      const title = await page.locator("#plan-card-title").evaluate((node) => { const s = getComputedStyle(node); return { bg: s.backgroundColor, pad: s.paddingLeft, radius: s.borderTopLeftRadius, color: s.color }; });
-      assert.deepEqual(title, { bg: "rgba(0, 0, 0, 0)", pad: "0px", radius: "0px", color: "rgb(255, 255, 255)" }, "the title is plain white text on the card");
-      assert.equal(await page.locator("#plan-card .plan-row-glyph svg, #plan-card .plan-camera svg").count(), 3, "calendar, pin and camera are line icons");
-      await page.getByRole("button", { name: "Edit place", exact: true }).click();
+      const list = await page.locator("#plan-card").evaluate((node) => getComputedStyle(node).backgroundImage);
+      assert.equal(list, "none", "the rows are a plain list, not a gradient card");
+      const title = await page.locator("#plan-card-title").evaluate((node) => { const s = getComputedStyle(node); return { bg: s.backgroundColor, pad: s.paddingLeft, radius: s.borderTopLeftRadius }; });
+      assert.deepEqual(title, { bg: "rgba(0, 0, 0, 0)", pad: "0px", radius: "0px" }, "the title is plain text in its row");
+      assert.equal(await page.locator("#plan-card .prow").count(), 7, "title, when, repeat, place, details, link, who");
+      for (const row of await page.locator("#plan-card .prow").all()) {
+        const box = (await row.boundingBox())!;
+        assert.ok(box.height >= 36 && box.height <= 40.5, `each row is one compact line: ${box.height}`);
+      }
+      await page.locator("#plan-row-place").click();
       await page.locator("#where-query").waitFor();
-      await page.getByRole("button", { name: "Edit place", exact: true }).click();
+      await page.locator("#plan-row-place").click();
       await page.locator("#where-query").waitFor({ state: "detached" });
       await shot(page, `card-${width}`);
 
@@ -268,23 +272,28 @@ test("a busy friend is one amber line under the text and under the card", { time
   }
 });
 
-test("More is a grouped list of rows with their values, each opening its editor", { timeout: 180_000 }, async () => {
+test("the detail rows show their hints while empty and their values after, each opening its editor", { timeout: 180_000 }, async () => {
   for (const [width, height] of SIZES) {
     const { page } = await signedIn(width, height, ["Ben"]);
     try {
       await openPlan(page);
       await toCard(page, TACOS);
       const row = (key: string) => page.locator(`#plan-row-${key}`);
-      const rows: Array<[string, string, string]> = [["description", "Description", "Add"], ["link", "Link", "Add"], ["repeat", "Repeat", "Never"], ["who", "Who can see", "Cards"]];
-      for (const [key, label, value] of rows) {
-        assert.equal(await row(key).locator(".more-row-label").innerText(), label);
-        assert.equal(await row(key).locator(".more-row-value").innerText(), value);
-        assert.equal(await row(key).locator(".more-row-icon").count(), 1, `${label} has an icon`);
-        assert.equal(await row(key).locator(".more-row-icon svg").count(), 1, `${label} has a line icon`);
+      const rows: Array<[string, string, string]> = [
+        ["description", "Details", "add details after a full stop"],
+        ["link", "Link", "paste a link, e.g. https://..."],
+        ["repeat", "Repeat", "add 'every tuesday'"],
+        ["who", "Who", "everyone, or add 'with max, tim'"],
+      ];
+      for (const [key, label, hint] of rows) {
+        assert.equal(await row(key).locator(".prow-label").innerText(), label);
+        assert.equal(await row(key).locator(".prow-value").innerText(), hint);
+        assert.match((await row(key).getAttribute("class")) || "", /is-missing/, `${label} is muted while empty`);
+        assert.equal(await row(key).locator(".prow-dot").count(), 1, `${label} has a colour dot`);
         assert.equal(await row(key).locator(":scope > .icon svg").count(), 1, `${label} has a chevron`);
       }
       await assertTapTargets(page, rows.map(([key]) => `#plan-row-${key}`));
-      assert.equal(await page.locator(".more-list").getByText("Share my location").count(), 1, "the location toggle is the last row of the list");
+      assert.equal(await page.locator(".plan-rows").getByText("Share my location").count(), 1, "the location toggle is the last row of the list");
       assert.equal(await page.locator("form.sheet .pchip").count(), 0, "no chips");
       await shot(page, `more-${width}`);
 
@@ -292,24 +301,24 @@ test("More is a grouped list of rows with their values, each opening its editor"
       await page.locator("#sheet-description").fill("Bring cash");
       await row("description").click();
       assert.equal(await page.locator("#sheet-description").count(), 0, "the second tap closes the editor");
-      assert.equal(await row("description").locator(".more-row-value").innerText(), "Bring cash");
+      assert.equal(await row("description").locator(".prow-value").innerText(), "Bring cash");
 
       await row("link").click();
       await page.locator("#sheet-link").fill("https://luigis.example/menu");
       await row("link").click();
-      assert.equal(await row("link").locator(".more-row-value").innerText(), "luigis.example");
+      assert.equal(await row("link").locator(".prow-value").innerText(), "luigis.example");
 
       await row("repeat").click();
       await page.locator("#plan-repeat").selectOption("daily");
       await row("repeat").click();
-      assert.equal(await row("repeat").locator(".more-row-value").innerText(), "Every day");
+      assert.equal(await row("repeat").locator(".prow-value").innerText(), "Every day");
 
       await row("who").click();
       await page.locator(".invite-field").waitFor();
       await pickPerson(page.locator("form.sheet"), "Be", "Ben");
       await shot(page, `more-open-${width}`);
       await row("who").click();
-      assert.equal(await row("who").locator(".more-row-value").innerText(), "1 person");
+      assert.equal(await row("who").locator(".prow-value").innerText(), "Ben");
     } finally {
       await page.context().close();
     }

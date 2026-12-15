@@ -1,0 +1,186 @@
+import { appTz, el, icon } from "../lib.js";
+import { render } from "../render.js";
+import { state } from "../state.js";
+import { chosenPlanDay } from "../composer.js";
+import { planDayRange } from "../when.js";
+import { shareToggle } from "../map-card.js";
+import { CATEGORY_COPY } from "./category-copy.js";
+import { categoryOptions, guessCategory } from "./category-match.js";
+import { planKind, whenLine } from "./invite-card-logic.js";
+import { invitePeople } from "./private-event.js";
+import { repeatRule } from "./repeat-rule.js";
+import { ruleSummary } from "./repeat-copy.js";
+import { INVITE_CARD_COPY as C } from "./invite-card-copy.js";
+import { PLAN_SHEET_COPY as P } from "./plan-sheet-copy.js";
+import { photoField } from "./event-photo-ui.js";
+
+/** The one list of plan rows under the text field: title, when, repeat, place, description, link, who. Each has the colour of its highlight in the text. */
+
+export const isOpen = (key) => Boolean(state.planOpen[key]);
+
+/** The title the typed text parsed to. This is what Add plan sends as the plan name. */
+export function planTitle() {
+  return state.planOpen.title || "";
+}
+
+/** Flips one inline part of the sheet and paints it. */
+export function flip(key) {
+  state.planOpen[key] = !state.planOpen[key];
+  render();
+}
+
+/** True when the day and time make a now plan (a social), false for a scheduled or repeating plan. */
+export function isNowPlan() {
+  return state.repeatDraft.kind === "never" && planKind(state.planDate, state.planTime, Date.now(), appTz()) === "now";
+}
+
+/** The when row text: "Fri 18 Dec · 20:00", or "Now" for a now plan. */
+export function whenText() {
+  if (isNowPlan()) return C.now;
+  return whenLine(chosenPlanDay(), state.planTime) || C.pickDay;
+}
+
+/** The host of the link, or the link itself when it does not parse. */
+function linkHost(link) {
+  try {
+    return new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`).hostname;
+  } catch {
+    return link;
+  }
+}
+
+/** The friends the host can pick, from the circle without the host. */
+export const planPeople = () => invitePeople(state.me?.circle?.members, null, state.me?.user?.id);
+
+function whoText() {
+  const picked = planPeople().filter((person) => state.inviteDraft.picked.has(person.id));
+  return picked.map((person) => person.name).join(", ");
+}
+
+function repeatText() {
+  const date = chosenPlanDay() || planDayRange(Date.now(), appTz()).today;
+  return ruleSummary(repeatRule(state.repeatDraft, date));
+}
+
+/** One row: a colour dot, its label, its value (muted hint while empty) and a chevron. The whole row is the button. */
+function pickRow({ key, field, id, valueId, text, open, onclick, missing = !text, label = C.rows[key].label }) {
+  const hint = C.rows[key].hint;
+  return el("button", {
+    id,
+    class: missing ? "prow is-missing" : "prow",
+    type: "button",
+    "data-row": key,
+    "data-f": field,
+    "aria-expanded": open ? "true" : "false",
+    onclick,
+  }, [
+    el("span", { class: "prow-dot", "aria-hidden": "true" }),
+    el("span", { class: "prow-label", text: label }),
+    el("span", { id: valueId, class: "prow-value", text: text || hint }),
+    text && missing ? el("span", { class: "prow-hint", text: hint }) : null,
+    icon("chevron"),
+  ]);
+}
+
+/** Opens or closes the place picker from the place row. */
+function togglePlace() {
+  const bag = state.planWhere;
+  bag.whereOpen = !bag.whereOpen;
+  if (!bag.whereOpen) bag.whereMap = false;
+  render();
+  if (bag.whereOpen) queueMicrotask(() => document.getElementById("where-query")?.focus());
+}
+
+/** The title row: the title input, editable in place. Editing it changes the plan title. */
+function titleRow() {
+  const input = el("input", {
+    id: "plan-card-title",
+    class: "prow-input",
+    type: "text",
+    "aria-label": C.titleLabel,
+    placeholder: C.rows.title.hint,
+    maxlength: "80",
+    autocomplete: "off",
+    value: planTitle(),
+    oninput: (event) => {
+      state.planOpen.title = event.target.value;
+      state.planOpen.touched.title = event.target.value.trim() !== "";
+      if (state.planOpen.nameError && planTitle()) document.getElementById("plan-name-error")?.remove();
+    },
+  });
+  return el("div", { class: "prow prow-title", "data-row": "title", "data-f": "title" }, [
+    el("span", { class: "prow-dot", "aria-hidden": "true" }),
+    el("label", { class: "prow-label", for: "plan-card-title", text: C.rows.title.label }),
+    input,
+  ]);
+}
+
+const noDay = () => !state.planDate && !state.planTime;
+
+/** The row builders by key. */
+const ROWS = {
+  title: titleRow,
+  when: () => pickRow({ key: "when", field: "when", id: "plan-card-edit-when", valueId: "plan-card-when", text: whenText(), missing: noDay(), open: isOpen("end"), onclick: () => flip("end") }),
+  repeat: () => pickRow({ key: "repeat", field: "when", id: "plan-row-repeat", text: repeatText(), open: isOpen("repeat"), onclick: () => flip("repeat") }),
+  place: () => pickRow({ key: "place", field: "place", id: "plan-row-place", valueId: "plan-card-place", text: state.planWhere.where.place, open: state.planWhere.whereOpen, onclick: togglePlace }),
+  description: () => pickRow({ key: "description", field: "description", id: "plan-row-description", text: state.planDraft.description.trim(), open: isOpen("description"), onclick: () => flip("description") }),
+  link: () => pickRow({ key: "link", field: "link", id: "plan-row-link", text: state.planDraft.link.trim() && linkHost(state.planDraft.link.trim()), open: isOpen("link"), onclick: () => flip("link") }),
+  who: () => pickRow({ key: "who", field: "who", id: "plan-row-who", text: whoText(), open: isOpen("who"), onclick: () => flip("who") }),
+};
+
+/** The category dropdown pill: a manual choice, or the guess from the title. It opens the category field. */
+export function categoryPill() {
+  const choice = state.planDraft.category;
+  const manual = choice && choice !== "auto" ? categoryOptions().find((option) => option.value === choice) : null;
+  const guess = manual ? "" : guessCategory(planTitle()) || guessCategory(state.planDraft.description || "");
+  const entry = CATEGORY_COPY.names[guess];
+  const text = manual ? `${manual.emoji} ${manual.name}`.trim() : entry ? `${entry.emoji} ${entry.name}` : P.category;
+  return el("button", {
+    id: "plan-chip-category",
+    class: "plan-pill",
+    type: "button",
+    "aria-expanded": isOpen("category") ? "true" : "false",
+    onclick: () => flip("category"),
+  }, [el("span", { class: "plan-pill-text", text }), el("span", { "aria-hidden": "true", text: "\u2304" })]);
+}
+
+/** The small photo chip. It opens the photo field. */
+function photoChip() {
+  return el("button", {
+    id: "plan-card-photo",
+    class: "plan-pill",
+    type: "button",
+    "aria-label": C.photoLabel,
+    "aria-expanded": isOpen("photo") ? "true" : "false",
+    onclick: () => flip("photo"),
+  }, [icon("camera"), el("span", { class: "plan-pill-text", text: C.photoChip })]);
+}
+
+/** The list of rows, then the device location toggle, as one compact group. */
+export function planRows() {
+  return el("div", { id: "plan-card", class: "plan-rows", role: "group", "aria-label": C.cardLabel }, [
+    ...Object.keys(ROWS).map((key) => ROWS[key]()),
+    shareToggle(C.shareLocation),
+  ]);
+}
+
+/** The small category and photo chips under the list, and the photo field when it is open. */
+export function chipRow() {
+  return el("div", { class: "plan-chips" }, [categoryPill(), photoChip()]);
+}
+
+/** The photo field, when the photo chip is on. */
+export const photoEditor = () => (isOpen("photo") ? photoField(state.photoDraft, null, "plan", C.photoLabel) : null);
+
+/** Repaints one row in place (the place row follows the place picker while its field is typed in). */
+export function paintRow(key) {
+  document.querySelector(`[data-row="${key}"]`)?.replaceWith(ROWS[key]());
+}
+
+/** Repaints the rows the text drives, the title input when its value changed, and the category chip. */
+export function paintRows() {
+  for (const key of Object.keys(ROWS)) if (key !== "title") paintRow(key);
+  const title = document.getElementById("plan-card-title");
+  if (title && title.value !== planTitle()) title.value = planTitle();
+  document.getElementById("plan-chip-category")?.replaceWith(categoryPill());
+}

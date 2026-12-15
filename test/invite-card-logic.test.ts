@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardFields, initialExtras, noTouched, planKind } from "../public/js/plans/invite-card-logic.js";
+import { cardFields, initialExtras, noAuto, noTouched, planKind, whoIds } from "../public/js/plans/invite-card-logic.js";
 
 const NOW = Date.parse("2026-12-13T12:00:00Z"); // a Sunday
 const TZ = "Europe/Berlin";
@@ -8,7 +8,56 @@ const fresh = { touched: noTouched(), autoPlace: "", current: { date: "", time: 
 
 test("typed text fills the card", () => {
   const fields = cardFields("tacos tomorrow 7 at luigi's", NOW, TZ, fresh);
-  assert.deepEqual(fields, { title: "tacos", date: "2026-12-14", time: "19:00", place: "luigi's", autoPlace: "luigi's" });
+  assert.deepEqual(fields, {
+    title: "tacos", date: "2026-12-14", time: "19:00", place: "luigi's", autoPlace: "luigi's",
+    description: "", link: "", repeat: "", who: "", auto: noAuto(),
+  });
+});
+
+const PEOPLE = [{ id: "u-max", name: "Max" }, { id: "u-tim", name: "Tim" }];
+const EXAMPLE = "Tacos every tuesday 7pm at luigis. https://luigis.example with max, tim";
+const withPeople = (current: Record<string, string>, auto = noAuto()) => ({ ...fresh, people: PEOPLE, auto, current: { date: "", time: "", place: "", ...current } });
+
+test("repeat, link and friends read from the text fill their fields and are remembered as auto", () => {
+  const fields = cardFields(EXAMPLE, NOW, TZ, withPeople({}));
+  assert.deepEqual({ date: fields.date, time: fields.time, repeat: fields.repeat, link: fields.link, who: whoIds(fields.who) }, { date: "2026-12-15", time: "19:00", repeat: "weekly", link: "https://luigis.example", who: ["u-max", "u-tim"] });
+  assert.deepEqual(fields.auto, { description: "", link: "https://luigis.example", repeat: "weekly", who: "u-max,u-tim" });
+});
+
+test("a description, link, repeat or friends set by hand is not overwritten by later typing", () => {
+  const typed = cardFields(EXAMPLE, NOW, TZ, withPeople({}));
+  const byHand = cardFields(`${EXAMPLE} again`, NOW, TZ, withPeople({ link: "https://mine.example", repeat: "daily", who: "u-tim", description: "Mine" }, typed.auto));
+  assert.deepEqual({ link: byHand.link, repeat: byHand.repeat, who: byHand.who, description: byHand.description }, { link: "https://mine.example", repeat: "daily", who: "u-tim", description: "Mine" });
+  assert.deepEqual(byHand.auto, typed.auto, "the auto values stay what the parser last wrote");
+  const cleared = cardFields(EXAMPLE, NOW, TZ, withPeople({ link: "", repeat: "", who: "" }, typed.auto));
+  assert.deepEqual({ link: cleared.link, repeat: cleared.repeat, who: cleared.who }, { link: "", repeat: "", who: "" }, "emptying a field by hand keeps it empty");
+});
+
+test("a field the parser wrote follows the text, and empties when the words go", () => {
+  const typed = cardFields(EXAMPLE, NOW, TZ, withPeople({}));
+  const now = { link: typed.link, repeat: typed.repeat, who: typed.who };
+  const changed = cardFields("Tacos every day at luigis. https://other.example with tim", NOW, TZ, withPeople(now, typed.auto));
+  assert.deepEqual({ link: changed.link, repeat: changed.repeat, who: changed.who }, { link: "https://other.example", repeat: "daily", who: "u-tim" });
+  const gone = cardFields("Tacos", NOW, TZ, withPeople({ link: changed.link, repeat: changed.repeat, who: changed.who }, changed.auto));
+  assert.deepEqual({ link: gone.link, repeat: gone.repeat, who: gone.who, description: gone.description }, { link: "", repeat: "", who: "", description: "" });
+});
+
+test("a description is filled from the text and kept when edited by hand", () => {
+  const typed = cardFields("Kino heute 20 Uhr. Bring cash", NOW, TZ, fresh);
+  assert.equal(typed.description, "Bring cash");
+  const byHand = cardFields("Kino heute 20 Uhr. Bring cash please", NOW, TZ, { ...fresh, auto: typed.auto, current: { date: "", time: "", place: "", description: "Doors at 19:30" } });
+  assert.equal(byHand.description, "Doors at 19:30");
+});
+
+// NOW is 13:00 in Berlin on 2026-12-13, a Sunday.
+test("a repeat with no day starts today, or at the next turn when its time has passed", () => {
+  assert.equal(cardFields("Yoga every day", NOW, TZ, fresh).date, "2026-12-13");
+  assert.equal(cardFields("Yoga every day 20:00", NOW, TZ, fresh).date, "2026-12-13");
+  assert.equal(cardFields("Yoga every day 8am", NOW, TZ, fresh).date, "2026-12-14");
+  assert.equal(cardFields("Lauf jeden Sonntag 8:00", NOW, TZ, fresh).date, "2026-12-20");
+  assert.equal(cardFields("Lauf jeden Sonntag 20:00", NOW, TZ, fresh).date, "2026-12-13");
+  const byHand = cardFields("Yoga every day", NOW, TZ, { ...fresh, touched: { ...noTouched(), date: true }, current: { date: "2027-01-02", time: "", place: "" } });
+  assert.equal(byHand.date, "2027-01-02", "a day set by hand stays");
 });
 
 test("a date or time set by hand is not overwritten by later typing", () => {

@@ -2705,8 +2705,15 @@ html.kb-open .sheet-tabs-head:not(.is-plan) .plan-title-row, html.kb-open .sheet
 html.kb-open .sheet-tabs-head.is-plan { gap: 2px; }
 html.kb-open .sheet-tabs-head.is-plan .plan-intro { line-height: 18px; font-size: 13px; }
 html.kb-open .sheet-tabs-head.is-plan .plan-help { max-height: 22vh; max-height: calc(var(--vv-height, 100dvh) * 0.22); overflow-y: auto; padding: 8px 12px; }
-html.kb-open .sheet .sheet-scroll:has(.plan-text) { padding-top: 8px; }
-html.kb-open .plan-card { padding: 8px 12px; gap: 2px; }
+/* The scroll area is clipped 12px under the head, so its top padding must stay above that plus the 2px focus ring. Bottom padding keeps the last row clear of the dock. */
+html.kb-open .sheet .sheet-scroll:has(.plan-text), html.ak-kb-open .sheet .sheet-scroll:has(.plan-text) { padding-top: 16px; padding-bottom: 16px; scroll-padding: 16px 0; }
+/* With the keyboard up the plan rows and chips get a little tighter still. */
+html.kb-open .prow, html.ak-kb-open .prow, html.kb-open .plan-rows .share-toggle, html.ak-kb-open .plan-rows .share-toggle { min-height: 36px; }
+html.kb-open .prow input.prow-input[type="text"], html.ak-kb-open .prow input.prow-input[type="text"] { min-height: 35px; }
+html.kb-open .plan-chips .plan-pill, html.ak-kb-open .plan-chips .plan-pill { min-height: 32px; }
+@media (max-height: 480px) {
+  .sheet .sheet-scroll:has(.plan-text) { padding-top: 16px; padding-bottom: 16px; scroll-padding: 16px 0; }
+}
 .plan-title-row { display: flex; align-items: center; gap: 8px; }
 .plan-help-btn { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--control); color: var(--muted); font: inherit; font-size: 15px; font-weight: 700; touch-action: manipulation; }
 .plan-help { padding: 12px 14px; border-radius: 14px; background: var(--control); font-size: 14px; line-height: 20px; }
@@ -2739,47 +2746,59 @@ textarea.plan-text { height: 100%; resize: none; overflow: hidden; background: t
 textarea.plan-text::placeholder { color: var(--faint); }
 textarea.plan-text:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
 .hl { color: inherit; border-radius: 6px; }
-.hl-date, .hl-time { background: color-mix(in srgb, #ff4d8d 26%, transparent); box-shadow: 0 2px 0 #ff4d8d; }
-.hl-place { background: color-mix(in srgb, #3b9cff 26%, transparent); box-shadow: 0 2px 0 #3b9cff; }
+/* One colour per field, used by its highlight in the text and by its row. Dark colours are bright, light ones deep, so both read on the control grey. */
+:root { --f-title: #ffb340; --f-when: #ff6b9d; --f-place: #4da3ff; --f-description: #b794f6; --f-link: #2dd4bf; --f-who: #5fd97a; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-ak-scheme="dark"]) { --f-title: #a05800; --f-when: #b8165a; --f-place: #0a5fc2; --f-description: #6b3fc4; --f-link: #00756a; --f-who: #1b7a34; }
+}
+html[data-ak-scheme="light"] { --f-title: #a05800; --f-when: #b8165a; --f-place: #0a5fc2; --f-description: #6b3fc4; --f-link: #00756a; --f-who: #1b7a34; }
+.hl-title, .prow[data-f="title"] { --fc: var(--f-title); }
+.hl-when, .prow[data-f="when"] { --fc: var(--f-when); }
+.hl-place, .prow[data-f="place"] { --fc: var(--f-place); }
+.hl-description, .prow[data-f="description"] { --fc: var(--f-description); }
+.hl-link, .prow[data-f="link"] { --fc: var(--f-link); }
+.hl-who, .prow[data-f="who"] { --fc: var(--f-who); }
+.hl { background: color-mix(in srgb, var(--fc) 24%, transparent); box-shadow: 0 2px 0 var(--fc); }
 .sheet-intro h2:focus { outline: none; }
 /* The invite card of the New plan sheet: it fills in as the text above it is typed. */
 .invite-stack { display: contents; }
-/* White on the gradient reads the same in the dark and the light theme. */
-.plan-card { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 22px; background: linear-gradient(135deg, #2b2f5e, #3b2a55); color: #fff; }
-.plan-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.plan-pill { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, 0.25); color: #fff; font: inherit; font-size: 15px; font-weight: 650; touch-action: manipulation; }
-.plan-pill-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plan-camera { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.25); color: #fff; touch-action: manipulation; }
-.plan-camera .icon, .plan-row-glyph .icon, .plan-row-edit .icon { display: inline-flex; width: 20px; height: 20px; }
-.plan-camera .icon svg, .plan-row-glyph .icon svg, .plan-row-edit .icon svg { width: 100%; height: 100%; }
+/* The plan rows: one compact list, each row a colour dot, a label and its value in one line. A missing value is muted and hints what to type. */
+.plan-rows { display: flex; flex-direction: column; border-radius: 18px; background: var(--control); overflow: hidden; }
+.prow { position: relative; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 38px; padding: 0 12px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; color: var(--text); font: inherit; font-size: 15px; text-align: left; touch-action: manipulation; }
+.prow-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--fc); }
+.prow-label { flex: none; width: 66px; color: var(--fc); font-size: 13px; font-weight: 700; }
+.prow-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.prow-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
+.prow-value:has(+ .prow-hint) { flex: none; color: var(--muted); }
+.prow.is-missing .prow-value, .prow.is-missing .prow-label { color: var(--muted); font-weight: 500; }
+.prow.is-missing .prow-dot, .prow-title:has(input:placeholder-shown) .prow-dot { background: transparent; box-shadow: inset 0 0 0 2px var(--fc); }
+.prow .icon { display: inline-flex; flex: none; width: 16px; height: 16px; color: var(--muted); }
+.prow .icon svg { width: 100%; height: 100%; }
+.prow[aria-expanded="true"] > .icon { transform: rotate(90deg); }
+.prow:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
 /* input[type="text"] sets a box background and padding, so the title needs the same weight to stay plain. */
-.plan-card input.plan-card-title[type="text"] { width: 100%; min-height: 52px; padding: 0; border: 0; border-radius: 0; background: transparent; color: #fff; caret-color: #fff; font: inherit; font-size: 26px; font-weight: 750; letter-spacing: -0.03em; }
-.plan-card-title::placeholder { color: rgba(255, 255, 255, 0.6); }
-.plan-card input.plan-card-title[type="text"]:focus { outline: none; box-shadow: none; }
-.plan-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.plan-row-glyph { flex: none; width: 24px; text-align: center; }
-.plan-row-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
-.plan-row-main { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; color: #fff; font: inherit; text-align: left; touch-action: manipulation; }
-.plan-row-main.is-empty .plan-row-text { color: rgba(255, 255, 255, 0.65); }
-.plan-row-main .icon { display: inline-flex; flex: none; width: 18px; height: 18px; }
-.plan-row-main .icon svg { width: 100%; height: 100%; }
-.plan-row-edit { flex: none; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #fff; font-size: 20px; touch-action: manipulation; }
-.plan-pill:focus-visible, .plan-camera:focus-visible, .plan-row-main:focus-visible, .plan-row-edit:focus-visible { outline: none; box-shadow: inset 0 0 0 2px #fff; border-radius: 12px; }
+.prow input.prow-input[type="text"] { flex: 1; min-width: 0; min-height: 36px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; font-weight: 650; }
+.prow-input::placeholder { color: var(--muted); font-weight: 500; }
+.prow input.prow-input[type="text"]:focus { outline: none; box-shadow: none; }
+.prow-title:focus-within { box-shadow: inset 0 0 0 2px var(--ring); }
+.plan-rows .share-toggle { min-height: 38px; margin-top: 0; padding: 0 12px; border: 0; }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.plan-pill { display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--control); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; touch-action: manipulation; }
+.plan-pill .icon { display: inline-flex; width: 16px; height: 16px; }
+.plan-pill .icon svg { width: 100%; height: 100%; }
+.plan-pill-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-pill:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
+/* A short viewport (a phone on its side) packs the rows like the keyboard does, with or without the keyboard class. */
+@media (max-height: 480px) {
+  .prow, .plan-rows .share-toggle { min-height: 36px; }
+  .prow input.prow-input[type="text"] { min-height: 35px; }
+  .plan-chips .plan-pill { min-height: 32px; }
+  .plan-mirror, textarea.plan-text { min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
+}
+html.ak-kb-open .plan-mirror, html.ak-kb-open textarea.plan-text { min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
 .plan-when { padding: 12px; border-radius: 18px; background: var(--control); }
 .busy-at-plan .icon { display: inline-flex; flex: none; width: 18px; height: 18px; }
 .busy-at-plan .icon svg { width: 100%; height: 100%; }
-/* The More rows: one grouped card, each row an icon, a label, its value in grey and a chevron. */
-.more-list { display: flex; flex-direction: column; border-radius: 18px; background: var(--control); overflow: hidden; }
-.more-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; touch-action: manipulation; }
-.more-row:last-child { border-bottom: 0; }
-.more-row-icon { flex: none; width: 24px; text-align: center; }
-.more-row-label { flex: none; font-weight: 600; }
-.more-row-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); text-align: right; }
-.more-row .icon { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--muted); }
-.more-row .icon svg { width: 100%; height: 100%; }
-.more-row[aria-expanded="true"] > .icon { transform: rotate(90deg); }
-.more-list .share-toggle { min-height: 52px; padding: 0 14px; border-top: 1px solid var(--hairline); }
-.more-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
 /* No / plan for later on one row when it fits (390px): the Now / Later toggle, then the plan-for-another-day button. Narrower phones wrap it. */
 .when-compact { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 6px; }
 .when-compact .sheet-label { flex: 0 0 100%; }

@@ -125,14 +125,14 @@ test("at 320x568 the text input and the place row are visible and clear of each 
     await signIn(page, "Hana");
     await openPlanSheet(page);
     await openPlanDetails(page);
-    await assertFieldsClear(page, ["#plan-card", ".more-list"]);
+    await assertFieldsClear(page, [".plan-field", "#plan-card"]);
     const inCard = await page.evaluate(() => {
       const card = document.querySelector("#plan-card")!.getBoundingClientRect();
-      const place = document.querySelector("#plan-card-place")!.getBoundingClientRect();
+      const place = document.querySelector("#plan-row-place")!.getBoundingClientRect();
       const title = document.querySelector("#plan-card-title")!.getBoundingClientRect();
-      return place.height >= 44 && place.left >= card.left && place.right <= card.right && place.top >= title.bottom - 1;
+      return place.height >= 36 && place.left >= card.left && place.right <= card.right && place.top >= title.bottom - 1;
     });
-    assert.equal(inCard, true, "the place row sits in the card, under the title");
+    assert.equal(inCard, true, "the place row sits in the list, under the title");
     await page.locator("#plan-date").fill(d.nextWeek);
     await page.locator("#plan-card-title").fill("Tiny screen");
     await submitPlan(page);
