@@ -29,6 +29,12 @@ export function flip(key) {
   render();
 }
 
+/** Flips a row's editor and, when it opens, puts focus in the editor's field `id`. */
+function flipFocus(key, id) {
+  flip(key);
+  if (isOpen(key)) queueMicrotask(() => document.getElementById(id)?.focus());
+}
+
 /** True when the day and time make a now plan (a social), false for a scheduled or repeating plan. */
 export function isNowPlan() {
   return state.repeatDraft.kind === "never" && planKind(state.planDate, state.planTime, Date.now(), appTz()) === "now";
@@ -124,12 +130,12 @@ const noDay = () => !state.planDate && !state.planTime;
 /** The row builders by key. */
 const ROWS = {
   title: titleRow,
-  when: () => pickRow({ key: "when", field: "when", id: "plan-card-edit-when", valueId: "plan-card-when", text: whenText(), missing: noDay(), open: isOpen("end"), onclick: () => flip("end") }),
-  repeat: () => pickRow({ key: "repeat", field: "when", id: "plan-row-repeat", text: repeatText(), open: isOpen("repeat"), onclick: () => flip("repeat") }),
+  when: () => pickRow({ key: "when", field: "when", id: "plan-card-edit-when", valueId: "plan-card-when", text: whenText(), missing: noDay(), open: isOpen("end"), onclick: () => flipFocus("end", "plan-date") }),
+  repeat: () => pickRow({ key: "repeat", field: "when", id: "plan-row-repeat", text: repeatText(), open: isOpen("repeat"), onclick: () => flipFocus("repeat", "plan-repeat") }),
   place: () => pickRow({ key: "place", field: "place", id: "plan-row-place", valueId: "plan-card-place", text: state.planWhere.where.place, open: state.planWhere.whereOpen, onclick: togglePlace }),
-  description: () => pickRow({ key: "description", field: "description", id: "plan-row-description", text: state.planDraft.description.trim(), open: isOpen("description"), onclick: () => flip("description") }),
-  link: () => pickRow({ key: "link", field: "link", id: "plan-row-link", text: state.planDraft.link.trim() && linkHost(state.planDraft.link.trim()), open: isOpen("link"), onclick: () => flip("link") }),
-  who: () => pickRow({ key: "who", field: "who", id: "plan-row-who", text: whoText(), warn: Boolean(state.planOpen.unmatched?.length), open: isOpen("who"), onclick: () => flip("who") }),
+  description: () => pickRow({ key: "description", field: "description", id: "plan-row-description", text: state.planDraft.description.trim(), open: isOpen("description"), onclick: () => flipFocus("description", "sheet-description") }),
+  link: () => pickRow({ key: "link", field: "link", id: "plan-row-link", text: state.planDraft.link.trim() && linkHost(state.planDraft.link.trim()), open: isOpen("link"), onclick: () => flipFocus("link", "sheet-link") }),
+  who: () => pickRow({ key: "who", field: "who", id: "plan-row-who", text: whoText(), warn: Boolean(state.planOpen.unmatched?.length), open: isOpen("who"), onclick: () => flipFocus("who", "invite-query") }),
 };
 
 /** The category dropdown pill: a manual choice, or the guess from the title. It opens the category field. */

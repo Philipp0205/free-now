@@ -308,3 +308,45 @@ test("one lowercase word after with stays in the title, a capitalised name or a 
   assert.equal(hit.title, "Tacos");
   assert.ok(hit.spans.some((sp) => sp.kind === "who" && "Tacos tomorrow 7pm with max".slice(sp.start, sp.end) === "with max"));
 });
+
+const spanText = (text: string, kind: string) => parse(text).spans.filter((s) => s.kind === kind).map((s) => text.slice(s.start, s.end));
+
+test("a later sentence is details, a standalone street is the place", () => {
+  const text = "Tacos tomorrow 7pm. Description. Augustenstr.";
+  const out = parse(text);
+  assert.deepEqual({ title: out.title, date: out.date, time: out.time, description: out.description, place: out.place },
+    { title: "Tacos", date: "2026-12-14", time: "19:00", description: "Description", place: "Augustenstr." });
+  assert.deepEqual(spanText(text, "description"), ["Description"]);
+  assert.deepEqual(spanText(text, "place"), ["Augustenstr."]);
+  assert.deepEqual(spanText(text, "title"), ["Tacos"]);
+});
+
+test("street variants: ss, house numbers, German, English", () => {
+  assert.equal(parse("Tacos tomorrow 7pm. Augustenstraße 12").place, "Augustenstraße 12");
+  const de = parse("Tacos morgen 19 Uhr. Beschreibung. Augustenstr. 12");
+  assert.deepEqual({ title: de.title, time: de.time, description: de.description, place: de.place }, { title: "Tacos", time: "19:00", description: "Beschreibung", place: "Augustenstr. 12" });
+  assert.equal(parse("Tacos tomorrow 7pm. 5 Main Street").place, "5 Main Street");
+  assert.equal(parse("Tacos tomorrow 7pm. Baker St.").place, "Baker St.");
+});
+
+test("a street followed by a link keeps the place and the link", () => {
+  const out = parse("Tacos tomorrow 7pm. Description. Augustenstr. https://example.com");
+  assert.equal(out.place, "Augustenstr.");
+  assert.equal(out.link, "https://example.com");
+  assert.equal(out.description, "Description");
+  assert.equal(out.title, "Tacos");
+});
+
+test("a later sentence that is no place stays details, and an explicit place wins", () => {
+  const out = parse("Tacos tomorrow 7pm. Bring your own cup. Please be on time.");
+  assert.equal(out.place, "");
+  assert.equal(out.description, "Bring your own cup Please be on time.");
+  const at = parse("Tacos tomorrow 7pm at Luigi. Augustenstr.");
+  assert.equal(at.place, "Luigi");
+  assert.equal(at.description, "Augustenstr.");
+});
+
+test("a word ending in ster is no abbreviation, so its full stop still ends the sentence", () => {
+  const text = "Pizza. Meet at the monster. Bring cash";
+  assert.deepEqual(spanText(text, "description"), ["Meet at the monster", "Bring cash"]);
+});

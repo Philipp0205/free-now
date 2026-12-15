@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-15-plan-text-places",
+    "date": "2026-12-15",
+    "title": "Plan text: streets and every row editable",
+    "bullets": [
+      "Only the first sentence is the title. Later sentences become details.",
+      "A street on its own, like 'Augustenstr. 12', is read as the place.",
+      "Tap any row in the plan list to edit it. The field is focused for you."
+    ]
+  },
+  {
     "id": "2026-12-15-plan-rows",
     "date": "2026-12-15",
     "title": "New plan: type it, see every field",

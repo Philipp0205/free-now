@@ -108,6 +108,44 @@ test("a title edited by hand survives more typing in the text", { timeout: 120_0
   }
 });
 
+test("a later sentence is details and a lone street is the place", { timeout: 120_000 }, async () => {
+  const page = await openPlan(390, 844);
+  try {
+    await page.locator("#sheet-note").pressSequentially("Tacos tomorrow 7pm. Description. Augustenstr.");
+    await page.locator("#plan-card-place", { hasText: "Augustenstr." }).waitFor();
+    assert.equal(await page.locator("#plan-card-title").inputValue(), "Tacos");
+    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), whenLine(addDays(isoDate(Date.now(), TZ), 1), "19:00"));
+    assert.equal((await page.locator("#plan-row-description .prow-value").innerText()).trim(), "Description");
+    assert.deepEqual(await page.locator("#plan-mirror mark.hl-description").allInnerTexts(), ["Description"]);
+    assert.deepEqual(await page.locator("#plan-mirror mark.hl-place").allInnerTexts(), ["Augustenstr."]);
+    await shot(page, "street-place");
+  } finally {
+    await page.context().close();
+  }
+});
+
+test("details and link edited by hand take focus and survive more typing", { timeout: 120_000 }, async () => {
+  const page = await openPlan(390, 844, ["Bea"]);
+  try {
+    await page.locator("#sheet-note").fill("Tacos tomorrow 7pm. Description");
+    await page.locator("#plan-row-description").click();
+    assert.equal(await page.locator("#sheet-description").evaluate((n) => document.activeElement === n), true, "details field is focused");
+    await page.locator("#sheet-description").fill("My own notes");
+    await page.locator("#plan-row-link").click();
+    assert.equal(await page.locator("#sheet-link").evaluate((n) => document.activeElement === n), true, "link field is focused");
+    await page.locator("#sheet-link").fill("https://example.org/menu");
+    await page.locator("#sheet-note").fill("Tacos tomorrow 7pm. Description. Augustenstr.");
+    await page.locator("#plan-card-place", { hasText: "Augustenstr." }).waitFor();
+    assert.equal(await page.locator("#sheet-description").inputValue(), "My own notes");
+    assert.equal(await page.locator("#sheet-link").inputValue(), "https://example.org/menu");
+    await page.locator("#plan-row-who").click();
+    assert.equal(await page.locator("#invite-query").evaluate((n) => document.activeElement === n), true, "who search is focused");
+    await shot(page, "rows-by-hand");
+  } finally {
+    await page.context().close();
+  }
+});
+
 test("with the text field focused and the viewport shrunk, the New plan title and subtitle stay in view", { timeout: 120_000 }, async () => {
   for (const [width, height] of SIZES) {
     const page = await openPlan(width, height);
