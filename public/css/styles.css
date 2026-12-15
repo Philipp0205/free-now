@@ -1608,6 +1608,10 @@ input[type="text"], input[type="email"], input[type="url"], input[type="time"], 
 .chat-head-actions { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .chat-msgs { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; max-width: 112px; font-size: 14px; line-height: 1.1; white-space: normal; text-align: right; }
 .chat-head .chat-msgs .badge { position: static; flex: none; }
+/* With the Topics button beside it, Private messages wraps to two lines under 390px so the title keeps room. */
+@media (max-width: 389px) { .chat-head-actions:has(.chat-topics-btn) .chat-msgs { max-width: 72px; } }
+/* Under 340px the title, Mute and both actions cannot share a line: the actions drop to their own row on the right. */
+@media (max-width: 340px) { .chat-head-actions:has(.chat-topics-btn) { grid-column: 1 / -1; justify-self: end; } }
 /* The Messages inbox reuses the chat screen frame and the member row look. */
 .dm-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 16px; display: flex; flex-direction: column; }
 .dm-list > .help { margin: 16px 12px; }
@@ -1981,8 +1985,13 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .poll-add { align-self: flex-start; min-height: 44px; }
 .poll-note { margin: 0; color: var(--danger); }
 .poll-dock { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-bottom: 4px; }
-/* Topics: threads in the circle chat. Cards sit at the end of the log, the sheet reuses the poll sheet look. */
-.topic-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+/* Topics: threads in the circle chat. A card sits in the log at its start time, the sheets reuse the poll sheet look. */
+.topic-inline { margin: 6px 0; padding-left: 12px; border-left: 3px solid var(--muted); }
+.topic-list { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.chat-head .chat-topics-btn { position: relative; flex: none; min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.chat-head .chat-topics-btn .icon { width: 24px; height: 24px; display: block; }
+.chat-head .chat-topics-btn .icon svg { width: 100%; height: 100%; display: block; }
+.chat-head .chat-topics-btn .topics-count { position: absolute; top: 4px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--lift); color: var(--text); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
 .topic-card { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--lift); color: var(--text); text-align: left; }
 .topic-card-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .topic-card-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

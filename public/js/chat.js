@@ -30,7 +30,7 @@ import {
 } from "./chat/bill-actions.js";
 import { cancelPhoto, discardPhoto, dropPhotos, onPhotoPasted, onPhotoPicked, pickPhoto, sendStagedPhoto } from "./chat/photo-actions.js";
 import { togglePin } from "./chat/pin-actions.js";
-import { closeTopic, closeTopicSheet, editTopicText, editTopicTitle, openTopic, openTopicSheet, submitTopic, toggleFollow } from "./chat/topic-actions.js";
+import { closeTopic, closeTopicList, closeTopicSheet, editTopicText, editTopicTitle, openTopic, openTopicFromList, openTopicList, openTopicSheet, submitTopic, toggleFollow } from "./chat/topic-actions.js";
 import { dmUnread, openInbox } from "./chat/dm-inbox.js";
 import {
   bumpThread,
@@ -90,6 +90,7 @@ export function closeChat() {
   state.chatGif = null;
   state.chatPoll = null;
   state.chatTopic = null;
+  state.chatTopicList = false;
   state.chatBill = null;
   state.chatEdit = null;
   discardPhoto();
@@ -139,11 +140,11 @@ export function chatScreen() {
 /** Topic cards measure after the first paint (fonts, faces), which grows the log. Re-pin to the end when they resize while the log is at the end. */
 let tailWatch = null;
 function watchTopicCards() {
-  const cards = host?.querySelector(".topic-cards");
-  if (!cards || typeof ResizeObserver === "undefined") return;
+  const cards = host?.querySelectorAll(".chat-log .topic-card");
+  if (!cards?.length || typeof ResizeObserver === "undefined") return;
   if (!tailWatch) tailWatch = new ResizeObserver(() => stickChatLog());
   tailWatch.disconnect();
-  tailWatch.observe(cards);
+  for (const card of cards) tailWatch.observe(card);
 }
 
 /** render() calls this after it swaps the page in: a host that did not make it back into the page means chat was left. */
@@ -162,6 +163,7 @@ export function dropChatScreen() {
   state.chatGif = null;
   state.chatPoll = null;
   state.chatTopic = null;
+  state.chatTopicList = false;
   state.chatBill = null;
   state.chatEdit = null;
   dropPhotos();
@@ -189,6 +191,7 @@ function syncChatSignals() {
       chatGif: state.chatGif,
       chatPoll: state.chatPoll,
       chatTopic: state.chatTopic,
+      chatTopicList: state.chatTopicList,
       chatBill: state.chatBill,
       chatEdit: state.chatEdit,
       chatPhoto: state.chatPhoto,
@@ -889,6 +892,9 @@ const ACTIONS = {
   voteFor,
   openTopicSheet,
   closeTopicSheet,
+  openTopicList,
+  closeTopicList,
+  openTopicFromList,
   editTopicTitle,
   editTopicText,
   submitTopic,

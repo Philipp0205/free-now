@@ -1,6 +1,6 @@
 import { avatar } from "../avatars.js";
 import { ICONS } from "../lib.js";
-import { chatTopic } from "../chat-store.js";
+import { chatTopic, chatTopicList } from "../chat-store.js";
 import { TOPIC_COPY, TOPIC_TEXT_MAX, TOPIC_TITLE_MAX } from "./topic-copy.js";
 import { topicPayload } from "./topic-logic.js";
 
@@ -25,35 +25,60 @@ export function NewTopicButton({ A }) {
   );
 }
 
-/** One card per topic at the end of the circle chat log: title, replies, a few faces, the latest reply, unread. */
-export function TopicCards({ topics, A }) {
+/** The header chip that opens the active-topics list: the topic count and an unread badge. Null when the circle has no topics. */
+export function TopicsButton({ topics, A }) {
   if (!topics?.length) return null;
+  const unread = topics.reduce((sum, topic) => sum + (topic.unread || 0), 0);
   return (
-    <ul class="topic-cards" aria-label={TOPIC_COPY.topicsLabel}>
-      {topics.map((topic) => <TopicCard key={topic.id} topic={topic} A={A} />)}
-    </ul>
+    <button class="text-btn chat-topics-btn" type="button" aria-label={TOPIC_COPY.topicsButtonLabel(topics.length, unread)} onClick={() => A.openTopicList()}>
+      <span class="icon" dangerouslySetInnerHTML={{ __html: ICONS.list }} />
+      <span class="topics-count" aria-hidden="true">{topics.length > 9 ? "9+" : String(topics.length)}</span>
+    </button>
   );
 }
 
-function TopicCard({ topic, A }) {
+/** The active-topics list: a sheet of topic cards, newest activity first. Picking one opens it. */
+export function TopicList({ topics, A, when }) {
+  if (!chatTopicList.value || !topics?.length) return null;
+  return (
+    <>
+      <button class="scrim gif-scrim" type="button" aria-label={TOPIC_COPY.close} onClick={() => A.closeTopicList()} />
+      <div class="sheet gif-sheet topic-list-sheet" role="dialog" aria-modal="true" aria-label={TOPIC_COPY.listTitle}>
+        <div class="sheet-head">
+          <div class="grabber" />
+          <div class="sheet-intro"><h2>{TOPIC_COPY.listTitle}</h2></div>
+        </div>
+        <ul class="sheet-scroll topic-list">
+          {topics.map((topic) => (
+            <li key={topic.id}><TopicCard topic={topic} when={when(topic.lastActivity)} onOpen={() => { void A.openTopicFromList(topic.id); }} /></li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+/** One topic as a compact entry: title, who started it and when, replies, a few faces, the latest reply, unread. */
+export function TopicCard({ topic, when, onOpen }) {
   const replies = TOPIC_COPY.replies(topic.replyCount);
   const unread = topic.unread ? TOPIC_COPY.unread(topic.unread) : "";
   return (
-    <li>
-      <button class="topic-card" type="button" data-topic={topic.id} aria-label={TOPIC_COPY.cardLabel(topic.title, replies, unread)} onClick={() => { void A.openTopic(topic.id); }}>
-        <span class="topic-faces" aria-hidden="true">
-          {topic.participants.slice(0, 3).map((person) => (
-            <span key={person.id} ref={(node) => node?.replaceChildren(avatar(person, 28))} />
-          ))}
+    <button class="topic-card" type="button" data-topic={topic.id} aria-label={TOPIC_COPY.cardLabel(topic.title, replies, unread)} onClick={onOpen}>
+      <span class="topic-faces" aria-hidden="true">
+        {topic.participants.slice(0, 3).map((person) => (
+          <span key={person.id} ref={(node) => node?.replaceChildren(avatar(person, 28))} />
+        ))}
+      </span>
+      <span class="topic-card-copy">
+        <strong>{topic.title}</strong>
+        <span class="topic-card-meta">
+          {topic.starter ? `${TOPIC_COPY.startedBy(topic.starter.name)} · ` : ""}{replies}
+          {when ? <time>{` · ${when}`}</time> : null}
         </span>
-        <span class="topic-card-copy">
-          <strong>{topic.title}</strong>
-          <span class="topic-card-meta">{replies}</span>
-          {topic.lastReply ? <span class="topic-card-last">{TOPIC_COPY.lastReply(topic.lastReply.name, topic.lastReply.text)}</span> : null}
-        </span>
-        {topic.unread ? <span class="badge" aria-hidden="true">{topic.unread > 9 ? "9+" : String(topic.unread)}</span> : null}
-      </button>
-    </li>
+        {topic.lastReply ? <span class="topic-card-last">{TOPIC_COPY.lastReply(topic.lastReply.name, topic.lastReply.text)}</span> : null}
+      </span>
+      {topic.unread ? <span class="badge" aria-hidden="true">{topic.unread > 9 ? "9+" : String(topic.unread)}</span> : null}
+    </button>
   );
 }
 

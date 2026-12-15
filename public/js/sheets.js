@@ -205,7 +205,7 @@ export function closeSheet() {
 }
 
 export function sheetIsOpen() {
-  return Boolean(state.sheet || state.chatGif || state.chatPoll || state.chatTopic || state.chatBill || state.confirm || state.onboarding || state.joinInstall || state.installSheet || state.installOpen || state.installSteps || state.iosInstallGuide);
+  return Boolean(state.sheet || state.chatGif || state.chatPoll || state.chatTopic || state.chatTopicList || state.chatBill || state.confirm || state.onboarding || state.joinInstall || state.installSheet || state.installOpen || state.installSteps || state.iosInstallGuide);
 }
 
 function confirmActions(nodes) {
