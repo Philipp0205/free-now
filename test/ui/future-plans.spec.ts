@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { addDays, dayLabel, isoDate } from "../../src/lib/time.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanDetails, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
+import { closeRow, openPlanDetails, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, testEmail, useHangry } from "./harness.js";
 
 const TZ = "Europe/Berlin";
@@ -37,11 +37,14 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
     await openWhenEditor(page);
     const date = page.locator("#plan-date");
     assert.equal(await date.inputValue(), "", "no date is guessed from nothing");
-    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), "Now");
     assert.equal(await date.getAttribute("min"), d.today);
     assert.equal(await date.getAttribute("max"), d.max);
+    await closeRow(page, "#plan-card-edit-when");
+    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), "Now");
+    await openWhenEditor(page);
     await date.fill(d.nextWeek);
     await page.locator("#plan-time").fill("19:30");
+    await closeRow(page, "#plan-card-edit-when");
     assert.equal((await page.locator("#plan-card-when").innerText()).trim(), `${d.nextWeekLabel} \u00b7 19:30`);
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
     await submitPlan(page);
@@ -123,8 +126,8 @@ test("at 320x568 the text input and the place row are visible and clear of each 
   try {
     const d = days();
     await signIn(page, "Hana");
-    await openPlanSheet(page);
-    await openPlanDetails(page);
+    await page.getByRole("button", { name: "Let friends know you're free now" }).click();
+    await page.locator("#plan-card").waitFor();
     await assertFieldsClear(page, [".plan-field", "#plan-card"]);
     const inCard = await page.evaluate(() => {
       const card = document.querySelector("#plan-card")!.getBoundingClientRect();
@@ -133,6 +136,7 @@ test("at 320x568 the text input and the place row are visible and clear of each 
       return place.height >= 36 && place.left >= card.left && place.right <= card.right && place.top >= title.bottom - 1;
     });
     assert.equal(inCard, true, "the place row sits in the list, under the title");
+    await openPlanDetails(page);
     await page.locator("#plan-date").fill(d.nextWeek);
     await page.locator("#plan-card-title").fill("Tiny screen");
     await submitPlan(page);

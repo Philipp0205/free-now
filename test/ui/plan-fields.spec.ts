@@ -146,6 +146,55 @@ test("details and link edited by hand take focus and survive more typing", { tim
   }
 });
 
+/** Every input, select or textarea in the sheet that is neither the text field nor inside the plan list. */
+const editorsOutsideList = (page: Page) => page.evaluate(() => [...document.querySelectorAll("form.sheet input, form.sheet select, form.sheet textarea")]
+  .filter((node) => node.id !== "sheet-note" && !node.closest("#plan-card"))
+  .map((node) => node.id || node.tagName));
+
+test("every row is edited inline, nothing opens under the list, and the edits survive more typing", { timeout: 180_000 }, async () => {
+  for (const [width, height] of SIZES) {
+    const page = await openPlan(width, height, ["Bea"]);
+    try {
+      await page.locator("#sheet-note").fill("Tacos tomorrow 7pm. Description. Augustenstr.");
+      await page.locator("#plan-card-place", { hasText: "Augustenstr." }).waitFor();
+      await page.locator("#plan-card-edit-when").click();
+      await page.locator("#plan-time").fill("20:30");
+      await page.locator("#free-end-time").fill("22:15");
+      await page.locator("#plan-row-repeat").click();
+      await page.locator("#plan-repeat").selectOption("daily");
+      await page.locator("#plan-row-place").click();
+      assert.equal(await page.locator("#where-query").inputValue(), "Augustenstr.", "the place text is the editor");
+      await page.locator("#where-query").fill("Luigis");
+      assert.equal(await page.locator("#plan-row-place .prow-pop").evaluate((node) => getComputedStyle(node).position), "absolute", "suggestions float over the content");
+      await page.locator("#plan-row-place .prow-close").click();
+      assert.equal(await page.locator("#plan-card-place").innerText(), "Luigis", "closing the row shows the typed place");
+      await page.locator("#plan-row-description").click();
+      await page.locator("#sheet-description").fill("Bring cash");
+      await page.locator("#plan-row-link").click();
+      await page.locator("#sheet-link").fill("https://luigis.example/menu");
+      await page.locator("#plan-row-who").click();
+      await page.locator("#invite-query").fill("be");
+      await page.locator("#plan-row-who").getByRole("option", { name: "Bea", exact: true }).click();
+      await page.locator("#plan-card-title").fill("Taco night");
+      assert.deepEqual(await editorsOutsideList(page), [], `no editor under the list at ${width}`);
+      assert.equal(await page.locator("form.sheet .where, form.sheet .repeat-picker, form.sheet .invite-field, form.sheet #plan-when-editor").evaluateAll((nodes) => nodes.filter((node) => !node.closest("#plan-card")).length), 0, "no editor block outside the list");
+      await shot(page, `inline-${width}`);
+      await page.locator("#sheet-note").fill("Pizza friday 9pm. Other words. Elsewhere");
+      assert.equal(await page.locator("#plan-card-title").inputValue(), "Taco night");
+      assert.equal(await page.locator("#plan-time").inputValue(), "20:30");
+      assert.equal(await page.locator("#free-end-time").inputValue(), "22:15");
+      assert.equal(await page.locator("#plan-repeat").inputValue(), "daily");
+      assert.equal(await page.locator("#plan-card-place").innerText(), "Luigis");
+      assert.equal(await page.locator("#sheet-description").inputValue(), "Bring cash");
+      assert.equal(await page.locator("#sheet-link").inputValue(), "https://luigis.example/menu");
+      assert.deepEqual(await page.locator("#plan-row-who .invite-pick-name").allInnerTexts(), ["Bea"]);
+      assert.deepEqual(await editorsOutsideList(page), [], "still no editor under the list");
+    } finally {
+      await page.context().close();
+    }
+  }
+});
+
 test("with the text field focused and the viewport shrunk, the New plan title and subtitle stay in view", { timeout: 120_000 }, async () => {
   for (const [width, height] of SIZES) {
     const page = await openPlan(width, height);
@@ -367,7 +416,7 @@ test("a link, repeat, details or friends edited by hand survive more typing", { 
     assert.equal(await page.locator("#sheet-link").inputValue(), "https://mine.example");
     assert.equal(await page.locator("#sheet-description").inputValue(), "Mine");
     assert.equal(await page.locator("#plan-repeat").inputValue(), "daily");
-    assert.equal((await page.locator("#plan-row-who .prow-value").innerText()).trim(), "Tim", "friends the host removed or kept by hand stay as they are");
+    assert.deepEqual(await page.locator("#plan-row-who .invite-pick-name").allInnerTexts(), ["Tim"], "friends the host removed or kept by hand stay as they are");
     await shot(page, "by-hand");
   } finally {
     await page.context().close();

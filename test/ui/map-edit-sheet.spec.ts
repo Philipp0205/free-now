@@ -140,7 +140,7 @@ test("the create plan sheet scrolls every field clear of the keyboard", { timeou
         await page.locator("#where-query").fill("jomi");
         await page.locator(".where-hit").nth(HITS.length - 1).waitFor();
         await page.waitForTimeout(FIELD_REVEAL_MS + 300);
-        await assertSheetReachable(page, label, ["#plan-card-edit-when", ".sheet button.where-row", "#where-query", ".where-hit"]);
+        await assertSheetReachable(page, label, ["#plan-card-edit-when", "#plan-row-place", "#where-query", ".where-hit"]);
         const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
         await submitPlan(page);
         assert.equal((await created).status(), 201, label);
@@ -280,13 +280,15 @@ async function assertSheetReachable(page: Page, label: string, selectors: string
     }
 
     const scroll = sheet.querySelector(".sheet-scroll")!;
-    const fields = [...scroll.querySelectorAll(".sheet-label, .sheet-control, .where-field, .where-results, .where-action, .share-toggle")];
+    // Inline row editors and their dropdown float over the rows on purpose, so they are not in the stacking check.
+    const fields = [...scroll.querySelectorAll(".sheet-label, .sheet-control, .where-field, .where-results, .where-action, .share-toggle")].filter((node) => !node.closest(".prow"));
     for (let i = 1; i < fields.length; i += 1) {
       const prev = fields[i - 1].getBoundingClientRect();
       const next = fields[i].getBoundingClientRect();
       if (prev.bottom > next.top + 0.5) problems.push(`${fields[i - 1].className} overlaps ${fields[i].className} (${prev.bottom} > ${next.top})`);
     }
     for (const control of scroll.querySelectorAll(".sheet-control, .where-field")) {
+      if (control.closest(".prow")) continue; // inline row editors are compact (34px) on purpose
       const h = control.getBoundingClientRect().height;
       if (h < 51.5) problems.push(`${control.id || control.className} shrank to ${h}`);
     }

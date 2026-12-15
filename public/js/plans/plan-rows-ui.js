@@ -13,6 +13,7 @@ import { ruleSummary } from "./repeat-copy.js";
 import { INVITE_CARD_COPY as C } from "./invite-card-copy.js";
 import { PLAN_SHEET_COPY as P } from "./plan-sheet-copy.js";
 import { photoField } from "./event-photo-ui.js";
+import { inlineEditor } from "./plan-inline-ui.js";
 
 /** The one list of plan rows under the text field: title, when, repeat, place, description, link, who. Each has the colour of its highlight in the text. */
 
@@ -29,10 +30,18 @@ export function flip(key) {
   render();
 }
 
-/** Flips a row's editor and, when it opens, puts focus in the editor's field `id`. */
+/** Flips a row's editor and, when it opens, puts focus in the editor's field `id` and keeps the row in view. */
 function flipFocus(key, id) {
   flip(key);
-  if (isOpen(key)) queueMicrotask(() => document.getElementById(id)?.focus());
+  if (isOpen(key)) queueMicrotask(() => focusEditor(id));
+}
+
+/** Focuses the field `id` of an open row and scrolls the row into view, so a keyboard does not cover it. */
+function focusEditor(id) {
+  const field = document.getElementById(id);
+  field?.focus();
+  if (id === "where-query") field.select?.();
+  field?.closest(".prow")?.scrollIntoView({ block: "nearest" });
 }
 
 /** True when the day and time make a now plan (a social), false for a scheduled or repeating plan. */
@@ -72,8 +81,19 @@ function repeatText() {
   return ruleSummary(repeatRule(state.repeatDraft, date));
 }
 
-/** One row: a colour dot, its label, its value (muted hint while empty) and a chevron. The whole row is the button. */
+/** The open row: the same dot and label, but its value is the editor itself. The chevron (onclick) closes it. */
+function editRow({ key, field, id, onclick }) {
+  return el("div", { id, class: "prow is-editing", role: "group", "aria-label": C.rows[key].label, "data-row": key, "data-f": field, "aria-expanded": "true" }, [
+    el("span", { class: "prow-dot", "aria-hidden": "true" }),
+    el("span", { class: "prow-label", text: C.rows[key].label }),
+    ...inlineEditor(key),
+    el("button", { class: "prow-close", type: "button", "aria-label": `Done with ${C.rows[key].label}`, onclick }, [icon("chevron")]),
+  ]);
+}
+
+/** One row: a colour dot, its label, its value (muted hint while empty) and a chevron. The whole row is the button. While open it is the editor instead. */
 function pickRow({ key, field, id, valueId, text, open, onclick, missing = !text, warn = false, label = C.rows[key].label }) {
+  if (open) return editRow({ key, field, id, onclick });
   const hint = C.rows[key].hint;
   return el("button", {
     id,
@@ -98,7 +118,7 @@ function togglePlace() {
   bag.whereOpen = !bag.whereOpen;
   if (!bag.whereOpen) bag.whereMap = false;
   render();
-  if (bag.whereOpen) queueMicrotask(() => document.getElementById("where-query")?.focus());
+  if (bag.whereOpen) queueMicrotask(() => focusEditor("where-query"));
 }
 
 /** The title row: the title input, editable in place. Editing it changes the plan title. */
@@ -182,9 +202,10 @@ export function chipRow() {
 /** The photo field, when the photo chip is on. */
 export const photoEditor = () => (isOpen("photo") ? photoField(state.photoDraft, null, "plan", C.photoLabel) : null);
 
-/** Repaints one row in place (the place row follows the place picker while its field is typed in). */
+/** Repaints one row in place. A row that is open as an editor keeps its inputs, so typing there is never cut off. */
 export function paintRow(key) {
-  document.querySelector(`[data-row="${key}"]`)?.replaceWith(ROWS[key]());
+  const row = document.querySelector(`[data-row="${key}"]`);
+  if (row && !row.classList.contains("is-editing")) row.replaceWith(ROWS[key]());
 }
 
 /** Repaints the rows the text drives, the title input when its value changed, and the category chip. */

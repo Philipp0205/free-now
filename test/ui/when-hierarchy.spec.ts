@@ -5,7 +5,7 @@ import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { addDays, dayLabel, isoDate } from "../../src/lib/time.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openChipField, openPlanDetails, submitPlan } from "./plan-sheet.js";
+import { closeRow, openChipField, openPlanDetails, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 const TZ = "Europe/Berlin";
@@ -138,6 +138,7 @@ test("a time in the next hour, set with the When pencil, is still a now plan", {
     await page.locator("#sheet-note").fill("Beers soon");
     await openPlanDetails(page);
     await page.locator("#plan-time").fill(clockOf(soon));
+    await closeRow(page, "#plan-card-edit-when");
     assert.equal((await page.locator("#plan-card-when").innerText()).trim(), "Now");
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/socials"));
     await page.locator(".sheet-dock").getByRole("button", { name: "Add plan", exact: true }).click();
@@ -164,9 +165,10 @@ test("a plan on a picked date and time is added as a plan", { timeout: 60_000 },
     assert.equal(await date.getAttribute("min"), today);
     assert.equal(await date.getAttribute("max"), addDays(today, 365));
     await date.fill(target);
-    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), dayLabel(target, today));
-    await page.locator("#plan-card-title").fill("Lake day");
     await page.locator("#plan-time").fill("11:15");
+    await closeRow(page, "#plan-card-edit-when");
+    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), `${dayLabel(target, today)} \u00b7 11:15`);
+    await page.locator("#plan-card-title").fill("Lake day");
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
     await submitPlan(page);
     const response = await created;
@@ -191,8 +193,11 @@ test("a hand-set day decides: another day is a plan, back to today is now", { ti
     await page.locator("#sheet-note").fill("Hike");
     await openPlanDetails(page);
     await page.locator("#plan-date").fill(target);
+    await closeRow(page, "#plan-card-edit-when");
     assert.equal((await page.locator("#plan-card-when").innerText()).trim(), dayLabel(target, today));
+    await openPlanDetails(page);
     await page.locator("#plan-date").fill(today);
+    await closeRow(page, "#plan-card-edit-when");
     assert.equal((await page.locator("#plan-card-when").innerText()).trim(), "Now");
     assert.deepEqual(errors, []);
   } finally {

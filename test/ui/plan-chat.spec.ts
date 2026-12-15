@@ -214,7 +214,7 @@ test("the last place result is reachable on a 320x568 screen", { timeout: 90_000
     assert.ok(box, "last result has no box");
     assert.ok(box.y >= 0 && box.y + box.height <= 568, JSON.stringify(box));
     await last.click();
-    await page.locator(".where-v", { hasText: "Cafe 5" }).waitFor();
+    await page.waitForFunction(() => (document.getElementById("where-query") as HTMLInputElement | null)?.value === "Cafe 5");
   } finally {
     await page.context().close();
   }
