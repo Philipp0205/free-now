@@ -6,17 +6,10 @@ import { initialExtras, noAuto, noTouched } from "./invite-card-logic.js";
 
 const isOpen = (key) => Boolean(state.planOpen[key]);
 
-/** Starts the sheet from what the drafts already hold: extras with a value open, hand set date and time kept, no typed text yet. */
+/** Starts the sheet from what the drafts already hold: every row closed (a value shows as the row's value, not as an editor), hand set date and time kept, no typed text yet. */
 export function resetPlanOpen() {
   state.planOpen = {
-    ...initialExtras({
-      description: state.planDraft.description,
-      link: state.planDraft.link,
-      endUntil: state.endDraft.until,
-      endDay: state.endDraft.day,
-      repeatKind: state.repeatDraft.kind,
-      invited: state.inviteDraft.picked.size,
-    }),
+    ...initialExtras({}),
     touched: { ...noTouched(), date: Boolean(state.planDate), time: Boolean(state.planTime) },
     autoPlace: "",
     auto: noAuto(),

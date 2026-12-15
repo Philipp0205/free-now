@@ -2802,11 +2802,11 @@ html[data-ak-scheme="light"] { --f-title: #a05800; --f-when: #b8165a; --f-place:
 .prow-close { order: 1; }
 .prow-edit .sheet-form, .prow-edit .sheet-group, .prow .repeat-picker .sheet-group { flex-direction: row; align-items: center; gap: 6px; margin: 0; }
 .prow-edit .sheet-form { display: flex; flex-wrap: wrap; flex-basis: 100%; }
-.prow input[type].sheet-control, .prow select.sheet-control { width: auto; min-width: 0; min-height: 34px; padding: 0 8px; border-radius: 10px; font-size: 15px; line-height: 34px; }
+.prow input[type].sheet-control, .prow select.sheet-control { width: auto; min-width: 0; min-height: 44px; padding: 0 8px; border-radius: 10px; font-size: 16px; line-height: 44px; }
 .prow select.sheet-control { padding-right: 28px; background-position: right 8px center; line-height: normal; }
 .prow-edit .sheet-form { flex-direction: row; gap: 4px 8px; }
 .prow-close { color: var(--muted); }
-.prow .btn { flex: none; width: auto; min-height: 34px; padding: 0 10px; font-size: 14px; }
+.prow .btn { flex: none; width: auto; min-height: 44px; padding: 0 10px; font-size: 14px; }
 .prow .repeat-picker { flex: 1 1 100%; order: 2; min-width: 0; padding: 0; background: transparent; }
 .prow .repeat-picker .sheet-group { min-width: 0; max-width: 100%; }
 .prow select.sheet-control { max-width: 100%; }

@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { openPlanDetails, openPlanSheet, submitPlan } from "./plan-sheet.js";
+import { closeRow, openPlanDetails, openPlanSheet, submitPlan } from "./plan-sheet.js";
 import { SIZES, UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 // Tue 10 Nov 2026, 12:00 in Berlin. Server and browser share this clock.
@@ -109,6 +109,7 @@ for (const [width, height] of SIZES) {
       await page.locator("#plan-date").waitFor();
       assert.equal(await page.locator("#plan-date").inputValue(), "2026-11-12");
       assert.equal(await page.locator("#plan-time").inputValue(), "");
+      await closeRow(page, "#plan-card-edit-when");
       assert.notEqual((await page.locator("#plan-card-when").innerText()).trim(), "Pick a day", "the card shows the preset day");
       await shot(page, "calendar-day-sheet");
       await page.locator("#plan-card-title").fill("Tacos Amanda's");

@@ -110,7 +110,7 @@ test("the plan sheet offers presets and a custom editor, and the card shows the 
       await openWhenEditor(page);
       await sheet.locator("#plan-date").fill(date);
       await sheet.locator("#plan-time").fill("18:00");
-      await sheet.getByText("Repeats", { exact: true }).waitFor();
+      await sheet.locator("#plan-row-repeat .prow-label", { hasText: "Repeat" }).waitFor();
       await repeats.scrollIntoViewIfNeeded();
       assert.deepEqual(await repeats.locator("option").allInnerTexts(), [
         "Doesn't repeat", "Daily", `Weekly on ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][weekdayOf(date)]}`,

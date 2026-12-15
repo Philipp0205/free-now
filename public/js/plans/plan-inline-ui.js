@@ -51,7 +51,7 @@ function textInline(tag, id, label, key, attrs) {
 }
 
 const detailsInline = () => textInline("textarea", "sheet-description", "Details", "description", { rows: "1", maxlength: "280", placeholder: "Optional" });
-const linkInline = () => textInline("input", "sheet-link", "Link", "link", { type: "text", inputmode: "url", autocapitalize: "off", autocorrect: "off", spellcheck: "false", maxlength: "500", placeholder: "Tickets, menu, trailer…" });
+const linkInline = () => textInline("input", "sheet-link", "Link", "link", { type: "url", inputmode: "url", autocapitalize: "off", autocorrect: "off", spellcheck: "false", maxlength: "500", placeholder: "Tickets, menu, trailer…" });
 
 /** The Who row: picked friends as chips, the search input, and the list of the rest as a dropdown. */
 function whoInline() {
