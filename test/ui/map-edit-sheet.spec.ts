@@ -1,9 +1,30 @@
 import assert from "node:assert/strict";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { openChipField, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { FIELD_REVEAL_MS, UA as CHROME_UA, openEventsMap, testEmail, useHangry } from "./harness.js";
+
+/** True once menu animations are done and its box and drop-up class are identical across two animation frames. */
+async function menuSettled(page: Page): Promise<boolean> {
+  return page.evaluate(async () => {
+    const menu = document.querySelector(".map-card .card-menu");
+    if (!menu) return false;
+    const mine = () => document.getAnimations().filter((a) => {
+      const target = (a.effect as KeyframeEffect | null)?.target;
+      return target && (menu === target || menu.contains(target));
+    });
+    await Promise.all(mine().filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime as number)).map((a) => a.finished.catch(() => {})));
+    const sample = () => {
+      const current = document.querySelector(".map-card .card-menu");
+      return current ? JSON.stringify([current.getBoundingClientRect().toJSON(), current.classList.contains("drop-up")]) : "";
+    };
+    const first = sample();
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    const second = sample();
+    return first !== "" && first === second;
+  });
+}
 
 const HITS = [
   { name: "jomi Bagel Deli", address: "Hasenbergsteige 5, Stuttgart", lat: 48.7705, lng: 9.1655, distanceM: 1100 },
@@ -66,6 +87,7 @@ test("map card Edit and End sit clear of the host name and title", { timeout: 12
       const menu = page.getByRole("menu");
       await menu.getByRole("menuitem", { name: "Edit" }).waitFor();
       await menu.getByRole("menuitem", { name: "End plan" }).waitFor();
+      await expect.poll(() => menuSettled(page), { timeout: 10_000 }).toBe(true);
       const boxes = await page.evaluate(() => {
         const [card, more, menu] = [".map-card", ".map-card .card-more", ".map-card .card-menu"]
           .map((sel) => document.querySelector(sel)!.getBoundingClientRect().toJSON());
