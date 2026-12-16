@@ -12,7 +12,7 @@ import { openEventDetail } from "./event-sheets.js";
 import { copyText, el, icon, run, scheduleErrorClear } from "./lib.js";
 import { batch } from "@preact/signals";
 import { EDIT_FAILED, EDIT_GONE, EDIT_OFFLINE } from "./chat/chat-copy.js";
-import { addOption, closePoll, editOption, editQuestion, openPoll, removeOption, submitPoll, voteFor } from "./chat/poll-actions.js";
+import { addOption, closePoll, editMultiple, editOption, editQuestion, openPoll, removeOption, submitPoll, voteFor } from "./chat/poll-actions.js";
 import {
   addBillLine,
   claimBillItem,
@@ -886,6 +886,7 @@ const ACTIONS = {
   closePoll,
   editQuestion,
   editOption,
+  editMultiple,
   addOption,
   removeOption,
   submitPoll,

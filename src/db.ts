@@ -465,13 +465,13 @@ CREATE TABLE IF NOT EXISTS reaction_notices (
   PRIMARY KEY (message_id, user_id)
 );
 
--- One vote per person per poll message. A new choice replaces the old row.
+-- One row per person per picked option. Single-answer polls keep one row per person (a new choice replaces it).
 CREATE TABLE IF NOT EXISTS poll_votes (
   message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   choice INTEGER NOT NULL,
   created_at INTEGER NOT NULL,
-  PRIMARY KEY (message_id, user_id)
+  PRIMARY KEY (message_id, user_id, choice)
 );
 
 -- Split bill messages (kind 'bill'): who claimed which item, and who the poster marked as paid.
@@ -639,6 +639,7 @@ export function openDb(dbPath: string): DatabaseSync {
   db.exec("CREATE INDEX IF NOT EXISTS idx_messages_topic ON messages(topic_id, created_at)");
   migrateMembershipKey(db);
   migratePushDeliveryCascade(db);
+  migratePollVoteKey(db);
   backfillCircleAdmins(db);
   ensureColumn(db, "users", "display_at", "display_at INTEGER");
   ensureColumn(db, "users", "standalone_at", "standalone_at INTEGER");
@@ -888,6 +889,40 @@ function migrateMembershipKey(db: DatabaseSync): void {
       DROP TABLE memberships;
       ALTER TABLE memberships_next RENAME TO memberships;
       CREATE INDEX IF NOT EXISTS idx_membership_circle ON memberships(circle_id);
+    `);
+    db.exec("COMMIT");
+  } catch (error) {
+    try {
+      db.exec("ROLLBACK");
+    } catch {
+      /* already rolled back */
+    }
+    throw error;
+  } finally {
+    db.exec("PRAGMA foreign_keys = ON");
+  }
+}
+
+/** Old poll_votes were keyed (message_id, user_id). Rebuild keyed on choice too (multiple answers) and keep every row. */
+export function migratePollVoteKey(db: DatabaseSync): void {
+  const info = db.prepare("PRAGMA table_info(poll_votes)").all() as Array<{ name: string; pk: number }>;
+  if (info.some((column) => column.name === "choice" && column.pk > 0)) return;
+  db.exec("PRAGMA foreign_keys = OFF");
+  db.exec("BEGIN");
+  try {
+    db.exec(`
+      DROP TABLE IF EXISTS poll_votes_next;
+      CREATE TABLE poll_votes_next (
+        message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        choice INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (message_id, user_id, choice)
+      );
+      INSERT INTO poll_votes_next (message_id, user_id, choice, created_at)
+      SELECT message_id, user_id, choice, created_at FROM poll_votes;
+      DROP TABLE poll_votes;
+      ALTER TABLE poll_votes_next RENAME TO poll_votes;
     `);
     db.exec("COMMIT");
   } catch (error) {

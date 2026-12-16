@@ -1983,6 +1983,8 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .poll-option-remove { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: transparent; color: var(--muted); }
 .poll-option-remove .icon, .poll-option-remove .icon svg { display: block; width: 18px; height: 18px; margin: auto; }
 .poll-add { align-self: flex-start; min-height: 44px; }
+.poll-multi { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.poll-multi input { width: 22px; height: 22px; flex: none; }
 .poll-note { margin: 0; color: var(--danger); }
 .poll-dock { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding-bottom: 4px; }
 /* Topics: threads in the circle chat. A card sits in the log at its start time, the sheets reuse the poll sheet look. */
@@ -2033,6 +2035,7 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .chat-poll-count { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
 .chat-msg .chat-poll-who { padding: 2px 12px 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .chat-msg .chat-poll .chat-poll-total { margin-top: 8px; color: var(--muted); font-size: 12px; }
+.chat-msg .chat-poll .chat-poll-hint { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 /* Split bill: the sheet (a gif-sheet in the chat host) and the bill in the thread. */
 .bill-sheet .sheet-scroll { display: flex; flex-direction: column; gap: 8px; }
 .bill-row { display: flex; align-items: center; gap: 8px; }
