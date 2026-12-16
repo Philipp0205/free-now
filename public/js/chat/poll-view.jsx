@@ -4,6 +4,8 @@ import {
   POLL_ADD_OPTION,
   POLL_CANCEL,
   POLL_HELP,
+  POLL_MULTIPLE_HINT,
+  POLL_MULTIPLE_LABEL,
   POLL_OPTION_PLACEHOLDER,
   POLL_POST,
   POLL_POSTING,
@@ -13,7 +15,7 @@ import {
   POLL_SHEET_TITLE,
   POLL_YOUR_VOTE,
 } from "./poll-copy.js";
-import { canAddPollOption, pollPayload, votePercent, votesLabel } from "./poll-logic.js";
+import { canAddPollOption, pollPayload, pollPercent, votesLabel } from "./poll-logic.js";
 
 const keepFocus = (event) => event.preventDefault();
 
@@ -25,16 +27,16 @@ export function PollBody({ message, live, A }) {
       <p class="chat-poll-question">{poll.question}</p>
       <ul class="chat-poll-options">
         {poll.options.map((option) => (
-          <PollOption key={option.index} message={message} option={option} total={poll.total} live={live} A={A} />
+          <PollOption key={option.index} message={message} option={option} percent={pollPercent(poll, option)} live={live} A={A} />
         ))}
       </ul>
+      {poll.multiple ? <p class="chat-poll-hint">{POLL_MULTIPLE_HINT}</p> : null}
       <p class="chat-poll-total">{votesLabel(poll.total)}</p>
     </div>
   );
 }
 
-function PollOption({ message, option, total, live, A }) {
-  const percent = votePercent(option.count, total);
+function PollOption({ message, option, percent, live, A }) {
   return (
     <li class={option.mine ? "chat-poll-option mine" : "chat-poll-option"} style={`--share:${percent}%`}>
       <button
@@ -119,6 +121,10 @@ function PollFields({ draft, A }) {
       {canAddPollOption(draft) ? (
         <button class="text-btn poll-add" type="button" onClick={() => A.addOption()}>{POLL_ADD_OPTION}</button>
       ) : null}
+      <label class="poll-multi">
+        <input type="checkbox" checked={Boolean(draft.multiple)} onChange={(event) => A.editMultiple(event.target.checked)} />
+        <span>{POLL_MULTIPLE_LABEL}</span>
+      </label>
     </>
   );
 }

@@ -7,10 +7,19 @@ export const POLL_LABEL = "Poll";
 const QUESTION_MAX = 200;
 const OPTION_MAX = 80;
 
-export type Poll = { question: string; options: string[] };
+export type Poll = { question: string; options: string[]; multiple?: true };
 
 export type PollOption = { index: number; text: string; count: number; names: string[]; mine: boolean };
-export type PollSummary = { question: string; options: PollOption[]; total: number; mine: number | null };
+/** Multiple-answer polls add multiple, voters (distinct people) and mineAll (all your picks). mine stays one pick or null for old clients. */
+export type PollSummary = {
+  question: string;
+  options: PollOption[];
+  total: number;
+  mine: number | null;
+  multiple?: true;
+  voters?: number;
+  mineAll?: number[];
+};
 
 function line(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -29,11 +38,13 @@ export function cleanPoll(raw: unknown): { ok: true; poll: Poll } | { ok: false;
   const options = input.options.map(line);
   if (options.some((option) => !option)) return { ok: false, error: "Every option needs some words." };
   if (options.some((option) => (option as string).length > OPTION_MAX)) return { ok: false, error: `Keep each option under ${OPTION_MAX} characters.` };
-  return { ok: true, poll: { question, options: options as string[] } };
+  const poll: Poll = { question, options: options as string[] };
+  if (input.multiple === true) poll.multiple = true;
+  return { ok: true, poll };
 }
 
 export function pollBody(poll: Poll): string {
-  return JSON.stringify({ question: poll.question, options: poll.options });
+  return JSON.stringify(poll.multiple ? { question: poll.question, options: poll.options, multiple: true } : { question: poll.question, options: poll.options });
 }
 
 /** The stored message body, read back. Null when it is not a poll, so a bad row renders as plain words. */
@@ -69,9 +80,10 @@ export function pollsFor(db: DatabaseSync, messages: Array<{ id: string; body: s
     const poll = readPollBody(message.body);
     if (!poll) continue;
     const options = poll.options.map((text, index) => ({ index, text, count: 0, names: [] as string[], mine: false }));
-    out.set(message.id, { question: poll.question, options, total: 0, mine: null });
+    out.set(message.id, newSummary(poll, options));
   }
   if (out.size === 0) return out;
+  const voted = new Map<string, Set<string>>();
   for (const vote of votesFor(db, [...out.keys()])) {
     const summary = out.get(vote.message_id);
     const option = summary?.options[vote.choice];
@@ -79,10 +91,22 @@ export function pollsFor(db: DatabaseSync, messages: Array<{ id: string; body: s
     option.count += 1;
     option.names.push(vote.name);
     summary.total += 1;
+    if (summary.multiple) {
+      const people = voted.get(vote.message_id) ?? new Set<string>();
+      voted.set(vote.message_id, people.add(vote.user_id));
+      summary.voters = people.size;
+    }
     if (vote.user_id === userId) {
       option.mine = true;
-      summary.mine = vote.choice;
+      summary.mine ??= vote.choice;
+      summary.mineAll?.push(vote.choice);
     }
   }
   return out;
+}
+
+function newSummary(poll: Poll, options: PollOption[]): PollSummary {
+  const summary: PollSummary = { question: poll.question, options, total: 0, mine: null };
+  if (poll.multiple) Object.assign(summary, { multiple: true, voters: 0, mineAll: [] });
+  return summary;
 }

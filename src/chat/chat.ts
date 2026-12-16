@@ -430,11 +430,20 @@ export function votePoll(deps: ChatDeps, userId: string, messageId: string, rawC
   if (!poll) throw new ChatError(400, "That isn't a poll.");
   if (!chatAudience(deps.db, chat).some((member) => member.id === userId)) throw new ChatError(403, "You can't vote in this chat.");
   if (!Number.isInteger(rawChoice) || (rawChoice as number) < 0 || (rawChoice as number) >= poll.options.length) throw new ChatError(400, "Pick one of the options.");
-  deps.db.prepare(
-    `INSERT INTO poll_votes (message_id, user_id, choice, created_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(message_id, user_id) DO UPDATE SET choice = excluded.choice, created_at = excluded.created_at`,
-  ).run(row.id, userId, rawChoice as number, deps.now());
+  const choice = rawChoice as number;
+  if (poll.multiple) toggleVote(deps, row.id, userId, choice);
+  else {
+    deps.db.prepare("DELETE FROM poll_votes WHERE message_id = ? AND user_id = ? AND choice != ?").run(row.id, userId, choice);
+    deps.db.prepare("INSERT OR REPLACE INTO poll_votes (message_id, user_id, choice, created_at) VALUES (?, ?, ?, ?)").run(row.id, userId, choice, deps.now());
+  }
   return pollsFor(deps.db, [row], userId).get(row.id)!;
+}
+
+/** Multiple-answer poll: adds this option to your picks, or removes it if it is already one. */
+function toggleVote(deps: ChatDeps, messageId: string, userId: string, choice: number): void {
+  const removed = deps.db.prepare("DELETE FROM poll_votes WHERE message_id = ? AND user_id = ? AND choice = ?").run(messageId, userId, choice);
+  if (Number(removed.changes) > 0) return;
+  deps.db.prepare("INSERT INTO poll_votes (message_id, user_id, choice, created_at) VALUES (?, ?, ?, ?)").run(messageId, userId, choice, deps.now());
 }
 
 /** Opens the event chat for writing and returns who is going. 403 unless this person is going (or hosting). */

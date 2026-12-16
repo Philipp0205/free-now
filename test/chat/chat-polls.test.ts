@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { flushChatNotices } from "../../src/chat/chat.js";
+import { migratePollVoteKey, openDb } from "../../src/db.js";
 import { api, withApp, type AppCtx, type SentPush, testEmail } from "../http.js";
 
 // Fake people only. Push goes to a recorder, the db is in memory.
@@ -164,6 +165,81 @@ test("someone outside the circle gets a 404 for a poll, and a bad choice or a te
     await vote(port, ada, text.chat.messages.at(-1).id, 0, 400);
     assert.deepEqual(counts(await pollOf(port, alex, path)), [0, 0, 0]);
   });
+});
+
+const MULTI = { ...POLL, multiple: true };
+
+test("a multiple poll toggles several options per person and counts voters, not votes", async () => {
+  await withChat(async ({ port, db }) => {
+    const [alex, ada] = await circleOf(port, ["Alex", "Ada"]);
+    const path = await socialChat(port, alex, [ada]);
+    const made = await startPoll(port, alex, path, MULTI);
+    assert.equal(made.chat.messages.at(-1).poll.multiple, true);
+    const { id } = await pollOf(port, alex, path);
+
+    await vote(port, ada, id, 0);
+    const two = await vote(port, ada, id, 2);
+    assert.deepEqual(counts(two.poll), [1, 0, 1]);
+    assert.deepEqual(two.poll.mineAll, [0, 2]);
+    assert.equal(two.poll.voters, 1);
+    assert.equal(two.poll.total, 2);
+    assert.equal(typeof two.poll.mine, "number");
+
+    const removed = await vote(port, ada, id, 0);
+    assert.deepEqual(counts(removed.poll), [0, 0, 1]);
+    assert.deepEqual(removed.poll.mineAll, [2]);
+    assert.equal(removed.poll.mine, 2);
+
+    const second = await vote(port, alex, id, 2);
+    assert.deepEqual(counts(second.poll), [0, 0, 2]);
+    assert.equal(second.poll.voters, 2);
+    await vote(port, alex, id, 1);
+    const seen = await pollOf(port, alex, path);
+    assert.deepEqual(counts(seen), [0, 1, 2]);
+    assert.equal((seen as any).voters, 2);
+    assert.deepEqual((seen as any).mineAll, [1, 2]);
+    const rows = db.prepare("SELECT 1 FROM poll_votes WHERE message_id = ?").all(id);
+    assert.equal(rows.length, 3);
+
+    const empty = await vote(port, ada, id, 2);
+    assert.equal(empty.poll.mine, null);
+    assert.deepEqual(empty.poll.mineAll, []);
+    assert.equal(empty.poll.voters, 1);
+  });
+});
+
+test("a single poll never gains the multiple fields and still replaces the vote", async () => {
+  await withChat(async ({ port }) => {
+    const [alex, ada] = await circleOf(port, ["Alex", "Ada"]);
+    const path = await socialChat(port, alex, [ada]);
+    await startPoll(port, alex, path, { ...POLL, multiple: "yes" });
+    const { id } = await pollOf(port, alex, path);
+    await vote(port, ada, id, 0);
+    const moved = await vote(port, ada, id, 1);
+    assert.deepEqual(counts(moved.poll), [0, 1, 0]);
+    assert.equal(moved.poll.mine, 1);
+    assert.equal("multiple" in moved.poll, false);
+    assert.equal("mineAll" in moved.poll, false);
+  });
+});
+
+test("poll_votes keeps old rows when rebuilt for multiple answers, and the migration is a no-op the second time", () => {
+  const db = openDb(":memory:");
+  db.exec("PRAGMA foreign_keys = OFF");
+  db.exec(`DROP TABLE poll_votes;
+    CREATE TABLE poll_votes (message_id TEXT NOT NULL, user_id TEXT NOT NULL, choice INTEGER NOT NULL, created_at INTEGER NOT NULL,
+      PRIMARY KEY (message_id, user_id));
+    INSERT INTO poll_votes VALUES ('m1', 'u1', 2, 100);`);
+  db.exec("PRAGMA foreign_keys = ON");
+  const key = () => (db.prepare("PRAGMA table_info(poll_votes)").all() as Array<{ name: string; pk: number }>).filter((c) => c.pk > 0).map((c) => c.name);
+  assert.deepEqual(key(), ["message_id", "user_id"]);
+  migratePollVoteKey(db);
+  assert.deepEqual(key(), ["message_id", "user_id", "choice"]);
+  migratePollVoteKey(db);
+  assert.deepEqual(db.prepare("SELECT message_id, user_id, choice, created_at FROM poll_votes").all().map((r) => ({ ...r })), [
+    { message_id: "m1", user_id: "u1", choice: 2, created_at: 100 },
+  ]);
+  db.close();
 });
 
 test("the circle chat takes no polls", async () => {
