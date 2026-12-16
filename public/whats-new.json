@@ -10,6 +10,16 @@
     ]
   },
   {
+    "id": "2026-12-16-poll-multiple-answers",
+    "date": "2026-12-16",
+    "title": "Polls: let people pick more than one answer",
+    "bullets": [
+      "When you start a poll in an event chat, turn on Allow multiple answers.",
+      "Tap an option to pick it and tap again to drop it. You can pick as many as you like.",
+      "Bars show how many of the people who voted picked each option."
+    ]
+  },
+  {
     "id": "2026-12-15-plan-inline-edit",
     "date": "2026-12-15",
     "title": "New plan: edit each row right where it is",

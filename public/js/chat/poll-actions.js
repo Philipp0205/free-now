@@ -13,7 +13,9 @@ import {
   pollPayload,
   postErrorText,
   setPollOption,
+  setPollMultiple,
   setPollQuestion,
+  toggledPoll,
   voteErrorText,
 } from "./poll-logic.js";
 
@@ -64,6 +66,10 @@ export function removeOption(index) {
   if (state.chatPoll) setDraft(dropPollOption(state.chatPoll, index));
 }
 
+export function editMultiple(on) {
+  if (state.chatPoll) setDraft(setPollMultiple(state.chatPoll, on));
+}
+
 /** Posts the poll. On success the thread comes back with it and the sheet closes; a failure keeps the sheet open with the reason. */
 export async function submitPoll(event) {
   event.preventDefault();
@@ -88,9 +94,14 @@ export async function submitPoll(event) {
   }
 }
 
-/** Votes for an option, or moves your vote to it. The server's counts replace the poll in the thread. */
+/** Votes for an option, or moves your vote to it. On a multiple poll it toggles the option at once. The server's counts replace the poll in the thread. */
 export async function voteFor(message, index) {
-  if (!message.poll || message.poll.mine === index) return;
+  if (!message.poll) return;
+  const before = message.poll;
+  if (before.multiple) {
+    message.poll = toggledPoll(before, index);
+    render();
+  } else if (before.mine === index) return;
   tick();
   try {
     const result = await api(`/api/messages/${encodeURIComponent(message.id)}/vote`, { method: "POST", body: { choice: index } });
@@ -98,6 +109,7 @@ export async function voteFor(message, index) {
     if (current) current.poll = result.poll;
   } catch (error) {
     if (error.status === 401) return;
+    message.poll = before;
     state.error = voteErrorText(error);
     scheduleErrorClear();
   }
