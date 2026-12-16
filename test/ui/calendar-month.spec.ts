@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
-import type { Page } from "playwright-core";
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { SIZES, UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
@@ -25,6 +25,21 @@ const HOME_DAY = "2026-11-18";
 const HOME_DINNER = "Home dinner";
 
 const hangry = useHangry({ tz: "Europe/Berlin", now: () => NOW });
+
+/** Box of a locator once it has one; a re-render can detach the node between locating and measuring. */
+async function boxOf(loc: Locator) {
+  let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect.poll(async () => (box = await loc.boundingBox()) !== null, { timeout: 10_000, message: "never got a bounding box" }).toBe(true);
+  if (!box) throw new Error("never got a bounding box");
+  return box;
+}
+
+/** Scrolls the day panel into view, retrying when a re-render detaches the node mid-scroll. */
+async function scrollToDay(page: Page) {
+  await expect(async () => {
+    await page.locator(".cal-day").scrollIntoViewIfNeeded({ timeout: 2000 });
+  }).toPass({ timeout: 10_000 });
+}
 
 async function open(width: number, height: number, token: string, circleId: string, mobile = true): Promise<Page> {
   // Layout is measured without the "Confirm your email" banner that a fresh address shows.
@@ -143,15 +158,15 @@ async function assertCompactControls(page: Page, tag: string) {
 async function assertDayClearsTab(page: Page, tag: string) {
   const last = page.locator(".cal-list .cal-event").last();
   await last.evaluate((node) => node.scrollIntoView({ block: "end" }));
-  const box = (await last.boundingBox())!;
-  const bar = (await page.locator(".tabbar").boundingBox())!;
+  const box = await boxOf(last);
+  const bar = await boxOf(page.locator(".tabbar"));
   assert.ok(box.y + box.height <= bar.y + 1, `${tag} last row ${JSON.stringify(box)} clears the tab bar at ${bar.y}`);
   // Nothing covers its middle: the tap lands on the row, not the tab bar.
   const hit = await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest(".cal-event")), [box.x + box.width / 2, box.y + box.height - 4]);
   assert.ok(hit, `${tag} last row is not covered`);
   const brunch = page.locator(".cal-event", { hasText: "Brunch" });
   await brunch.evaluate((node) => node.scrollIntoView({ block: "end" }));
-  const brunchBox = (await brunch.boundingBox())!;
+  const brunchBox = await boxOf(brunch);
   assert.ok(brunchBox.y + brunchBox.height <= bar.y + 1, `${tag} Brunch ${JSON.stringify(brunchBox)} clears the tab bar at ${bar.y}`);
   await page.locator(".cal").evaluate((node) => { node.scrollTop = 0; });
 }
@@ -278,12 +293,12 @@ test("calendar: the Events tab opens on a month of events, This circle and All c
       assert.equal(cellFaces[0], "photo", tag);
       assert.ok(GUEST_INITIALS.includes(String(cellFaces[1])), `${tag} ${cellFaces[1]}`);
       assert.equal((await partyStack.locator(".cal-face-more").textContent())?.trim(), "+4", tag);
-      const stackBox = (await partyStack.boundingBox())!;
-      const partyBox = (await cell(page, PARTY_DAY).boundingBox())!;
+      const stackBox = await boxOf(partyStack);
+      const partyBox = await boxOf(cell(page, PARTY_DAY));
       assert.ok(stackBox.x >= partyBox.x - 0.5 && stackBox.x + stackBox.width <= partyBox.x + partyBox.width + 0.5, `${tag} stack fits its cell ${JSON.stringify({ stackBox, partyBox })}`);
 
       // Every cell fits; at 320 they are still a usable size.
-      const box = (await cell(page, BUSY).boundingBox())!;
+      const box = await boxOf(cell(page, BUSY));
       assert.ok(box.width >= 38 && box.height >= 44, `${tag} cell ${JSON.stringify(box)}`);
       await noSideScroll(page, width, tag);
 
@@ -340,7 +355,7 @@ test("calendar: the Events tab opens on a month of events, This circle and All c
       assert.match((await oldRow.getAttribute("class")) || "", /\bpast\b/, `${tag} past row class`);
       assert.ok(Number(await oldRow.evaluate((node) => getComputedStyle(node).opacity)) < 1, `${tag} past row is dimmed`);
       assert.equal(await cell(page, PAST).locator(".cal-stacks .cal-stack.past").count(), 1, `${tag} dimmed stack on the past day`);
-      await page.locator(".cal-day").scrollIntoViewIfNeeded();
+      await scrollToDay(page);
       fs.mkdirSync(PAST_SHOT_DIR, { recursive: true });
       await page.screenshot({ path: path.join(PAST_SHOT_DIR, `calendar-past-${tag}.png`), animations: "disabled" });
       await shot(page, `calendar-past-${tag}.png`);
@@ -362,8 +377,8 @@ test("calendar: the Events tab opens on a month of events, This circle and All c
       for (const face of rowFaces.slice(1)) assert.ok(GUEST_INITIALS.includes(String(face)), `${tag} ${face}`);
       assert.equal((await rowStack.locator(".cal-face-more").textContent())?.trim(), "+2", tag);
       assert.match((await rowStack.getAttribute("aria-label")) || "", /^Dana, \w+, \w+, \w+ and 2 more are in$/);
-      const rowBox = (await partyRow.boundingBox())!;
-      const crowdBox = (await rowStack.boundingBox())!;
+      const rowBox = await boxOf(partyRow);
+      const crowdBox = await boxOf(rowStack);
       assert.ok(crowdBox.x + crowdBox.width <= rowBox.x + rowBox.width + 0.5, `${tag} row stack fits`);
       assert.equal(await page.locator(".cal-free").count(), 0, `${tag} no free-today line yet`);
       await noSideScroll(page, width, tag);
