@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { BrowserContext, CDPSession, Page } from "playwright-core";
 import { flushChatNotices } from "../../src/chat/chat.js";
 import type { PushPayload, PushSender, PushSubscription } from "../../src/app-kit/web-push.ts";
@@ -93,10 +93,10 @@ const pushesFor = (endpoint: string, from: number) => sent.slice(from).filter((i
 /** Hands one recorded payload to the real worker and waits until its notification shows the expected body. */
 async function deliver(page: Page, cdp: CDPSession, registrationId: string, payload: PushPayload, bodyStart: string) {
   await cdp.send("ServiceWorker.deliverPushMessage", { origin: hangry.baseUrl, registrationId, data: JSON.stringify(payload) });
-  await page.waitForFunction(async (start) => {
+  await expect.poll(async () => page.evaluate(async (start) => {
     const list = await (await navigator.serviceWorker.ready).getNotifications();
     return list.length > 0 && list.some((n) => n.body.startsWith(start));
-  }, bodyStart, { timeout: 15_000 });
+  }, bodyStart), { timeout: 15_000 }).toBe(true);
 }
 
 for (const profile of PROFILES) {

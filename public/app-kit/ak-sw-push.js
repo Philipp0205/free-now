@@ -19,6 +19,8 @@
  * number of delivered notifications, and when `ackUrl` and `id` are both set
  * { id } is POSTed there. The ack is retried after 1 s, 3 s and 9 s on a network
  * error or a 5xx, never on a 4xx, and never rejects. A failed show sends no ack.
+ * Chrome sometimes resolves showNotification without keeping the notification, so
+ * a show that is missing from getNotifications is repeated after 100 ms (3 shows max).
  *
  * Counted pushes (chat batches): the payload may also carry { count, preview, add }.
  * With a positive count the worker reads the delivered notification for the tag
@@ -61,6 +63,14 @@
         } catch (e) { /* best effort */ }
       }
     }).catch(function () { /* getNotifications is best effort on iOS */ });
+  }
+
+  /* Close delivered notifications with this tag. If any were closed, wait briefly so the async close cannot hit the replacement. */
+  function closeSameTag(tag) {
+    var closed = 0;
+    return closeDelivered({ tag: tag }, function () { closed++; return true; }).then(function () {
+      return closed ? wait(50) : undefined;
+    });
   }
 
   /* The data.count of the first delivered notification with this tag, else 0. Best effort, never rejects. */
@@ -113,6 +123,35 @@
 
   function wait(ms) {
     return new Promise(function (resolve) { self.setTimeout(resolve, ms); });
+  }
+
+  /* True when a delivered notification matches shown (same tag, else same title and body). Resolves true if getNotifications rejects. */
+  function isKept(title, shown) {
+    return Promise.resolve().then(function () {
+      return self.registration.getNotifications(shown.tag ? { tag: shown.tag } : undefined);
+    }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if (shown.tag || (list[i].title === title && list[i].body === shown.body)) {
+          return true;
+        }
+      }
+      return false;
+    }, function () { return true; });
+  }
+
+  /* showNotification, then re-show (after 100 ms, at most 3 shows) while the notification is missing. A rejected show rejects. */
+  function showKept(title, shown) {
+    function attempt(n) {
+      return self.registration.showNotification(title, shown).then(function () {
+        return isKept(title, shown);
+      }).then(function (kept) {
+        if (kept || n >= 3) {
+          return undefined;
+        }
+        return wait(100).then(function () { return attempt(n + 1); });
+      });
+    }
+    return attempt(1);
   }
 
   /* Resolves 'ok', 'rejected' (4xx) or 'gave_up'. Never rejects. */
@@ -227,9 +266,9 @@
       event.waitUntil(
         deliveredCount(tag).then(function (shownCount) {
           applyCount(shown, data, shownCount);
-          return tag ? closeDelivered({ tag: tag }, function () { return true; }) : undefined;
+          return tag ? closeSameTag(tag) : undefined;
         })
-          .then(function () { return self.registration.showNotification(title, shown); })
+          .then(function () { return showKept(title, shown); })
           .then(function () { return syncBadge(); })
           .then(function () {
             return opts.ackUrl && id ? ack(opts.ackUrl, id) : 'skipped';

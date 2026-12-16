@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import type { Page } from "playwright-core";
+import type { Locator, Page } from "playwright-core";
 import { SIZES, UA, openYou, testEmail, useHangry } from "./harness.js";
 import { seedMeetups } from "./heat-seed.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
@@ -61,9 +61,17 @@ const meter = (page: Page) => page.getByRole("meter", { name: "Taco tummy" });
 const HUNGRY = "I'm getting hungry, a meetup would fill me up";
 const TEACH = /^(Meetups that happen make me happy and level me up|Plans keep me warm, showing up makes me glow|Everyone counts the same for me|I cool off when it's quiet, no grudges|Poll answers are snacks, meetups are a feast|(One more meetup this week|A couple more meetups) and I'm \S+)$/;
 
+/** Box of a locator once it has one; a re-render can detach the node between attach and measure. */
+async function boxOf(loc: Locator, what: string) {
+  let box: Awaited<ReturnType<Locator["boundingBox"]>> = null;
+  await expect.poll(async () => (box = await loc.boundingBox()) !== null, { timeout: 10_000, message: `${what} never got a bounding box` }).toBe(true);
+  if (!box) throw new Error(`${what} never got a bounding box`);
+  return box;
+}
+
 /** Hold the taco for a moment, like a long press. */
 async function pet(page: Page) {
-  const box = (await orb(page).boundingBox())!;
+  const box = await boxOf(orb(page), "the taco");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(700);
@@ -72,8 +80,8 @@ async function pet(page: Page) {
 
 /** The meter fits inside the phone, right under the taco. */
 async function meterFits(page: Page, width: number) {
-  const box = (await meter(page).boundingBox())!;
-  const taco = (await orb(page).boundingBox())!;
+  const box = await boxOf(meter(page), "the tummy bar");
+  const taco = await boxOf(orb(page), "the taco");
   assert.ok(box.x >= 0 && box.x + box.width <= width, "the tummy bar stays on screen");
   assert.ok(box.y >= taco.y + taco.height - 12, "the tummy bar sits under the taco");
 }

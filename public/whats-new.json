@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-16-notification-refresh",
+    "date": "2026-12-16",
+    "title": "Chat notifications no longer vanish",
+    "bullets": [
+      "A new chat notification that replaces an older one no longer disappears.",
+      "You still get one notification per chat with the updated count.",
+      "Searching for an emoji in chat keeps the keyboard focus when the app refreshes in the background."
+    ]
+  },
+  {
     "id": "2026-12-15-plan-inline-edit",
     "date": "2026-12-15",
     "title": "New plan: edit each row right where it is",

@@ -34,7 +34,29 @@ const tabY = new Map();
 // The overlay entries are pushed while the page is covered and saved at scroll 0; the browser would restore that after Back.
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
+/** Remembers a focused element inside a shadow root (e.g. the emoji picker search) and its selection. */
+function captureShadowFocus() {
+  const node = document.activeElement?.shadowRoot?.activeElement;
+  if (!node) return null;
+  return { node, start: node.selectionStart ?? null, end: node.selectionEnd ?? null };
+}
+
+/** Refocuses the remembered shadow element if it is still connected and nothing else took focus. */
+function restoreShadowFocus(saved) {
+  if (!saved?.node.isConnected) return;
+  const current = document.activeElement;
+  if (current && current !== document.body && current !== document.documentElement) return;
+  saved.node.focus({ preventScroll: true });
+  if (saved.start == null) return;
+  try {
+    saved.node.setSelectionRange(saved.start, saved.end ?? saved.start);
+  } catch {
+    /* inputs without a text selection */
+  }
+}
+
 export function render() {
+  const shadowFocus = captureShadowFocus();
   const activeId = state.focusSheet ? null : document.activeElement?.id || null;
   const caret = document.activeElement?.selectionStart ?? null;
   const y = document.scrollingElement?.scrollTop ?? 0;
@@ -91,6 +113,7 @@ export function render() {
       }
     }
   }
+  restoreShadowFocus(shadowFocus);
   if (state.tab === "map") queueMicrotask(() => { mountMap().catch(() => {}); });
   const picking = state.sheet === "free" || state.sheet === "plan" || state.sheet === "admin-edit";
   const bag = whereBag();

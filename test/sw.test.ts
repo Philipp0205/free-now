@@ -14,8 +14,9 @@ const SCRIPT = SOURCE.replace(/^import [^;]+;\n/m, "");
 type Reply = number | Error;
 
 /** Runs sw/sw.js in a sandbox. fetch answers from `replies` in order; setTimeout fires at once and records the delay. */
-function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; cacheKeys?: string[]; sound?: Buffer; getThrows?: boolean; badgeThrows?: boolean; windows?: Array<{ url: string; postMessage?: (msg: unknown) => void; navigate?: (url: string) => void; focus: () => Promise<unknown> }> } = {}) {
+function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; dropShows?: number; cacheKeys?: string[]; sound?: Buffer; getThrows?: boolean; badgeThrows?: boolean; windows?: Array<{ url: string; postMessage?: (msg: unknown) => void; navigate?: (url: string) => void; focus: () => Promise<unknown> }> } = {}) {
   const tray: FakeNote[] = [];
+  let dropShows = options.dropShows ?? 0;
   const badges: Array<number | string> = [];
   const shownOptions: unknown[] = [];
   const opened: string[] = [];
@@ -63,8 +64,20 @@ function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; ca
         openWindow: async (url: string) => { opened.push(url); },
       },
       registration: {
-        showNotification: async (_title: string, opts: unknown) => {
+        showNotification: async (title: string, opts: { tag?: string; body?: string; data?: { url?: string } }) => {
           await (options.show ?? (async () => {}))();
+          if (dropShows > 0) dropShows--;
+          else {
+            const note: FakeNote = {
+              title,
+              tag: opts.tag ?? "",
+              body: opts.body,
+              data: opts.data ?? {},
+              closed: false,
+              close: () => { note.closed = true; tray.splice(tray.indexOf(note), 1); },
+            };
+            tray.push(note);
+          }
           shownOptions.push(opts);
           order.push("shown");
         },
@@ -102,7 +115,7 @@ function loadWorker(options: { replies?: Reply[]; show?: () => Promise<void>; ca
   return { push, fetches, puts, delays, order, handlers, precached, deleted, opened, tray, badges, shownOptions };
 }
 
-type FakeNote = { tag: string; data: { url?: string }; closed: boolean; close: () => void };
+type FakeNote = { title?: string; body?: string; tag: string; data: { url?: string }; closed: boolean; close: () => void };
 
 /** A delivered notification stub. close() removes it from the tray unless it throws. */
 function fakeNote(tray: FakeNote[], tag: string, url: string, throws = false): FakeNote {
@@ -163,6 +176,18 @@ async function ackRun(replies: Reply[]) {
   const { settled } = await worker.push({ title: "Alex is free", id: "row-1" });
   return { result: await settled, calls: worker.fetches.length, waits: worker.delays };
 }
+
+test("a push is shown again when the tray did not keep it, and once when it did", async () => {
+  const lost = loadWorker({ dropShows: 1 });
+  await (await lost.push({ title: "Alex is free", id: "row-1", tag: "free-alex" })).settled;
+  assert.equal(lost.shownOptions.length, 2);
+  assert.equal(lost.tray.length, 1);
+
+  const kept = loadWorker();
+  await (await kept.push({ title: "Alex is free", id: "row-2", tag: "free-alex" })).settled;
+  assert.equal(kept.shownOptions.length, 1);
+  assert.equal(kept.tray.length, 1);
+});
 
 test("an ack retries after a 500 and then succeeds", async () => {
   assert.deepEqual(await ackRun([500, 204]), { result: "ok", calls: 2, waits: [1000] });
@@ -271,7 +296,7 @@ test("a push closes same-tag notifications first, shows with renotify, then sets
     renotify: true,
     data: { url: "/?chat=c1", tag: "chat:c1" },
   });
-  assert.deepEqual(worker.badges, [1], "one notification is left in the fake tray");
+  assert.deepEqual(worker.badges, [2], "the other notification and the new one are left in the fake tray");
   assert.deepEqual(worker.order, ["shown", "ack"]);
 });
 
@@ -317,7 +342,7 @@ test("tapping still navigates when getNotifications throws", async () => {
 });
 
 test("the build label moved to v149 and the worker no longer keeps a cache name of its own", () => {
-  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v274");
+  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v275");
   const version = Number(/export const APP_VERSION = "hangry-v(\d+)"/.exec(APP)?.[1]);
   assert.ok(version >= 106);
   assert.doesNotMatch(SOURCE, /const CACHE = /);

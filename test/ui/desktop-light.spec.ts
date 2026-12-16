@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { BrowserContext, Locator, Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { openYou, useHangry } from "./harness.js";
@@ -111,19 +111,23 @@ async function settle(page: Page) {
 
 /** The text colour of a node and the opaque colour behind it, flattened up the ancestor chain. */
 async function colours(page: Page, selector: string): Promise<{ fg: Rgba; bg: Rgba; bgImage: boolean }> {
-  await settle(page);
-  const found = await page.locator(selector).first().evaluate((node): Pair => {
-    const layers: string[] = [];
-    let bgImage = false;
-    let opacity = 1;
-    for (let at: Element | null = node; at; at = at.parentElement) {
-      const style = getComputedStyle(at);
-      if (at !== node && style.backgroundImage !== "none") bgImage = true;
-      opacity *= Number(style.opacity);
-      layers.push(style.backgroundColor);
-    }
-    return { fg: getComputedStyle(node).color, bg: JSON.stringify(layers), bgImage, opacity };
-  });
+  let found: Pair = { fg: "", bg: "[]", bgImage: false, opacity: 0 };
+  await expect(async () => {
+    await settle(page);
+    found = await page.locator(selector).first().evaluate((node): Pair => {
+      const layers: string[] = [];
+      let bgImage = false;
+      let opacity = 1;
+      for (let at: Element | null = node; at; at = at.parentElement) {
+        const style = getComputedStyle(at);
+        if (at !== node && style.backgroundImage !== "none") bgImage = true;
+        opacity *= Number(style.opacity);
+        layers.push(style.backgroundColor);
+      }
+      return { fg: getComputedStyle(node).color, bg: JSON.stringify(layers), bgImage, opacity };
+    });
+    expect(found.opacity).toBe(1);
+  }).toPass({ timeout: 5000 }).catch(() => undefined);
   assert.equal(found.opacity, 1, `${selector} is fully opaque once settled, got ${found.opacity}`);
   // Paint from the page colour (opaque white canvas is what a light scheme gets) up to the node.
   let bg: Rgba = [255, 255, 255, 1];
@@ -144,13 +148,20 @@ async function assertContrast(page: Page, selector: string, what: string) {
  */
 async function assertContrastOverPaint(page: Page, node: Locator, what: string) {
   await node.scrollIntoViewIfNeeded();
-  await settle(page);
-  const fg = parse(await node.evaluate((el) => getComputedStyle(el).color));
-  const opacity = await node.evaluate((el) => {
-    let value = 1;
-    for (let at: Element | null = el; at; at = at.parentElement) value *= Number(getComputedStyle(at).opacity);
-    return value;
-  });
+  let opacity = 0;
+  let color = "";
+  await expect(async () => {
+    await settle(page);
+    const measured = await node.evaluate((el) => {
+      let value = 1;
+      for (let at: Element | null = el; at; at = at.parentElement) value *= Number(getComputedStyle(at).opacity);
+      return { value, color: getComputedStyle(el).color };
+    });
+    opacity = measured.value;
+    color = measured.color;
+    expect(opacity).toBe(1);
+  }).toPass({ timeout: 5000 }).catch(() => undefined);
+  const fg = parse(color);
   assert.equal(opacity, 1, `${what}: fully opaque once settled`);
   const box = await node.boundingBox();
   assert.ok(box && box.width > 0 && box.height > 0, `${what}: has a box`);
@@ -400,9 +411,14 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
     await screen.waitFor();
     assert.equal(await page.locator("#chat-log").evaluate((node) => node.scrollTop), chatScroll, "the log keeps its place");
     // Keyboard: the title button takes focus, and Enter opens the sheet; Escape closes it and leaves the chat open.
-    await titleButton.focus();
-    await page.keyboard.press("Enter");
-    await chatDetails.waitFor();
+    await expect(async () => {
+      if (!(await chatDetails.isVisible())) {
+        await titleButton.focus();
+        await expect(titleButton).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+      await expect(chatDetails).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 10_000 });
     await page.keyboard.press("Escape");
     await chatDetails.waitFor({ state: "detached" });
     await screen.waitFor();
