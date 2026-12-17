@@ -4473,6 +4473,11 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
   font-size: 13px;
   line-height: 1.15;
 }
+/* On the narrowest phones the text wraps more, so the type is a size down to keep the bubble above the hint. */
+@media (max-width: 340px) {
+  .taco-bubble { padding: 6px 12px; font-size: 14px; }
+  .taco-bubble.long { padding: 6px 8px; font-size: 12px; line-height: 1.1; }
+}
 /* The tail points left and down at the taco. */
 .taco-bubble::after {
   content: "";
