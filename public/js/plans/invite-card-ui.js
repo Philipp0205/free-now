@@ -103,9 +103,7 @@ const editorKey = () => [state.planDate, repeatSig(), whoSig()].join("|");
 
 /** Typing in the text field: reads it into the rows live, repaints the highlights, the rows and the busy line. */
 function onTyped(event) {
-  const value = event.target.value.replace(/\s*\n\s*/g, " ");
-  if (value !== event.target.value) event.target.value = value;
-  state.noteDraft = value;
+  state.noteDraft = event.target.value;
   const before = editorKey();
   syncCard();
   if (editorKey() !== before && (isOpen("repeat") || isOpen("who"))) render();
@@ -116,7 +114,7 @@ function onTyped(event) {
   }
 }
 
-/** The one big text field: a transparent textarea over the highlight layer. Enter does not start a new line. */
+/** The one big text field: a transparent textarea over the highlight layer. Enter starts the description on a new line. */
 function textField() {
   const area = el("textarea", {
     id: "sheet-note",
@@ -124,13 +122,10 @@ function textField() {
     rows: "2",
     "aria-label": C.inputLabel,
     placeholder: C.placeholder,
-    maxlength: "160",
+    maxlength: "400",
     autocomplete: "off",
     text: state.noteDraft,
     oninput: onTyped,
-    onkeydown: (event) => {
-      if (event.key === "Enter" && !event.isComposing) event.preventDefault();
-    },
   });
   return el("div", { class: "plan-field" }, [el("div", { id: "plan-mirror", class: "plan-mirror", "aria-hidden": "true" }, mirrorNodes(state.noteDraft)), area]);
 }

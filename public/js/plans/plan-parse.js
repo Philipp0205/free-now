@@ -21,7 +21,8 @@ const CLOCK_RE = new RegExp(`${WORD}${LEAD}(\\d{1,2})(?::(\\d{2})|\\.(\\d{2})(?=
 const MERIDIEM_RE = new RegExp(`${WORD}${LEAD}(\\d{1,2})\\s*(am|pm|uhr)${END}`, "giu");
 const AT_HOUR_RE = new RegExp(`${WORD}(?:at|um|@)\\s+(\\d{1,2})(?![\\p{L}\\p{N}:.])`, "giu");
 const AFTER_DAY_RE = /^\s+(\d{1,2})(?![\p{L}\p{N}:.])/u;
-const CONNECTOR_RE = /(?<![\p{L}\p{N}])(?:at|@|im|in der|bei)\s+(?=\S)/giu;
+const CONNECTOR_RE = /(?<![\p{L}\p{N}])(?:at|@|im|in der|bei|in(?!\s+\d))\s+(?=\S)/giu;
+const QUOTE_RE = /"([^"\n]+)"|„([^“”"\n]+)[“”"]|“([^”\n]+)”|(?<![\p{L}\p{N}])'([^'\n]+)'(?![\p{L}\p{N}])/u;
 const DANGLING_RE = /(?:^|\s+)(?:at|on|um|am|im|bei|in der|in|for|f[uü]r|@|next|the|a)\s*$/iu;
 const LEADING_RE = /^\s*(?:at|on|um|@|for|f[uü]r)\s+/iu;
 
@@ -348,11 +349,33 @@ function repeatDay(repeat, day) {
   return { repeat: clash ? "" : repeat.repeat, date: day.date };
 }
 
-/** Reads a plan from one line of text. `now` is a ms timestamp, `tz` an IANA zone, `people` the circle friends ({ id, name }) a "with a, b" can name. */
+/** The first quoted text of `text` as { title, span } (the span holds the quote marks), or null when it overlaps `spans`. */
+function findQuote(text, spans) {
+  const match = QUOTE_RE.exec(text);
+  const title = match?.slice(1).find((part) => part !== undefined)?.trim();
+  if (!title) return null;
+  const span = { start: match.index, end: match.index + match[0].length, kind: "title" };
+  return spans.some((s) => span.start < s.end && span.end > s.start) ? null : { title, span };
+}
+
+/** Everything after the first line break as a description span, or null. */
+function findBody(text, from) {
+  const body = text.slice(from);
+  const lead = body.length - body.trimStart().length;
+  const trimmed = body.trim();
+  return trimmed ? { start: from + lead, end: from + lead + trimmed.length, kind: "description" } : null;
+}
+
+/** Reads a plan from the text. The first line is the plan, everything after the first line break the description. `now` is a ms timestamp, `tz` an IANA zone, `people` the circle friends ({ id, name }) a "with a, b" can name. */
 export function parsePlanText(text, now = Date.now(), tz = "UTC", people = []) {
   try {
-    const raw = String(text ?? "");
+    const whole = String(text ?? "");
+    const lineEnd = whole.search(/\r?\n/);
+    const raw = lineEnd < 0 ? whole : whole.slice(0, lineEnd);
+    const body = lineEnd < 0 ? null : findBody(whole, lineEnd);
     const spans = findLinks(raw);
+    const quote = findQuote(raw, spans);
+    if (quote) spans.push(quote.span);
     const who = findWho(raw, people, spans);
     if (who) spans.push(who.span);
     const sep = findSeparator(raw, spans);
@@ -369,10 +392,11 @@ export function parsePlanText(text, now = Date.now(), tz = "UTC", people = []) {
     const place = connector ? tidy(head.slice(split), spans, split) : "";
     const placeSpan = place ? placeSpanOf(head, connector, spans) : null;
     if (placeSpan) spans.push(placeSpan);
-    const title = tidy(head.slice(0, headEnd), spans);
+    const title = quote ? quote.title : tidy(head.slice(0, headEnd), spans);
+    const lead = quote ? gaps(head, 0, headEnd, spans, "description").filter((s) => tidy(head.slice(s.start, s.end), [])) : [];
     const tail = sep ? tailSpans(raw, sep.end, spans, !place) : [];
     const street = tail.find((s) => s.kind === "place");
-    const notes = tail.filter((s) => s !== street);
+    const notes = [...lead, ...tail.filter((s) => s !== street), ...(body ? [body] : [])];
     const when = repeatDay(repeat, day);
     return {
       title,
@@ -381,10 +405,10 @@ export function parsePlanText(text, now = Date.now(), tz = "UTC", people = []) {
       place: street ? raw.slice(street.start, street.end).replace(/(?<=\d)\.$/, "") : place,
       repeat: when.repeat,
       link: linkValue(spans),
-      description: notes.map((s) => raw.slice(s.start, s.end)).join(" ").slice(0, 280),
+      description: notes.map((s) => whole.slice(s.start, s.end)).join(" ").slice(0, 280),
       who: who?.people || [],
       unmatched: who?.unmatched || [],
-      spans: [...spans, ...(title ? gaps(head, 0, headEnd, spans, "title") : []), ...tail].sort((a, b) => a.start - b.start),
+      spans: [...spans, ...(title && !quote ? gaps(head, 0, headEnd, spans, "title") : []), ...lead, ...tail, ...(body ? [body] : [])].sort((a, b) => a.start - b.start),
     };
   } catch {
     return { ...EMPTY, who: [], unmatched: [], spans: [] };
