@@ -727,7 +727,7 @@ test("the install on iPhone entry comes first and reads plainly", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-chat-topics"));
 });
 
-test("the plan inline edit entry sits right after the newest entry and reads plainly", () => {
+test("the plan inline edit entry sits right after the poll multiple answers entry and reads plainly", () => {
   const top = byId("2026-12-15-plan-inline-edit");
   assert.ok(top, "plan inline edit entry");
   assert.equal(top.date, "2026-12-15");
@@ -740,7 +740,7 @@ test("the plan inline edit entry sits right after the newest entry and reads pla
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-15-plan-text-places"));
 });
 
-test("the poll multiple answers entry is the newest and reads plainly", () => {
+test("the poll multiple answers entry sits right after the taco bubble fit entry and reads plainly", () => {
   const top = byId("2026-12-16-poll-multiple-answers");
   assert.ok(top, "poll multiple answers entry");
   assert.equal(top.date, "2026-12-16");
@@ -749,10 +749,10 @@ test("the poll multiple answers entry is the newest and reads plainly", () => {
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
   assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-15-plan-inline-edit"));
+  assert.equal(RAW.findIndex((e) => e.id === top.id), RAW.findIndex((e) => e.id === "2026-12-17-taco-bubble-fits") + 1);
 });
 
-test("the taco bubble fit entry is the newest and reads plainly", () => {
+test("the taco bubble fit entry sits right after the plan text markers entry and reads plainly", () => {
   const top = byId("2026-12-17-taco-bubble-fits");
   assert.ok(top, "taco bubble fit entry");
   assert.equal(top.date, "2026-12-17");
@@ -760,7 +760,7 @@ test("the taco bubble fit entry is the newest and reads plainly", () => {
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
   assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.equal(RAW.findIndex((e) => e.id === top.id), 0);
+  assert.equal(RAW.findIndex((e) => e.id === top.id), RAW.findIndex((e) => e.id === "2026-12-17-plan-text-markers") + 1);
 });
 
 test("the chat threads inline entry sits after the plan inline edit entry and reads plainly", () => {
@@ -1017,9 +1017,21 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v276 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the plan text markers entry is the newest and reads plainly", () => {
+  const top = byId("2026-12-17-plan-text-markers");
+  assert.ok(top, "plan text markers entry");
+  assert.equal(top.date, "2026-12-17");
+  assert.equal(top.title, "New plan: in, quotes and a new line");
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
+  assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
+  assert.equal(RAW.findIndex((e) => e.id === top.id), 0);
+});
+
+test("the build label is hangry-v277 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v276");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v277");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

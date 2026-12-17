@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-17-plan-text-markers",
+    "date": "2026-12-17",
+    "title": "New plan: in, quotes and a new line",
+    "bullets": [
+      "Write in Stuttgart and the place is filled in, just like at or bei.",
+      "Put the title in quotes, like \"tacos night\". Other words go into the description.",
+      "Press Enter to start a new line: everything after it is the description."
+    ]
+  },
+  {
     "id": "2026-12-17-taco-bubble-fits",
     "date": "2026-12-17",
     "title": "Sponti's speech bubble stays clear of the text",
