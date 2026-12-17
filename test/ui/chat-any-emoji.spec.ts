@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { SIZES, UA, useHangry } from "./harness.js";
@@ -37,6 +37,8 @@ for (const [width, height] of SIZES) {
     const social = await post("/api/socials", { note: "Ramen" }, alex.token);
     await post(`/api/socials/${social.social.id}/reply`, { reply: "in" }, bea.token);
     await post(`/api/socials/${social.social.id}/chat`, { text: "Who is bringing the party hats?" }, bea.token);
+    // Alerts land a moment after the writes. Load the app only once Alex has them, or one arrives later as a banner over the chat.
+    await expect.poll(async () => (await hangry.call("GET", "/api/notifications", alex.token)).notifications.some((note: { title: string }) => note.title === "Reply"), { timeout: 15_000 }).toBe(true);
 
     const context = await hangry.browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, userAgent: UA });
     await skipWhatsNew(context);

@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-17-taco-bubble-fits",
+    "date": "2026-12-17",
+    "title": "Sponti's speech bubble stays clear of the text",
+    "bullets": [
+      "On the narrowest phones the bubble uses slightly smaller type, so long lines no longer touch the hint under it.",
+      "Other phone sizes look the same as before."
+    ]
+  },
+  {
     "id": "2026-12-16-poll-multiple-answers",
     "date": "2026-12-16",
     "title": "Polls: let people pick more than one answer",

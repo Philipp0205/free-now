@@ -192,7 +192,7 @@ test("the idle bounce runs with motion on, livelier at each level, and holds sti
   const who = await fakeUser();
   const periods: number[] = [];
   for (const level of [1, 3, 6]) {
-    const moving = await open(who, { level });
+    const moving = await open(who, { level, date: DAY2 });
     try {
       await moving.waitForFunction(() => document.querySelector(".orb.taco-shell .t-bounce")?.getAnimations().some((a) => (a as CSSAnimation).animationName === "taco-joy"));
       periods.push(await moving.locator(".orb.taco-shell .t-bounce").evaluate((n) => parseFloat(getComputedStyle(n).animationDuration)));
@@ -201,7 +201,7 @@ test("the idle bounce runs with motion on, livelier at each level, and holds sti
     }
   }
   assert.ok(periods[0] > periods[1] && periods[1] > periods[2], `faster with level ${periods}`);
-  const still = await open(who, { level: 6, reduced: true });
+  const still = await open(who, { level: 6, date: DAY2, reduced: true });
   try {
     assert.equal(await still.locator(".orb.taco-shell .t-art *").evaluateAll((nodes) => nodes.filter((n) => n.getAnimations().length > 0).length), 0);
     assert.ok(await still.locator(".orb.taco-shell .t-joy-fx path").count() > 0, "effects still show");
