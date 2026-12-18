@@ -404,3 +404,31 @@ test("a plan made with a photo can be closed and reopened, with the photo openin
     await page.context().close();
   }
 });
+
+test("Edit adds a photo to an existing plan, and the plan opens again afterwards", { timeout: 180_000 }, async () => {
+  const { host, circle } = await seed("edit-add");
+  await call("POST", "/api/plans", host.token, { note: "Edit later", date: daysAhead(1), time: "18:00" });
+  const page = await phone(360, 640, host.token, circle.id);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    const card = page.locator(".card-plan", { hasText: "Edit later" });
+    await card.locator(".card-more").click();
+    await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+    const edit = page.getByRole("dialog", { name: "Edit" });
+    await openAddChip(page, "Photo").catch(() => {});
+    await choosePhoto(page, "Add photo");
+    await edit.locator(".event-photo-preview img").waitFor();
+    await edit.getByRole("button", { name: "Save", exact: true }).click();
+    await edit.waitFor({ state: "detached" });
+    await card.locator(".event-photo").waitFor();
+    await card.getByRole("button", { name: "Open details" }).click();
+    const details = detailsDialog(page);
+    await details.locator(".detail-photo").waitFor();
+    await loaded(page, ".detail-photo");
+    await shot(page, "edit-added-photo");
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.context().close();
+  }
+});
