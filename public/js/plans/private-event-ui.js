@@ -2,7 +2,7 @@ import { el } from "../lib.js";
 import { render } from "../render.js";
 import { fuzzyFilter } from "./fuzzy.js";
 import { PRIVATE_COPY } from "./private-event-copy.js";
-import { privateLine, toggleInvite } from "./private-event.js";
+import { privateWith, toggleInvite } from "./private-event.js";
 
 /** The typing state of each picker, kept with its draft so a new sheet starts clean. */
 const views = new WeakMap();
@@ -126,8 +126,18 @@ function onInviteKey(event, { draft, view, input, paint, show, found, pick }) {
   }
 }
 
-/** The small "Private · with Bea" line on a card, row or sheet, or null for a public event. */
+const LOCK = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+
+/** The pill with a lock and the word "Private". The lock is decorative. */
+export function privateBadge(className = "private-badge") {
+  const badge = el("span", { class: className }, [el("span", { text: PRIVATE_COPY.marker })]);
+  badge.insertAdjacentHTML("afterbegin", LOCK);
+  return badge;
+}
+
+/** The "Private" badge with a grey "with Bea" line under it, on a card or sheet, or null for a public event. */
 export function privateMarker(item, className = "private-line") {
-  const text = privateLine(item);
-  return text ? el("p", { class: className, text }) : null;
+  if (!item?.private) return null;
+  const names = privateWith(item);
+  return el("div", { class: className }, [privateBadge(), names ? el("p", { class: "private-with", text: names }) : null]);
 }

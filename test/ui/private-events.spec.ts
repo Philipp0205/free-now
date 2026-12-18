@@ -82,7 +82,8 @@ test("the free sheet offers the picker, and one friend picked makes a private po
       // Posts ended earlier in this loop stay on home for 48h, muted.
       const card = page.locator("[data-social]:not(.card-ended)");
       await card.waitFor();
-      await card.getByText("Private · with Bea").waitFor();
+      await card.locator(".private-badge").waitFor();
+      await card.getByText("with Bea", { exact: true }).waitFor();
       await shot(page, "social-card-private");
       assert.deepEqual(errors, []);
 
@@ -115,12 +116,13 @@ test("a private plan shows its marker on the card, the compact row and the sheet
     await submitPlan(page);
 
     const card = page.locator(".card-plan", { hasText: "Secret ramen" });
-    await card.getByText("Private · with Bea").waitFor();
+    await card.locator(".private-badge").waitFor();
+    await card.getByText("with Bea", { exact: true }).waitFor();
     await shot(page, "plan-card-private");
 
     await card.getByRole("button", { name: "Open details" }).click();
     const details = page.getByRole("dialog", { name: "Details" });
-    await details.locator(".detail-private", { hasText: "Private · with Bea" }).waitFor();
+    await details.locator(".detail-private", { hasText: "with Bea" }).locator(".private-badge").waitFor();
     await shot(page, "plan-sheet-private");
     assert.deepEqual(errors, []);
     assert.equal((await call("GET", "/api/plans", cam.token)).plans.length, 0, "Cam gets no plan");
@@ -131,7 +133,7 @@ test("a private plan shows its marker on the card, the compact row and the sheet
   const compact = await phone(360, 640, host.token, circle.id, true);
   try {
     const row = compact.locator(".compact-row", { hasText: "Secret ramen" });
-    await row.locator(".compact-private", { hasText: "Private" }).waitFor();
+    await row.locator(".private-badge.compact-private", { hasText: "Private" }).waitFor();
     await shot(compact, "compact-row-private");
   } finally {
     await compact.context().close();
@@ -160,7 +162,7 @@ test("Edit shows the picker to the host with the picks on, and Everyone makes th
     await pickPerson(edit, "cam", "Cam");
     await edit.getByRole("button", { name: "Save", exact: true }).click();
     await edit.waitFor({ state: "detached" });
-    await card.getByText("Private · with Cam").waitFor();
+    await card.getByText("with Cam", { exact: true }).waitFor();
     assert.equal((await call("GET", "/api/plans", cam.token)).plans.length, 1, "Cam is the one invited");
 
     await card.locator(".card-more").click();
