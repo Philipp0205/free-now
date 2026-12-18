@@ -9,6 +9,15 @@
     ]
   },
   {
+    "id": "2026-12-18-event-change-lines",
+    "date": "2026-12-18",
+    "title": "Event chat shows what changed",
+    "bullets": [
+      "When the host moves an event, changes the place, renames it or changes the end, a grey line appears in the chat.",
+      "One save gives one line, like \"Alex moved it to Sat · 19:00 and changed the place to Lola's\"."
+    ]
+  },
+  {
     "id": "2026-12-18-private-badge",
     "date": "2026-12-18",
     "title": "Private events now wear a lock badge",
