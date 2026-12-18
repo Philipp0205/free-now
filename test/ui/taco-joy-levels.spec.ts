@@ -10,6 +10,7 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 // Fake people only. Screenshots go to test/ui/screenshots/taco-joy-levels (gitignored).
 const SHOT_DIR = path.resolve("test/ui/screenshots/taco-joy-levels");
 const NAME = "Let friends know you're free now";
+const DAYTIME = "2026-12-10T14:00:00Z";
 const hangry = useHangry({ tz: "UTC" });
 // Meetups that put a circle at heat level 0..6 (a meetup is worth about 10 heat points).
 const MEETUPS = [0, 1, 2, 4, 6, 9, 14];
@@ -39,6 +40,7 @@ async function open(who: Who, size: readonly [number, number], reduced = false):
   });
   await skipWhatsNew(context);
   const page = await context.newPage();
+  await page.clock.install({ time: new Date(DAYTIME) });
   await page.goto(`${hangry.baseUrl}/robots.txt`);
   await page.evaluate(([token, id]) => {
     localStorage.setItem("fn_token", token as string);

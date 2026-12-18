@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { BrowserContext, Locator, Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { openYou, useHangry } from "./harness.js";
@@ -111,8 +111,7 @@ async function settle(page: Page) {
 
 /** The text colour of a node and the opaque colour behind it, flattened up the ancestor chain. */
 async function colours(page: Page, selector: string): Promise<{ fg: Rgba; bg: Rgba; bgImage: boolean }> {
-  await settle(page);
-  const found = await page.locator(selector).first().evaluate((node): Pair => {
+  const measure = () => page.locator(selector).first().evaluate((node): Pair => {
     const layers: string[] = [];
     let bgImage = false;
     let opacity = 1;
@@ -124,6 +123,10 @@ async function colours(page: Page, selector: string): Promise<{ fg: Rgba; bg: Rg
     }
     return { fg: getComputedStyle(node).color, bg: JSON.stringify(layers), bgImage, opacity };
   });
+  // A screen fade-in can start after settle() looked (a render right after the tab tap), so wait until the node's own opacity chain is 1, and measure in that same read.
+  await settle(page);
+  await expect.poll(async () => (await measure()).opacity, { message: `${selector} opacity chain reaches 1` }).toBe(1);
+  const found = await measure();
   assert.equal(found.opacity, 1, `${selector} is fully opaque once settled, got ${found.opacity}`);
   // Paint from the page colour (opaque white canvas is what a light scheme gets) up to the node.
   let bg: Rgba = [255, 255, 255, 1];
@@ -211,6 +214,8 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
   await hangry.call("PATCH", "/api/me", alex.token, { paymentUrl: "https://paypal.me/HangryAlex" });
   const pizza = await post("/api/plans", { note: "Pizza", time: "20:00" }, alex.token);
   await post(`/api/plans/${pizza.plan.id}/reply`, { reply: "in" }, bea.token);
+  // Alerts land a moment after the writes. Load the app only once Alex has them all, or one arrives later and re-renders the Now list mid-measurement.
+  await expect.poll(async () => (await hangry.call("GET", "/api/notifications", alex.token)).notifications.filter((note: { title: string }) => note.title === "Reply").length, { timeout: 15_000 }).toBe(2);
 
   // The sign-in screen: the Continue button has a visible fill.
   const out = await desktop();

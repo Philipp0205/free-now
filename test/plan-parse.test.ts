@@ -350,3 +350,50 @@ test("a word ending in ster is no abbreviation, so its full stop still ends the 
   const text = "Pizza. Meet at the monster. Bring cash";
   assert.deepEqual(spanText(text, "description"), ["Meet at the monster", "Bring cash"]);
 });
+
+test("in marks the place as a whole word", () => {
+  assert.deepEqual(pick("dinner tomorrow 7 in Stuttgart"), { title: "dinner", date: "2026-12-14", time: "19:00", place: "Stuttgart" });
+  assert.equal(parse("Dinner IN Berlin").place, "Berlin");
+  assert.equal(parse("Essen in der Altstadt").place, "Altstadt");
+  assert.equal(parse("Essen in der Altstadt").title, "Essen");
+  assert.equal(parse("training in 2 hours").place, "", "in plus a number is no place");
+  assert.equal(parse("winning at luigis").place, "luigis");
+});
+
+test("quotes set the title in every style", () => {
+  const want = { title: "tacos night", date: "2026-12-14", time: "19:00", place: "luigis" };
+  for (const [open, close] of [["\"", "\""], ["\u201e", "\u201c"], ["\u201e", "\""], ["\u201c", "\u201d"], ["'", "'"]]) {
+    assert.deepEqual(pick(`${open}tacos night${close} tomorrow 7 at luigis`), want, open + close);
+  }
+  assert.equal(parse("\"tacos night\" tomorrow 7 at luigis").description, "");
+});
+
+test("words outside the quotes go into the description, markers inside stay in the title", () => {
+  const out = parse("dinner \"tacos night\" tomorrow 7 at luigis");
+  assert.equal(out.title, "tacos night");
+  assert.equal(out.description, "dinner");
+  assert.equal(parse("\"lunch in town at 7\" tomorrow").title, "lunch in town at 7");
+  assert.equal(parse("\"lunch in town at 7\" tomorrow").place, "");
+  assert.equal(parse("\"lunch in town\" at luigis").place, "luigis");
+});
+
+test("an apostrophe is no quote", () => {
+  assert.deepEqual(pick("tacos tomorrow 7 at luigi's"), { title: "tacos", date: "2026-12-14", time: "19:00", place: "luigi's" });
+  assert.equal(parse("luigi's pizza tomorrow").title, "luigi's pizza");
+  assert.equal(parse("dinner at luigi's and joe's").place, "luigi's and joe's");
+});
+
+test("the first line break starts the description", () => {
+  const out = parse("tacos tomorrow 7 at luigis\nBring cash\nand a jacket");
+  assert.deepEqual({ title: out.title, place: out.place, time: out.time }, { title: "tacos", place: "luigis", time: "19:00" });
+  assert.equal(out.description, "Bring cash\nand a jacket");
+  assert.equal(out.spans.at(-1)!.kind, "description");
+  assert.equal(parse("tacos\n").description, "");
+  assert.equal(parse("tacos\r\nsee you at 8").description, "see you at 8");
+  assert.equal(parse("tacos\nsee you at 8").time, "", "the second line is no time");
+});
+
+test("quotes, in and a description together", () => {
+  const out = parse("\"tacos night\" tomorrow 7 in Stuttgart\nBring cash");
+  assert.deepEqual({ title: out.title, place: out.place, description: out.description }, { title: "tacos night", place: "Stuttgart", description: "Bring cash" });
+});

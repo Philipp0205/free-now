@@ -129,7 +129,8 @@ test("the plan rows sit under the text field and fill while typing", { timeout: 
       await openPlan(page);
       await page.locator("#plan-card").waitFor();
       await page.locator("#sheet-note").press("Enter");
-      assert.equal(await page.locator("#sheet-note").inputValue(), "", "Enter does not add a line");
+      assert.equal(await page.locator("#sheet-note").inputValue(), "\n", "Enter adds a line");
+      await page.locator("#sheet-note").fill("");
 
       await toCard(page, TACOS);
       assert.equal(await page.locator("#sheet-note").count(), 1, "the text field stays");
