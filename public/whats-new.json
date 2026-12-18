@@ -9,6 +9,16 @@
     ]
   },
   {
+    "id": "2026-12-18-private-badge",
+    "date": "2026-12-18",
+    "title": "Private events now wear a lock badge",
+    "bullets": [
+      "Private plans and posts show a lock and a Private badge next to the title.",
+      "The friends it is shared with stay listed under the badge.",
+      "You see the same badge in the list, on the compact rows and in the details."
+    ]
+  },
+  {
     "id": "2026-12-17-plan-text-markers",
     "date": "2026-12-17",
     "title": "New plan: in, quotes and a new line",

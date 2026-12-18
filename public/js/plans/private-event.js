@@ -33,10 +33,14 @@ export function invitePeople(members, item, meId) {
   return [...people.values()];
 }
 
-/** "Private · with Bea, Cam" for a private event this viewer can see, else "". The host is left out of the names. */
-export function privateLine(item) {
-  if (!item?.private) return "";
+/** The invited friends' names, "Bea, Cam", host left out. */
+function inviteeNames(item) {
   const hostId = item.creator?.id;
-  const names = (item.invitees || []).filter((person) => person.id !== hostId).map((person) => person.name).join(", ");
-  return names ? PRIVATE_COPY.withNames(names) : PRIVATE_COPY.marker;
+  return (item.invitees || []).filter((person) => person.id !== hostId).map((person) => person.name).join(", ");
+}
+
+/** "with Bea, Cam" for a private event, or "" for a public one or one with no friends listed. */
+export function privateWith(item) {
+  const names = item?.private ? inviteeNames(item) : "";
+  return names ? PRIVATE_COPY.with(names) : "";
 }
