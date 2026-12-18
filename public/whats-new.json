@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-18-no-double-plan",
+    "date": "2026-12-18",
+    "title": "Add plan no longer makes two",
+    "bullets": [
+      "Tapping Add plan twice, or Enter plus a tap, now creates the plan once.",
+      "While a plan is being saved, extra taps are ignored."
+    ]
+  },
+  {
     "id": "2026-12-16-poll-multiple-answers",
     "date": "2026-12-16",
     "title": "Polls: let people pick more than one answer",
