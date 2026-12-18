@@ -8,6 +8,7 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 
 // Fake people only. Screenshots go to test/ui/screenshots/mascot-faces (gitignored).
 const SHOT_DIR = path.resolve("test/ui/screenshots/mascot-faces");
+const DAYTIME = "2026-12-10T14:00:00Z";
 const hangry = useHangry({ tz: "UTC" });
 const FACES = ["neutral", "smile", "grin", "open", "glad", "beam", "stars"];
 
@@ -28,6 +29,7 @@ async function open(who: { token: string; circleId: string }, width: number, hei
   const context = await hangry.browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, userAgent: UA, timezoneId: "UTC", deviceScaleFactor: 2 });
   await skipWhatsNew(context);
   const page = await context.newPage();
+  await page.clock.install({ time: new Date(DAYTIME) });
   await page.goto(`${hangry.baseUrl}/robots.txt`);
   await page.evaluate(([token, id]) => {
     localStorage.setItem("fn_token", token as string);

@@ -2,7 +2,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { DatabaseSync } from "node:sqlite";
 import { test } from "@playwright/test";
-import { chromium, firefox, webkit, type Browser, type Page } from "playwright-core";
+import { chromium, firefox, webkit, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { createApp } from "../../src/app.js";
 import { flushChatNotices } from "../../src/chat/chat.js";
 import { loadConfig } from "../../src/config.js";
@@ -100,17 +100,33 @@ function quietInstallModal(browser: Browser): Browser {
   const flag = `localStorage.setItem("fn_no_install_modal", "1");`;
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options) => {
-    const context = await newContext(options);
+    const context = tolerateBlankStorage(await newContext(options));
     await context.addInitScript(flag);
     return context;
   };
   const newPage = browser.newPage.bind(browser);
   browser.newPage = async (options) => {
     const page = await newPage(options);
-    await page.context().addInitScript(flag);
+    await tolerateBlankStorage(page.context()).addInitScript(flag);
     return page;
   };
   return browser;
+}
+
+/**
+ * Chrome runs init scripts in the initial about:blank document too, where reading localStorage throws a SecurityError
+ * that shows up as a page error before the app loads. Init scripts that are functions or strings run inside a try that
+ * ignores only that error, so specs that assert "no page errors" see the app's errors and nothing else.
+ */
+function tolerateBlankStorage(context: BrowserContext): BrowserContext {
+  const add = context.addInitScript.bind(context);
+  const guard = (body: string) => `try { ${body} } catch (error) { if (!(error && error.name === "SecurityError")) throw error; }`;
+  context.addInitScript = ((script: unknown, arg?: unknown) => {
+    if (typeof script === "function") return add(guard(`(${script.toString()})(${JSON.stringify(arg)});`));
+    if (typeof script === "string") return add(guard(script));
+    return add(script as never, arg);
+  }) as BrowserContext["addInitScript"];
+  return context;
 }
 
 /** The app on 127.0.0.1 with a random port and an in-memory db. */
