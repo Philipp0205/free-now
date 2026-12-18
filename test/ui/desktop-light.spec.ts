@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { BrowserContext, Locator, Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { openYou, useHangry } from "./harness.js";
@@ -211,6 +211,8 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
   await hangry.call("PATCH", "/api/me", alex.token, { paymentUrl: "https://paypal.me/HangryAlex" });
   const pizza = await post("/api/plans", { note: "Pizza", time: "20:00" }, alex.token);
   await post(`/api/plans/${pizza.plan.id}/reply`, { reply: "in" }, bea.token);
+  // Alerts land a moment after the writes. Load the app only once Alex has them all, or one arrives later and re-renders the Now list mid-measurement.
+  await expect.poll(async () => (await hangry.call("GET", "/api/notifications", alex.token)).notifications.filter((note: { title: string }) => note.title === "Reply").length, { timeout: 15_000 }).toBe(2);
 
   // The sign-in screen: the Continue button has a visible fill.
   const out = await desktop();
