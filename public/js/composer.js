@@ -385,8 +385,21 @@ async function createNowPlan(title, spot) {
   });
 }
 
+let creatingPlan = false;
+
+/** Submits the plan sheet; a second submit while the first create is in flight is ignored. */
 export async function onCreatePlan(event) {
   event.preventDefault();
+  if (creatingPlan) return;
+  creatingPlan = true;
+  try {
+    await createPlanFromSheet();
+  } finally {
+    creatingPlan = false;
+  }
+}
+
+async function createPlanFromSheet() {
   const title = planTitle();
   if (!title) {
     state.planOpen.nameError = true;
