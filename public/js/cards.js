@@ -25,6 +25,9 @@ import { momentChip } from "./plans/moment-ui.js";
 import { PRIVATE_COPY } from "./plans/private-event-copy.js";
 import { muteRow } from "./plans/mute-event.js";
 import { circleCountsLine } from "./plans/circle-counts.js";
+import { canProposeDate } from "./plans/propose-date.js";
+import { openProposeDate, proposalsLine } from "./plans/propose-date-ui.js";
+import { PROPOSE_COPY } from "./plans/propose-date-copy.js";
 
 /** Card menu opened by the latest ⋯ tap; the render that draws it pops it in once. */
 let menuJustOpened = null;
@@ -177,6 +180,7 @@ export function planCard(plan, { ended = false } = {}) {
         momentChip(plan),
         planDescription(plan),
         planReplySummary(plan),
+        proposalsLine(plan),
         priceLine(plan),
         placeLine(plan.location, plan.place, { kind: "plan", id: plan.id }),
         removedNote(plan),
@@ -359,6 +363,9 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
       action: () => { state.cardMenu = null; void sendReply(kind, item, "maybe"); },
       on: maybe,
     });
+  }
+  if (kind === "plan" && canProposeDate(item)) {
+    items.push({ text: PROPOSE_COPY.menu, action: () => openProposeDate(item) });
   }
   if (!item.removedBy && (kind === "social" || planOpen(item))) items.push(muteRow(kind, item));
   /* Map card already has a quiet Open in Maps link; keep the menu item on plan cards only. */
