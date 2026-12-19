@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-19-lighter-photos",
+    "date": "2026-12-19",
+    "title": "Lighter photos on older iPhones",
+    "bullets": [
+      "Event photos now load smaller, so the app uses much less memory.",
+      "Photos load as you scroll to them. Tap one to see it full size."
+    ]
+  },
+  {
     "id": "2026-12-16-poll-multiple-answers",
     "date": "2026-12-16",
     "title": "Polls: let people pick more than one answer",

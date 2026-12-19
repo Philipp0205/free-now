@@ -736,11 +736,22 @@ test("the plan inline edit entry sits right after the newest entry and reads pla
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
   assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.equal(RAW.findIndex((e) => e.id === top.id), 1);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) > RAW.findIndex((e) => e.id === "2026-12-16-poll-multiple-answers"));
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-15-plan-text-places"));
 });
 
-test("the poll multiple answers entry is the newest and reads plainly", () => {
+test("the lighter photos entry is the newest and reads plainly", () => {
+  const top = byId("2026-12-19-lighter-photos");
+  assert.ok(top, "lighter photos entry");
+  assert.equal(top.date, "2026-12-19");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
+  for (const b of top.bullets) assert.ok(b.length <= 140 && !b.includes("\u2014"));
+  assert.equal(RAW.findIndex((e) => e.id === top.id), 0);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-16-poll-multiple-answers"));
+});
+
+test("the poll multiple answers entry reads plainly", () => {
   const top = byId("2026-12-16-poll-multiple-answers");
   assert.ok(top, "poll multiple answers entry");
   assert.equal(top.date, "2026-12-16");
@@ -749,7 +760,7 @@ test("the poll multiple answers entry is the newest and reads plainly", () => {
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
   assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.equal(RAW.findIndex((e) => e.id === top.id), 0);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-15-plan-inline-edit"));
 });
 
 test("the chat threads inline entry sits after the plan inline edit entry and reads plainly", () => {
@@ -761,7 +772,7 @@ test("the chat threads inline entry sits after the plan inline edit entry and re
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
   assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.equal(RAW.findIndex((e) => e.id === top.id), 2);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) > RAW.findIndex((e) => e.id === "2026-12-15-plan-inline-edit"));
 });
 
 test("the plan text places entry sits right after the chat threads inline entry and reads plainly", () => {
@@ -773,7 +784,7 @@ test("the plan text places entry sits right after the chat threads inline entry 
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
   assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.equal(RAW.findIndex((e) => e.id === top.id), 3);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) > RAW.findIndex((e) => e.id === "2026-12-15-chat-threads-inline"));
 });
 
 test("the plan rows entry sits right after the plan text places entry and reads plainly", () => {
@@ -785,7 +796,7 @@ test("the plan rows entry sits right after the plan text places entry and reads 
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
   assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.equal(RAW.findIndex((e) => e.id === top.id), 4);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) > RAW.findIndex((e) => e.id === "2026-12-15-plan-text-places"));
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-14-plan-fields"));
 });
 
@@ -1006,9 +1017,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v275 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v276 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v275");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v276");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
