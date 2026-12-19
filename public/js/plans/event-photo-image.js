@@ -13,3 +13,8 @@ export function compressPhoto(file) {
     messages: { unreadable: PHOTO_COPY.unreadable, heic: PHOTO_COPY.heic, tooBig: PHOTO_COPY.tooBig },
   });
 }
+
+/** A small JPEG copy of a photo blob for cards: long edge at most 480 px. Throws when it cannot be decoded. */
+export function thumbPhoto(blob) {
+  return window.AppKit.photo.shrink(blob, { maxEdge: 480, maxBytes: 200 * 1024, types: ["image/jpeg"] });
+}

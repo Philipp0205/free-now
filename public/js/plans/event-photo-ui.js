@@ -5,7 +5,7 @@ import { syncOverlayHistory } from "../nav.js";
 import { PHOTO_COPY } from "./event-photo-copy.js";
 import { beginPick, draftHasPhoto, finishPick, unstagePhoto } from "./event-photo-draft.js";
 import { compressPhoto } from "./event-photo-image.js";
-import { loadEventPhoto, photoKey, photoUrls, uploadPhotoNow } from "./event-photo.js";
+import { loadEventPhoto, loadFullPhoto, photoKey, photoUrls, uploadPhotoNow } from "./event-photo.js";
 
 let inputNode = null;
 let target = null;
@@ -88,18 +88,37 @@ export function hostPhotoRow(kind, item, extra = []) {
   ]);
 }
 
-/** An <img> for an event's photo. A cached blob URL is set at once; otherwise it loads and `onFail` runs if there is none. */
-function loadedImage(kind, item, className, alt, onFail) {
+/** One observer for every card photo: a photo starts loading when its card is within 300px of the viewport. */
+let watcher = null;
+const pending = new WeakMap();
+
+function whenNear(node, start) {
+  watcher ||= new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      watcher.unobserve(entry.target);
+      pending.get(entry.target)?.();
+      pending.delete(entry.target);
+    }
+  }, { rootMargin: "300px" });
+  pending.set(node, start);
+  watcher.observe(node);
+}
+
+/** An <img> for an event's photo. A cached blob URL is set at once; otherwise it loads (when `lazy`, near the viewport) and `onFail` runs if there is none. */
+function loadedImage(kind, item, className, alt, onFail, lazy = false, holder = null) {
   const img = el("img", { class: className, alt, decoding: "async", draggable: "false" });
   const cached = photoUrls.get(photoKey(kind, item));
   if (typeof cached === "string") {
     img.src = cached;
     return img;
   }
-  void Promise.resolve(loadEventPhoto(kind, item)).then((url) => {
+  const start = () => void Promise.resolve(loadEventPhoto(kind, item)).then((url) => {
     if (url) img.src = url;
     else if (img.isConnected) onFail();
   });
+  if (lazy && holder && !photoUrls.has(photoKey(kind, item))) whenNear(holder, start);
+  else start();
   return img;
 }
 
@@ -138,9 +157,9 @@ export function eventPhoto(kind, item, className = "event-photo") {
   if (!item?.photoRev) return null;
   const alt = PHOTO_COPY.alt(item.creator?.name);
   const button = el("button", { class: className, type: "button", "aria-label": PHOTO_COPY.open, "data-photo": item.id });
-  const img = loadedImage(kind, item, "", alt, () => button.remove());
+  const img = loadedImage(kind, item, "", alt, () => button.remove(), true, button);
   button.append(img);
-  button.addEventListener("click", () => { if (img.src) openLightbox(img.src, alt); });
+  button.addEventListener("click", () => { if (img.src) openLightbox(img.src, alt, () => loadFullPhoto(kind, item)); });
   return button;
 }
 
@@ -149,18 +168,18 @@ export function photoThumb(kind, item) {
   if (!item?.photoRev) return null;
   const alt = PHOTO_COPY.alt(item.creator?.name);
   const box = el("span", { class: "compact-photo", "data-photo": item.id });
-  const img = loadedImage(kind, item, "", "", () => box.remove());
+  const img = loadedImage(kind, item, "", "", () => box.remove(), true, box);
   box.append(img);
   box.addEventListener("click", (event) => {
     if (!img.src) return;
     event.stopPropagation();
-    openLightbox(img.src, alt);
+    openLightbox(img.src, alt, () => loadFullPhoto(kind, item));
   });
   return box;
 }
 
-/** The photo large over everything. Tap, Close or Escape puts it away. Lives outside #app, so a render keeps it. */
-export function openLightbox(src, alt) {
+/** The photo large over everything. Tap, Close or Escape puts it away. Lives outside #app, so a render keeps it. `full` loads the full size URL, revoked on close. */
+export function openLightbox(src, alt, full = null) {
   // Reopening replaces in place: the one history entry stays.
   dropLightbox(false);
   const before = document.activeElement;
@@ -169,16 +188,30 @@ export function openLightbox(src, alt) {
     event.stopPropagation();
     closeLightbox();
   };
+  const image = el("img", { src, alt });
   const button = el("button", { class: "photo-lightbox-close", type: "button", "aria-label": PHOTO_COPY.close, text: "×", onclick: closeLightbox });
   const box = el("div", { class: "photo-lightbox", role: "dialog", "aria-modal": "true", "aria-label": alt, onclick: closeLightbox }, [
-    el("img", { src, alt }),
+    image,
     button,
   ]);
   document.addEventListener("keydown", onKey, true);
   document.body.append(box);
-  open = { box, onKey, before };
+  open = { box, onKey, before, fullUrl: "" };
+  const mine = open;
+  if (full) void full().then((url) => showFull(mine, image, url));
   button.focus({ preventScroll: true });
   syncOverlayHistory();
+}
+
+/** Swaps in the full size URL, or revokes it at once when the lightbox closed meanwhile. */
+function showFull(mine, image, url) {
+  if (!url) return;
+  if (open !== mine) {
+    URL.revokeObjectURL(url);
+    return;
+  }
+  mine.fullUrl = url;
+  image.src = url;
 }
 
 /** The open photo, or null. */
@@ -187,9 +220,10 @@ let open = null;
 /** Takes the photo off the page, drops its key listener and puts focus back. */
 function dropLightbox(restoreFocus) {
   if (!open) return;
-  const { box, onKey, before } = open;
+  const { box, onKey, before, fullUrl } = open;
   open = null;
   box.remove();
+  if (fullUrl) URL.revokeObjectURL(fullUrl);
   document.removeEventListener("keydown", onKey, true);
   if (restoreFocus && before instanceof HTMLElement) before.focus({ preventScroll: true });
 }
