@@ -763,6 +763,16 @@ test("the layout switch entry sits right under the lighter photos entry and read
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-16-poll-multiple-answers"));
 });
 
+test("the propose new date entry sits right under the layout switch entry and reads plainly", () => {
+  const entry = byId("2026-12-19-propose-new-date");
+  assert.ok(entry, "propose new date entry");
+  assert.equal(entry.date, "2026-12-19");
+  assert.ok(entry.title.length <= 60);
+  assert.ok(entry.bullets.length >= 2 && entry.bullets.length <= 4);
+  for (const b of entry.bullets) assert.ok(b.length <= 140 && !b.includes("\u2014"));
+  assert.equal(RAW.findIndex((e) => e.id === entry.id), RAW.findIndex((e) => e.id === "2026-12-19-layout-switch") + 1);
+});
+
 test("the poll multiple answers entry reads plainly", () => {
   const top = byId("2026-12-16-poll-multiple-answers");
   assert.ok(top, "poll multiple answers entry");
@@ -1029,9 +1039,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v288 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v289 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v288");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v289");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

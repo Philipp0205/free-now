@@ -198,7 +198,7 @@ function removedMessage(actor: string | null | undefined): string {
 }
 
 /** Host of the event, or an admin of its circle. */
-function assertEventHost(deps: AppDeps, user: UserRow, circleId: string, hostId: string): void {
+export function assertEventHost(deps: AppDeps, user: UserRow, circleId: string, hostId: string): void {
   if (user.id === hostId || isCircleAdmin(deps.db, circleId, user.id)) return;
   throw new HttpError(403, "Only the host can do that.");
 }
