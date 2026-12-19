@@ -7,7 +7,8 @@ export const HOME_FILTER_COPY = {
     repeating: "No repeating events yet.",
     past: "Nothing here yet. Ended hangouts stay for 90 days.",
   },
-  layoutToCompact: "Compact view",
-  layoutToCards: "Card view",
+  layoutLabel: "Event list",
+  layoutCompact: "Compact",
+  layoutCards: "Cards",
   pastFailed: "Couldn't load past events. Try again.",
 };

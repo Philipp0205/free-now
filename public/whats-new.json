@@ -9,6 +9,15 @@
     ]
   },
   {
+    "id": "2026-12-19-layout-switch",
+    "date": "2026-12-19",
+    "title": "A switch for the list layout",
+    "bullets": [
+      "The Now list layout is now a small switch with a cards side and a compact side.",
+      "The side you picked is highlighted, and the app remembers your pick."
+    ]
+  },
+  {
     "id": "2026-12-16-poll-multiple-answers",
     "date": "2026-12-16",
     "title": "Polls: let people pick more than one answer",

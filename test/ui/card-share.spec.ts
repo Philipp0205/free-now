@@ -229,7 +229,7 @@ for (const [width, height] of SIZES) {
       // The host stops sharing, so the member's next tap has to make a new link first.
       await call("DELETE", `/api/plans/${plan.id}/share`, host.token);
       await page.reload();
-      await page.locator("#home-layout-toggle").click();
+      await page.locator("#home-layout-compact").click();
       const details = await openDetails(page, note);
       const share = details.getByRole("button", { name: `Share ${note}`, exact: true });
       await share.waitFor();
@@ -477,7 +477,7 @@ test("who sees it: a member does; a free post, a stale past plan and a removed g
     await social.waitFor({ state: "detached" });
 
     // Back on the cards, none has a Share button; the ⋯ menu of an open plan has Share.
-    await page.locator("#home-layout-toggle").click();
+    await page.locator("#home-layout-cards").click();
     await planCard(page, "Open plan").waitFor();
     assert.equal(await page.locator(".card .card-share").count(), 0);
 
