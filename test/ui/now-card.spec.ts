@@ -81,7 +81,7 @@ async function openAs(token: string, width: number, height: number, opts: { sche
   return page;
 }
 
-const toggle = (page: Page) => page.locator("#home-layout-toggle");
+const toggle = (page: Page) => page.locator("#home-layout-compact");
 
 /** The ring colour and animation a card or row shows right now, with the dot of a compact row. */
 async function look(node: Locator) {
