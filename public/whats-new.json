@@ -9,6 +9,16 @@
     ]
   },
   {
+    "id": "2026-12-19-propose-new-date",
+    "date": "2026-12-19",
+    "title": "Suggest a different day for a plan",
+    "bullets": [
+      "Tap Propose new date on a plan you are in to suggest another day or time.",
+      "The host sees proposals on the plan and taps Accept or Dismiss.",
+      "Accepting moves the plan for everyone. Dismissing tells you the date stays."
+    ]
+  },
+  {
     "id": "2026-12-16-poll-multiple-answers",
     "date": "2026-12-16",
     "title": "Polls: let people pick more than one answer",

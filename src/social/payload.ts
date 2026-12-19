@@ -13,6 +13,7 @@ import {
   listPlanCircleIds,
   listPlanCircles,
   listPlanJoins,
+  listPlanProposals,
   listSocialJoins,
 } from "../db.js";
 import { visiblePaymentUrls, visibleWeroEmails } from "../lib/payment-url.js";
@@ -169,6 +170,17 @@ export function planPayload(db: DatabaseSync, plan: PlanRow, today: string, view
       joinedAt: join.joined_at,
       reply: join.reply ?? "coming",
       arriveAt: join.arrive_at ?? null,
+    })),
+    proposals: listPlanProposals(db, plan.id).map((proposal) => ({
+      userId: proposal.proposer_id,
+      name: proposal.name,
+      color: colorHex(proposal.proposer_id, proposal.color),
+      avatarRev: proposal.avatar_rev || null,
+      forDate: proposal.for_date,
+      whenLabel: dayLabel(proposal.for_date, today),
+      time: proposal.at_time,
+      note: proposal.note,
+      createdAt: proposal.created_at,
     })),
     payment: paymentPayload(db, "plan", plan, joins, viewerId),
     // Every linked circle, so people reached by "Share with other circles" show too.

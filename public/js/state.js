@@ -187,6 +187,7 @@ export const state = {
   eventDetail: null,
   arrivalPick: null,
   shareCircles: null,
+  proposeDraft: null,
   newCircleName: "",
   whatsNew: null,
   whatsNewView: null,

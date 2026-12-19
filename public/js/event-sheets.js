@@ -18,6 +18,9 @@ import { whereBlock, wherePayload } from "./where.js";
 import { guestDetailRow, planReplyLine } from "./map-card.js";
 import { avatar } from "./avatars.js";
 import { closeSheet } from "./sheets.js";
+import { canProposeDate } from "./plans/propose-date.js";
+import { openProposeDate, proposalsBlock } from "./plans/propose-date-ui.js";
+import { PROPOSE_COPY } from "./plans/propose-date-copy.js";
 import { euro, paidList, paySection, paymentBody, paymentEditState, paymentFields } from "./event-pay.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
 import { circleCountsLine } from "./plans/circle-counts.js";
@@ -166,6 +169,10 @@ export function eventDetailSheet() {
         deliveryLine(kind, item),
         over ? null : liveToggle(kind, item),
         detailActions(kind, item, { calendar, compact: detail.from === "compact" || detail.from === "ended", over, mine, bills: detail.from === "bills" }),
+        kind === "plan" && !over ? proposalsBlock(item) : null,
+        kind === "plan" && !over && canProposeDate(item)
+          ? el("button", { class: "btn secondary propose-btn", type: "button", text: PROPOSE_COPY.menu, onclick: () => openProposeDate(item) })
+          : null,
         el("h3", { class: "members-title", text: "Who's in" }),
         kind === "plan" ? circleCountsLine(item) : null,
         el("div", { class: "list" }, crowd.people.map((person) => personRow(
