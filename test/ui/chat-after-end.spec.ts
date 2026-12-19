@@ -91,7 +91,7 @@ test("compact home and the light scheme mute an ended plan, and its chat opens f
     await page.locator("article.card-ended", { hasText: "Taco night" }).waitFor();
     await page.locator("article.card-ended", { hasText: "Taco night" }).scrollIntoViewIfNeeded();
     await shot(page, "home-ended-light.png");
-    await page.locator("#home-layout-toggle").click();
+    await page.locator("#home-layout-compact").click();
     const row = page.locator(".compact-row.compact-ended", { hasText: "Taco night" });
     await row.waitFor();
     assert.match((await row.locator(".compact-when").textContent()) || "", /Ended/);
