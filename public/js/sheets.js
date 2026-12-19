@@ -20,6 +20,7 @@ import { photoField } from "./plans/event-photo-ui.js";
 import { foldedSummary, hasFoldedValue } from "./plans/more-options.js";
 import { moreOptions } from "./plans/more-options-ui.js";
 import { planDock, planFields, resetPlanOpen, sheetTitle } from "./plans/plan-sheet-ui.js";
+import { proposeDateSheet } from "./plans/propose-date-ui.js";
 import { askSheet } from "./plans/availability-poll-ui.js";
 import { tacoSheet } from "./taco/taco-sheet.js";
 import { mascotSheet } from "./taco/mascot-picker.js";
@@ -33,6 +34,7 @@ export function sheet() {
   if (state.sheet === "event-detail") return eventDetailSheet();
   if (state.sheet === "arrival") return arrivalSheet();
   if (state.sheet === "share-circles") return shareCirclesSheet();
+  if (state.sheet === "propose-date") return proposeDateSheet();
   if (state.sheet === "push") return pushSheet();
   if (state.sheet === "whats-new") return whatsNewSheet();
   if (state.sheet === "feedback") return feedbackSheet();
@@ -191,6 +193,7 @@ export function closeSheet() {
   if (state.sheet === "event-detail") state.eventDetail = null;
   if (state.sheet === "arrival") state.arrivalPick = null;
   if (state.sheet === "share-circles") state.shareCircles = null;
+  if (state.sheet === "propose-date") state.proposeDraft = null;
   if (state.sheet === "payment-reminder") noteReminderClosed();
   if (state.sheet === "availability-poll") state.pollDraft = null;
   state.planPollId = "";

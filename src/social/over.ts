@@ -54,7 +54,7 @@ export function isRemoved(db: DatabaseSync, kind: "plan" | "social", id: string,
 }
 
 /** Alert kinds whose ref_id is an event id. The "ended" and "removed" notices are not here: they stay. */
-const EVENT_ALERT_KINDS = new Set(["social", "reply", "social-start", "plan", "plan-reply", "plan-change", "plan-remind", "plan-moment", "join", "arrived"]);
+const EVENT_ALERT_KINDS = new Set(["social", "reply", "social-start", "plan", "plan-reply", "plan-proposal", "plan-change", "plan-remind", "plan-moment", "join", "arrived"]);
 
 /** Keeps an alert unless its event is over or gone. A chat alert of an event that merely ended stays. */
 export function alertKeeper(db: DatabaseSync, now: number, tz: string): (row: { kind: string; ref_id: string | null }) => boolean {

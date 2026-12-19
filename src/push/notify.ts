@@ -18,6 +18,7 @@ const TRACKED_KINDS = new Set(["social", "plan", "chat"]);
 /** Event updates a muted event goes quiet for. "removed" is left out on purpose, so a removal is always heard. */
 const MUTABLE_KINDS = new Set([
   "plan-reply",
+  "plan-proposal",
   "reply",
   "join",
   "plan-change",

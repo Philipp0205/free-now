@@ -52,6 +52,7 @@ import {
 import { handleLive } from "./live.js";
 import { planPayload, socialPayload } from "./payload.js";
 import { ensureShareId, isOpenPlan, openSharedPlan, shareHtml, shareMeta } from "./plan-share.js";
+import { acceptProposal, dismissProposal, proposePlanDate } from "./plan-proposals.js";
 import { PLAN_DAYS_AHEAD, joinPlan, publishPlan, remindPlan, replyPlan } from "./plans.js";
 import { readCategory } from "./category.js";
 import { recentlyEndedPlans, recentlyEndedSocials } from "./recent.js";
@@ -232,6 +233,19 @@ export async function handlePlanRoutes(ctx: AuthedRouteContext): Promise<boolean
   const planMute = matchPath(pathname, /^\/api\/plans\/([^/]+)\/mute$/);
   if (planMute && method === "POST") {
     sendJson(res, 200, { plan: mutePlan(deps, me, planMute[1], body.muted !== false, requested) });
+    return true;
+  }
+
+  const planProposals = matchPath(pathname, /^\/api\/plans\/([^/]+)\/proposals$/);
+  if (planProposals && method === "POST") {
+    sendJson(res, 201, { plan: await proposePlanDate(deps, me, planProposals[1], body, requested) });
+    return true;
+  }
+
+  const planProposal = matchPath(pathname, /^\/api\/plans\/([^/]+)\/proposals\/([^/]+)\/(accept|dismiss)$/);
+  if (planProposal && method === "POST") {
+    const decide = planProposal[3] === "accept" ? acceptProposal : dismissProposal;
+    sendJson(res, 200, { plan: await decide(deps, me, planProposal[1], planProposal[2], requested) });
     return true;
   }
 
