@@ -90,6 +90,7 @@ export function socialPayload(db: DatabaseSync, social: SocialRow, viewerId: str
       weroEmail: weroEmails.get(join.id) ?? null,
       joinedAt: join.joined_at,
       reply: join.reply ?? "join",
+      guests: join.guests,
       etaMin: join.eta_min ?? null,
       arriveAt: join.arrive_at ?? null,
     })),
@@ -169,6 +170,7 @@ export function planPayload(db: DatabaseSync, plan: PlanRow, today: string, view
       weroEmail: weroEmails.get(join.id) ?? null,
       joinedAt: join.joined_at,
       reply: join.reply ?? "coming",
+      guests: join.guests,
       arriveAt: join.arrive_at ?? null,
     })),
     proposals: listPlanProposals(db, plan.id).map((proposal) => ({

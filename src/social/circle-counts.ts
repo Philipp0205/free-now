@@ -19,7 +19,7 @@ export type CircleCountInput = {
   viewerCircleIds: Iterable<string>;
   hostId: string;
   /** plan_joins rows (not blocked). */
-  joins: Array<{ id: string; reply: string | null }>;
+  joins: Array<{ id: string; reply: string | null; guests?: number }>;
   /** For each user, the ids of linked circles they belong to. Missing means none. */
   memberOf: Map<string, Iterable<string>>;
 };
@@ -43,12 +43,14 @@ export function groupJoinedByCircle(input: CircleCountInput): CircleCount[] {
   const viewer = new Set(input.viewerCircleIds);
   const shown = input.linked.filter((circle) => viewer.has(circle.id));
   const counts = new Map<string, number>();
+  const guests = new Map(input.joins.filter((join) => isIn(join.reply) && join.id !== input.hostId).map((join) => [join.id, join.guests ?? 0]));
   let others = 0;
   for (const id of joinerIds(input)) {
     const theirs = new Set(input.memberOf.get(id) ?? []);
     const home = shown.find((circle) => theirs.has(circle.id));
-    if (!home) others += 1;
-    else counts.set(home.id, (counts.get(home.id) ?? 0) + 1);
+    const count = 1 + (guests.get(id) ?? 0);
+    if (!home) others += count;
+    else counts.set(home.id, (counts.get(home.id) ?? 0) + count);
   }
   const groups: CircleCount[] = shown
     .filter((circle) => (counts.get(circle.id) ?? 0) > 0)

@@ -25,7 +25,7 @@ import { recordEventLine, replyLogText } from "../chat/chat.js";
 import { HttpError, parseId, planPayload, requireCircle, type AppDeps } from "../app.js";
 import type { Category } from "./category.js";
 import { checkPollForPlan, closePollForPlan } from "./availability-poll.js";
-import { normalizeReply, readArriveAt, type Reply } from "./socials.js";
+import { normalizeReply, readArriveAt, readGuests, type Reply } from "./socials.js";
 import { ensureShareId, isOpenPlan } from "./plan-share.js";
 import { canSeeEvent, readInvitees, setInvitees, visibleEvents, visibleMembers } from "./visibility.js";
 
@@ -198,6 +198,7 @@ export async function replyPlan(deps: AppDeps, user: UserRow, rawId: string, bod
   assertPlanOpen(plan, today, now);
   if (plan.creator_id === user.id) throw new HttpError(400, "you made this plan");
   const reply = normalizeReply(body.reply);
+  const guests = readGuests(body.guests);
   const planReplyBlock = getPlanReply(deps.db, plan.id, user.id);
   if (reply === "coming" && planReplyBlock?.blocked) {
     throw new HttpError(403, removedMessage(planReplyBlock.removed_by));
@@ -208,7 +209,7 @@ export async function replyPlan(deps: AppDeps, user: UserRow, rawId: string, bod
     if (body.arriveAt) arriveAt = readPlanArrive(body.arriveAt, plan, now, deps.config.tz);
     const became = previous?.reply !== "coming";
     const arriveChanged = (previous?.arrive_at ?? null) !== arriveAt && arriveAt != null;
-    setPlanReply(deps.db, plan.id, user.id, now, "coming", arriveAt);
+    setPlanReply(deps.db, plan.id, user.id, now, "coming", arriveAt, guests ?? (previous?.reply === "coming" ? previous.guests : 0));
     if (became || arriveChanged) {
       const arriveLabel = arriveAt ? clockLabel(arriveAt, deps.config.tz) : "";
       recordEventLine(deps.db, {

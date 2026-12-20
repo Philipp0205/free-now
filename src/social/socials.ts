@@ -175,6 +175,15 @@ export function normalizeReply(value: unknown): Reply {
   throw new HttpError(400, "reply must be in, maybe, or can't");
 }
 
+/** Validate an optional guest count without coercing strings or null. */
+export function readGuests(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 9) {
+    throw new HttpError(400, "guests must be an integer from 0 to 9");
+  }
+  return value;
+}
+
 export async function replySocial(deps: AppDeps, user: UserRow, rawId: string, body: Record<string, unknown>, requested: string | null = null) {
   const id = parseId(rawId);
   const circle = requireCircle(deps, user.id, requested);
@@ -184,13 +193,19 @@ export async function replySocial(deps: AppDeps, user: UserRow, rawId: string, b
   if (social.expires_at <= now) throw new HttpError(410, "that social has ended");
   if (social.creator_id === user.id) throw new HttpError(400, "you started this one");
   const reply = normalizeReply(body.reply);
+  const guests = readGuests(body.guests);
   const socialReplyBlock = getSocialReply(deps.db, social.id, user.id);
   if (reply === "coming" && socialReplyBlock?.blocked) {
     throw new HttpError(403, removedMessage(socialReplyBlock.removed_by));
   }
   const live = social.starts_at == null || social.starts_at <= now;
+  const previous = getSocialReply(deps.db, social.id, user.id);
   let eta: number | null = null;
   let arriveAt: number | null = null;
+  if (reply === "coming" && previous?.reply === "coming" && guests !== undefined && body.arriveAt === undefined && body.eta === undefined) {
+    eta = previous.eta_min;
+    arriveAt = previous.arrive_at;
+  }
   if (reply === "coming" && body.arriveAt != null && body.arriveAt !== "") {
     const windowStart = live ? now : (social.starts_at ?? now);
     arriveAt = readArriveAt(body.arriveAt, now, deps.config.tz, windowStart, social.expires_at);
@@ -199,9 +214,8 @@ export async function replySocial(deps: AppDeps, user: UserRow, rawId: string, b
     if (![5, 10, 20].includes(minutes)) throw new HttpError(400, "eta must be 5, 10, or 20");
     eta = minutes;
   }
-  const previous = getSocialReply(deps.db, social.id, user.id);
   const changed = !previous || previous.reply !== reply || (previous.eta_min ?? null) !== eta || (previous.arrive_at ?? null) !== arriveAt;
-  setSocialReply(deps.db, social.id, user.id, now, reply, eta, arriveAt);
+  setSocialReply(deps.db, social.id, user.id, now, reply, eta, arriveAt, guests ?? (previous?.reply === "coming" ? previous.guests : 0));
   const key = `${social.id}:${user.id}`;
   const becameComing = reply === "coming" && previous?.reply !== "coming";
   const arriveChanged = reply === "coming" && (previous?.arrive_at ?? null) !== arriveAt && arriveAt != null;
