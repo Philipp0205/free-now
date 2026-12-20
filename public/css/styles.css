@@ -4216,6 +4216,8 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 .cal-empty p { margin: 0; color: var(--muted); line-height: 1.4; }
 .detail-actions { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
 .detail-actions .chat-row { background: var(--control); }
+.rsvp-guests { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 8px 0; }
+.rsvp-guests select { min-width: 64px; min-height: 44px; padding: 8px; border-radius: 10px; background: var(--control); color: inherit; }
 @media (prefers-reduced-motion: no-preference) {
   .cal-fade { animation: ak-page-in 160ms ease-out; }
 }

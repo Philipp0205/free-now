@@ -29,6 +29,13 @@ const byId = (id: string) => RAW.find((e) => e.id === id)!;
 const entry = (id: string) => ({ id, date: "2026-11-05", title: id, bullets: ["one", "two"] });
 const LIST = [entry("c"), entry("b"), entry("a")];
 
+test("the guest RSVP entry is newest", () => {
+  const item = byId("2026-12-20-rsvp-guests");
+  assert.equal(item.title, "Bring guests along");
+  assert.match(item.bullets.join(" "), /guests/);
+  assert.equal(RAW.findIndex((e) => e.id === item.id), 0);
+});
+
 test("the shipped changelog is newest first and every entry is well-formed", () => {
   assert.ok(Array.isArray(RAW) && RAW.length > 0);
   const ids = new Set<string>();
@@ -747,7 +754,7 @@ test("the lighter photos entry is the newest and reads plainly", () => {
   assert.ok(top.title.length <= 60);
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
   for (const b of top.bullets) assert.ok(b.length <= 140 && !b.includes("\u2014"));
-  assert.equal(RAW.findIndex((e) => e.id === top.id), 0);
+  assert.equal(RAW.findIndex((e) => e.id === top.id), RAW.findIndex((e) => e.id === "2026-12-20-rsvp-guests") + 1);
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-16-poll-multiple-answers"));
 });
 
@@ -1100,9 +1107,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v294 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v295 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v294");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v295");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

@@ -65,6 +65,11 @@ export function isGoing(person) {
   return person?.reply === "coming" || person?.reply === "join" || person?.reply === "in";
 }
 
+/** Extra people attached to coming replies only. */
+export function guestCount(people) {
+  return (people || []).reduce((total, person) => total + (isGoing(person) ? (person.guests || 0) : 0), 0);
+}
+
 /** Host first, then everyone In, each person once. `faces` is capped; `more` is the rest. */
 export function goingCrowd(host, joined = [], cap = 3) {
   const people = [];
@@ -75,7 +80,8 @@ export function goingCrowd(host, joined = [], cap = 3) {
     people.push(person);
   }
   const faces = people.slice(0, cap);
-  return { faces, more: people.length - faces.length, total: people.length };
+  const guests = guestCount(people);
+  return { faces, more: people.length - faces.length + guests, total: people.length + guests };
 }
 
 /**

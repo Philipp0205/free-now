@@ -1,4 +1,4 @@
-import { cardCrowd } from "./map-pin.js";
+import { cardCrowd, guestCount } from "./map-pin.js";
 import { PLAN_DURATION_MS, dayEvents, eventOverlaps, eventTimeText } from "./freebusy.js";
 import { zonedParts, planDayRange, dayLabel, addDays } from "./when.js";
 import { state } from "./state.js";
@@ -12,6 +12,7 @@ import { whoLine } from "./plans/who-line.js";
 import { playRsvpTaco } from "./plans/rsvp-taco.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
 import { CANT_COPY } from "./plans/cant-copy.js";
+import { GUEST_COPY } from "./plans/guest-copy.js";
 
 export function arriveClock(person) {
   return person?.arriveAt ? clock(person.arriveAt) : "";
@@ -36,9 +37,11 @@ export function maybeLine(person, mine) {
 /** The card's faces: host first, then everyone In. Maybe and Can't stay out of the stack. */
 export function avatarStack(item) {
   const crowd = cardCrowd(item.creator, item.joined);
+  const guests = guestCount(crowd.listed);
   return el("div", { class: "avatars" }, [
     ...crowd.stack.map((person) => avatar(person)),
     crowd.more ? el("span", { class: "avatar avatar-more", text: `+${crowd.more}`, "aria-label": `${crowd.more} more` }) : null,
+    guests ? el("span", { class: "avatar avatar-more", role: "img", text: GUEST_COPY.bubble(guests), "aria-label": crowd.listed.filter((person) => person.guests).map((person) => GUEST_COPY.of(person.guests, person.name)).join(", ") }) : null,
   ]);
 }
 
@@ -61,6 +64,9 @@ export function whoRowLine(people) {
 
 /* Full-width "who's in" row: its own 44px+ tap target that opens the details, never the map. */
 export function whoRow(kind, item, lines) {
+  const crowd = cardCrowd(item.creator, item.joined);
+  const guests = guestCount(crowd.people);
+  const summary = guests ? [...lines, el("span", { class: "reply-line", text: GUEST_COPY.coming(crowd.people.length + guests) })] : lines;
   return el("button", {
     class: "who-row",
     type: "button",
@@ -70,7 +76,7 @@ export function whoRow(kind, item, lines) {
     },
   }, [
     icon("people"),
-    el("span", { class: "who-row-copy" }, lines.length ? lines : [el("span", { class: "who-empty", text: "Waiting for friends" })]),
+    el("span", { class: "who-row-copy" }, summary.length ? summary : [el("span", { class: "who-empty", text: "Waiting for friends" })]),
     icon("chevron"),
   ]);
 }
@@ -292,10 +298,11 @@ export function chooseArrival(kind, item, value) {
   void sendReply(kind, item, "in", value);
 }
 
-export async function sendReply(kind, item, reply, arriveAt = null) {
+export async function sendReply(kind, item, reply, arriveAt = null, guests = undefined) {
   await run(async () => {
     const body = { reply };
     if (arriveAt) body.arriveAt = arriveAt;
+    if (guests !== undefined) body.guests = guests;
     await api(`/api/${kind}s/${item.id}/reply`, { method: "POST", body });
     await refresh({ initial: true });
   });

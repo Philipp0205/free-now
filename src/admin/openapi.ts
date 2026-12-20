@@ -25,6 +25,7 @@ const replyBody = {
     required: ["reply"],
     properties: {
       reply: { type: "string", enum: ["in", "maybe", "can't"], description: "Stored as coming, maybe or declined." },
+      guests: { type: "integer", minimum: 0, maximum: 9, description: "Guests for an in reply. Omit to keep the current count; other replies clear it." },
     },
   }),
 };
@@ -108,6 +109,7 @@ const joined = {
         properties: {
           joinedAt: { type: "integer" },
           reply: { type: "string", enum: ["join", "coming", "maybe", "declined"] },
+          guests: { type: "integer", minimum: 0, maximum: 9, description: "Guests accompanying this member when coming." },
           arriveAt: nullable({ type: "integer" }),
         },
       },

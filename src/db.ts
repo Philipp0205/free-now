@@ -84,6 +84,7 @@ export type JoinRow = {
   reply: string;
   eta_min: number | null;
   arrive_at: number | null;
+  guests: number;
 };
 
 export type PlanRow = {
@@ -232,6 +233,7 @@ CREATE TABLE IF NOT EXISTS social_joins (
   reply TEXT NOT NULL DEFAULT 'join',
   eta_min INTEGER,
   arrive_at INTEGER,
+  guests INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (social_id, user_id)
 );
 
@@ -263,6 +265,7 @@ CREATE TABLE IF NOT EXISTS plan_joins (
   joined_at INTEGER NOT NULL,
   reply TEXT NOT NULL DEFAULT 'coming',
   arrive_at INTEGER,
+  guests INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (plan_id, user_id)
 );
 
@@ -630,6 +633,7 @@ export function openDb(dbPath: string): DatabaseSync {
   ensureColumn(db, "socials", "collector_id", "collector_id TEXT");
   ensureColumn(db, "socials", "ends_at", "ends_at INTEGER");
   ensureColumn(db, "social_joins", "reply", "reply TEXT NOT NULL DEFAULT 'join'");
+  ensureColumn(db, "social_joins", "guests", "guests INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "social_joins", "eta_min", "eta_min INTEGER");
   ensureColumn(db, "social_joins", "arrive_at", "arrive_at INTEGER");
   ensureColumn(db, "plan_joins", "arrive_at", "arrive_at INTEGER");
@@ -709,6 +713,7 @@ export function openDb(dbPath: string): DatabaseSync {
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_plans_series_date ON plans(series_id, for_date) WHERE series_id IS NOT NULL",
   );
   ensureColumn(db, "plan_joins", "reply", "reply TEXT NOT NULL DEFAULT 'coming'");
+  ensureColumn(db, "plan_joins", "guests", "guests INTEGER NOT NULL DEFAULT 0");
   // Every plan is linked to its home circle. Safe on every boot.
   db.exec("INSERT OR IGNORE INTO plan_circles (plan_id, circle_id, added_at) SELECT id, circle_id, created_at FROM plans");
   ensurePlanReminders(db);
@@ -1783,7 +1788,7 @@ export function getSocial(db: DatabaseSync, id: string): SocialRow | undefined {
 export function listSocialJoins(db: DatabaseSync, socialId: string): JoinRow[] {
   return all<JoinRow>(
     db,
-    `SELECT u.id, u.name, u.color, u.avatar_rev, j.joined_at, j.reply, j.eta_min, j.arrive_at
+    `SELECT u.id, u.name, u.color, u.avatar_rev, j.joined_at, j.reply, j.eta_min, j.arrive_at, j.guests
      FROM social_joins j
      JOIN users u ON u.id = j.user_id
      WHERE j.social_id = ? AND j.blocked = 0
@@ -1808,15 +1813,15 @@ export function getSocialReply(
   db: DatabaseSync,
   socialId: string,
   userId: string,
-): { reply: string; eta_min: number | null; arrive_at: number | null; blocked: number; removed_by: string | null } | undefined {
-  return one(db, "SELECT reply, eta_min, arrive_at, blocked, removed_by FROM social_joins WHERE social_id = ? AND user_id = ?", socialId, userId);
+): { reply: string; eta_min: number | null; arrive_at: number | null; guests: number; blocked: number; removed_by: string | null } | undefined {
+  return one(db, "SELECT reply, eta_min, arrive_at, guests, blocked, removed_by FROM social_joins WHERE social_id = ? AND user_id = ?", socialId, userId);
 }
 
 export function blockSocialGuest(db: DatabaseSync, socialId: string, userId: string, now: number, actorName: string): void {
   db.prepare(
     `INSERT INTO social_joins (social_id, user_id, joined_at, reply, eta_min, arrive_at, blocked, removed_by)
      VALUES (?, ?, ?, 'removed', NULL, NULL, 1, ?)
-     ON CONFLICT(social_id, user_id) DO UPDATE SET reply = 'removed', eta_min = NULL, arrive_at = NULL, blocked = 1, removed_by = excluded.removed_by`,
+     ON CONFLICT(social_id, user_id) DO UPDATE SET reply = 'removed', eta_min = NULL, arrive_at = NULL, guests = 0, blocked = 1, removed_by = excluded.removed_by`,
   ).run(socialId, userId, now, actorName);
   dropLive(db, "social", socialId, userId);
 }
@@ -1829,12 +1834,13 @@ export function setSocialReply(
   reply: string,
   etaMin: number | null,
   arriveAt: number | null,
+  guests = 0,
 ): void {
   db.prepare(
-    `INSERT INTO social_joins (social_id, user_id, joined_at, reply, eta_min, arrive_at)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(social_id, user_id) DO UPDATE SET reply = excluded.reply, eta_min = excluded.eta_min, arrive_at = excluded.arrive_at`,
-  ).run(socialId, userId, joinedAt, reply, etaMin, arriveAt);
+    `INSERT INTO social_joins (social_id, user_id, joined_at, reply, eta_min, arrive_at, guests)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(social_id, user_id) DO UPDATE SET reply = excluded.reply, eta_min = excluded.eta_min, arrive_at = excluded.arrive_at, guests = excluded.guests`,
+  ).run(socialId, userId, joinedAt, reply, etaMin, arriveAt, keepsLive(reply) ? guests : 0);
   if (!keepsLive(reply)) dropLive(db, "social", socialId, userId);
 }
 
@@ -2106,7 +2112,7 @@ export function listPlanRemindedUserIds(db: DatabaseSync, planId: string, since:
 export function listPlanJoins(db: DatabaseSync, planId: string): JoinRow[] {
   return all<JoinRow>(
     db,
-    `SELECT u.id, u.name, u.color, u.avatar_rev, j.joined_at, j.reply, NULL AS eta_min, j.arrive_at
+    `SELECT u.id, u.name, u.color, u.avatar_rev, j.joined_at, j.reply, NULL AS eta_min, j.arrive_at, j.guests
      FROM plan_joins j
      JOIN users u ON u.id = j.user_id
      WHERE j.plan_id = ? AND j.blocked = 0
@@ -2115,15 +2121,15 @@ export function listPlanJoins(db: DatabaseSync, planId: string): JoinRow[] {
   );
 }
 
-export function getPlanReply(db: DatabaseSync, planId: string, userId: string): { reply: string; arrive_at: number | null; blocked: number; removed_by: string | null } | undefined {
-  return one(db, "SELECT reply, arrive_at, blocked, removed_by FROM plan_joins WHERE plan_id = ? AND user_id = ?", planId, userId);
+export function getPlanReply(db: DatabaseSync, planId: string, userId: string): { reply: string; arrive_at: number | null; guests: number; blocked: number; removed_by: string | null } | undefined {
+  return one(db, "SELECT reply, arrive_at, guests, blocked, removed_by FROM plan_joins WHERE plan_id = ? AND user_id = ?", planId, userId);
 }
 
 export function blockPlanGuest(db: DatabaseSync, planId: string, userId: string, now: number, actorName: string): void {
   db.prepare(
     `INSERT INTO plan_joins (plan_id, user_id, joined_at, reply, arrive_at, blocked, removed_by)
      VALUES (?, ?, ?, 'removed', NULL, 1, ?)
-     ON CONFLICT(plan_id, user_id) DO UPDATE SET reply = 'removed', arrive_at = NULL, blocked = 1, removed_by = excluded.removed_by`,
+     ON CONFLICT(plan_id, user_id) DO UPDATE SET reply = 'removed', arrive_at = NULL, guests = 0, blocked = 1, removed_by = excluded.removed_by`,
   ).run(planId, userId, now, actorName);
   dropLive(db, "plan", planId, userId);
 }
@@ -2135,11 +2141,12 @@ export function setPlanReply(
   joinedAt: number,
   reply: string,
   arriveAt: number | null,
+  guests = 0,
 ): void {
   db.prepare(
-    `INSERT INTO plan_joins (plan_id, user_id, joined_at, reply, arrive_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(plan_id, user_id) DO UPDATE SET reply = excluded.reply, arrive_at = excluded.arrive_at`,
-  ).run(planId, userId, joinedAt, reply, arriveAt);
+    `INSERT INTO plan_joins (plan_id, user_id, joined_at, reply, arrive_at, guests) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(plan_id, user_id) DO UPDATE SET reply = excluded.reply, arrive_at = excluded.arrive_at, guests = excluded.guests`,
+  ).run(planId, userId, joinedAt, reply, arriveAt, keepsLive(reply) ? guests : 0);
   if (!keepsLive(reply)) dropLive(db, "plan", planId, userId);
 }
 

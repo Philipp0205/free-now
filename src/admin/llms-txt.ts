@@ -69,7 +69,9 @@ Replace $TOKEN with the token. Replace ID with an id from a response.
     curl -X POST -H "Authorization: Bearer $TOKEN" https://imhangry.app/api/plans/ID/join
 
    To answer with in, maybe or can't, POST /api/socials/ID/reply or
-   /api/plans/ID/reply with {"reply":"maybe"}. To back out, POST .../leave.
+   /api/plans/ID/reply with {"reply":"maybe"}. An in reply can include
+   "guests": 0 to 9; joined entries return guests. Maybe, can't and leaving clear them.
+   To back out, POST .../leave.
    Add ?all=1 to GET /api/socials or /api/plans to list every circle.
 
 ## Other
