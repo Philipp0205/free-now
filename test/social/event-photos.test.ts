@@ -68,6 +68,17 @@ for (const kind of ["socials", "plans"] as const) {
       const { photoRev } = (await put.json()) as { photoRev: number };
       assert.ok(photoRev > 0);
 
+      const saved = (await listed(ctx, kind, alex, circle.id)).find((item) => item.id === event.id);
+      assert.ok(saved, "the host can reopen the same event after adding its first photo");
+      assert.equal(saved.photoRev, photoRev);
+      assert.equal(saved.note, event.note);
+      assert.deepEqual(saved.creator, event.creator);
+      assert.deepEqual(saved.joined, event.joined);
+      if (kind === "plans") {
+        assert.equal(saved.forDate, event.forDate);
+        assert.equal(saved.time, event.time);
+      }
+
       const row = (await listed(ctx, kind, bea, circle.id)).find((item) => item.id === event.id);
       assert.equal(row?.photoRev, photoRev, "a member's list carries the revision");
 

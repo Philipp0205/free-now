@@ -338,6 +338,25 @@ test("the host adds and changes a photo from the Details sheet, and a guest has 
       const row = await details.locator(".detail-photo-row").boundingBox();
       assert.ok(row && row.x >= 0 && row.x + row.width <= width + 1, `the host row fits ${width}`);
 
+      await page.keyboard.press("Escape");
+      await details.waitFor({ state: "detached" });
+      await card.getByRole("button", { name: "Open details" }).click();
+      await loaded(page, ".detail-photo");
+      await details.locator(".detail-photo").click();
+      await page.getByRole("dialog", { name: "Photo from Hana" }).waitFor();
+      await page.getByRole("button", { name: "Close photo" }).click();
+      await page.getByRole("dialog", { name: "Photo from Hana" }).waitFor({ state: "detached" });
+      await shot(page, "details-photo-reopened");
+
+      await page.keyboard.press("Escape");
+      await details.waitFor({ state: "detached" });
+      await page.reload();
+      await card.getByRole("button", { name: "Open details" }).click();
+      await loaded(page, ".detail-photo");
+      await details.getByRole("button", { name: "Change photo", exact: true }).waitFor();
+      assert.equal((await call("GET", "/api/plans", host.token)).plans[0].photoRev, first, "the saved photo survives reopening");
+      await shot(page, "details-photo-reloaded");
+
       await page.waitForTimeout(1100);
       await choosePhoto(page, "Change photo");
       let plan = (await call("GET", "/api/plans", host.token)).plans[0];
@@ -365,6 +384,54 @@ test("the host adds and changes a photo from the Details sheet, and a guest has 
     await shot(guest, "details-guest");
   } finally {
     await guest.context().close();
+  }
+});
+
+test("a free post can reopen after its first photo is added from Details, even after reloading", { timeout: 180_000 }, async () => {
+  const { host, circle } = await seed("social-detail-reopen");
+  for (const [width, height] of SIZES) {
+    const page = await phone(width, height, host.token, circle.id);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    try {
+      await page.getByRole("button", { name: "Let friends know you're free now" }).click();
+      await typePlan(page, "Photo later");
+      await page.locator("form.sheet").getByRole("button", { name: "Add plan", exact: true }).click();
+      const card = page.locator("[data-social]:not(.card-ended)", { hasText: "Photo later" });
+      await card.waitFor();
+      assert.equal(await card.locator(".event-photo").count(), 0);
+      const before = (await call("GET", "/api/socials", host.token)).socials[0];
+      assert.equal(before.photoRev, undefined);
+
+      await card.getByRole("button", { name: "Open details" }).click();
+      const details = detailsDialog(page);
+      await choosePhoto(page, "Add photo");
+      await details.getByRole("button", { name: "Change photo", exact: true }).waitFor();
+      await loaded(page, ".detail-photo");
+      const saved = (await call("GET", "/api/socials", host.token)).socials[0];
+      assert.equal(saved.id, before.id);
+      assert.ok(saved.photoRev);
+
+      for (const reload of [false, true]) {
+        await page.keyboard.press("Escape");
+        await details.waitFor({ state: "detached" });
+        if (reload) await page.reload();
+        await card.getByRole("button", { name: "Open details" }).click();
+        await loaded(page, ".detail-photo");
+        await details.locator(".detail-photo").click();
+        const lightbox = page.getByRole("dialog", { name: "Photo from Hana" });
+        await lightbox.waitFor();
+        await loaded(page, ".photo-lightbox");
+        await page.getByRole("button", { name: "Close photo" }).click();
+        await lightbox.waitFor({ state: "detached" });
+        await shot(page, reload ? "social-details-photo-reloaded" : "social-details-photo-reopened");
+      }
+      assert.equal((await call("GET", "/api/socials", host.token)).socials[0].photoRev, saved.photoRev);
+      assert.deepEqual(errors, []);
+      await call("DELETE", `/api/socials/${saved.id}`, host.token);
+    } finally {
+      await page.context().close();
+    }
   }
 });
 
