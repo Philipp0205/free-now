@@ -9,6 +9,8 @@ export const PRIVATE_COPY = {
   help: "Pick friends and only they can see it. They are the only ones who get a push.",
   helpEveryone: "Everyone in the circle can see it.",
   marker: "Private",
+  /** The grey line under the badge, like "with Bea, Cam". */
+  with: (names) => `with ${names}`,
   /** The marker line with the people, like "Private · with Bea, Cam". */
   withNames: (names) => `Private · with ${names}`,
 };
