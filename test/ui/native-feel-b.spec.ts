@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { UA, useHangry, testEmail } from "./harness.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
@@ -108,16 +108,57 @@ async function grab(page: Page) {
 }
 
 /** Drag the grabber. Slow stays under the flick speed (0.5 px/ms); flick is a few quick moves. */
-async function drag(page: Page, dy: number, mode: "slow" | "flick") {
+async function drag(page: Page, dy: number, mode: "slow" | "flick", steps = mode === "slow" ? 6 : 4) {
   const from = await grab(page);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  const steps = mode === "slow" ? 6 : 4;
   for (let index = 1; index <= steps; index += 1) {
     await page.mouse.move(from.x, from.y + (dy * index) / steps);
     if (mode === "slow") await page.waitForTimeout(130);
   }
   await page.mouse.up();
+}
+
+/** Retry only gestures that were interrupted or too slow to qualify as a flick. */
+async function flickToClose(page: Page) {
+  const trace = await page.evaluateHandle(() => {
+    let panel: Element | null = null;
+    let connected = false;
+    let samples: { t: number; y: number }[] = [];
+    const down = (event: PointerEvent) => {
+      panel = (event.target as Element).closest(".sheet");
+      samples = [{ t: event.timeStamp, y: event.clientY }];
+    };
+    const move = (event: PointerEvent) => samples.push({ t: event.timeStamp, y: event.clientY });
+    const up = () => { connected = Boolean(panel?.isConnected); };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    return {
+      reset: () => { panel = null; connected = false; samples = []; },
+      valid: () => {
+        const last = samples.at(-1);
+        const first = last && samples.find((sample) => last.t - sample.t <= 100);
+        return connected && Boolean(last && first && last.t > first.t && (last.y - first.y) / (last.t - first.t) > 0.5);
+      },
+      dispose: () => {
+        window.removeEventListener("pointerdown", down, true);
+        window.removeEventListener("pointermove", move, true);
+        window.removeEventListener("pointerup", up, true);
+      },
+    };
+  });
+  try {
+    await expect.poll(async () => {
+      await trace.evaluate((value) => value.reset());
+      await drag(page, 60, "flick", 1);
+      return await page.getByRole("dialog").count() === 0 || await trace.evaluate((value) => value.valid());
+    }, { message: "a flick reaches the sheet at the required speed" }).toBe(true);
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+  } finally {
+    await trace.evaluate((value) => value.dispose());
+    await trace.dispose();
+  }
 }
 
 const SETTLE = 450;
@@ -274,14 +315,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         if (width === 360 || width === 390) await shot(page, `details-full-${reducedMotion}`);
 
         // A re-render (someone else posts, the 3s refresh redraws) keeps it full.
-        await page.evaluate(() => {
-          (window as any).__draws = 0;
-          new MutationObserver(() => { (window as any).__draws += 1; }).observe(document.getElementById("app")!, { childList: true, subtree: true });
-        });
         const poster = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: `Zed${width}${reducedMotion === "reduce" ? "r" : "m"}`, code: circle.inviteCode });
         await hangry.call("POST", "/api/socials", poster.token, { note: `Coffee ${width}` });
-        await page.waitForFunction(() => (window as any).__draws > 0, undefined, { timeout: 25_000 });
-        await page.waitForTimeout(3500);
+        await page.locator(".card-now", { hasText: `Coffee ${width}` }).waitFor({ state: "attached", timeout: 25_000 });
         const kept = await sheetBox(page);
         assert.ok(kept.top <= 1 && Math.abs(kept.bottom - height) <= 1, `${tag}: still full screen after a refresh`);
 
@@ -294,8 +330,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         await page.getByRole("dialog", { name: "Details" }).waitFor();
         const again = await sheetBox(page);
         assert.ok(again.top <= 1 && Math.abs(again.bottom - height) <= 1, `${tag}: reopens full screen`);
-        await drag(page, 60, "flick");
-        await page.getByRole("dialog").waitFor({ state: "detached" });
+        await flickToClose(page);
 
         // Back closes it and stays on Now.
         await page.locator(`.card-plan[data-plan="${plan.id}"] .card-body`).click();
