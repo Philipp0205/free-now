@@ -21,7 +21,7 @@ for (const [width, height] of SIZES) {
       await signIn(page, "Marius");
       await openYou(page);
       const panel = page.getByRole("region", { name: "Assistant tokens" });
-      await panel.scrollIntoViewIfNeeded();
+      await panel.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
       assert.equal(await panel.getByRole("heading", { name: "Assistant tokens" }).isVisible(), true);
       const copy = await panel.innerText();
       assert.match(copy, /act as you/);
@@ -37,7 +37,7 @@ for (const [width, height] of SIZES) {
       await panel.getByRole("button", { name: "Create token" }).click();
       const secret = panel.locator(".agent-token-secret");
       await secret.waitFor();
-      await secret.scrollIntoViewIfNeeded();
+      await secret.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
       const plain = (await secret.innerText()).trim();
       assert.match(plain, /^hng_/);
       await fitsWidth(page, ".agent-tokens .agent-token-secret");
@@ -60,7 +60,7 @@ for (const [width, height] of SIZES) {
       assert.match(rowText, /Grok Bot/);
       assert.ok(rowText.includes(`${plain.slice(0, 8)}…`), "prefix is shown");
       assert.ok(!(await page.content()).includes(plain), "the full token is gone from the page");
-      await row.scrollIntoViewIfNeeded();
+      await row.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
       await fitsWidth(page, ".agent-token-row");
       await shot(page, "listed");
 
@@ -70,7 +70,7 @@ for (const [width, height] of SIZES) {
       await sheet.getByRole("button", { name: "Revoke", exact: true }).click();
       await panel.locator(".agent-token-row").waitFor({ state: "detached" });
       assert.match(await panel.innerText(), /No tokens yet/);
-      await panel.scrollIntoViewIfNeeded();
+      await panel.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
       await shot(page, "after-revoke");
       const after = await fetch(`${hangry.baseUrl}/api/me`, { headers: { authorization: `Bearer ${plain}` } });
       assert.equal(after.status, 401);

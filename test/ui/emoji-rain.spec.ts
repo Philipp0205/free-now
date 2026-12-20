@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { SIZES, UA, useHangry } from "./harness.js";
@@ -307,37 +307,57 @@ for (const [width, height] of SIZES) {
       assert.equal(await a.locator(HURRICANE).count(), 0, "two tacos are not a hurricane");
 
       // The third one, inside the minute, is the hurricane, once.
-      await sayAndWait(a, "third taco!");
-      await a.locator(HURRICANE).waitFor();
-      assert.equal(await a.locator(HURRICANE).count(), 1, "one hurricane");
-      await a.waitForTimeout(1500);
-      const first = await lookAtHurricane(a);
-      assert.equal(first.emoji, "🌮");
-      assert.ok(first.drops > 200, `more tacos than the usual 200, got ${first.drops}`);
-      assert.equal(first.events, "none");
-      assert.ok(first.covers, "it covers the screen");
-      assert.deepEqual(first.names, ["emoji-rain-hurricane"]);
-      assert.ok(first.running > 0, "the hurricane motion is running");
-      assert.ok(first.shaking > 0, "the screen shake is running");
-      assert.ok(first.onScreen > 0, "tacos are on screen");
-      assert.ok(first.spins.some((spin) => spin !== "0deg"), "the tacos spin");
-      await a.screenshot({ path: path.join(shotsDir, `hurricane-sender-${width}x${height}.png`) });
-      await a.waitForTimeout(300);
-      const second = await lookAtHurricane(a);
-      assert.notDeepEqual([second.tops, second.lefts], [first.tops, first.lefts], "the tacos move");
-      // The chat is usable under it.
-      const hit = await a.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight - 30)?.closest("[data-emoji-rain]") !== null);
-      assert.equal(hit, false, "a tap goes through the hurricane");
-      await a.locator("#chat-input").tap();
-      await a.locator("#chat-input").pressSequentially("still here");
-      assert.equal(await a.locator("#chat-input").inputValue(), "still here");
-      await a.locator("#chat-input").fill("");
-
-      // The friend sees a hurricane too, once.
-      await b.locator(HURRICANE).waitFor({ timeout: SEEN_MS });
-      await b.waitForTimeout(1500);
-      assert.ok((await lookAtHurricane(b)).drops > 200);
-      await b.screenshot({ path: path.join(shotsDir, `hurricane-friend-${width}x${height}.png`) });
+      await a.evaluate(() => {
+        const win = window as Window & { hurricaneShake?: boolean };
+        delete win.hurricaneShake;
+        const observer = new MutationObserver(() => {
+          const layer = document.querySelector('[data-emoji-rain-kind="hurricane"]');
+          if (!layer) return;
+          observer.disconnect();
+          requestAnimationFrame(() => {
+            win.hurricaneShake = layer.getAnimations().some((animation) =>
+              (animation as CSSAnimation).animationName === "emoji-rain-shake" && animation.playState === "running");
+          });
+        });
+        observer.observe(document.body, { childList: true });
+      });
+      await Promise.all([
+        (async () => {
+          // Observe the friend concurrently, before its short-lived overlay can disappear.
+          await b.locator(HURRICANE).waitFor({ timeout: SEEN_MS });
+          assert.ok((await lookAtHurricane(b)).drops > 200);
+          await b.screenshot({ path: path.join(shotsDir, `hurricane-friend-${width}x${height}.png`) });
+        })(),
+        (async () => {
+          await sayAndWait(a, "third taco!");
+          await a.locator(HURRICANE).waitFor();
+          assert.equal(await a.locator(HURRICANE).count(), 1, "one hurricane");
+          await a.waitForFunction(() => (window as Window & { hurricaneShake?: boolean }).hurricaneShake !== undefined);
+          assert.equal(await a.evaluate(() => (window as Window & { hurricaneShake?: boolean }).hurricaneShake), true, "the screen shake is running");
+          await expect.poll(async () => (await lookAtHurricane(a)).onScreen).toBeGreaterThan(0);
+          const first = await lookAtHurricane(a);
+          assert.equal(first.emoji, "🌮");
+          assert.ok(first.drops > 200, `more tacos than the usual 200, got ${first.drops}`);
+          assert.equal(first.events, "none");
+          assert.ok(first.covers, "it covers the screen");
+          assert.deepEqual(first.names, ["emoji-rain-hurricane"]);
+          assert.ok(first.running > 0, "the hurricane motion is running");
+          assert.ok(first.onScreen > 0, "tacos are on screen");
+          assert.ok(first.spins.some((spin) => spin !== "0deg"), "the tacos spin");
+          await expect.poll(async () => {
+            const second = await lookAtHurricane(a);
+            return JSON.stringify([second.tops, second.lefts]);
+          }, { message: "the tacos move" }).not.toBe(JSON.stringify([first.tops, first.lefts]));
+          await a.screenshot({ path: path.join(shotsDir, `hurricane-sender-${width}x${height}.png`) });
+          // The chat is usable under it.
+          const hit = await a.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight - 30)?.closest("[data-emoji-rain]") !== null);
+          assert.equal(hit, false, "a tap goes through the hurricane");
+          await a.locator("#chat-input").tap();
+          await a.locator("#chat-input").pressSequentially("still here");
+          assert.equal(await a.locator("#chat-input").inputValue(), "still here");
+          await a.locator("#chat-input").fill("");
+        })(),
+      ]);
 
       // It cleans up after itself, and a poll does not replay it.
       await allGone(a);

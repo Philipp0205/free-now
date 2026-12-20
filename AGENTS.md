@@ -7,6 +7,14 @@ Invite-only friends PWA. Product name Hangry; npm name `free-now`.
 - Work on an `oc/<topic>` branch cut from current `origin/main`.
 - Never push to `main`. Never merge. Leave the PR unmerged until the human says yes.
 
+## CI
+
+GitHub Actions runs checks and 8 UI shards on every PR and push to main. Merge a PR only when CI is green. The local `scripts/check.sh` stays the pre-PR check.
+
+## Tests with every change
+
+Every behavior change or bug fix adds or extends an `npm test` (`test/*.test.ts`) that fails without the change. Every visible UI change or new user flow adds a Playwright spec (`test/ui/*.spec.ts`) that clicks through it. Bug fixes get a regression test. Skip tests only for docs, copy, or config-only changes and say so in the PR.
+
 ## Gates
 
 The full check runs all three from the repo root (the bot runs it; see below for what you run). It reports pass, fail, and skip counts. Expect 0 skipped.

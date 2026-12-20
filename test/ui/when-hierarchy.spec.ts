@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
-import { addDays, dayLabel, isoDate } from "../../src/lib/time.js";
+import { addDays, isoDate, shortDate } from "../../src/lib/time.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { closeRow, openChipField, openPlanDetails, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
@@ -30,7 +30,7 @@ async function user() {
   return { token: me.token as string, circleId: circle.id as string };
 }
 
-async function open(who: { token: string; circleId: string }, width = 360, height = 640, mobile = true) {
+async function open(who: { token: string; circleId: string }, width = 360, height = 640, mobile = true, fixedTime?: Date) {
   const context = await hangry.browser.newContext({
     viewport: { width, height },
     isMobile: mobile,
@@ -47,6 +47,7 @@ async function open(who: { token: string; circleId: string }, width = 360, heigh
   await context.route("**/api/geocode?**", (route) => route.fulfill({ json: { results: [], place: "", area: "" } }));
   await context.route(/arcgisonline|tile\.openstreetmap|basemaps\.cartocdn/, (route) => route.abort());
   const page = await context.newPage();
+  if (fixedTime) await page.clock.install({ time: fixedTime });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   await page.goto(hangry.baseUrl);
@@ -167,7 +168,7 @@ test("a plan on a picked date and time is added as a plan", { timeout: 60_000 },
     await date.fill(target);
     await page.locator("#plan-time").fill("11:15");
     await closeRow(page, "#plan-card-edit-when");
-    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), `${dayLabel(target, today)} \u00b7 11:15`);
+    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), `${shortDate(target, target)} \u00b7 11:15`);
     await page.locator("#plan-card-title").fill("Lake day");
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
     await submitPlan(page);
@@ -186,22 +187,25 @@ test("a plan on a picked date and time is added as a plan", { timeout: 60_000 },
 
 test("a hand-set day decides: another day is a plan, back to today is now", { timeout: 60_000 }, async () => {
   const who = await user();
-  const { page, errors } = await open(who);
-  try {
-    const today = isoDate(Date.now(), TZ);
-    const target = addDays(today, 12);
-    await page.locator("#sheet-note").fill("Hike");
-    await openPlanDetails(page);
-    await page.locator("#plan-date").fill(target);
-    await closeRow(page, "#plan-card-edit-when");
-    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), dayLabel(target, today));
-    await openPlanDetails(page);
-    await page.locator("#plan-date").fill(today);
-    await closeRow(page, "#plan-card-edit-when");
-    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), "Now");
-    assert.deepEqual(errors, []);
-  } finally {
-    await page.context().close();
+  for (const fixedTime of [undefined, new Date("2026-12-20T12:00:00Z")]) {
+    const { page, errors } = await open(who, 360, 640, true, fixedTime);
+    try {
+      const today = isoDate(fixedTime?.getTime() ?? Date.now(), TZ);
+      const target = addDays(today, 12);
+      await page.locator("#sheet-note").fill("Hike");
+      await openPlanDetails(page);
+      await page.locator("#plan-date").fill(target);
+      await closeRow(page, "#plan-card-edit-when");
+      // The card's whenLine always omits the year, unlike the general dayLabel.
+      assert.equal((await page.locator("#plan-card-when").innerText()).trim(), shortDate(target, target));
+      await openPlanDetails(page);
+      await page.locator("#plan-date").fill(today);
+      await closeRow(page, "#plan-card-edit-when");
+      assert.equal((await page.locator("#plan-card-when").innerText()).trim(), "Now");
+      assert.deepEqual(errors, []);
+    } finally {
+      await page.context().close();
+    }
   }
 });
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { UA, useHangry } from "./harness.js";
@@ -178,7 +178,7 @@ for (const scheme of ["dark", "light"] as const) {
       const sheet = page.getByRole("dialog", { name: "Bea" });
       await sheet.waitFor();
       await settle(page);
-      assert.equal(await sheet.evaluate((node) => getComputedStyle(node).backgroundColor), expected.sheet, `${scheme} sheet`);
+      await expect(sheet, `${scheme} sheet`).toHaveCSS("background-color", expected.sheet);
       await contrastOf(page, scheme, ".sheet h2", "sheet title");
       await shot(page, `sheet-${scheme}`);
 
