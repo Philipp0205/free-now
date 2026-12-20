@@ -241,6 +241,21 @@ function changeBody(changes: Array<{ name: string; next: string }>): string {
     .join(" ");
 }
 
+export type EditLineChange = { field: "moved" | "place" | "title" | "end"; value: string };
+
+/** One grey chat line for an edit: "Alex moved it to Sat · 19:00 and changed the place to Lola's". Empty when nothing to say. */
+export function editLineText(name: string, changes: EditLineChange[]): string {
+  const parts = changes.map(({ field, value }) => {
+    if (field === "moved") return `moved it to ${value}`;
+    if (field === "title") return `renamed it to ${value}`;
+    if (field === "end") return value ? `changed the end to ${value}` : "removed the end";
+    return value ? `changed the place to ${value}` : "removed the place";
+  });
+  if (!parts.length) return "";
+  const joined = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return `${name} ${joined}`;
+}
+
 async function pushEdit(
   deps: AppDeps,
   now: number,
@@ -327,6 +342,11 @@ export async function editSocial(deps: AppDeps, user: UserRow, rawId: string, bo
   if (placeChanged) changes.push({ name: "Place", next: place ? audiencePlace(place) : "" });
   if (changes.length) {
     const label = note.trim() || "Free now";
+    const fields = { Note: "title", Time: "moved", End: "end", Place: "place" } as const;
+    const text = editLineText(user.name, changes.filter((c) => c.name !== "Note" || c.next).map((c) => ({ field: fields[c.name as keyof typeof fields], value: c.next })).filter((c) => c.field !== "moved" || c.value));
+    if (text) {
+      recordEventLine(deps.db, { circleId: circle.id, kind: "social", refId: social.id, hostId: social.creator_id, title: label, actorId: user.id, text, now: deps.now() });
+    }
     const coming = listSocialJoins(deps.db, social.id).filter((join) => isInReply(join.reply) && join.id !== user.id && join.id !== social.creator_id);
     await pushEdit(
       deps,
@@ -457,6 +477,15 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
   recurrence.save?.();
   // Unlinked circles go first, so a move in the same save does not ping them.
   const kept = wantedCircles ? unlinkDropped(deps, plan.id, wantedCircles) : [];
+  const lineChanges: EditLineChange[] = [];
+  if (note !== plan.note) lineChanges.push({ field: "title", value: note });
+  if (dateChanged || timeChanged) lineChanges.push({ field: "moved", value: `${shortDate(forDate, today)}${atTime ? ` · ${atTime}` : ""}` });
+  if (span.endsAt !== plan.ends_at && !dateChanged && !timeChanged) lineChanges.push({ field: "end", value: span.endsAt == null ? "" : clockLabel(span.endsAt, deps.config.tz) });
+  if (placeChanged) lineChanges.push({ field: "place", value: place ? audiencePlace(place) : "" });
+  const lineText = editLineText(user.name, lineChanges);
+  if (lineText) {
+    recordEventLine(deps.db, { circleId: plan.circle_id, kind: "plan", refId: plan.id, hostId: plan.creator_id, title: note, actorId: user.id, text: lineText, now });
+  }
   // Only a move (day, time, or place) pings people. Note or description edits stay quiet.
   if (dateChanged || timeChanged || placeChanged) {
     const spot = place ? audiencePlace(place) : "";
