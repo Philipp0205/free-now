@@ -785,7 +785,19 @@ test("the poll multiple answers entry reads plainly", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-15-plan-inline-edit"));
 });
 
-test("the event change lines entry sits right after the propose new date entry and reads plainly", () => {
+test("the no double plan entry sits right after the propose new date entry and reads plainly", () => {
+  const top = byId("2026-12-18-no-double-plan");
+  assert.ok(top, "no double plan entry");
+  assert.equal(top.date, "2026-12-18");
+  assert.ok(top.title.length <= 60);
+  assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
+  assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
+  assert.doesNotMatch([top.title, ...top.bullets].join(" "), /\u2014/);
+  assert.equal(RAW.findIndex((e) => e.id === top.id), RAW.findIndex((e) => e.id === "2026-12-19-propose-new-date") + 1);
+  assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-18-event-change-lines"));
+});
+
+test("the event change lines entry sits right after the no double plan entry and reads plainly", () => {
   const top = byId("2026-12-18-event-change-lines");
   assert.ok(top, "event change lines entry");
   assert.equal(top.date, "2026-12-18");
@@ -793,11 +805,11 @@ test("the event change lines entry sits right after the propose new date entry a
   assert.ok(top.bullets.length >= 2 && top.bullets.length <= 4);
   assert.ok(top.bullets.every((bullet) => bullet.length <= 140));
   assert.doesNotMatch([top.title, ...top.bullets].join(" "), /—/);
-  assert.equal(RAW.findIndex((e) => e.id === top.id), RAW.findIndex((e) => e.id === "2026-12-19-propose-new-date") + 1);
+  assert.equal(RAW.findIndex((e) => e.id === top.id), RAW.findIndex((e) => e.id === "2026-12-18-no-double-plan") + 1);
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-18-private-badge"));
 });
 
-test("the private badge entry sits right after the lighter photos entry and reads plainly", () => {
+test("the private badge entry sits right after the event change lines entry and reads plainly", () => {
   const top = byId("2026-12-18-private-badge");
   assert.ok(top, "private badge entry");
   assert.equal(top.date, "2026-12-18");
@@ -809,7 +821,7 @@ test("the private badge entry sits right after the lighter photos entry and read
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-17-plan-text-markers"));
 });
 
-test("the plan text markers entry sits right after the lighter photos entry and reads plainly", () => {
+test("the plan text markers entry sits right after the private badge entry and reads plainly", () => {
   const top = byId("2026-12-17-plan-text-markers");
   assert.ok(top, "plan text markers entry");
   assert.equal(top.date, "2026-12-17");
@@ -1088,9 +1100,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v293 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v294 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v293");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v294");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
