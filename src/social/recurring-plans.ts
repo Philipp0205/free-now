@@ -75,7 +75,7 @@ async function rollOne(deps: Deps, plan: PlanRow, now: number, today: string): P
     return;
   }
   withTx(deps.db, () => {
-    movePlanForward(deps.db, plan.id, slot.date, slot.endsOn, slot.endsAt);
+    movePlanForward(deps.db, plan.id, slot.date, slot.endsOn, slot.endsAt, now);
     reopenEventChat(deps.db, plan.circle_id, "plan", plan.id);
   });
   const fresh = getPlan(deps.db, plan.id);

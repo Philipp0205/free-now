@@ -29,11 +29,11 @@ const byId = (id: string) => RAW.find((e) => e.id === id)!;
 const entry = (id: string) => ({ id, date: "2026-11-05", title: id, bullets: ["one", "two"] });
 const LIST = [entry("c"), entry("b"), entry("a")];
 
-test("the guest RSVP entry is newest", () => {
+test("the guest RSVP entry sits right under the newest entry", () => {
   const item = byId("2026-12-20-rsvp-guests");
   assert.equal(item.title, "Bring guests along");
   assert.match(item.bullets.join(" "), /guests/);
-  assert.equal(RAW.findIndex((e) => e.id === item.id), 0);
+  assert.equal(RAW.findIndex((e) => e.id === item.id), 1);
 });
 
 test("the shipped changelog is newest first and every entry is well-formed", () => {
@@ -747,7 +747,16 @@ test("the plan inline edit entry sits right after the newest entry and reads pla
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-15-plan-text-places"));
 });
 
-test("the lighter photos entry is the newest and reads plainly", () => {
+test("the calendar date sync entry is newest and reads plainly", () => {
+  const top = byId("2026-12-20-calendar-date-sync");
+  assert.equal(top.date, "2026-12-20");
+  assert.equal(top.title, "Plan changes update subscribed calendars");
+  assert.match(top.bullets.join(" "), /calendar app.*refreshes/i);
+  assert.equal(RAW.findIndex((e) => e.id === top.id), 0);
+  assert.equal(RAW.findIndex((e) => e.id === "2026-12-20-rsvp-guests"), RAW.findIndex((e) => e.id === top.id) + 1);
+});
+
+test("the lighter photos entry follows the guests entry and reads plainly", () => {
   const top = byId("2026-12-19-lighter-photos");
   assert.ok(top, "lighter photos entry");
   assert.equal(top.date, "2026-12-19");
@@ -1107,9 +1116,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v295 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v296 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v295");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v296");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-20-calendar-date-sync",
+    "date": "2026-12-20",
+    "title": "Plan changes update subscribed calendars",
+    "bullets": [
+      "Moving a plan updates its existing calendar event instead of leaving the old date behind.",
+      "Your calendar app will show the change the next time it refreshes the subscription."
+    ]
+  },
+  {
     "id": "2026-12-20-rsvp-guests",
     "date": "2026-12-20",
     "title": "Bring guests along",

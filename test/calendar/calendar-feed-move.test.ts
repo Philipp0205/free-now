@@ -37,6 +37,7 @@ test("moving a plan's day or time keeps the UID and raises SEQUENCE, LAST-MODIFI
       headers: { "content-type": "application/json", authorization: `Bearer ${alex.token}` },
       body: "{}",
     });
+
     const feed = ((await turnOn.json()) as { url: string }).url;
     const read = async () => {
       const res = await fetch(`http://127.0.0.1:${port}${new URL(feed).pathname}`);
@@ -59,4 +60,47 @@ test("moving a plan's day or time keeps the UID and raises SEQUENCE, LAST-MODIFI
       assert.ok(field(seen[i], "DTSTAMP")! > field(seen[i - 1], "DTSTAMP")!, `DTSTAMP rises on edit ${i}`);
     }
   });
+});
+
+test("rapid moves update both the subscribed feed and the single calendar file", async () => {
+  await withApp(async ({ port, at }) => {
+    const alex: Person = await api(port, "POST", "/api/auth/start", { body: { name: "Alex", email: testEmail() }, status: 201 });
+    const circle = (await api(port, "POST", "/api/circles", { token: alex.token, body: { name: "Friends" }, status: 201 })).circle;
+    const plan = (await api(port, "POST", `/api/plans?circle=${circle.id}`, {
+      token: alex.token, body: { note: "Sushi", date: "2026-06-02", time: "19:00" }, status: 201,
+    })).plan as { id: string };
+    const response = await fetch(`http://127.0.0.1:${port}/api/me/calendar-feed`, {
+      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${alex.token}` }, body: "{}",
+    });
+    const feedPath = new URL(((await response.json()) as { url: string }).url).pathname;
+    const read = async (path: string) => {
+      const res = await fetch(`http://127.0.0.1:${port}${path}`, { headers: { authorization: `Bearer ${alex.token}` } });
+      assert.equal(res.status, 200);
+      return events(await res.text()).get(`${plan.id}@hangry`)!;
+    };
+    const paths = [feedPath, `/api/plans/${plan.id}/calendar.ics`];
+    let previous = await Promise.all(paths.map(read));
+    for (const [offset, body] of [[100, { date: "2026-06-03" }], [200, { time: "20:00" }], [50, { date: "2026-06-04" }]] as const) {
+      at(START + offset);
+      await api(port, "PATCH", `/api/plans/${plan.id}?circle=${circle.id}`, { token: alex.token, body, status: 200 });
+      const current = await Promise.all(paths.map(read));
+      for (let i = 0; i < paths.length; i++) {
+        assert.equal(field(current[i], "UID"), field(previous[i], "UID"));
+        assert.ok(Number(field(current[i], "SEQUENCE")) > Number(field(previous[i], "SEQUENCE")));
+        assert.ok(field(current[i], "LAST-MODIFIED")! > field(previous[i], "LAST-MODIFIED")!);
+        assert.ok(field(current[i], "DTSTAMP")! > field(previous[i], "DTSTAMP")!);
+      }
+      previous = current;
+    }
+    assert.equal(field(previous[0], "DTSTART"), "20260604T200000Z");
+    const unchanged = await read(feedPath);
+    assert.equal(field(unchanged, "SEQUENCE"), field(previous[0], "SEQUENCE"));
+    assert.equal(field(unchanged, "LAST-MODIFIED"), field(previous[0], "LAST-MODIFIED"));
+    await api(port, "DELETE", `/api/plans/${plan.id}?circle=${circle.id}`, { token: alex.token, status: 204 });
+    const ended = await read(feedPath);
+    assert.equal(field(ended, "STATUS"), "CANCELLED");
+    assert.ok(Number(field(ended, "SEQUENCE")) > Number(field(unchanged, "SEQUENCE")));
+    assert.ok(field(ended, "LAST-MODIFIED")! > field(unchanged, "LAST-MODIFIED")!);
+    assert.ok(field(ended, "DTSTAMP")! > field(unchanged, "DTSTAMP")!);
+  }, { tz: "UTC" });
 });

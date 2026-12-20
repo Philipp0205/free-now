@@ -125,7 +125,7 @@ test("GET /api/plans/:id/calendar.ics is one event for people who can see the pl
       `Hosted by Alex\\n\\nBring cash\\; table for 6\\n\\n${escapeText(DURATION_NOTE)}\\n\\nSpontaco: http://127.0.0.1:${port}/?plan=${plan.id}`,
     );
     assert.equal(field(event, "SEQUENCE"), "1", "the description edit counts as a change");
-    assert.equal(field(event, "DTSTAMP"), "20260601T150000Z");
+    assert.equal(field(event, "DTSTAMP"), "20260601T150001Z");
 
     const going = events((await raw(port, `/api/plans/${plan.id}/calendar.ics`, bea.token)).text).get(`${plan.id}@hangry`);
     assert.equal(field(going, "STATUS"), "CONFIRMED");
@@ -543,7 +543,7 @@ test("ending a multi-day plan keeps the UID as CANCELLED with the same date rang
 test("writing the same tombstone twice is a no-op, and expired tombstones are not emitted", async () => {
   const { writeTombstone, TOMBSTONE_DAYS } = await import("../../src/calendar/tombstones.js");
   await withApp(async ({ port, db, at }) => {
-    const { bea, plan, read } = await subscribed(port);
+    const { alex, bea, a, plan, read } = await subscribed(port);
     assert.equal(writeTombstone(db, bea.user.id, plan.id, START), true);
     const row = () => db.prepare("SELECT * FROM calendar_feed_events WHERE user_id = ? AND plan_id = ?").get(bea.user.id, plan.id);
     const first = { ...(row() as object) };
@@ -553,6 +553,11 @@ test("writing the same tombstone twice is a no-op, and expired tombstones are no
     // Bea is still part of the plan, so the next fetch lists it again with a higher SEQUENCE.
     assert.equal(field(await read("bea"), "STATUS"), "CONFIRMED");
     assert.equal(field(await read("bea"), "SEQUENCE"), "2");
+
+    await api(port, "PATCH", `/api/plans/${plan.id}?circle=${a.id}`, {
+      token: alex.token, body: { time: "20:00" }, status: 200,
+    });
+    assert.equal(field(await read("bea"), "SEQUENCE"), "3", "a later edit beats the restored feed revision");
 
     db.prepare("DELETE FROM plans WHERE id = ?").run(plan.id);
     assert.equal(field(await read("alex"), "STATUS"), "CANCELLED");

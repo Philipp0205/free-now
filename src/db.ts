@@ -2217,7 +2217,7 @@ export function finishPlan(db: DatabaseSync, id: string, now: number): boolean {
   // updated_at moves only on the first end, so a repeat end does not bump the calendar SEQUENCE.
   // A repeating plan keeps its pin until the next occurrence has copied it. Materializing clears it.
   db.prepare(
-    `UPDATE plans SET updated_at = CASE WHEN ended_at IS NULL THEN ? ELSE updated_at END,
+    `UPDATE plans SET updated_at = CASE WHEN ended_at IS NULL THEN MAX(?, COALESCE(updated_at, created_at) + 1000) ELSE updated_at END,
      ended_at = COALESCE(ended_at, ?),
      lat = CASE WHEN recurrence IS NULL THEN NULL ELSE lat END,
      lng = CASE WHEN recurrence IS NULL THEN NULL ELSE lng END WHERE id = ?`,
@@ -2335,10 +2335,12 @@ export function patchPlanDetails(
   endsAt: number | null = null,
   endsOn: string | null = null,
 ): void {
+  // Calendar stamps have one-second precision; every content edit must advance them.
   db.prepare(
     `UPDATE plans SET note = ?, place = ?, lat = ?, lng = ?, at_time = ?, for_date = ?, description = ?,
-     updated_at = COALESCE(?, updated_at), ends_at = ?, ends_on = ? WHERE id = ?`,
-  ).run(note, place, lat, lng, atTime, forDate, description, updatedAt, endsAt, endsOn, id);
+     updated_at = CASE WHEN ? IS NULL THEN updated_at ELSE MAX(?, COALESCE(updated_at, created_at) + 1000) END,
+     ends_at = ?, ends_on = ? WHERE id = ?`,
+  ).run(note, place, lat, lng, atTime, forDate, description, updatedAt, updatedAt, endsAt, endsOn, id);
 }
 
 /** Sets or clears (null) the plan's link. */
@@ -2360,8 +2362,10 @@ export function movePlanForward(
   forDate: string,
   endsOn: string | null,
   endsAt: number | null,
+  now: number,
 ): void {
-  db.prepare("UPDATE plans SET for_date = ?, ends_on = ?, ends_at = ?, ended_at = NULL WHERE id = ?").run(forDate, endsOn, endsAt, id);
+  db.prepare(`UPDATE plans SET for_date = ?, ends_on = ?, ends_at = ?, ended_at = NULL,
+    updated_at = MAX(?, COALESCE(updated_at, created_at) + 1000) WHERE id = ?`).run(forDate, endsOn, endsAt, now, id);
   // The Taco moment is picked once per plan, so the next occurrence gets a fresh one.
   db.prepare("DELETE FROM plan_moments WHERE plan_id = ?").run(id);
 }

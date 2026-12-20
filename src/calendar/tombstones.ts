@@ -24,7 +24,7 @@ export type FeedEventRow = {
  * same plan id and a higher SEQUENCE. Returns the SEQUENCE to emit per listed plan.
  */
 export function recordListed(db: DatabaseSync, userId: string, plans: PlanRow[]): Map<string, number> {
-  const get = db.prepare("SELECT sequence, cancelled_at FROM calendar_feed_events WHERE user_id = ? AND plan_id = ?");
+  const get = db.prepare("SELECT sequence, cancelled_at, last_modified FROM calendar_feed_events WHERE user_id = ? AND plan_id = ?");
   const put = db.prepare(
     `INSERT INTO calendar_feed_events (user_id, plan_id, summary, for_date, at_time, ends_at, ends_on, sequence, last_modified, cancelled_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
@@ -34,10 +34,11 @@ export function recordListed(db: DatabaseSync, userId: string, plans: PlanRow[])
   );
   const out = new Map<string, number>();
   for (const plan of plans) {
-    const old = get.get(userId, plan.id) as { sequence: number; cancelled_at: number | null } | undefined;
+    const old = get.get(userId, plan.id) as { sequence: number; cancelled_at: number | null; last_modified: number } | undefined;
     const own = plan.updated_at == null ? 0 : Math.max(1, Math.ceil((plan.updated_at - plan.created_at) / 1000));
-    // A plan that comes back after a tombstone must beat the cancelled SEQUENCE.
-    const seq = Math.max(own, old ? old.sequence + (old.cancelled_at == null ? 0 : 1) : 0);
+    // Both restoration and later edits must beat any feed-specific revision.
+    const changed = old && (old.cancelled_at != null || old.last_modified !== (plan.updated_at ?? plan.created_at));
+    const seq = Math.max(own, old ? old.sequence + (changed ? 1 : 0) : 0);
     put.run(userId, plan.id, plan.note, plan.for_date, plan.at_time ?? null, plan.ends_at ?? null, plan.ends_on ?? null, seq, plan.updated_at ?? plan.created_at);
     out.set(plan.id, seq);
   }
