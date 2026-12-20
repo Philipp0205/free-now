@@ -217,3 +217,29 @@ test("a bad reaction value is a 400 with a plain error and stores nothing", asyn
     assert.deepEqual(thread.chat.messages.find((item: { id: string }) => item.id === id).reactions, []);
   });
 });
+
+test("the three check marks react in circle, event and direct chats and toggle off", async () => {
+  await withChat(async ({ port }) => {
+    const [alex, ada] = await circleOf(port, ["Alex", "Ada"]);
+    const social = await api(port, "POST", "/api/socials", { token: alex.token, body: { note: "Coffee" }, status: 201 });
+    await api(port, "POST", `/api/socials/${social.social.id}/reply`, { token: ada.token, body: { reply: "in" }, status: 200 });
+    const plan = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Dinner" }, status: 201 });
+    const posts = [
+      ["/api/circles/chat", alex],
+      [`/api/socials/${social.social.id}/chat`, alex],
+      [`/api/plans/${plan.plan.id}/chat`, alex],
+      [`/api/dms/${ada.user.id}/chat`, alex],
+    ] as const;
+    for (const [path, author] of posts) {
+      const posted = await api(port, "POST", path, { token: author.token, body: { text: "Done?" }, status: 201 });
+      const id = posted.chat.messages.at(-1).id;
+      for (const emoji of ["\u2705", "\u2705\uFE0F", "\u2714\uFE0F", "\u2611\uFE0F"]) {
+        const on = await react(port, ada, id, emoji);
+        assert.equal(on.reactions.length, 1, `${path} ${JSON.stringify(emoji)} adds`);
+        assert.equal(on.reactions[0].mine, true);
+        const off = await react(port, ada, id, emoji);
+        assert.deepEqual(off.reactions, [], `${path} ${JSON.stringify(emoji)} removes`);
+      }
+    }
+  });
+});
