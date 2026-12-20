@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { SIZES, UA, openYouSection, testEmail, useHangry } from "./harness.js";
@@ -83,8 +83,10 @@ for (const [width, height] of SIZES) {
 
 async function fitsWidth(page: Page, selector: string) {
   const width = page.viewportSize()!.width;
-  const box = await page.locator(selector).first().boundingBox();
-  assert.ok(box && box.x >= -0.5 && box.x + box.width <= width + 0.5, `${selector} fits at ${width}: ${JSON.stringify(box)}`);
+  await expect.poll(async () => {
+    const box = await page.locator(selector).first().boundingBox();
+    return box !== null && box.x >= -0.5 && box.x + box.width <= width + 0.5;
+  }, { message: `${selector} fits at ${width}` }).toBe(true);
 }
 
 async function openYou(page: Page) {

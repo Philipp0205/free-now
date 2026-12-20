@@ -125,8 +125,13 @@ async function colours(page: Page, selector: string): Promise<{ fg: Rgba; bg: Rg
   });
   // A screen fade-in can start after settle() looked (a render right after the tab tap), so wait until the node's own opacity chain is 1, and measure in that same read.
   await settle(page);
-  await expect.poll(async () => (await measure()).opacity, { message: `${selector} opacity chain reaches 1` }).toBe(1);
-  const found = await measure();
+  let found: Pair | undefined;
+  await expect.poll(async () => {
+    const sample = await measure();
+    if (sample.opacity === 1) found = sample;
+    return sample.opacity;
+  }, { message: `${selector} opacity chain reaches 1` }).toBe(1);
+  assert.ok(found);
   assert.equal(found.opacity, 1, `${selector} is fully opaque once settled, got ${found.opacity}`);
   // Paint from the page colour (opaque white canvas is what a light scheme gets) up to the node.
   let bg: Rgba = [255, 255, 255, 1];
@@ -442,8 +447,8 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
     await shot(page, "chat-hover");
     await page.mouse.move(5, 5);
     await remove.focus();
-    await settle(page);
-    assert.equal(await remove.evaluate((node) => Number(getComputedStyle(node).opacity)), 1, "Delete shows when it has keyboard focus");
+    await expect(remove, "Delete shows when it has keyboard focus").toHaveCSS("opacity", "1");
+    await expect(remove).toBeFocused();
     await remove.evaluate((node) => (node as HTMLElement).blur());
 
     // A click-and-hold on a row does not paint a selection.

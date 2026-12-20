@@ -117,7 +117,11 @@ test("free now: the taco wakes up, opens its eyes, waves, and sleeps again on En
 test("pressing the taco squashes it", { timeout: 60_000 }, async () => {
   const page = await phone(await fakeUser(), "no-preference");
   try {
-    const box = (await page.getByRole("button", { name: NAME }).boundingBox())!;
+    const box = await page.waitForFunction(() => {
+      const button = document.querySelector(".orb.taco-shell");
+      const rect = button?.getBoundingClientRect();
+      return rect && rect.width && rect.height ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null;
+    }).then((handle) => handle.jsonValue());
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     assert.equal(await css(page, ".t-body", "animationName"), "taco-squash");

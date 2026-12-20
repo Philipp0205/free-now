@@ -51,8 +51,11 @@ const opacity = (page: Page, selector: string) =>
   page.locator(`.orb.taco-shell ${selector}`).first().evaluate((node) => getComputedStyle(node).opacity);
 const mood = (page: Page, name: string) => page.locator(`.orb.taco-shell.mood-${name}`).waitFor({ timeout: 8000 });
 const center = async (page: Page) => {
-  const box = (await page.getByRole("button", { name: NAME }).boundingBox())!;
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const handle = await page.waitForFunction(() => {
+    const rect = document.querySelector(".orb.taco-shell")?.getBoundingClientRect();
+    return rect && rect.width && rect.height ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : null;
+  });
+  return handle.jsonValue();
 };
 
 test("moods: sleepy at night, hungry by day, excited with a plan today", { timeout: 90_000 }, async () => {

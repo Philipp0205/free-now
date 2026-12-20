@@ -124,18 +124,27 @@ for (const layout of LAYOUTS) {
       assert.equal(await inLog(page, target), false, "the original starts off screen");
       // A tap right after a swipe lift is ignored on purpose; let that lapse.
       await page.waitForTimeout(layout.touch ? 400 : 0);
+      await page.evaluate((id) => {
+        const win = window as Window & { replyJumpSeen?: boolean };
+        win.replyJumpSeen = false;
+        const sample = () => {
+          const row = document.querySelector(`.chat-msg.flash[data-id="${CSS.escape(id)}"]`);
+          const log = document.querySelector(".chat-log");
+          if (row && log) {
+            const a = row.getBoundingClientRect();
+            const b = log.getBoundingClientRect();
+            if (a.top >= b.top && a.bottom <= b.bottom) {
+              win.replyJumpSeen = true;
+              return;
+            }
+          }
+          requestAnimationFrame(sample);
+        };
+        requestAnimationFrame(sample);
+      }, original.id);
       if (layout.touch) await quote.tap();
       else await quote.click();
-      await page.waitForFunction(() => document.querySelector(".chat-msg.flash") !== null);
-      assert.match((await target.getAttribute("class")) || "", /\bflash\b/);
-      await page.waitForFunction(() => {
-        const row = document.querySelector(".chat-msg.flash");
-        const log = document.querySelector(".chat-log");
-        if (!row || !log) return false;
-        const a = row.getBoundingClientRect();
-        const b = log.getBoundingClientRect();
-        return a.top >= b.top && a.bottom <= b.bottom;
-      });
+      await page.waitForFunction(() => (window as Window & { replyJumpSeen?: boolean }).replyJumpSeen === true);
       await page.waitForTimeout(250);
       await shot("chat-reply-highlight" + (layout.touch ? "" : "-desktop"));
 

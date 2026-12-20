@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { SIZES, UA, useHangry } from "./harness.js";
@@ -272,6 +272,8 @@ function lookAtHurricane(page: Page) {
   });
 }
 
+type HurricaneSample = Awaited<ReturnType<typeof lookAtHurricane>>;
+
 /** Waits until every rain layer, normal or hurricane, is gone. */
 async function allGone(page: Page) {
   await page.waitForFunction(() => document.querySelectorAll("[data-emoji-rain]").length === 0, undefined, { timeout: SEEN_MS + 5000 });
@@ -308,8 +310,9 @@ for (const [width, height] of SIZES) {
 
       // The third one, inside the minute, is the hurricane, once.
       await a.evaluate(() => {
-        const win = window as Window & { hurricaneShake?: boolean };
+        const win = window as Window & { hurricaneShake?: boolean; hurricaneFrames?: { first: HurricaneSample; moved: boolean } };
         delete win.hurricaneShake;
+        delete win.hurricaneFrames;
         const observer = new MutationObserver(() => {
           const layer = document.querySelector('[data-emoji-rain-kind="hurricane"]');
           if (!layer) return;
@@ -318,6 +321,44 @@ for (const [width, height] of SIZES) {
             win.hurricaneShake = layer.getAnimations().some((animation) =>
               (animation as CSSAnimation).animationName === "emoji-rain-shake" && animation.playState === "running");
           });
+          const sample = () => {
+            if (!layer.isConnected) return;
+            const list = [...layer.querySelectorAll<HTMLElement>(".emoji-rain-drop")];
+            const visible = list.filter((drop) => {
+              const r = drop.getBoundingClientRect();
+              return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+            });
+            if (!visible.length) {
+              requestAnimationFrame(sample);
+              return;
+            }
+            const drop = visible[0];
+            const rect = drop.getBoundingClientRect();
+            const animations = list.flatMap((item) => item.getAnimations());
+            const box = layer.getBoundingClientRect();
+            win.hurricaneFrames = { first: {
+              display: getComputedStyle(layer).display,
+              events: getComputedStyle(layer).pointerEvents,
+              covers: box.width >= innerWidth && box.height >= innerHeight,
+              emoji: layer.getAttribute("data-emoji-rain"),
+              drops: list.length,
+              spins: [...new Set(list.map((item) => item.style.getPropertyValue("--spin")))],
+              names: [...new Set(animations.map((animation) => (animation as CSSAnimation).animationName))],
+              running: animations.filter((animation) => animation.playState === "running").length,
+              shaking: layer.getAnimations().filter((animation) => (animation as CSSAnimation).animationName === "emoji-rain-shake" && animation.playState === "running").length,
+              onScreen: visible.length,
+              tops: visible.slice(0, 5).map((item) => Math.round(item.getBoundingClientRect().top)),
+              lefts: visible.slice(0, 5).map((item) => Math.round(item.getBoundingClientRect().left)),
+            }, moved: false };
+            const follow = () => {
+              if (!layer.isConnected) return;
+              const next = drop.getBoundingClientRect();
+              if (next.top !== rect.top || next.left !== rect.left) win.hurricaneFrames!.moved = true;
+              else requestAnimationFrame(follow);
+            };
+            requestAnimationFrame(follow);
+          };
+          requestAnimationFrame(sample);
         });
         observer.observe(document.body, { childList: true });
       });
@@ -334,8 +375,8 @@ for (const [width, height] of SIZES) {
           assert.equal(await a.locator(HURRICANE).count(), 1, "one hurricane");
           await a.waitForFunction(() => (window as Window & { hurricaneShake?: boolean }).hurricaneShake !== undefined);
           assert.equal(await a.evaluate(() => (window as Window & { hurricaneShake?: boolean }).hurricaneShake), true, "the screen shake is running");
-          await expect.poll(async () => (await lookAtHurricane(a)).onScreen).toBeGreaterThan(0);
-          const first = await lookAtHurricane(a);
+          await a.waitForFunction(() => (window as Window & { hurricaneFrames?: { moved: boolean } }).hurricaneFrames?.moved);
+          const first = await a.evaluate(() => (window as Window & { hurricaneFrames: { first: HurricaneSample } }).hurricaneFrames.first);
           assert.equal(first.emoji, "🌮");
           assert.ok(first.drops > 200, `more tacos than the usual 200, got ${first.drops}`);
           assert.equal(first.events, "none");
@@ -344,10 +385,6 @@ for (const [width, height] of SIZES) {
           assert.ok(first.running > 0, "the hurricane motion is running");
           assert.ok(first.onScreen > 0, "tacos are on screen");
           assert.ok(first.spins.some((spin) => spin !== "0deg"), "the tacos spin");
-          await expect.poll(async () => {
-            const second = await lookAtHurricane(a);
-            return JSON.stringify([second.tops, second.lefts]);
-          }, { message: "the tacos move" }).not.toBe(JSON.stringify([first.tops, first.lefts]));
           await a.screenshot({ path: path.join(shotsDir, `hurricane-sender-${width}x${height}.png`) });
           // The chat is usable under it.
           const hit = await a.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight - 30)?.closest("[data-emoji-rain]") !== null);
