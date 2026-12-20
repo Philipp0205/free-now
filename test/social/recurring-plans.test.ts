@@ -136,6 +136,27 @@ test("a weekly plan moves to its next day once it ends, on the same row", async 
   }, { tz: TZ });
 });
 
+test("a natural rollover updates the existing subscribed calendar event", async () => {
+  await withApp(async (ctx) => {
+    const { alex, circle } = await seed(ctx.port);
+    const made = (await makePlan(ctx, alex, circle.id, { recurrence: "weekly" })).json.plan;
+    const response = await fetch(`http://127.0.0.1:${ctx.port}/api/me/calendar-feed`, {
+      method: "POST", headers: { authorization: `Bearer ${alex.token}`, "content-type": "application/json" }, body: "{}",
+    });
+    const feedPath = new URL(((await response.json()) as { url: string }).url).pathname;
+    const read = async () => (await fetch(`http://127.0.0.1:${ctx.port}${feedPath}`)).text();
+    const field = (text: string, name: string) => text.split("\r\n").find((line) => line.startsWith(`${name}:`))?.slice(name.length + 1) ?? "";
+    const before = await read();
+    await sweepAt(ctx, AFTER);
+    const after = await read();
+    assert.equal(field(after, "UID"), field(before, "UID"));
+    assert.notEqual(field(after, "DTSTART"), field(before, "DTSTART"));
+    assert.ok(Number(field(after, "SEQUENCE")) > Number(field(before, "SEQUENCE")));
+    assert.ok(field(after, "LAST-MODIFIED") > field(before, "LAST-MODIFIED"));
+    assert.ok(field(after, "DTSTAMP") > field(before, "DTSTAMP"));
+  }, { tz: TZ });
+});
+
 test("one row, one chat: messages and joins stay and the chat is writable again", async () => {
   await withApp(async (ctx) => {
     const { alex, bea, cam, circle } = await seed(ctx.port);

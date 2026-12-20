@@ -127,7 +127,7 @@ export function planEvent(ctx: CalendarContext, plan: PlanRow, viewerId: string,
   const link = planAppUrl(ctx.origin, plan.id);
   return {
     uid: planUid(plan.id, ctx.uidHost),
-    dtstamp: ctx.now,
+    dtstamp: plan.updated_at ?? plan.created_at,
     sequence: planSequence(plan),
     lastModified: plan.updated_at ?? plan.created_at,
     summary: plan.note,

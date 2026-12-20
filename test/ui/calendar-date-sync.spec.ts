@@ -9,10 +9,11 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 import { SIZES, UA, testEmail, useHangry } from "./harness.js";
 
 const TZ = "Europe/Berlin";
+const DAYTIME = Date.parse("2026-06-01T12:00:00Z");
 // Fake people only. Screenshots go to test/ui/screenshots (gitignored).
 const SHOT_DIR = path.resolve("test/ui/screenshots/calendar-date-sync");
 
-const hangry = useHangry({ tz: TZ });
+const hangry = useHangry({ tz: TZ, now: () => DAYTIME });
 const { call } = hangry;
 
 async function shot(page: Page, name: string) {
@@ -30,7 +31,9 @@ async function phone(width: number, height: number, token: string) {
     if (!localStorage.getItem("fn_token")) localStorage.setItem("fn_token", value);
   }, token);
   await context.route("https://*.tile.openstreetmap.org/**", (route) => route.fulfill({ status: 204, body: "" }));
-  return context.newPage();
+  const page = await context.newPage();
+  await page.clock.install({ time: new Date(DAYTIME) });
+  return page;
 }
 
 async function dismiss(page: Page) {
@@ -42,7 +45,7 @@ async function dismiss(page: Page) {
 async function seedPlan(note: string) {
   const host = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Hana" });
   await call("POST", "/api/circles", host.token, { name: "Crew" });
-  const date = addDays(isoDate(Date.now(), TZ), 2);
+  const date = addDays(isoDate(DAYTIME, TZ), 2);
   await call("POST", "/api/plans", host.token, { note, date, time: "19:30" });
   return { token: host.token as string, date };
 }
@@ -110,6 +113,13 @@ for (const [width, height] of SIZES) {
   test(`at ${width}: a moved day turns the calendar item into Update calendar copy, and the new file has the new day and a higher SEQUENCE`, { timeout: 120_000 }, async () => {
     const note = `Ramen ${width}`;
     const { token, date } = await seedPlan(note);
+    const feed = await call("POST", "/api/me/calendar-feed", token, {});
+    const feedPath = new URL(feed.url).pathname;
+    const readFeed = async () => {
+      const res = await fetch(`${hangry.baseUrl}${feedPath}`);
+      assert.equal(res.status, 200);
+      return res.text();
+    };
     const page = await phone(width, height, token);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(String(error)));
@@ -119,12 +129,19 @@ for (const [width, height] of SIZES) {
       assert.equal(await menuHas(page, note, CALENDAR_UPDATE), false);
 
       const first = await saveFile(page, note, CALENDAR_ADD);
+      const firstFeed = await readFeed();
       await page.getByText(CALENDAR_SAVED, { exact: true }).waitFor();
       assert.equal(field(first, "DTSTART"), stamp(zonedDateTime(date, "19:30", TZ)));
       const firstSequence = Number(field(first, "SEQUENCE"));
 
       const target = addDays(date, 3);
       await editPlan(page, note, { date: target });
+      const movedFeed = await readFeed();
+      assert.equal(field(movedFeed, "UID"), field(firstFeed, "UID"));
+      assert.equal(field(movedFeed, "DTSTART"), stamp(zonedDateTime(target, "19:30", TZ)));
+      assert.ok(Number(field(movedFeed, "SEQUENCE")) > Number(field(firstFeed, "SEQUENCE")));
+      assert.ok(field(movedFeed, "LAST-MODIFIED") > field(firstFeed, "LAST-MODIFIED"));
+      assert.ok(field(movedFeed, "DTSTAMP") > field(firstFeed, "DTSTAMP"));
       await page.getByText(CALENDAR_OLD_TIME, { exact: true }).waitFor();
       await shot(page, `notice-${width}`);
 
