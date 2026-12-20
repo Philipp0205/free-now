@@ -63,6 +63,7 @@ const TEACH = /^(Meetups that happen make me happy and level me up|Plans keep me
 
 /** Hold the taco for a moment, like a long press. */
 async function pet(page: Page) {
+  await orb(page).waitFor();
   const box = (await orb(page).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
