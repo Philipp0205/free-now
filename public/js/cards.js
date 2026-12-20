@@ -17,12 +17,11 @@ import { eventIsNow } from "./map-pin.js";
 import { eventRange } from "./plans/event-end.js";
 import { priceLine } from "./event-pay.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
-import { privateMarker } from "./plans/private-event-ui.js";
+import { privateBadge, privateMarker } from "./plans/private-event-ui.js";
 import { categoryChip } from "./plans/category-ui.js";
 import { repeatMarker } from "./plans/repeat-ui.js";
 import { eventPhoto, photoThumb } from "./plans/event-photo-ui.js";
 import { momentChip } from "./plans/moment-ui.js";
-import { PRIVATE_COPY } from "./plans/private-event-copy.js";
 import { muteRow } from "./plans/mute-event.js";
 import { circleCountsLine } from "./plans/circle-counts.js";
 import { canProposeDate } from "./plans/propose-date.js";
@@ -127,8 +126,8 @@ export function socialCard(social, { ended = false } = {}) {
         ended ? endedLabel() : null,
         avatarStack(social),
         el("h3", { text: social.note || (upcoming ? "Free later" : "Free now") }),
-        el("p", { text: `${social.creator.name} · ${ended ? socialEndedWhen(social) : socialWhen(social)}` }),
         privateMarker(social),
+        el("p", { text: `${social.creator.name} · ${ended ? socialEndedWhen(social) : socialWhen(social)}` }),
         replySummary(social),
         priceLine(social),
         placeLine(social.location, social.place, { kind: "social", id: social.id }),
@@ -171,12 +170,12 @@ export function planCard(plan, { ended = false } = {}) {
         ended ? endedLabel() : null,
         avatarStack(plan),
         el("h3", { text: plan.note }),
+        privateMarker(plan),
         categoryChip(plan),
         el("p", { text: `${plan.whenLabel}${planTime(plan) ? ` · ${planTime(plan)}` : ""} · ${plan.creator.name}` }),
         planCirclesLine(plan),
         circleCountsLine(plan),
         repeatMarker(plan),
-        privateMarker(plan),
         momentChip(plan),
         planDescription(plan),
         planReplySummary(plan),
@@ -215,7 +214,7 @@ export function compactRow(kind, item, { ended = false } = {}) {
   }, [
     el("strong", { class: "compact-title", text: title }),
     photoThumb(kind, item),
-    item.private ? el("span", { class: "compact-private", text: PRIVATE_COPY.marker }) : null,
+    item.private ? privateBadge("private-badge compact-private") : null,
     kind === "plan" ? momentChip(item) : null,
     el("span", { class: "compact-who" }, [
       el("span", { class: "compact-faces", "aria-hidden": "true" }, [
