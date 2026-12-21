@@ -120,26 +120,27 @@ async function drag(page: Page, dy: number, mode: "slow" | "flick", steps = mode
 }
 
 /** Retry only gestures that were interrupted or too slow to qualify as a flick. */
-async function flickToClose(page: Page) {
+async function flick(page: Page, dy: number) {
   const trace = await page.evaluateHandle(() => {
     let panel: Element | null = null;
     let connected = false;
+    let endTime = 0;
     let samples: { t: number; y: number }[] = [];
     const down = (event: PointerEvent) => {
       panel = (event.target as Element).closest(".sheet");
       samples = [{ t: event.timeStamp, y: event.clientY }];
     };
     const move = (event: PointerEvent) => samples.push({ t: event.timeStamp, y: event.clientY });
-    const up = () => { connected = Boolean(panel?.isConnected); };
+    const up = (event: PointerEvent) => { connected = Boolean(panel?.isConnected); endTime = event.timeStamp; };
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true);
     return {
-      reset: () => { panel = null; connected = false; samples = []; },
-      valid: () => {
+      reset: () => { panel = null; connected = false; endTime = 0; samples = []; },
+      valid: (direction: number) => {
         const last = samples.at(-1);
         const first = last && samples.find((sample) => last.t - sample.t <= 100);
-        return connected && Boolean(last && first && last.t > first.t && (last.y - first.y) / (last.t - first.t) > 0.5);
+        return connected && Boolean(last && first && endTime - last.t <= 100 && last.t > first.t && direction * (last.y - first.y) / (last.t - first.t) > 0.5);
       },
       dispose: () => {
         window.removeEventListener("pointerdown", down, true);
@@ -151,14 +152,18 @@ async function flickToClose(page: Page) {
   try {
     await expect.poll(async () => {
       await trace.evaluate((value) => value.reset());
-      await drag(page, 60, "flick", 1);
-      return await page.getByRole("dialog").count() === 0 || await trace.evaluate((value) => value.valid());
-    }, { message: "a flick reaches the sheet at the required speed" }).toBe(true);
-    await page.getByRole("dialog").waitFor({ state: "detached" });
+      await drag(page, dy, "flick", 1);
+      return await page.getByRole("dialog").count() === 0 || await trace.evaluate((value, direction) => value.valid(direction), Math.sign(dy));
+    }, { message: "a flick reaches the sheet at the required speed", intervals: [500] }).toBe(true);
   } finally {
     await trace.evaluate((value) => value.dispose());
     await trace.dispose();
   }
+}
+
+async function flickToClose(page: Page) {
+  await flick(page, 60);
+  await page.getByRole("dialog").waitFor({ state: "detached" });
 }
 
 const SETTLE = 450;
@@ -207,19 +212,18 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         assert.ok(Math.abs(atHalf.bottom - height) <= 1, `${tag}: still on the bottom edge`);
 
         // A quick flick up from half goes to full.
-        await drag(page, -70, "flick");
+        await flick(page, -70);
         await page.waitForTimeout(SETTLE);
         assert.ok(Math.abs((await sheetBox(page)).height - full) <= 2, `${tag}: flick up lands on full`);
 
         // A quick flick down from full steps to half. It does not close.
-        await drag(page, 70, "flick");
+        await flick(page, 70);
         await page.waitForTimeout(SETTLE);
         const flicked = await sheetBox(page);
         assert.ok(Math.abs(flicked.height - half) <= 2, `${tag}: flick from full lands on half (${flicked.height})`);
 
         // A second flick down from half closes it.
-        await drag(page, 60, "flick");
-        await page.getByRole("dialog").waitFor({ state: "detached" });
+        await flickToClose(page);
 
         // Reopening starts on the half stop again.
         await openMember(page);
@@ -269,8 +273,7 @@ test("a short sheet has no half stop: a slow pull springs back, a long one or a 
     await page.getByRole("dialog").waitFor({ state: "detached" });
 
     await openMember(page, "Uma");
-    await drag(page, 60, "flick");
-    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await flickToClose(page);
   } finally {
     await page.context().close();
   }
@@ -391,7 +394,7 @@ for (const name of ["Now", "Events", "Circle", "You"]) {
 
         await page.evaluate(() => window.scrollTo(0, 400));
         await page.waitForFunction(() => document.querySelector(".ak-navbar")?.classList.contains("ak-collapsed"));
-        await page.waitForTimeout(300);
+        await expect(page.locator(".ak-navbar .ak-navbar-title")).toHaveCSS("opacity", "1");
         const scrolled = await page.evaluate(() => {
           const bar = document.querySelector(".ak-navbar")!;
           const title = document.querySelector(".screen-head .ak-large-title")!;
