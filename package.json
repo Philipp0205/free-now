@@ -19,6 +19,7 @@
     "assets": "node scripts/generate-assets.mjs"
   },
   "dependencies": {
+    "@sentry/node": "^11.28.0",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
