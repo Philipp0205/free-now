@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-20-home-address",
+    "date": "2026-12-20",
+    "title": "Save a home address for your circle",
+    "bullets": [
+      "Optionally add or remove a home address in your profile.",
+      "Circle mates can find it when choosing an event location. It stays out of public share links and calendar feeds."
+    ]
+  },
+  {
     "id": "2026-12-20-wrapped-update",
     "date": "2026-12-20",
     "title": "More of your 2026 Wrapped",

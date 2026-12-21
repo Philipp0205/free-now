@@ -148,7 +148,7 @@ function whereHits(bag) {
   return el("div", { class: "where-results" }, bag.whereResults.map((hit) => el("button", {
     class: "where-hit",
     type: "button",
-    onclick: () => chooseWhereHit(bag, hit),
+    onclick: () => hit.homeAddress ? void chooseHomeWhereHit(bag, hit) : chooseWhereHit(bag, hit),
   }, [
     el("span", { class: "where-hit-name", text: hit.name }),
     hitMeta(hit) ? el("span", { class: "where-hit-meta", text: hitMeta(hit) }) : null,
@@ -247,6 +247,60 @@ function chooseWhereHit(bag, hit) {
   stopWhereSearch(bag);
   bag.whereHint = "";
   render();
+}
+
+/** Geocode a shared home address while keeping the member's place label. */
+async function chooseHomeWhereHit(bag, hit) {
+  whereAbort?.abort();
+  const seq = ++whereSeq;
+  const controller = new AbortController();
+  whereAbort = controller;
+  bag.whereSearching = true;
+  bag.whereStatus = "";
+  bag.whereResults = [];
+  rerenderWhere();
+  try {
+    const origin = searchOrigin();
+    const near = origin ? `&lat=${encodeURIComponent(origin.lat)}&lng=${encodeURIComponent(origin.lng)}` : "";
+    const data = await api(`/api/geocode?q=${encodeURIComponent(hit.address)}${near}`, { signal: controller.signal });
+    if (seq !== whereSeq) return;
+    const place = data?.results?.[0];
+    if (!place) {
+      state.error = "Couldn't find that home address. Check it in Profile and try again.";
+      scheduleErrorClear();
+      stopWhereSearch(bag);
+      render();
+      return;
+    }
+    bag.whereAutofill = false;
+    bag.where = { mode: "place", place: hit.name, lat: place.lat, lng: place.lng, precise: true };
+    bag.whereQuery = hit.name;
+    bag.whereResults = [];
+    stopWhereSearch(bag);
+    bag.whereHint = "";
+    render();
+  } catch {
+    if (seq !== whereSeq) return;
+    state.error = "Couldn't search for that home address. Try again.";
+    scheduleErrorClear();
+    stopWhereSearch(bag);
+    render();
+  }
+}
+
+function homeAddressHits(query) {
+  const needle = query.trim().toLocaleLowerCase();
+  if (!needle) return [];
+  return (state.me?.circle?.members || [])
+    .filter((member) => member.homeAddress && member.name.toLocaleLowerCase().includes(needle))
+    .map((member) => ({
+      name: `${member.name}'s place`,
+      address: member.homeAddress,
+      lat: null,
+      lng: null,
+      distanceM: null,
+      homeAddress: true,
+    }));
 }
 
 function clearWhereSelection(bag, keepOpen) {
@@ -455,10 +509,15 @@ function scheduleWhereSearch(bag = state, { now = false } = {}) {
     return;
   }
   const origin = maps ? null : searchOrigin();
+  const homes = maps ? [] : homeAddressHits(query);
+  if (homes.length) {
+    showWhereResults(bag, homes);
+    return;
+  }
   const key = cacheKey(query, origin);
   const hit = cachedResults(key);
   if (hit) {
-    showWhereResults(bag, hit);
+    showWhereResults(bag, [...homes, ...hit]);
     return;
   }
   // Show Searching… straight away, through the debounce and the fetch.
@@ -473,7 +532,7 @@ function scheduleWhereSearch(bag = state, { now = false } = {}) {
       if (seq !== whereSeq) return;
       const results = data?.results || [];
       rememberResults(key, results);
-      showWhereResults(bag, results);
+      showWhereResults(bag, [...homes, ...results]);
     }).catch(() => {
       if (seq !== whereSeq) return;
       bag.whereSearching = false;

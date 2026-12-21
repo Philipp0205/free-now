@@ -108,6 +108,7 @@ export function circlePayload(deps: AppDeps, req: http.IncomingMessage, circle: 
       name: member.name,
       color: colorHex(member.id, member.color),
       avatarRev: member.avatar_rev || null,
+      homeAddress: viewerId ? member.home_address || null : null,
       status: statuses.get(member.id) ?? null,
       paymentUrl: payments.get(member.id) ?? null,
       weroEmail: weroEmails.get(member.id) ?? null,
@@ -139,6 +140,7 @@ export function mePayload(deps: AppDeps, req: http.IncomingMessage, user: UserRo
       status: ownStatus(deps.db, user.id, deps.now()),
       paymentUrl: row?.payment_url ?? null,
       weroEmail: row?.wero_email ?? null,
+      homeAddress: row?.home_address ?? null,
       timezone: row?.timezone ?? null,
       busyHours: getBusyHours(deps.db, user.id),
       // The recovery code would let an agent token take over the account.

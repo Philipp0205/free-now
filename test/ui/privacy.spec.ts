@@ -56,7 +56,7 @@ for (const [width, height] of [...SIZES, [1280, 800]] as const) {
       await page.getByRole("heading", { level: 1, name: "Privacy" }).waitFor();
       assert.equal(await page.getByRole("link", { name: "Spontaco home" }).getAttribute("href"), "/welcome");
       assert.equal(await page.getByRole("link", { name: "Open Spontaco" }).getAttribute("href"), "/");
-      await page.getByText("Last updated: 15 November 2026").waitFor();
+      await page.getByText("Last updated: 20 December 2026").waitFor();
       for (const heading of ["Your account", "Location", "Calendar", "Assistant tokens", "Where it is hosted", "Deleting your data", "Contact"]) {
         await page.getByRole("heading", { level: 2, name: heading }).waitFor();
       }

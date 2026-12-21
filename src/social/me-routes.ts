@@ -25,6 +25,7 @@ import {
   recordDisplay,
   rotateBuzzToken,
   setBuzzCircle,
+  setHomeAddress,
   setInstallPlatform,
   setPaymentUrl,
   setWeroEmail,
@@ -87,13 +88,16 @@ export async function handleMeRoutes(ctx: AuthedRouteContext): Promise<boolean> 
 
   if (method === "PATCH" && pathname === "/api/me") {
     const hasPayment = body.paymentUrl !== undefined;
+    const hasHomeAddress = body.homeAddress !== undefined;
     const hasWero = body.weroEmail !== undefined;
-    // Validate everything before writing, so a bad value changes nothing. Name stays required unless only payment fields are sent.
-    const name = (hasPayment || hasWero) && body.name === undefined ? me.name : cleanLabel(body.name, "name", 24);
+    // Validate everything before writing, so a bad value changes nothing. Name may be omitted when saving profile details.
+    const name = (hasPayment || hasHomeAddress || hasWero) && body.name === undefined ? me.name : cleanLabel(body.name, "name", 24);
     const paymentUrl = hasPayment ? cleanPaymentUrl(body.paymentUrl) : undefined;
+    const homeAddress = hasHomeAddress ? cleanHomeAddress(body.homeAddress) : undefined;
     const weroEmail = hasWero ? cleanWeroEmail(body.weroEmail) : undefined;
     updateUserName(deps.db, me.id, name);
     if (paymentUrl !== undefined) setPaymentUrl(deps.db, me.id, paymentUrl);
+    if (homeAddress !== undefined) setHomeAddress(deps.db, me.id, homeAddress);
     if (weroEmail !== undefined) setWeroEmail(deps.db, me.id, weroEmail);
     const updated = { ...me, name };
     sendJson(res, 200, mePayload(deps, req, updated, requested, agent));
@@ -246,6 +250,13 @@ function feedbackCircle(deps: AppDeps, req: http.IncomingMessage, userId: string
     return null;
   }
   return listCirclesForUser(deps.db, userId).some((circle) => circle.id === id) ? id : null;
+}
+
+function cleanHomeAddress(value: unknown): string | null {
+  if (typeof value !== "string") throw new HttpError(400, "home address must be text");
+  const address = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  if (address.length > 200) throw new HttpError(400, "home address is too long (200)");
+  return address || null;
 }
 
 export async function handleAvatar(

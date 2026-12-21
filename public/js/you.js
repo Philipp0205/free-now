@@ -136,6 +136,18 @@ function profileSection() {
       el("button", { class: "btn secondary", type: "submit", text: "Save name" }),
       el("p", { class: "help", text: "Friends see this name on your cards." }),
     ]),
+    el("form", { class: "panel stack", onsubmit: onSaveHomeAddress }, [
+      field("Home address", "home-address", state.me.user.homeAddress || "", () => {}, {
+        maxlength: "200",
+        autocomplete: "street-address",
+        placeholder: "Street address, city",
+      }),
+      el("button", { class: "btn secondary", type: "submit", text: "Save home address" }),
+      state.me.user.homeAddress
+        ? el("button", { class: "btn ghost", type: "button", text: "Remove home address", onclick: onRemoveHomeAddress })
+        : null,
+      el("p", { class: "help", text: "Optional. Only members of circles you share can see it. Remove it any time." }),
+    ]),
     el("form", { class: "panel stack", novalidate: "", onsubmit: onSavePayment }, [
       field("Payment link", "payment-url", state.me.user.paymentUrl || "", () => {}, {
         type: "url",
@@ -465,6 +477,22 @@ async function onSavePayment(event) {
   await run(async () => {
     state.me = await api("/api/me", { method: "PATCH", body: { paymentUrl: value } });
     state.error = value ? "Payment link saved" : "Payment link removed";
+  });
+}
+
+async function onSaveHomeAddress(event) {
+  event.preventDefault();
+  await saveHomeAddress(document.getElementById("home-address").value);
+}
+
+async function onRemoveHomeAddress() {
+  await saveHomeAddress("");
+}
+
+async function saveHomeAddress(value) {
+  await run(async () => {
+    state.me = await api("/api/me", { method: "PATCH", body: { homeAddress: value } });
+    state.error = value.trim() ? "Home address saved" : "Home address removed";
   });
 }
 

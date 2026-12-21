@@ -79,7 +79,7 @@ test("the policy has no script, no dashes or parentheses, and no invented email"
 
 test("the policy states the facts", () => {
   const text = visibleText(PRIVACY);
-  assert.match(text, /Last updated: 15 November 2026/);
+  assert.match(text, /Last updated: 20 December 2026/);
   assert.match(text, /invite-only/);
   assert.match(text, /We do not show ads, and we do not sell your data\./);
   assert.match(text, /calendar\.freebusy permission, which is busy and free times/);
@@ -90,6 +90,7 @@ test("the policy states the facts", () => {
   assert.match(text, /ask in the app with Send feedback, or contact the admin/);
   assert.match(text, /Questions about this policy: ask in the app, or contact the admin\./);
   assert.match(text, /We do not track your location in the background\./);
+  assert.match(text, /home address.*visible only to members of circles you share.*not included in public plan share links or calendar feeds/i);
   for (const heading of ["Your account", "Circles, plans, and chat", "Location", "Notifications", "Calendar", "Assistant tokens", "Feedback", "Where it is hosted", "Deleting your data", "Contact"]) {
     assert.match(PRIVACY, new RegExp(`<h2>${heading}</h2>`), heading);
   }
