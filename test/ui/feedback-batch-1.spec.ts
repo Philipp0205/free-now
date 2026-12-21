@@ -76,7 +76,7 @@ for (const [width, height] of SIZES) {
     const page = await phone(width, height, host.token, circle.id);
     try {
       await openPlanSheet(page);
-      assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), "tacos tomorrow 7 at luigi's");
+      assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), "Amanda's inviting everyone for free tacos");
       await shot(page, "plan-placeholder");
     } finally {
       await page.context().close();

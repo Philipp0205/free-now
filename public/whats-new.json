@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-20-amanda-taco-plan-example",
+    "date": "2026-12-20",
+    "title": "Amanda's free-taco plan example",
+    "bullets": [
+      "The New plan placeholder now says Amanda is inviting everyone for free tacos.",
+      "Use it as a starting point, then change the plan details."
+    ]
+  },
+  {
     "id": "2026-12-20-clear-hours-status",
     "date": "2026-12-20",
     "title": "More control over your availability",
