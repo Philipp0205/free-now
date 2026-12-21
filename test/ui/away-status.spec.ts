@@ -88,6 +88,7 @@ test("set Away on the You tab, friends see the badge and line, then clear it", a
 
     await openYouSection(page, "Availability & calendar");
     await page.getByRole("button", { name: "Clear status" }).click();
+    await page.getByRole("dialog", { name: "Clear your status?" }).getByRole("button", { name: "Clear status" }).click();
     await page.locator(".toast", { hasText: "Status cleared" }).waitFor();
     await page.getByRole("button", { name: /Set Busy/ }).waitFor();
     await openYouSection(page, "Profile");

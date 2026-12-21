@@ -83,6 +83,7 @@ test("a quick Busy until shows to friends and clears", async () => {
     }
 
     await page.getByRole("button", { name: "Clear status" }).click();
+    await page.getByRole("dialog", { name: "Clear your status?" }).getByRole("button", { name: "Clear status" }).click();
     await page.locator(".toast", { hasText: "Status cleared" }).waitFor();
     await page.getByRole("button", { name: "1 hour", exact: true }).waitFor();
     assert.equal((await hangry.call("GET", "/api/me", phil.token)).user.status, null);
@@ -152,9 +153,81 @@ test("weekly hours make a person Busy to friends, with no Clear status", async (
     await page.getByRole("button", { name: "Cancel" }).click();
 
     await page.getByRole("button", { name: "Remove weekly hours" }).click();
+    await page.getByRole("dialog", { name: "Remove weekly hours?" }).getByRole("button", { name: "Remove weekly hours" }).click();
     await page.locator(".toast", { hasText: "Weekly hours removed" }).waitFor();
     await page.getByRole("button", { name: "Set weekly hours" }).waitFor();
     assert.equal((await hangry.call("GET", "/api/me", phil.token)).user.status, null);
+  } finally {
+    await context.close();
+  }
+});
+
+test("edit and clear status and weekly hours without losing cancelled changes", async () => {
+  const { phil } = await seed();
+  const blocks = [
+    { days: [1], start: "09:00", end: "12:00" },
+    { days: [2], start: "13:00", end: "17:00" },
+  ];
+  await hangry.call("PUT", "/api/me/busy-hours", phil.token, { timezone: ZONE, blocks });
+  await hangry.call("PUT", "/api/me/status", phil.token, { type: "away", text: "On holiday" });
+  const { context, page } = await phone(phil.token, 320, 568);
+  try {
+    await openYouSection(page, "Availability & calendar");
+    await page.getByRole("button", { name: "Edit status" }).click();
+    await page.locator("#status-text").fill("Unsaved note");
+    fs.mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: path.join(SHOTS, "clear-status-editor.png") });
+    await page.getByRole("button", { name: "Clear status" }).click();
+    const statusConfirm = page.getByRole("dialog", { name: "Clear your status?" });
+    await statusConfirm.getByRole("button", { name: "Cancel" }).click();
+    assert.equal(await page.locator("#status-text").inputValue(), "Unsaved note");
+    await page.getByRole("button", { name: "Clear status" }).click();
+    await statusConfirm.getByRole("button", { name: "Clear status" }).click();
+    await page.locator(".toast", { hasText: "Status cleared" }).waitFor();
+    assert.equal((await hangry.call("GET", "/api/me", phil.token)).user.busyHours.blocks.length, 2);
+
+    await page.getByRole("button", { name: "Edit weekly hours" }).last().click();
+    await page.getByRole("button", { name: "Remove block 1" }).click();
+    assert.equal(await page.locator(".hours-block").count(), 1);
+    assert.equal((await hangry.call("GET", "/api/me", phil.token)).user.busyHours.blocks.length, 2);
+    await page.screenshot({ path: path.join(SHOTS, "remove-one-block.png") });
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    assert.equal((await hangry.call("GET", "/api/me", phil.token)).user.busyHours.blocks.length, 2);
+
+    await page.getByRole("button", { name: "Edit weekly hours" }).last().click();
+    await page.getByRole("button", { name: "Remove block 1" }).click();
+    await page.getByRole("button", { name: "Save weekly hours" }).click();
+    await page.locator(".toast", { hasText: "Weekly hours saved" }).waitFor();
+    assert.deepEqual((await hangry.call("GET", "/api/me", phil.token)).user.busyHours.blocks, [blocks[1]]);
+    await page.getByRole("button", { name: "Edit weekly hours" }).last().click();
+    await page.getByRole("button", { name: "Remove block 1" }).click();
+    await page.getByText("No weekly hours.", { exact: false }).waitFor();
+    await page.getByRole("button", { name: "Save weekly hours" }).click();
+    const hoursConfirm = page.getByRole("dialog", { name: "Remove weekly hours?" });
+    await hoursConfirm.getByRole("button", { name: "Cancel" }).click();
+    assert.equal((await hangry.call("GET", "/api/me", phil.token)).user.busyHours.blocks.length, 1);
+    await page.getByRole("button", { name: "Save weekly hours" }).click();
+    await hoursConfirm.getByRole("button", { name: "Remove weekly hours" }).click();
+    await page.getByRole("button", { name: "Set weekly hours" }).waitFor();
+    assert.equal((await hangry.call("GET", "/api/me", phil.token)).user.busyHours, null);
+
+    await page.getByRole("button", { name: "Set weekly hours" }).click();
+    await page.getByRole("button", { name: "Add another block" }).click();
+    await page.getByRole("button", { name: "Save weekly hours" }).click();
+    await page.locator(".toast", { hasText: "Weekly hours saved" }).waitFor();
+    await page.getByRole("button", { name: "Edit weekly hours" }).last().click();
+    await page.getByRole("button", { name: "Clear all hours" }).click();
+    assert.equal(await page.locator(".hours-block").count(), 0);
+    await page.getByRole("button", { name: "Save weekly hours" }).click();
+    await hoursConfirm.getByRole("button", { name: "Remove weekly hours" }).click();
+    await page.getByRole("button", { name: "Set weekly hours" }).waitFor();
+    assert.equal((await hangry.call("GET", "/api/me", phil.token)).user.busyHours, null);
+    await page.getByRole("button", { name: "Set weekly hours" }).click();
+    await page.getByRole("button", { name: "Clear all hours" }).click();
+    await page.getByRole("button", { name: "Add another block" }).click();
+    assert.equal(await page.locator(".hours-block").count(), 1);
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    assert.equal((await hangry.call("GET", "/api/me", phil.token)).user.busyHours, null);
   } finally {
     await context.close();
   }

@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { getUserTimezone, openDb, setUserTimezone } from "../../src/db.js";
 import { endOfDay, isTimeZone } from "../../src/lib/time.js";
 import { readStatusBody, StatusError } from "../../src/social/status.js";
+import { removeHoursBlock } from "../../public/js/calendar/hours-draft.js";
 import { api, withApp, testEmail } from "../http.js";
 
 type Person = { token: string; user: { id: string; name: string } };
@@ -36,6 +37,23 @@ const seenBy = async (port: number, viewer: Person, circleId: string, id: string
 };
 const setHours = (port: number, person: Person, body: unknown = weekdays, status = 200) =>
   api(port, "PUT", "/api/me/busy-hours", { token: person.token, body, status });
+
+test("removing hours blocks from a saved schedule leaves the original intact", async () => {
+  await withApp(async ({ port }) => {
+    const { phil } = await seed(port);
+    const blocks = [
+      { days: [1, 2], start: "09:00", end: "12:00" },
+      { days: [3], start: "13:00", end: "17:00" },
+    ];
+    const saved = (await setHours(port, phil, { timezone: BERLIN, blocks })).schedule;
+    const remaining = removeHoursBlock(saved.blocks, 0);
+    assert.deepEqual(remaining, [blocks[1]]);
+    assert.deepEqual(saved.blocks, blocks);
+    assert.deepEqual(removeHoursBlock(remaining, 0), []);
+    assert.deepEqual((await setHours(port, phil, { timezone: BERLIN, blocks: remaining })).schedule.blocks, [blocks[1]]);
+    assert.equal((await setHours(port, phil, { timezone: BERLIN, blocks: [] })).schedule, null);
+  });
+});
 
 test("isTimeZone and the stored zone helpers refuse unknown names", () => {
   assert.equal(isTimeZone("Europe/Lisbon"), true);

@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-20-clear-hours-status",
+    "date": "2026-12-20",
+    "title": "More control over your availability",
+    "bullets": [
+      "Remove individual weekly hours blocks or clear all your hours from the editor.",
+      "Clear your status while editing it, with a confirmation before removing saved settings."
+    ]
+  },
+  {
     "id": "2026-12-20-event-joining-chat",
     "date": "2026-12-20",
     "title": "See who's joining your event",
