@@ -40,6 +40,7 @@ import { requireCircle } from "../social/circles.js";
 import { planPayload, socialPayload } from "../social/payload.js";
 import { isPlanOver, isSocialOver } from "../social/over.js";
 import { visibleEvents } from "../social/visibility.js";
+import { listCalendarShares, revokeCalendarShare, shareCalendar } from "./shares.js";
 
 export async function handleGoogleCallbackRoute(ctx: RouteContext): Promise<boolean> {
   const { req, res, deps, url, method, pathname } = ctx;
@@ -65,6 +66,25 @@ export async function handleCalendarMonthRoute(ctx: AuthedRouteContext): Promise
 
 export async function handleCalendarRoutes(ctx: AuthedRouteContext): Promise<boolean> {
   const { req, res, deps, limits, url, method, pathname, body, requested, me } = ctx;
+  if (pathname === "/api/me/calendar-shares") {
+    if (method === "GET") {
+      sendJson(res, 200, { shares: listCalendarShares(deps.db, me.id) });
+      return true;
+    }
+    if (method === "POST") {
+      if (!limits.calendarShare.hit(`owner:${me.id}`, deps.now())) throw new HttpError(429, "Too many emails. Try again later.");
+      const shares = await shareCalendar(deps.db, deps.mailer, me.id, body.email, requestOrigin(req, deps.config), deps.now());
+      sendJson(res, 201, { shares });
+      return true;
+    }
+    throw new HttpError(405, "method not allowed");
+  }
+  const share = /^\/api\/me\/calendar-shares\/([^/]+)$/.exec(pathname);
+  if (share && method === "DELETE") {
+    if (!revokeCalendarShare(deps.db, me.id, share[1])) throw new HttpError(404, "Share not found.");
+    sendEmpty(res, 204);
+    return true;
+  }
   if (pathname === "/api/me/calendar-feed") {
     if (method === "GET") {
       sendJson(res, 200, feedStatus(deps.db, me.id));

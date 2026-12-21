@@ -40,7 +40,7 @@ function calendarFeedLink(feed) {
   // Only Apple has a calendar app that opens webcal:// links. Elsewhere that link does nothing.
   const actions = platform === "apple"
     ? [el("a", { class: "btn secondary link-btn", href: feed.webcalUrl, text: "Open in Apple Calendar" }), copy]
-    : [copy, typeof navigator.share === "function" ? el("button", { class: "btn ghost", type: "button", text: "Send link", onclick: () => { void shareFeedLink(feed.url); } }) : null];
+    : [copy];
   return el("div", { class: "stack feed-link" }, [
     el("p", { class: "feed-url", text: feed.url }),
     el("p", { class: "help", text: "Keep this link private. Anyone with it can see these plans. It is shown only now." }),
@@ -88,14 +88,6 @@ function selectFeedUrl() {
   range.selectNodeContents(node);
   selection.removeAllRanges();
   selection.addRange(range);
-}
-
-async function shareFeedLink(url) {
-  try {
-    await navigator.share({ title: "Spontaco calendar", url });
-  } catch (error) {
-    if (error?.name !== "AbortError") await copyFeedLink(url);
-  }
 }
 
 /** The feed link shows once. Once the Availability & calendar screen is not on show, it is gone for good. */

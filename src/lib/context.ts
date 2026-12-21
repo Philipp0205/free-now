@@ -10,6 +10,7 @@ export type Limits = {
   share: RateLimiter;
   feed: RateLimiter;
   calendarSync: RateLimiter;
+  calendarShare: RateLimiter;
   agent: RateLimiter;
   /** Email, recovery-code and lost-code attempts (see ACCOUNT_LIMIT). */
   accounts: RateLimiter;

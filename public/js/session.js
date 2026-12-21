@@ -511,6 +511,7 @@ export function clearSession() {
   state.homePast = { status: "idle", days: null };
   state.wrapped = null;
   state.calendarFeed = null;
+  state.calendarShares = null;
   state.calendarSync = null;
   state.busyPreview = null;
   state.agentTokens = null;

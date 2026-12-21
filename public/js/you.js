@@ -8,6 +8,7 @@ import { buzzNote, flicPanel } from "./flic.js";
 import { busyHoursPanel, statusPanel } from "./status-ui.js";
 import { busyPreviewScreen, friendsViewPanel } from "./busy-preview.js";
 import { calendarFeedPanel, calendarSyncPanel, copyWithSelection, feedDate } from "./calendar-sync.js";
+import { calendarSharePanel } from "./calendar/share-ui.js";
 import { canGuideIosInstall, isInstalled, notificationStatusLabel, onInstall, onTestPush, openNotifications } from "./push-install.js";
 import { openFeedback, openWhatsNewList } from "./whats-new-ui.js";
 import { copyText, el, field, icon, paymentUrlError, run, scheduleErrorClear, viewerTz, weroEmailError } from "./lib.js";
@@ -96,7 +97,7 @@ function youSectionScreen(id) {
   const bodies = {
     profile: profileSection,
     bills: billsSection,
-    availability: () => [statusPanel(), friendsViewPanel(), busyHoursPanel(), calendarFeedPanel(), calendarSyncPanel()],
+    availability: () => [statusPanel(), friendsViewPanel(), busyHoursPanel(), calendarFeedPanel(), calendarSharePanel(), calendarSyncPanel()],
     notifications: notificationsSection,
     appearance: () => [themePanel()],
     assistants: () => [agentTokensPanel()],

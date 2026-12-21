@@ -511,6 +511,15 @@ CREATE TABLE IF NOT EXISTS calendar_feeds (
   created_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS calendar_feed_shares (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  created_at INTEGER NOT NULL,
+  UNIQUE (user_id, email)
+);
+
 CREATE TABLE IF NOT EXISTS calendar_feed_events (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   plan_id TEXT NOT NULL,
@@ -2457,7 +2466,7 @@ export function deleteAgentToken(db: DatabaseSync, userId: string, id: string): 
 }
 
 export function getUserByFeedHash(db: DatabaseSync, tokenHash: string): UserRow | undefined {
-  const row = one<{ user_id: string }>(db, "SELECT user_id FROM calendar_feeds WHERE token_hash = ?", tokenHash);
+  const row = one<{ user_id: string }>(db, "SELECT user_id FROM calendar_feeds WHERE token_hash = ? UNION ALL SELECT user_id FROM calendar_feed_shares WHERE token_hash = ? LIMIT 1", tokenHash, tokenHash);
   return row ? getUserById(db, row.user_id) : undefined;
 }
 
