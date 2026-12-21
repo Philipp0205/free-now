@@ -39,7 +39,8 @@ import { momentBlock } from "./plans/moment-ui.js";
 import { liveToggle } from "./map-places/live-ui.js";
 import { calendarSavedState, planWhenWhere, readSaved } from "./calendar-saved.js";
 import { CALENDAR_OLD_TIME } from "./calendar-copy.js";
-import { attendanceText, guestSelect } from "./plans/guest-ui.js";
+import { guestSelect } from "./plans/guest-ui.js";
+import { attendanceText } from "./plans/guest-copy.js";
 
 export function openEventDetail(kind, item, from = "") {
   if (!item?.id) return;
@@ -175,8 +176,10 @@ export function eventDetailSheet() {
         kind === "plan" && !over && canProposeDate(item)
           ? el("button", { class: "btn secondary propose-btn", type: "button", text: PROPOSE_COPY.menu, onclick: () => openProposeDate(item) })
           : null,
-        el("h3", { class: "members-title", text: "Who's in" }),
-        attendanceText(crowd) ? el("p", { class: "help", text: attendanceText(crowd) }) : null,
+        el("div", { class: "members-heading" }, [
+          el("h3", { class: "members-title", text: "Who's in" }),
+          el("span", { class: "members-count", text: attendanceText(crowd) }),
+        ]),
         kind === "plan" ? circleCountsLine(item) : null,
         el("div", { class: "list" }, crowd.people.map((person) => personRow(
           person.id === item.creator.id ? `${person.name} · host` : line(person), person,

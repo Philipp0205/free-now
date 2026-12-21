@@ -56,6 +56,15 @@ test("the shipped changelog is newest first and every entry is well-formed", () 
   assert.equal(normalizeEntries(RAW).length, RAW.length);
 });
 
+test("event details show who's joining and link straight to chat", () => {
+  const top = byId("2026-12-20-event-joining-chat");
+  assert.equal(top.date, "2026-12-20");
+  assert.equal(top.title, "See who's joining your event");
+  assert.equal(RAW.findIndex((item) => item.id === top.id) < RAW.findIndex((item) => item.id === "2026-12-19-lighter-photos"), true);
+  assert.match(top.bullets.join(" "), /how many friends have replied/);
+  assert.match(top.bullets.join(" "), /Tap Chat.*Back returns to the list/);
+});
+
 test("the busy until and weekly hours entry is kept, in plain words", () => {
   const top = RAW.find((item) => item.id === "2026-11-11-busy-until")!;
   assert.ok(top, "busy until entry");
@@ -756,13 +765,13 @@ test("the calendar date sync entry follows the emoji reaction fix and reads plai
   assert.equal(RAW.findIndex((e) => e.id === "2026-12-20-rsvp-guests"), RAW.findIndex((e) => e.id === top.id) + 1);
 });
 
-test("the emoji reaction fix is newest and explains presentation variants", () => {
+test("the emoji reaction fix follows event chat and explains presentation variants", () => {
   const top = byId("2026-12-20-emoji-reactions");
   assert.ok(top);
   assert.equal(top.date, "2026-12-20");
   assert.match(top.bullets.join(" "), /check marks/);
   assert.match(top.bullets.join(" "), /presentation/);
-  assert.equal(RAW.findIndex((e) => e.id === top.id), 0);
+  assert.equal(RAW.findIndex((e) => e.id === top.id), RAW.findIndex((e) => e.id === "2026-12-20-event-joining-chat") + 1);
 });
 
 test("the lighter photos entry follows the guests entry and reads plainly", () => {
@@ -1125,9 +1134,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v297 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v298 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v297");
+ assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v298");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));
