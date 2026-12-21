@@ -64,24 +64,11 @@ function rank(entries, id) {
   return seenIndex(entries, id);
 }
 
-export const DIGEST_MAX = 5;
-export const SHOWN_KEY = "fn_whats_new_shown_at";
-export const DIGEST_GAP_MS = 48 * 60 * 60 * 1000;
+export const POPUP_MAX = 5;
 
-/** The auto dialog is one calm digest: the newest titles, plus a count of the rest. */
-export function digestOf(fresh) {
-  const extra = Math.max(0, fresh.length - DIGEST_MAX);
-  return {
-    highlights: fresh.slice(0, DIGEST_MAX).map((entry) => entry.title),
-    more: extra ? `and ${extra} smaller ${extra === 1 ? "fix" : "fixes"}` : "",
-  };
-}
-
-/** The auto dialog may show when it was never shown, or the last showing was 48 hours ago or more. */
-export function digestDue(shownAt, now) {
-  const last = Number(shownAt);
-  if (!shownAt || !Number.isFinite(last)) return true;
-  return now - last >= DIGEST_GAP_MS;
+/** The auto-opened popup shows at most the newest five unseen entries. */
+export function popupEntries(fresh) {
+  return fresh.slice(0, POPUP_MAX);
 }
 
 /** The newer of two seen ids. Unknown ids count as newer than any known entry. */

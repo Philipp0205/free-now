@@ -1,4 +1,4 @@
-import { normalizeEntries, SEEN_KEY, SHOWN_KEY, latestId, newerSeen, unseenEntries, digestOf, digestDue, formatEntryDate } from "./whats-new.js";
+import { normalizeEntries, SEEN_KEY, latestId, newerSeen, unseenEntries, popupEntries, formatEntryDate } from "./whats-new.js";
 import { APP_VERSION } from "./app.js";
 import { FEEDBACK_MAX, state } from "./state.js";
 import { api, isNetworkFailure } from "./session.js";
@@ -44,22 +44,6 @@ function readSeen() {
 function writeSeen(id) {
   try {
     localStorage.setItem(SEEN_KEY, id);
-  } catch {
-    /* storage can be full */
-  }
-}
-
-function readShownAt() {
-  try {
-    return localStorage.getItem(SHOWN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeShownAt() {
-  try {
-    localStorage.setItem(SHOWN_KEY, String(Date.now()));
   } catch {
     /* storage can be full */
   }
@@ -112,17 +96,15 @@ export async function considerWhatsNew() {
   if (seen && seen !== local) writeSeen(seen);
   if (seen && seen !== server) void markSeen(seen);
   const fresh = unseenEntries(entries, seen);
-  // Too soon since the last showing: leave them unseen for the next window.
-  if (!fresh.length || !digestDue(readShownAt(), Date.now())) return;
+  if (!fresh.length) return;
   if (!canShowWhatsNew()) {
     // Something else is open. Try again on the next poll.
     state.whatsNewChecked = false;
     return;
   }
-  state.whatsNewView = { mode: "popup", digest: digestOf(fresh) };
+  state.whatsNewView = { mode: "popup", entries: popupEntries(fresh) };
   state.sheet = "whats-new";
   render();
-  writeShownAt();
   void markSeen(latestId(entries));
 }
 
@@ -151,28 +133,8 @@ function whatsNewEntry(entry) {
   ]);
 }
 
-/** The calm auto dialog: a short headline, one line per recent change, and a quiet count of the rest. */
-function whatsNewDigestSheet(digest) {
-  return el("div", {}, [
-    el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
-    el("div", { class: "sheet whats-new", role: "dialog", "aria-label": "What's new" }, [
-      el("div", { class: "sheet-head" }, [
-        el("div", { class: "grabber" }),
-        el("h2", { text: "New in Spontaco" }),
-      ]),
-      el("div", { class: "sheet-scroll" }, [
-        el("ul", { class: "whats-new-digest" }, digest.highlights.map((title) => el("li", { text: title }))),
-        digest.more ? el("p", { class: "whats-new-more", text: digest.more }) : null,
-      ]),
-      el("div", { class: "sheet-dock" }, [
-        el("button", { class: "btn", type: "button", text: "Got it", onclick: closeSheet }),
-      ]),
-    ]),
-  ]);
-}
-
 export function whatsNewSheet() {
-  if (state.whatsNewView?.mode === "popup") return whatsNewDigestSheet(state.whatsNewView.digest);
+  const popup = state.whatsNewView?.mode === "popup";
   const entries = state.whatsNewView?.entries || state.whatsNew || [];
   return el("div", {}, [
     el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
@@ -180,7 +142,7 @@ export function whatsNewSheet() {
       el("div", { class: "sheet-head" }, [
         el("div", { class: "grabber" }),
         el("h2", { text: "What's new" }),
-        el("p", { class: "help", text: "Recent changes to Spontaco." }),
+        el("p", { class: "help", text: popup ? "Since you last opened Spontaco." : "Recent changes to Spontaco." }),
       ]),
       el("div", { class: "sheet-scroll" }, [
         entries.length
@@ -188,7 +150,7 @@ export function whatsNewSheet() {
           : el("p", { class: "help", text: "Nothing here yet." }),
       ]),
       el("div", { class: "sheet-dock" }, [
-        el("button", { class: "btn", type: "button", text: "Done", onclick: closeSheet }),
+        el("button", { class: "btn", type: "button", text: popup ? "Got it" : "Done", onclick: closeSheet }),
       ]),
     ]),
   ]);
