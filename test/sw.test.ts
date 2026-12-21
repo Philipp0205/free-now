@@ -316,8 +316,8 @@ test("tapping still navigates when getNotifications throws", async () => {
   assert.deepEqual(worker.opened, ["https://hangry.test/?plan=p3"]);
 });
 
-test("the build label moved to v149 and the worker no longer keeps a cache name of its own", () => {
-  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v299");
+test("the build label is v300 and the worker no longer keeps a cache name of its own", () => {
+  assert.equal(/export const APP_VERSION = "(hangry-v\d+)"/.exec(APP)?.[1], "hangry-v300");
   const version = Number(/export const APP_VERSION = "hangry-v(\d+)"/.exec(APP)?.[1]);
   assert.ok(version >= 106);
   assert.doesNotMatch(SOURCE, /const CACHE = /);

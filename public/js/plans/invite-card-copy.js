@@ -1,7 +1,7 @@
 /** UI copy of the New plan sheet: the text field and the one list of plan rows under it. */
 export const INVITE_CARD_COPY = {
   inputLabel: "Describe your plan",
-  placeholder: "tacos tomorrow 7 at luigi's",
+  placeholder: "Amanda's inviting everyone for free tacos",
   cardLabel: "Your plan",
   titleLabel: "Plan title",
   pickDay: "Pick a day",

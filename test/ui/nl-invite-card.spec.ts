@@ -17,6 +17,7 @@ const TZ = "UTC";
 const hangry = useHangry({ tz: TZ });
 const { call } = hangry;
 const TACOS = "tacos tomorrow 7 at luigi's";
+const PLAN_PLACEHOLDER = "Amanda's inviting everyone for free tacos";
 
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -94,7 +95,7 @@ test("typing highlights the day, time and place inside the text", { timeout: 180
       await openPlan(page);
       await page.getByRole("heading", { name: "New plan", exact: true }).waitFor();
       await page.locator("form.sheet").getByText("Type it like you would text it.").waitFor();
-      assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), TACOS);
+      assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), PLAN_PLACEHOLDER);
       assert.equal(await page.locator("#sheet-note").evaluate((node) => node.tagName), "TEXTAREA");
 
       await page.locator("#sheet-note").fill(TACOS);
