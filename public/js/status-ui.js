@@ -3,6 +3,7 @@ import { state } from "./state.js";
 import { api } from "./session.js";
 import { render } from "./render.js";
 import { el, field, run, userTz, viewerTz } from "./lib.js";
+import { removeHoursBlock } from "./calendar/hours-draft.js";
 
 /** The active status the person set by hand. Weekly hours do not count. */
 function manualStatus() {
@@ -46,7 +47,7 @@ export function statusPanel() {
           ]
         : [
             el("button", { class: "btn secondary", type: "button", text: "Edit status", onclick: () => editStatus(status.type) }),
-            el("button", { class: "text-btn", type: "button", text: "Clear status", onclick: () => { void onClearStatus(); } }),
+            el("button", { class: "text-btn", type: "button", text: "Clear status", onclick: confirmClearStatus }),
           ]),
     ]);
   }
@@ -155,6 +156,7 @@ function statusEditor() {
     el("div", { class: "status-actions" }, [
       el("button", { class: "btn", type: "submit", text: "Save status" }),
       el("button", { class: "text-btn", type: "button", text: "Cancel", onclick: () => { state.statusDraft = null; render(); } }),
+      manualStatus() ? el("button", { class: "text-btn", type: "button", text: "Clear status", onclick: confirmClearStatus }) : null,
     ]),
   ]);
 }
@@ -189,6 +191,16 @@ async function onClearStatus() {
     state.statusDraft = null;
     state.error = "Status cleared";
   });
+}
+
+function confirmClearStatus() {
+  state.confirm = {
+    title: "Clear your status?",
+    body: "Your manual status will be removed. Weekly hours may still show you as busy.",
+    confirmLabel: "Clear status",
+    action: onClearStatus,
+  };
+  render();
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -227,7 +239,7 @@ export function busyHoursPanel() {
     el("p", { class: "help", text: `Times are in your time zone (${schedule.timezone}). Friends only see that you're busy or free, and until when.` }),
     el("div", { class: "status-actions" }, [
       el("button", { class: "btn secondary", type: "button", text: "Edit weekly hours", onclick: editBusyHours }),
-      el("button", { class: "text-btn", type: "button", text: "Remove weekly hours", onclick: () => { void onRemoveBusyHours(); } }),
+      el("button", { class: "text-btn", type: "button", text: "Remove weekly hours", onclick: () => confirmRemoveBusyHours(onRemoveBusyHours) }),
     ]),
   ]);
 }
@@ -281,19 +293,18 @@ function busyHoursEditor() {
         }),
       ]),
     ]),
-    draft.blocks.length > 1
-      ? el("button", {
+    el("button", {
           class: "text-btn",
           type: "button",
           text: "Remove",
           "aria-label": `Remove block ${index + 1}`,
-          onclick: () => { draft.blocks.splice(index, 1); render(); },
-        })
-      : null,
+          onclick: () => { draft.blocks = removeHoursBlock(draft.blocks, index); render(); },
+        }),
   ]));
   return el("form", { class: "panel stack hours-panel hours-editor", onsubmit: onSaveBusyHours }, [
     el("h3", { text: "Weekly hours" }),
     ...blocks,
+    !draft.blocks.length ? el("p", { class: "help", text: "No weekly hours. Save to remove your saved hours, or cancel to keep them." }) : null,
     draft.blocks.length < BUSY_BLOCKS_MAX
       ? el("button", {
           class: "text-btn",
@@ -301,6 +312,9 @@ function busyHoursEditor() {
           text: "Add another block",
           onclick: () => { draft.blocks.push({ days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" }); render(); },
         })
+      : null,
+    draft.blocks.length
+      ? el("button", { class: "text-btn", type: "button", text: "Clear all hours", onclick: () => { draft.blocks = []; render(); } })
       : null,
     el("p", { class: "help", text: `Times are in your time zone (${userTz()}). Friends only see that you're busy or free, and until when.` }),
     el("div", { class: "status-actions" }, [
@@ -312,6 +326,16 @@ function busyHoursEditor() {
 
 async function onSaveBusyHours(event) {
   event.preventDefault();
+  const draft = state.hoursDraft;
+  if (!draft) return;
+  if (!draft.blocks.length && state.me.user.busyHours?.blocks?.length) {
+    confirmRemoveBusyHours(saveBusyHours);
+    return;
+  }
+  await saveBusyHours();
+}
+
+async function saveBusyHours() {
   const draft = state.hoursDraft;
   if (!draft) return;
   await run(async () => {
@@ -327,6 +351,16 @@ async function onSaveBusyHours(event) {
     state.me = await api("/api/me");
     state.error = body.schedule ? "Weekly hours saved" : "Weekly hours removed";
   });
+}
+
+function confirmRemoveBusyHours(action) {
+  state.confirm = {
+    title: "Remove weekly hours?",
+    body: "All your saved weekly hours will be removed.",
+    confirmLabel: "Remove weekly hours",
+    action,
+  };
+  render();
 }
 
 async function onRemoveBusyHours() {
