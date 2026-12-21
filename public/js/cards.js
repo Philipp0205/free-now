@@ -4,7 +4,7 @@ import { render } from "./render.js";
 import { chatRow } from "./chat.js";
 import { ENDED_COPY } from "./chat/ended-copy.js";
 import { youAreAdmin } from "./members.js";
-import { canShareCircles, endManaged, mapsUrl, openAdminEdit, openArrivalPicker, openEventDetail, openShareCircles, planCirclesLine } from "./event-sheets.js";
+import { canShareCircles, endManaged, mapsUrl, openAdminEdit, openArrivalPicker, openEventDetail, openShareCircles } from "./event-sheets.js";
 import { clock, appTz, el, icon, remaining } from "./lib.js";
 import { arrivalDefault, arriveClock, avatarStack, replySummary, sendReply } from "./replies.js";
 import { avatar } from "./avatars.js";
@@ -15,17 +15,15 @@ import { CALENDAR_ADD, CALENDAR_UPDATE } from "./calendar-copy.js";
 import { placeLine, planReplySummary, removedNote } from "./map-card.js";
 import { eventIsNow } from "./map-pin.js";
 import { eventRange } from "./plans/event-end.js";
-import { priceLine } from "./event-pay.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
-import { privateBadge, privateMarker } from "./plans/private-event-ui.js";
+import { privateBadge } from "./plans/private-event-ui.js";
 import { categoryChip } from "./plans/category-ui.js";
 import { repeatMarker } from "./plans/repeat-ui.js";
 import { eventPhoto, photoThumb } from "./plans/event-photo-ui.js";
 import { momentChip } from "./plans/moment-ui.js";
 import { muteRow } from "./plans/mute-event.js";
-import { circleCountsLine } from "./plans/circle-counts.js";
 import { canProposeDate } from "./plans/propose-date.js";
-import { openProposeDate, proposalsLine } from "./plans/propose-date-ui.js";
+import { openProposeDate } from "./plans/propose-date-ui.js";
 import { PROPOSE_COPY } from "./plans/propose-date-copy.js";
 
 /** Card menu opened by the latest ⋯ tap; the render that draws it pops it in once. */
@@ -96,6 +94,24 @@ function socialEndedWhen(social) {
   return eventRange("social", social, Date.now(), appTz()) || clock(social.expiresAt);
 }
 
+/** Keeps the faces and menu on a separate row above the card title. */
+function cardHeader(kind, item, ended) {
+  return el("div", { class: "card-header" }, [
+    avatarStack(item),
+    ended ? null : cardOverflow(kind, item),
+  ]);
+}
+
+/** Displays the card's date, host and optional markers together. */
+function cardMeta(text, item, plan = false) {
+  return el("div", { class: "card-meta" }, [
+    el("p", { text }),
+    plan ? categoryChip(item) : null,
+    item.private ? privateBadge("private-badge private-line") : null,
+    plan ? repeatMarker(item) : null,
+  ]);
+}
+
 /** A social card. `ended`: it ended in the last 48h, so it is muted, has no replies or menu, and keeps its chat. */
 export function socialCard(social, { ended = false } = {}) {
   const mine = social.creator.id === state.me.user.id;
@@ -114,7 +130,6 @@ export function socialCard(social, { ended = false } = {}) {
     "data-happening-now": happening ? "1" : null,
   }, [
     el("div", { class: "card-bg", onclick: open }),
-    ended ? null : cardOverflow("social", social),
     el("div", { class: "card-copy" }, [
       el("div", {
         class: "card-body",
@@ -123,15 +138,13 @@ export function socialCard(social, { ended = false } = {}) {
         "aria-label": "Open details",
         onclick: open,
       }, [
+        cardHeader("social", social, ended),
         ended ? endedLabel() : null,
-        avatarStack(social),
-        el("h3", { text: social.note || (upcoming ? "Free later" : "Free now") }),
-        privateMarker(social),
-        el("p", { text: `${social.creator.name} · ${ended ? socialEndedWhen(social) : socialWhen(social)}` }),
-        replySummary(social),
-        priceLine(social),
-        placeLine(social.location, social.place, { kind: "social", id: social.id }),
         removedNote(social),
+        el("h3", { text: social.note || (upcoming ? "Free later" : "Free now") }),
+        cardMeta(`${ended ? socialEndedWhen(social) : socialWhen(social)} · ${social.creator.name}`, social),
+        replySummary(social),
+        placeLine(social.location, social.place, { kind: "social", id: social.id }),
       ]),
       eventPhoto("social", social),
       chatRow("social", social),
@@ -158,7 +171,6 @@ export function planCard(plan, { ended = false } = {}) {
     "data-happening-now": happening ? "1" : null,
   }, [
     el("div", { class: "card-bg", onclick: open }),
-    ended ? null : cardOverflow("plan", plan),
     el("div", { class: "card-copy" }, [
       el("div", {
         class: "card-body",
@@ -167,22 +179,15 @@ export function planCard(plan, { ended = false } = {}) {
         "aria-label": "Open details",
         onclick: open,
       }, [
+        cardHeader("plan", plan, ended),
         ended ? endedLabel() : null,
-        avatarStack(plan),
+        removedNote(plan),
         el("h3", { text: plan.note }),
-        privateMarker(plan),
-        categoryChip(plan),
-        el("p", { text: `${plan.whenLabel}${planTime(plan) ? ` · ${planTime(plan)}` : ""} · ${plan.creator.name}` }),
-        planCirclesLine(plan),
-        circleCountsLine(plan),
-        repeatMarker(plan),
+        cardMeta(`${plan.whenLabel}${planTime(plan) ? ` · ${planTime(plan)}` : ""} · ${plan.creator.name}`, plan, true),
         momentChip(plan),
         planDescription(plan),
         planReplySummary(plan),
-        proposalsLine(plan),
-        priceLine(plan),
         placeLine(plan.location, plan.place, { kind: "plan", id: plan.id }),
-        removedNote(plan),
       ]),
       eventPhoto("plan", plan),
       chatRow("plan", plan),

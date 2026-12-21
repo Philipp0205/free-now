@@ -75,7 +75,7 @@ for (const [width, height] of SIZES) {
     const hostPage = await phone(host.token, width, height);
     try {
       await hostPage.goto(hangry.baseUrl);
-      await hostPage.locator(".card-plan", { hasText: note }).getByText("1 new date proposed").click();
+      await hostPage.locator(".card-plan", { hasText: note }).getByRole("button", { name: "Open details" }).click();
       const detail = hostPage.getByRole("dialog", { name: "Details" });
       await detail.getByText("Proposed dates").waitFor();
       await detail.getByText(/Finn \d+ proposed/).waitFor();
@@ -113,7 +113,7 @@ for (const [width, height] of SIZES) {
     const hostPage = await phone(host.token, width, height);
     try {
       await hostPage.goto(hangry.baseUrl);
-      await hostPage.locator(".card-plan", { hasText: note }).getByText("1 new date proposed").click();
+      await hostPage.locator(".card-plan", { hasText: note }).getByRole("button", { name: "Open details" }).click();
       const detail = hostPage.getByRole("dialog", { name: "Details" });
       await detail.getByRole("button", { name: "Dismiss" }).click();
       await detail.getByText("Proposed dates").waitFor({ state: "detached" });

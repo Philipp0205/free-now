@@ -311,9 +311,10 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
     await shot(page, "payments-edit");
     await editSheet.getByRole("button", { name: "Save" }).click();
     await editSheet.waitFor({ state: "detached" });
-    await pizza.getByText("€12.50 per person").waitFor();
+    assert.equal(await pizza.getByText("€12.50 per person").count(), 0);
     await pizza.locator("h3").click();
     await details.waitFor();
+    await details.getByText(/€12\.50 per person/).first().waitFor();
     const paidGroup = details.getByRole("group", { name: "Who paid" });
     await paidGroup.getByRole("checkbox", { name: "Mark Bea paid" }).check();
     await paidGroup.getByText("Paid · by Alex").waitFor();

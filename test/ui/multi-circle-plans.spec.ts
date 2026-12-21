@@ -145,7 +145,9 @@ for (const [width, height] of SIZES) {
       const body = (await patched).request().postDataJSON();
       assert.deepEqual(body, { circleIds: [friends.id, climbing.id] }, "circles only, no other field");
       await sheet.waitFor({ state: "detached" });
-      await planCard(page, note).locator(".plan-circles", { hasText: "Friends + Climbing" }).waitFor();
+      await planCard(page, note).getByRole("button", { name: "Open details" }).click();
+      await page.getByRole("dialog", { name: "Details" }).locator(".plan-circles", { hasText: "Friends + Climbing" }).waitFor();
+      await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click();
 
       // Sharing pushes Cleo once with the new-plan push, and no one in Friends again.
       assert.equal(newPlanPushes(before, ends.cleo, planId).length, 1, "Cleo gets the new-plan push once");
@@ -164,7 +166,9 @@ for (const [width, height] of SIZES) {
       await open(page);
       const card = planCard(page, note);
       await card.waitFor();
-      assert.equal((await card.locator(".plan-circles").innerText()).trim(), "Friends + Climbing");
+      await card.getByRole("button", { name: "Open details" }).click();
+      assert.equal((await page.getByRole("dialog", { name: "Details" }).locator(".plan-circles").innerText()).trim(), "Friends + Climbing");
+      await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click();
       await noSideScroll(page, "Cleo home");
       await shot(page, "cleo-card");
       const replied = page.waitForResponse((response) => response.request().method() === "POST" && response.url().includes(`/api/plans/${planId}/`));

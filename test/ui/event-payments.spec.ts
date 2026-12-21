@@ -104,7 +104,7 @@ for (const kind of ["plan", "social"] as const) {
       await shot(organizer, `${kind}-edit-price`, 360, 640);
       await dialog.getByRole("button", { name: "Save" }).click();
       await dialog.waitFor({ state: "detached" });
-      await card(organizer, note).getByText("€12.50 per person").waitFor();
+      assert.equal(await card(organizer, note).getByText("€12.50 per person").count(), 0);
       await shot(organizer, `${kind}-card-price`, 360, 640);
 
       // 2. Details: the organizer has no pay buttons, and ticks Bea.
@@ -131,8 +131,9 @@ for (const kind of ["plan", "social"] as const) {
       page.on("pageerror", (error) => errors.push(error.message));
       try {
         const tag = `${kind} ${width}x${height}`;
-        await card(page, note).getByText("€12.50 per person").waitFor();
+        assert.equal(await card(page, note).getByText("€12.50 per person").count(), 0);
         const details = await openDetails(page, note);
+        await details.getByText(/€12\.50 per person/).first().waitFor();
         const paypal = details.getByRole("link", { name: "Pay €12.50 with PayPal" });
         await paypal.waitFor();
         const href = (await paypal.getAttribute("href")) ?? "";
