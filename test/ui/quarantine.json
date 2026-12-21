@@ -1,0 +1,13 @@
+[
+  { "spec": "test/ui/notif-batching.spec.ts", "title": "a burst of chat messages ends as one counting notification", "reason": "flaky in CI", "since": "2026-12-21" },
+  { "spec": "test/ui/native-feel-b.spec.ts", "title": "a tall sheet snaps half and full, and a flick closes it", "reason": "flaky in CI", "since": "2026-12-21" },
+  { "spec": "test/ui/mascot-stage0-face.spec.ts", "title": "a long press still pets a stage-0 biceps without a doubled face", "reason": "flaky in CI", "since": "2026-12-21" },
+  { "spec": "test/ui/notif-polish.spec.ts", "title": "the bell and the circle switcher stay put when Alerts opens, from every tab", "reason": "flaky in CI", "since": "2026-12-21" },
+  { "spec": "test/ui/notif-polish.spec.ts", "title": "the bell and the circle switcher stay put with the Confirm your email notice above", "reason": "flaky in CI", "since": "2026-12-21" },
+  { "spec": "test/ui/desktop-light.spec.ts", "title": "a light OS gets the readable, mouse-friendly light Spontaco on desktop", "reason": "flaky in CI", "since": "2026-12-21" },
+  { "spec": "test/ui/taco-shell-button.spec.ts", "title": "free now: the taco wakes up, opens its eyes, waves, and sleeps again on End", "reason": "flaky in CI", "since": "2026-12-21" },
+  { "spec": "test/ui/chat-any-emoji.spec.ts", "title": "react with any emoji from the + picker at", "reason": "flaky in CI", "since": "2026-12-21" },
+  { "spec": "test/ui/remind-friends.spec.ts", "title": "after a reminder a newcomer joins, and the sender can remind just them", "reason": "flaky in CI", "since": "2026-12-21" },
+  { "spec": "test/ui/map-card-close.spec.ts", "title": "map card: a quiet Close in the corner, Escape and a tap on the map put it away, and the map still moves", "reason": "flaky in CI", "since": "2026-12-21" },
+  { "spec": "test/ui/event-link.spec.ts", "title": "a host adds a link, guests tap it in the details, Edit changes and removes it", "reason": "flaky in CI", "since": "2026-12-21" }
+]

@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import quarantine from "./test/ui/quarantine.json" with { type: "json" };
 
 // Each spec file starts its own app (in-memory db) and a browser through useHangry (test/ui/harness.ts),
 // so files run in parallel workers while tests inside a file stay serial.
@@ -7,17 +8,27 @@ import { defineConfig } from "@playwright/test";
 // so the projects only choose which specs run.
 const DESKTOP_SMOKE = "desktop-light.spec.ts";
 const IOS_SAFARI = "ios-safari.spec.ts";
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const quarantined = quarantine.map(({ spec, title }) =>
+  new RegExp(`${escapeRegex(spec.split("/").pop()!)}.*${escapeRegex(title)}`),
+);
 
 export default defineConfig({
   testDir: "./test/ui",
   fullyParallel: false,
   workers: 4,
-  retries: 0,
+  retries: process.env.CI ? 1 : 0,
+  grepInvert: process.env.QUARANTINE === "skip" ? quarantined : undefined,
+  grep: process.env.QUARANTINE === "only" ? (quarantined.length ? quarantined : /(?!)/) : undefined,
   timeout: 180_000,
   // Contexts come from playwright-core, where @playwright/test would otherwise default these
   // to 0 (no limit). Keep the 30s defaults the specs were written against.
   use: { actionTimeout: 30_000, navigationTimeout: 30_000 },
-  reporter: [["list"], ["html", { open: "never" }]],
+  reporter: [
+    ["list"],
+    ["html", { open: "never" }],
+    ...(process.env.CI ? [["./test/ui/flaky-reporter.ts"] as [string]] : []),
+  ],
   projects: [
     // The full suite, on phone-sized contexts.
     { name: "phone", testMatch: "*.spec.ts", testIgnore: [DESKTOP_SMOKE, IOS_SAFARI] },

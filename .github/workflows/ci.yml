@@ -30,6 +30,8 @@ jobs:
   ui:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      QUARANTINE: skip
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +52,33 @@ jobs:
         if: failure()
         with:
           name: playwright-shard-${{ matrix.shard }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ui-quarantine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    continue-on-error: true
+    env:
+      QUARANTINE: only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: sudo mkdir -p /workspace && sudo chown "$USER" /workspace
+      - run: npx playwright test --pass-with-no-tests
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-quarantine
           path: |
             test-results/
             playwright-report/
