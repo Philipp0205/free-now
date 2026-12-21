@@ -87,7 +87,7 @@ test("free now with an end of 14:00 shows the range on the card and the event sh
     await sheet.getByRole("button", { name: "Add plan", exact: true }).click();
     const card = page.locator("[data-social]");
     await card.waitFor();
-    await card.getByText("Mira · Now - 14:00").waitFor();
+    await card.locator(".card-meta > p", { hasText: "Now - 14:00 · Mira" }).waitFor();
     await shot(page, "social-card-range");
     const saved = (await call("GET", "/api/socials", host.token)).socials[0];
     assert.equal(saved.endsAt, NOW + 120 * 60_000);

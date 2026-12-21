@@ -73,7 +73,7 @@ for (const [width, height] of SIZES) {
     const page = await phone(width, height, friend.token);
     try {
       const card = page.locator(`.card-plan[data-plan="${plan.id}"]`);
-      await card.locator(".who-row", { hasText: "You're maybe" }).waitFor();
+      assert.equal(await card.locator(".who-row").count(), 0, "Maybe names stay off the card");
       await card.locator(".card-more").click();
       const texts = await page.locator(".card-menu [role=menuitem]").evaluateAll((nodes) => nodes.map((node) => (node.textContent || "").trim()));
       assert.ok(texts.includes("Remind friends"), texts.join(", "));

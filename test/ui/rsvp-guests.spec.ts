@@ -76,7 +76,7 @@ test("a member brings guests, then switches to maybe", async () => {
     await expect(details).toBeHidden();
     await page.waitForTimeout(600);
     await expect(card.getByLabel("2 guests of Alex")).toBeVisible();
-    await expect(card.getByText("4 coming", { exact: true })).toBeVisible();
+    await expect(card.getByText("4 coming", { exact: true })).toHaveCount(0);
     await card.screenshot({ path: path.join(dir, "card.png"), animations: "disabled" });
     await page.locator("#home-layout-compact").click();
     const row = page.locator(`.compact-row[data-plan="${plan.id}"]`);

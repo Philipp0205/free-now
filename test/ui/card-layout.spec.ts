@@ -57,7 +57,7 @@ async function open(token: string, circle: string, width: number, height: number
 }
 
 async function checkOrder(card: Locator, plan: boolean) {
-  const selectors = [".card-header", "h3", ".card-meta", ...(plan ? [".plan-desc"] : []), ".who-row", ".place-line", ".event-photo", ".chat-row", ".in-toggle"];
+  const selectors = [".card-header", "h3", ".card-meta", ...(plan ? [".plan-desc"] : []), ".place-line", ".event-photo", ".chat-row", ".in-toggle"];
   const boxes = await Promise.all(selectors.map(async (selector) => {
     const box = await card.locator(selector).boundingBox();
     assert.ok(box, `${selector} is visible`);
@@ -72,6 +72,8 @@ async function checkOrder(card: Locator, plan: boolean) {
   assert.ok(menu.y + menu.height <= heading.y || heading.y + heading.height <= menu.y || menu.x + menu.width <= heading.x || heading.x + heading.width <= menu.x);
   assert.ok(menu.width >= 44 && menu.height >= 44);
   assert.equal(await card.locator(".card-header .avatars").count(), 1);
+  assert.ok(await card.locator(".card-header .avatars .avatar").count() > 1, "joined people stay in the avatar stack");
+  assert.equal(await card.locator(".who-row").count(), 0, "joined people have no duplicate names line");
   assert.equal(await card.locator(".card-header .card-more").count(), 1);
   assert.equal(await card.locator(".plan-circles, .circle-counts, .card-price, .proposal-block").count(), 0);
   assert.equal(await card.getByText("1 new date proposed").count(), 0);

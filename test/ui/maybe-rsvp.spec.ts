@@ -110,7 +110,7 @@ test("a friend taps Maybe on the event sheet, moves to I'm in, and takes it back
       await page.keyboard.press("Escape");
       await details.waitFor({ state: "detached" });
       assert.deepEqual(await faces(card), ["A"], `${tag}: maybe is not a face`);
-      await card.locator(".who-row", { hasText: "You're maybe" }).waitFor();
+      assert.equal(await card.locator(".who-row").count(), 0);
 
       // From Maybe to I'm in: leaves the Maybe list.
       await card.getByRole("button", { name: "Open details" }).click();
@@ -146,7 +146,7 @@ test("the host has no Maybe button, and sees who is maybe", { timeout: 120_000 }
   const page = await openAs(host.token, 360, 640);
   try {
     const card = page.locator(`.card-plan[data-plan="${plan.id}"]`);
-    await card.locator(".who-row", { hasText: "Philipp is maybe" }).waitFor();
+    assert.equal(await card.locator(".who-row").count(), 0);
     assert.deepEqual(await faces(card), ["A"], "the host's card counts nobody else in");
     await card.getByRole("button", { name: "Open details" }).click();
     const details = page.getByRole("dialog", { name: "Details" });

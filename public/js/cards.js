@@ -12,7 +12,7 @@ import { compactTitle, compactWhen, compactWho } from "./compact-home.js";
 import { addPlanToCalendar, cardActions, planOpen, remindCooling, remindFriends, shareMenuItem } from "./plan-share.js";
 import { calendarSavedState, readSaved } from "./calendar-saved.js";
 import { CALENDAR_ADD, CALENDAR_UPDATE } from "./calendar-copy.js";
-import { placeLine, planReplySummary, removedNote } from "./map-card.js";
+import { placeLine, removedNote } from "./map-card.js";
 import { eventIsNow } from "./map-pin.js";
 import { eventRange } from "./plans/event-end.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
@@ -143,7 +143,6 @@ export function socialCard(social, { ended = false } = {}) {
         removedNote(social),
         el("h3", { text: social.note || (upcoming ? "Free later" : "Free now") }),
         cardMeta(`${ended ? socialEndedWhen(social) : socialWhen(social)} · ${social.creator.name}`, social),
-        replySummary(social),
         placeLine(social.location, social.place, { kind: "social", id: social.id }),
       ]),
       eventPhoto("social", social),
@@ -186,7 +185,6 @@ export function planCard(plan, { ended = false } = {}) {
         cardMeta(`${plan.whenLabel}${planTime(plan) ? ` · ${planTime(plan)}` : ""} · ${plan.creator.name}`, plan, true),
         momentChip(plan),
         planDescription(plan),
-        planReplySummary(plan),
         placeLine(plan.location, plan.place, { kind: "plan", id: plan.id }),
       ]),
       eventPhoto("plan", plan),

@@ -84,7 +84,7 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
     await page.locator(".sheet").getByRole("button", { name: "Save" }).click();
     assert.equal((await patched).request().postDataJSON().date, d.nextWeek);
     await page.waitForFunction((label) => Array.from(document.querySelectorAll(".card-plan"))
-      .some((card) => card.querySelector("h3")?.textContent === "Sushi night" && card.querySelector(".card-body > p")?.textContent?.startsWith(label)), d.nextWeekLabel);
+      .some((card) => card.querySelector("h3")?.textContent === "Sushi night" && card.querySelector(".card-meta > p")?.textContent?.startsWith(label)), d.nextWeekLabel);
     assert.match(await planLine(page, "Sushi night"), new RegExp(`^${d.nextWeekLabel} · 19:30`));
 
     // End it.
@@ -236,7 +236,7 @@ async function planOrder(page: Page) {
 }
 
 async function planLine(page: Page, note: string) {
-  return page.locator(".card-plan", { has: page.getByRole("heading", { name: note }) }).locator(".card-body > p").first().innerText();
+  return page.locator(".card-plan", { has: page.getByRole("heading", { name: note }) }).locator(".card-meta > p").innerText();
 }
 
 async function phone(width = 390, height = 844) {

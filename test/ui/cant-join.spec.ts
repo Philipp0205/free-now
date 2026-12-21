@@ -115,11 +115,11 @@ test("Can't make it marks you out, I'm in joins again, and a second tap undoes i
     await card.locator(".cant-toggle.on").waitFor();
     assert.equal(await cant(card).getAttribute("aria-pressed"), "true");
     assert.equal(await cant(card).innerText(), "Can't ✓");
-    await card.locator(".who-row", { hasText: "Waiting for friends" }).waitFor();
+    assert.equal(await card.locator(".who-row").count(), 0);
     assert.equal(await card.locator(".avatars > .avatar, .avatars > .avatar-wrap > .avatar").count(), 1, "only the host is on the card");
     assert.equal(await join.getAttribute("aria-pressed"), "false");
     await shot(page, "declined-w360");
-    await card.locator(".who-row").click();
+    await card.getByRole("button", { name: "Open details" }).click();
     const details = page.getByRole("dialog", { name: "Details" });
     await details.getByRole("heading", { name: "Can't make it" }).waitFor();
     await details.getByText("You can't make it").waitFor();
@@ -129,7 +129,7 @@ test("Can't make it marks you out, I'm in joins again, and a second tap undoes i
 
     await join.click();
     await card.locator(".in-toggle.on").waitFor();
-    await card.locator(".who-row", { hasText: "You're in" }).waitFor();
+    assert.equal(await card.locator(".who-row").count(), 0);
     assert.equal(await cant(card).getAttribute("aria-pressed"), "false");
     assert.equal(await card.locator(".avatars > .avatar, .avatars > .avatar-wrap > .avatar").count(), 2, "back on the card");
 
