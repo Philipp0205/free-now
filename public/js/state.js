@@ -197,6 +197,7 @@ export const state = {
   feedbackBusy: false,
   /** Calendar feed on the You tab: { loaded, active, createdAt, url, webcalUrl, busy }. url is set only right after making one. */
   calendarFeed: null,
+  calendarShares: null,
   /** Calendar availability on the You tab: syncStatus from the server plus { loaded, busy, draft, error }. */
   calendarSync: null,
   /** "See what friends see" on the Availability & calendar screen: { open, loaded, data, error, busy }. data is the preview from the server. */

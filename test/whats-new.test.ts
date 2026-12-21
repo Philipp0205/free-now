@@ -29,11 +29,18 @@ const byId = (id: string) => RAW.find((e) => e.id === id)!;
 const entry = (id: string) => ({ id, date: "2026-11-05", title: id, bullets: ["one", "two"] });
 const LIST = [entry("c"), entry("b"), entry("a")];
 
-test("the home address entry is newest", () => {
+test("the calendar email sharing entry is newest", () => {
+  const item = byId("2026-12-20-calendar-email-share");
+  assert.equal(item.title, "Share your calendar by email");
+  assert.match(item.bullets.join(" "), /revoke/i);
+  assert.equal(RAW.findIndex((e) => e.id === item.id), 0);
+});
+
+test("the home address entry follows calendar sharing", () => {
   const item = byId("2026-12-20-home-address");
   assert.equal(item.title, "Save a home address for your circle");
   assert.match(item.bullets.join(" "), /remove a home address/);
-  assert.equal(RAW.findIndex((e) => e.id === item.id), 0);
+  assert.equal(RAW.findIndex((e) => e.id === item.id), RAW.findIndex((e) => e.id === "2026-12-20-calendar-email-share") + 1);
 });
 
 test("the Wrapped update follows the home address entry", () => {
@@ -1162,9 +1169,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v302 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v303 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
- assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v302");
+ assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v303");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

@@ -75,6 +75,7 @@ export const SHARE_LIMIT = { limit: 60, windowMs: 60_000 };
 
 /** Calendar link connects and refreshes per person. Each one fetches a remote file. */
 export const CALENDAR_SYNC_LIMIT = { limit: 10, windowMs: 60_000 };
+export const CALENDAR_SHARE_LIMIT = { limit: 5, windowMs: 60 * 60_000 };
 
 /** Live location posts per person. The app posts every 5 s at most; this leaves room for two events and a retry. */
 export const LIVE_LIMIT = { limit: 60, windowMs: 60_000 };
@@ -86,6 +87,7 @@ export function createApp(deps: AppDeps): http.RequestListener {
     share: createRateLimiter(SHARE_LIMIT),
     feed: createRateLimiter(FEED_LIMIT),
     calendarSync: createRateLimiter(CALENDAR_SYNC_LIMIT),
+    calendarShare: createRateLimiter(CALENDAR_SHARE_LIMIT),
     agent: createRateLimiter(AGENT_TOKEN_LIMIT),
     accounts: createRateLimiter(ACCOUNT_LIMIT),
     giphy: createRateLimiter(GIPHY_LIMIT_PER_MIN),

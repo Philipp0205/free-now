@@ -4104,6 +4104,9 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 .copy-buffer { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; font-size: 16px; border: 0; padding: 0; }
 .calendar-feed .link-btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .calendar-feed .feed-manage { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 8px; }
+.calendar-shares .field input { font-size: 16px; }
+.calendar-shares .feed-steps { padding-left: 18px; overflow-wrap: anywhere; }
+.calendar-shares .feed-steps .text-btn { min-height: 44px; }
 .calendar-feed .feed-manage .text-btn { min-height: 44px; padding: 8px 4px; }
 
 .agent-tokens .agent-token-secret {

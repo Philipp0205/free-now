@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-20-calendar-email-share",
+    "date": "2026-12-20",
+    "title": "Share your calendar by email",
+    "bullets": [
+      "Send a separate private calendar subscription link to each person.",
+      "See who you shared with and revoke their access at any time."
+    ]
+  },
+  {
     "id": "2026-12-20-home-address",
     "date": "2026-12-20",
     "title": "Save a home address for your circle",

@@ -89,7 +89,7 @@ async function noSideScroll(page: Page) {
 }
 
 for (const [width, height] of SIZES) {
-  test(`Android at ${width}: no webcal link, Copy link copies the https link, Google steps, Send link shares it`, { timeout: 120_000 }, async () => {
+  test(`Android at ${width}: no webcal link, Copy link copies the https link, Google steps, no secret sharing`, { timeout: 120_000 }, async () => {
     const person = await host(`android ${width}`);
     const page = await phone(width, height, person.token, { share: true });
     try {
@@ -107,13 +107,7 @@ for (const [width, height] of SIZES) {
       const same = await page.evaluate(async () => (await navigator.clipboard.readText()) === document.querySelector(".calendar-feed .feed-url")?.textContent);
       check(same, "the clipboard holds the https feed link");
 
-      await panel.getByRole("button", { name: "Send link" }).click();
-      await page.waitForFunction(() => (window as unknown as { __shares: unknown[] }).__shares.length === 1);
-      const shared = await page.evaluate(() => {
-        const [data] = (window as unknown as { __shares: Array<{ title?: string; url?: string }> }).__shares;
-        return data?.title === "Spontaco calendar" && data?.url === document.querySelector(".calendar-feed .feed-url")?.textContent && /^https?:/.test(data.url ?? "");
-      });
-      check(shared, "Send link shares the https link with the Spontaco calendar title");
+      assert.equal(await panel.getByRole("button", { name: "Send link" }).count(), 0);
 
       await noSideScroll(page);
       await page.locator(".toast").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
