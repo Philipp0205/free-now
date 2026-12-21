@@ -191,7 +191,12 @@ export async function replySocial(deps: AppDeps, user: UserRow, rawId: string, b
   if (!social || social.circle_id !== circle.id || !canSeeEvent(deps.db, "social", social, user.id)) throw new HttpError(404, "social not found");
   const now = deps.now();
   if (social.expires_at <= now) throw new HttpError(410, "that social has ended");
-  if (social.creator_id === user.id) throw new HttpError(400, "you started this one");
+  if (social.creator_id === user.id) {
+    const guests = readGuests(body.guests);
+    if (normalizeReply(body.reply) !== "coming" || guests === undefined || body.arriveAt !== undefined || body.eta !== undefined) throw new HttpError(400, "you started this one");
+    deps.db.prepare("UPDATE socials SET host_guests = ? WHERE id = ?").run(guests, social.id);
+    return socialPayload(deps.db, { ...social, host_guests: guests }, user.id, now);
+  }
   const reply = normalizeReply(body.reply);
   const guests = readGuests(body.guests);
   const socialReplyBlock = getSocialReply(deps.db, social.id, user.id);

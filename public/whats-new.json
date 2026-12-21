@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-21-host-guests",
+    "date": "2026-12-21",
+    "title": "Hosts can bring guests too",
+    "bullets": [
+      "Hosts can add guests to their own plans and socials.",
+      "Guest bubbles and counts include everyone the host brings."
+    ]
+  },
+  {
     "id": "2026-12-20-calendar-email-share",
     "date": "2026-12-20",
     "title": "Share your calendar by email",

@@ -67,7 +67,7 @@ export function isGoing(person) {
 
 /** Extra people attached to coming replies only. */
 export function guestCount(people) {
-  return (people || []).reduce((total, person) => total + (isGoing(person) ? (person.guests || 0) : 0), 0);
+  return (people || []).reduce((total, person) => total + (person && (person.reply == null || isGoing(person)) ? (person.guests || 0) : 0), 0);
 }
 
 /** Host first, then everyone In, each person once. `faces` is capped; `more` is the rest. */
