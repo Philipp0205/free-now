@@ -26,7 +26,11 @@ async function seed() {
   const bea = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Bea", code: circle.inviteCode });
   hangry.confirmEmails();
   const social = (await call("POST", "/api/socials", alex.token, { note: "Ramen" })).social;
-  const plan = (await call("POST", "/api/plans", alex.token, { note: "Climbing", time: "23:59" })).plan;
+  const plan = (await call("POST", "/api/plans", alex.token, {
+    note: "Climbing",
+    date: new Date().toISOString().slice(0, 10),
+    time: "23:59",
+  })).plan;
   await call("PATCH", `/api/plans/${plan.id}`, alex.token, { description: DESCRIPTION });
   for (const [route, id] of [["socials", social.id], ["plans", plan.id]]) {
     await call("POST", `/api/${route}/${id}/reply`, bea.token, { reply: "in" });
@@ -129,6 +133,7 @@ test("tapping an event chat title opens its details sheet on top of the chat, an
         await dialog.getByText("Who's in").waitFor();
         await dialog.getByText("Alex · host").waitFor();
         await dialog.getByText("You're in").waitFor();
+        assert.equal(await dialog.locator(".members-heading .members-count").textContent(), "2 coming");
         assert.equal(await page.locator(".chat-screen").count(), 1, `${tag}: the chat is still there under it`);
         assert.equal(await page.locator(".chat-log").evaluate((node) => node.scrollTop), before, `${tag}: scroll kept while open`);
         await shot(page, `${kind}-details`, width, height);
@@ -148,6 +153,24 @@ test("tapping an event chat title opens its details sheet on top of the chat, an
         await page.getByRole("button", { name: "Back" }).click();
         await page.locator(".chat-screen").waitFor({ state: "detached" });
         await page.locator("article h3", { hasText: title }).waitFor();
+
+        // A Chat action from calendar details replaces the sheet and Back from chat returns to the calendar.
+        await page.locator(".tabbar").getByRole("button", { name: "Events" }).click();
+        await page.getByRole("button", { name: "Calendar" }).click();
+        const calendarEvent = page.locator(".cal-event", { hasText: title });
+        await calendarEvent.waitFor();
+        await calendarEvent.click();
+        await dialog.waitFor();
+        assert.equal(await dialog.locator(".members-heading .members-count").textContent(), "2 coming");
+        await dialog.locator(".chat-row").click();
+        await page.locator(".chat-screen").waitFor();
+        await dialog.waitFor({ state: "detached" });
+        await page.locator(".chat-head h1", { hasText: title }).waitFor();
+        await page.getByRole("button", { name: "Back" }).click();
+        await page.locator(".chat-screen").waitFor({ state: "detached" });
+        assert.equal(await dialog.count(), 0, `${tag}: Back does not restore stale details`);
+        await page.locator(".tabbar").getByRole("button", { name: "Now" }).click();
+        await page.locator(card).locator("h3", { hasText: title }).waitFor();
       }
 
       // A circle chat keeps a plain heading: no button, no sheet.

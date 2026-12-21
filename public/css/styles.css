@@ -1304,6 +1304,9 @@ button.row {
 .row h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .row p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 .members-title { margin: 18px 12px 4px; font-size: 13px; font-weight: 650; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+.members-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.members-heading .members-title { margin-right: 0; }
+.members-count { margin: 18px 12px 4px 0; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .member-row h3 { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; white-space: nowrap; overflow: hidden; }
 .member-row .member-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .member-row h3 .admin-badge { flex: none; }

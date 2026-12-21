@@ -955,6 +955,10 @@ export function chatRow(kind, item) {
     onclick: (event) => {
       event.stopPropagation();
       state.cardMenu = null;
+      if (state.sheet === "event-detail") {
+        state.sheet = null;
+        state.eventDetail = null;
+      }
       void openChat({ kind, id });
     },
   }, [

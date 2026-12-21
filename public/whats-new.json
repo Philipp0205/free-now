@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-20-event-joining-chat",
+    "date": "2026-12-20",
+    "title": "See who's joining your event",
+    "bullets": [
+      "Event details show how many friends have replied that they're coming.",
+      "Tap Chat in event details to go straight to that event's chat. Back returns to the list."
+    ]
+  },
+  {
     "id": "2026-12-20-emoji-reactions",
     "date": "2026-12-20",
     "title": "Check marks work in chat reactions",

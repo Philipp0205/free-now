@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { compactWho } from "../public/js/compact-home.js";
 import { cardCrowd, goingCrowd, guestCount } from "../public/js/map-pin.js";
+import { attendanceText } from "../public/js/plans/guest-copy.js";
 import { groupJoinedByCircle } from "../src/social/circle-counts.js";
 import { openDb } from "../src/db.js";
 import { api, testEmail, withApp } from "./http.js";
@@ -25,12 +26,14 @@ for (const kind of ["plans", "socials"] as const) {
       }
       let result = await reply({ reply: "in" });
       assert.equal(result[key].joined[0].guests, 0);
+      assert.equal(attendanceText(cardCrowd(result[key].creator, result[key].joined)), "2 coming");
       result = await reply({ reply: "in", guests: 2 });
       const item = result[key];
       assert.equal(item.joined[0].guests, 2);
       const listed = await api(port, "GET", `/api/${kind}`, { token: host.token });
       assert.equal(listed[kind][0].joined[0].guests, 2);
       const crowd = cardCrowd(item.creator, item.joined);
+      assert.equal(attendanceText(crowd), "4 coming");
       assert.equal(crowd.people.length + guestCount(crowd.people), 4);
       assert.equal(goingCrowd(item.creator, item.joined).total, 4);
       assert.equal(compactWho(item.creator, item.joined).more, 2);
@@ -47,6 +50,7 @@ for (const kind of ["plans", "socials"] as const) {
         result = await reply({ reply: next, guests: 9 });
         assert.equal(result[key].joined[0].guests, 0);
         assert.equal(goingCrowd(result[key].creator, result[key].joined).total, 1);
+        assert.equal(attendanceText(cardCrowd(result[key].creator, result[key].joined)), "1 coming");
         result = await reply({ reply: "in" });
         assert.equal(result[key].joined[0].guests, 0);
         await reply({ reply: "in", guests: 9 });

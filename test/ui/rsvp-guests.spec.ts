@@ -26,10 +26,12 @@ test("a member brings guests, then switches to maybe", async () => {
     const card = page.locator(`.card-plan[data-plan="${plan.id}"]`);
     await card.getByRole("button", { name: "Open details" }).click();
     const details = page.getByRole("dialog", { name: "Details" });
+    await expect(details.locator(".members-heading .members-count")).toHaveText("1 coming");
     await expect(details.getByLabel("Bringing guests")).toHaveCount(0);
     await details.locator(".in-toggle").click();
     await details.getByLabel("Bringing guests").selectOption("2");
-    await expect(details.getByText("4 coming", { exact: true })).toBeVisible();
+    await expect(details.locator(".members-heading .members-count")).toHaveText("4 coming");
+    await expect(details.getByText("4 coming", { exact: true })).toHaveCount(1);
     const dir = path.resolve("test/ui/screenshots/rsvp-guests");
     fs.mkdirSync(dir, { recursive: true });
     await details.screenshot({ path: path.join(dir, "details.png"), animations: "disabled" });
@@ -43,9 +45,10 @@ test("a member brings guests, then switches to maybe", async () => {
     const row = page.locator(`.compact-row[data-plan="${plan.id}"]`);
     await expect(row.locator(".compact-more")).toHaveText("+2");
     await row.click();
-    await expect(details.getByText("4 coming", { exact: true })).toBeVisible();
+    await expect(details.locator(".members-heading .members-count")).toHaveText("4 coming");
     await details.locator(".maybe-toggle").click();
     await expect(details.getByLabel("Bringing guests")).toHaveCount(0);
+    await expect(details.locator(".members-heading .members-count")).toHaveText("1 coming");
     await page.keyboard.press("Escape");
     await expect(details).toBeHidden();
     await expect(row.locator(".compact-more")).toHaveCount(0);
