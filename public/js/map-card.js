@@ -6,7 +6,7 @@ import { availabilityText } from "./freebusy.js";
 import { FINDING_PLACE, SHARE_KEY, state } from "./state.js";
 import { api, refresh } from "./session.js";
 import { render } from "./render.js";
-import { adminOver, cardOverflow, planDescription } from "./cards.js";
+import { adminOver, cardOverflow, placeOpenCardMenus, planDescription } from "./cards.js";
 import { chatRow } from "./chat.js";
 import { memberAvailability } from "./members.js";
 import { mapsUrl, openEventDetail, planCirclesLine } from "./event-sheets.js";
@@ -31,6 +31,7 @@ export const { mountMap, mountWhereMap, destroyLiveMap, destroyWhereMap, refresh
   scheduleReverse,
   recentPlace,
   keepCardOnMapTap: () => tapClosedMenu,
+  placeCardMenu: placeOpenCardMenus,
   FINDING_PLACE,
 });
 

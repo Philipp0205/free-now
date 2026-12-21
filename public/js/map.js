@@ -13,6 +13,7 @@ export function bindMap({
   scheduleReverse,
   recentPlace,
   keepCardOnMapTap = () => false,
+  placeCardMenu = () => {},
   FINDING_PLACE,
 }) {
   let leafletPromise = null;
@@ -611,6 +612,7 @@ export function bindMap({
     const gap = Math.ceil(mapEl.getBoundingClientRect().bottom - attr.getBoundingClientRect().top) + 8;
     if (gap < 16) return;
     wrap.style.setProperty("--attr-h", `${gap}px`);
+    placeCardMenu();
   }
 
   function takeFocusPin(pins) {
@@ -635,6 +637,8 @@ export function bindMap({
     if (!host) return;
     host.replaceChildren(mapCard(pin));
     reserveAttribution();
+    // mountMap rebuilds the card asynchronously, after render's menu placement.
+    placeCardMenu();
   }
 
   /** Puts the pin card away. The map stays as it is. Focus inside the card goes back to the map. */

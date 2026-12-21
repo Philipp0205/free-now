@@ -4,12 +4,11 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
-import { UA, openEventsMap, useHangry } from "./harness.js";
+import { SIZES, UA, openEventsMap, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 
 const TZ = "Europe/Berlin";
 const SHOTS = path.resolve("test/ui/screenshots/map-card-menu");
-const PHONES = [[360, 640], [390, 844]] as const;
 
 const hangry = useHangry({ tz: TZ });
 const { call } = hangry;
@@ -19,7 +18,6 @@ async function openCard(page: Page) {
   await openEventsMap(page);
   const pin = page.locator(".leaflet-marker-icon.pin").first();
   await pin.waitFor({ timeout: 10_000 });
-  await page.waitForTimeout(400);
   await pin.click();
   const card = page.locator(".map-card");
   await card.waitFor();
@@ -27,10 +25,35 @@ async function openCard(page: Page) {
 }
 
 async function openMenu(page: Page) {
-  await page.locator(".map-card .card-more").click();
+  // Inspect the replacement card from mountMap, before the next animation frame can repair it.
+  const [placement] = await Promise.all([
+    page.locator("#map-card-host").evaluate((host) => new Promise<{
+      box: { top: number; bottom: number; left: number; right: number };
+      top: number; bottom: number; width: number;
+    }>((resolve) => {
+      const observer = new MutationObserver(() => {
+        const menu = host.querySelector(".card-menu");
+        if (!menu) return;
+        observer.disconnect();
+        resolve({
+          box: menu.getBoundingClientRect().toJSON(),
+          top: document.querySelector(".ak-navbar")?.getBoundingClientRect().bottom ?? 0,
+          bottom: document.querySelector(".tabbar")?.getBoundingClientRect().top ?? innerHeight,
+          width: innerWidth,
+        });
+      });
+      observer.observe(host, { childList: true });
+    })),
+    page.locator(".map-card .card-more").click(),
+  ]);
+  assert.ok(placement.box.top >= placement.top - 0.5, JSON.stringify(placement));
+  assert.ok(placement.box.bottom <= placement.bottom + 0.5, JSON.stringify(placement));
+  assert.ok(placement.box.left >= 0 && placement.box.right <= placement.width, JSON.stringify(placement));
   const menu = page.getByRole("menu");
   await menu.waitFor();
-  await page.waitForTimeout(300);
+  await menu.evaluate(async (node) => {
+    await Promise.all(node.getAnimations().map((animation) => animation.finished));
+  });
   return menu;
 }
 
@@ -42,7 +65,7 @@ test("the map card's menu stays between the top bar and the tab bar, and every i
     note: "Map crag", time: "18:00", place: "Hall", lat: 52.5, lng: 13.4, precise: true,
   });
   fs.mkdirSync(SHOTS, { recursive: true });
-  for (const [width, height] of PHONES) {
+  for (const [width, height] of SIZES) {
     for (const scheme of ["dark", "light"] as const) {
       const context = await hangry.browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, userAgent: UA, timezoneId: TZ, colorScheme: scheme });
       await skipWhatsNew(context);
@@ -62,16 +85,19 @@ test("the map card's menu stays between the top bar and the tab bar, and every i
         const card = await openCard(page);
         const menu = await openMenu(page);
         const tag = `${width}x${height} ${scheme}`;
-        const bounds = await page.evaluate(() => ({
-          top: document.querySelector(".ak-navbar")?.getBoundingClientRect().bottom ?? 0,
-          bottom: document.querySelector(".tabbar")?.getBoundingClientRect().top ?? window.innerHeight,
+        const { bounds, box } = await menu.evaluate((node) => ({
+          bounds: {
+            top: document.querySelector(".ak-navbar")?.getBoundingClientRect().bottom ?? 0,
+            bottom: document.querySelector(".tabbar")?.getBoundingClientRect().top ?? window.innerHeight,
+          },
+          box: node.getBoundingClientRect().toJSON() as { y: number; height: number },
         }));
-        const box = (await menu.boundingBox())!;
         assert.ok(box.y >= bounds.top - 0.5, `${tag}: menu below the top bar ${JSON.stringify({ box, bounds })}`);
         assert.ok(box.y + box.height <= bounds.bottom + 0.5, `${tag}: menu above the tab bar ${JSON.stringify({ box, bounds })}`);
         await page.screenshot({ path: path.join(SHOTS, `menu-open-${scheme}-${width}x${height}.png`) });
         const items = menu.getByRole("menuitem");
         assert.equal(await items.first().innerText(), "Share with other circles", tag);
+        for (const item of await items.all()) await item.click({ trial: true });
         // Every item is hit by a real tap point: nothing (the navbar, the tab bar) sits on top of it.
         const covered = await page.evaluate(() => [...document.querySelectorAll("[role=menu] [role=menuitem]")].filter((el) => {
           el.scrollIntoView({ block: "nearest" });
