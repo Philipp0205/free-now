@@ -1,4 +1,5 @@
 import http from "node:http";
+import { captureException } from "./sentry.js";
 import type { DatabaseSync } from "node:sqlite";
 import { AGENT_TOKEN_LIMIT } from "./admin/agent-tokens.js";
 import { FEEDBACK_LIMIT } from "./admin/feedback.js";
@@ -100,6 +101,7 @@ export function createApp(deps: AppDeps): http.RequestListener {
         sendJson(res, error.status, { error: error.message });
         return;
       }
+      captureException(error);
       if (isFeedPath(req.url)) console.error("feed error", redactFeedToken(errorText(error), req.url));
       else console.error(error);
       if (!res.headersSent) sendJson(res, 500, { error: "internal error" });

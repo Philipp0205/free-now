@@ -1,3 +1,4 @@
+import "./sentry.js";
 import http from "node:http";
 import { loadConfig } from "./config.js";
 import { clearExpiredLocations, HISTORY_DAYS, openDb, sweep } from "./db.js";
