@@ -11,6 +11,37 @@ import { openDb } from "../src/db.js";
 import { api, testEmail, withApp } from "./http.js";
 
 for (const kind of ["plans", "socials"] as const) {
+  test(`${kind} hosts can bring guests without joining their own event`, async () => {
+    await withApp(async ({ port }) => {
+      const host = await api(port, "POST", "/api/auth/start", { body: { email: testEmail(), name: "Host" }, status: 201 });
+      await api(port, "POST", "/api/circles", { token: host.token, body: { name: "Friends" }, status: 201 });
+      const key = kind === "plans" ? "plan" : "social";
+      const created = await api(port, "POST", `/api/${kind}`, { token: host.token, body: { note: "Dinner" }, status: 201 });
+      const url = `/api/${kind}/${created[key].id}/reply`;
+      for (const guests of [-1, 10, 1.5, "2", null]) {
+        await api(port, "POST", url, { token: host.token, body: { reply: "in", guests }, status: 400 });
+      }
+      await api(port, "POST", url, { token: host.token, body: { reply: "maybe", guests: 2 }, status: 400 });
+      const result = await api(port, "POST", url, { token: host.token, body: { reply: "in", guests: 2 } });
+      const item = result[key];
+      assert.equal(item.creator.guests, 2);
+      assert.equal(item.joined.length, 0);
+      assert.equal(goingCrowd(item.creator, item.joined).total, 3);
+      assert.equal(attendanceText(cardCrowd(item.creator, item.joined)), "3 coming");
+      assert.equal(compactWho(item.creator, item.joined).text, "Host and 2 more");
+      const listed = await api(port, "GET", `/api/${kind}`, { token: host.token });
+      assert.equal(listed[kind][0].creator.guests, 2);
+      const groups = groupJoinedByCircle({
+        linked: [{ id: "a", name: "A" }, { id: "b", name: "B" }],
+        viewerCircleIds: ["a", "b"], hostId: item.creator.id, hostGuests: item.creator.guests,
+        joins: item.joined, memberOf: new Map([[item.creator.id, ["a"]]]),
+      });
+      assert.equal(groups[0].count, 3);
+      const cleared = await api(port, "POST", url, { token: host.token, body: { reply: "in", guests: 0 } });
+      assert.equal(cleared[key].creator.guests, 0);
+    });
+  });
+
   test(`${kind} replies validate, store, retain and clear guest counts`, async () => {
     await withApp(async ({ port }) => {
       const host = await api(port, "POST", "/api/auth/start", { body: { email: testEmail(), name: "Host" }, status: 201 });
@@ -83,12 +114,16 @@ test("existing replies gain a zero guest count during migration", () => {
       INSERT INTO social_joins (social_id, user_id, joined_at) VALUES ('s', 'u', 0);
       ALTER TABLE plan_joins DROP COLUMN guests;
       ALTER TABLE social_joins DROP COLUMN guests;
+      ALTER TABLE plans DROP COLUMN host_guests;
+      ALTER TABLE socials DROP COLUMN host_guests;
     `);
     old.close();
     const db = openDb(file);
     try {
       assert.equal(db.prepare("SELECT guests FROM plan_joins").get()?.guests, 0);
       assert.equal(db.prepare("SELECT guests FROM social_joins").get()?.guests, 0);
+      assert.equal(db.prepare("SELECT host_guests FROM plans").get()?.host_guests, 0);
+      assert.equal(db.prepare("SELECT host_guests FROM socials").get()?.host_guests, 0);
     } finally {
       db.close();
     }

@@ -7,6 +7,43 @@ import { testEmail } from "../http.js";
 
 const hangry = useHangry({ tz: "UTC" });
 
+for (const kind of ["plan", "social"] as const) {
+  test(`a host brings guests to their ${kind}`, async () => {
+    const host = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Host" });
+    await hangry.call("POST", "/api/circles", host.token, { name: "Friends" });
+    const created = await hangry.call("POST", `/api/${kind}s`, host.token, { note: `Host ${kind}` });
+    const context = await hangry.browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, userAgent: UA });
+    await skipWhatsNew(context);
+    await context.addInitScript((token) => {
+      localStorage.setItem("fn_token", token);
+      localStorage.setItem("fn_installed", "1");
+      localStorage.setItem("fn_install_later", String(Date.now()));
+    }, host.token);
+    const page = await context.newPage();
+    try {
+      await page.goto(hangry.baseUrl);
+      await dismissPaymentReminder(page);
+      const card = page.locator(`.card[data-${kind}="${created[kind].id}"]`);
+      await card.getByRole("button", { name: "Open details" }).click();
+      const details = page.getByRole("dialog", { name: "Details" });
+      await details.getByLabel("Bringing guests").selectOption("2");
+      await expect(details.locator(".members-heading .members-count")).toHaveText("3 coming");
+      await expect(details.getByLabel("Bringing guests")).toHaveValue("2");
+      const dir = path.resolve("test/ui/screenshots/rsvp-guests");
+      fs.mkdirSync(dir, { recursive: true });
+      await details.screenshot({ path: path.join(dir, `host-${kind}-details.png`), animations: "disabled" });
+      await page.keyboard.press("Escape");
+      await expect(card.getByLabel("2 guests of Host")).toBeVisible();
+      await expect(card.getByText("3 coming", { exact: true })).toBeVisible();
+      await card.screenshot({ path: path.join(dir, `host-${kind}-card.png`), animations: "disabled" });
+      await page.locator("#home-layout-compact").click();
+      await expect(page.locator(`.compact-row[data-${kind}="${created[kind].id}"] .compact-more`)).toHaveText("+2");
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 test("a member brings guests, then switches to maybe", async () => {
   const host = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Host" });
   const { circle } = await hangry.call("POST", "/api/circles", host.token, { name: "Friends" });

@@ -74,7 +74,7 @@ export function socialPayload(db: DatabaseSync, social: SocialRow, viewerId: str
     location: pointPayload(social.lat, social.lng),
     circleId: social.circle_id,
     circleName: getCircleById(db, social.circle_id)?.name ?? "",
-    creator: { id: social.creator_id, name: social.creator_name, color: colorHex(social.creator_id, social.creator_color), avatarRev: social.creator_avatar_rev || null, status: statuses.get(social.creator_id) ?? null, paymentUrl: payments.get(social.creator_id) ?? null, weroEmail: weroEmails.get(social.creator_id) ?? null, ...buzzAnimationField(social.creator_buzz_animation) },
+    creator: { id: social.creator_id, name: social.creator_name, color: colorHex(social.creator_id, social.creator_color), avatarRev: social.creator_avatar_rev || null, status: statuses.get(social.creator_id) ?? null, paymentUrl: payments.get(social.creator_id) ?? null, weroEmail: weroEmails.get(social.creator_id) ?? null, guests: social.host_guests, ...buzzAnimationField(social.creator_buzz_animation) },
     removedBy: removedByName(viewerId ? getSocialReply(db, social.id, viewerId) : undefined),
     muted: mutedField(db, "social", social.id, viewerId),
     ...privateField(db, "social", social, viewerId),
@@ -110,7 +110,7 @@ function joinedByCircle(db: DatabaseSync, plan: PlanRow, joins: ReturnType<typeo
     .prepare(`SELECT user_id, circle_id FROM memberships WHERE circle_id IN (${linked.map(() => "?").join(",")})`)
     .all(...linked.map((circle) => circle.id)) as Array<{ user_id: string; circle_id: string }>;
   for (const row of rows) memberOf.set(row.user_id, [...(memberOf.get(row.user_id) ?? []), row.circle_id]);
-  return groupJoinedByCircle({ linked, viewerCircleIds, hostId: plan.creator_id, joins, memberOf });
+  return groupJoinedByCircle({ linked, viewerCircleIds, hostId: plan.creator_id, hostGuests: plan.host_guests, joins, memberOf });
 }
 
 export function planPayload(db: DatabaseSync, plan: PlanRow, today: string, viewerId: string | null = null, now: number = Date.now()) {
@@ -149,7 +149,7 @@ export function planPayload(db: DatabaseSync, plan: PlanRow, today: string, view
     // Last "Remind friends" and when the next one is allowed, so the menu can grey out.
     remindedAt: plan.reminded_at ?? null,
     remindAgainAt: remindAgainAt(db, plan, viewerId),
-    creator: { id: plan.creator_id, name: plan.creator_name, color: colorHex(plan.creator_id, plan.creator_color), avatarRev: plan.creator_avatar_rev || null, status: statuses.get(plan.creator_id) ?? null, paymentUrl: payments.get(plan.creator_id) ?? null, weroEmail: weroEmails.get(plan.creator_id) ?? null },
+    creator: { id: plan.creator_id, name: plan.creator_name, color: colorHex(plan.creator_id, plan.creator_color), avatarRev: plan.creator_avatar_rev || null, status: statuses.get(plan.creator_id) ?? null, paymentUrl: payments.get(plan.creator_id) ?? null, weroEmail: weroEmails.get(plan.creator_id) ?? null, guests: plan.host_guests },
     // Names only. Same event, so other circles' names show, but never their members or codes.
     circles: listPlanCircles(db, plan.id),
     // Who is In per circle you belong to, plus "others". Empty unless the plan has 2+ circles.

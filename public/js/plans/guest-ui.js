@@ -6,8 +6,9 @@ import { GUEST_COPY } from "./guest-copy.js";
 
 /** A compact RSVP control for the current member. */
 export function guestSelect(kind, item, over) {
-  const mine = item.joined?.find((person) => person.id === state.me.user.id);
-  if (over || !isGoing(mine) || item.creator?.id === state.me.user.id) return null;
+  const host = item.creator?.id === state.me.user.id;
+  const mine = host ? item.creator : item.joined?.find((person) => person.id === state.me.user.id);
+  if (over || (!host && !isGoing(mine))) return null;
   return el("label", { class: "rsvp-guests" }, [
     el("span", { text: GUEST_COPY.label }),
     el("select", {

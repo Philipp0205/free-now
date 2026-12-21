@@ -44,6 +44,7 @@ export type CircleRow = {
 
 export type SocialRow = {
   id: string;
+  host_guests: number;
   circle_id: string;
   creator_id: string;
   creator_name: string;
@@ -91,6 +92,7 @@ export type JoinRow = {
 
 export type PlanRow = {
   id: string;
+  host_guests: number;
   circle_id: string;
   creator_id: string;
   creator_name: string;
@@ -215,6 +217,7 @@ CREATE TABLE IF NOT EXISTS memberships (
 
 CREATE TABLE IF NOT EXISTS socials (
   id TEXT PRIMARY KEY,
+  host_guests INTEGER NOT NULL DEFAULT 0,
   circle_id TEXT NOT NULL REFERENCES circles(id) ON DELETE CASCADE,
   creator_id TEXT NOT NULL REFERENCES users(id),
   note TEXT NOT NULL DEFAULT '',
@@ -242,6 +245,7 @@ CREATE TABLE IF NOT EXISTS social_joins (
 
 CREATE TABLE IF NOT EXISTS plans (
   id TEXT PRIMARY KEY,
+  host_guests INTEGER NOT NULL DEFAULT 0,
   circle_id TEXT NOT NULL REFERENCES circles(id) ON DELETE CASCADE,
   creator_id TEXT NOT NULL REFERENCES users(id),
   note TEXT NOT NULL,
@@ -636,6 +640,7 @@ export function openDb(dbPath: string): DatabaseSync {
   db.exec("PRAGMA busy_timeout = 5000");
   db.exec(SCHEMA);
   ensureColumn(db, "socials", "lat", "lat REAL");
+  ensureColumn(db, "socials", "host_guests", "host_guests INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "socials", "lng", "lng REAL");
   ensureColumn(db, "socials", "place", "place TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "socials", "starts_at", "starts_at INTEGER");
@@ -697,6 +702,7 @@ export function openDb(dbPath: string): DatabaseSync {
     "UPDATE circles SET invite_expires_at = created_at + ? WHERE invite_expires_at IS NULL",
   ).run(14 * 24 * 60 * 60 * 1000);
   ensureColumn(db, "plans", "lat", "lat REAL");
+  ensureColumn(db, "plans", "host_guests", "host_guests INTEGER NOT NULL DEFAULT 0");
   ensureColumn(db, "plans", "lng", "lng REAL");
   ensureColumn(db, "plans", "place", "place TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, "plans", "at_time", "at_time TEXT");
@@ -2937,7 +2943,7 @@ const SOCIAL_SELECT = `
   SELECT s.id, s.circle_id, s.creator_id, u.name AS creator_name, u.color AS creator_color, u.avatar_rev AS creator_avatar_rev,
          u.buzz_animation AS creator_buzz_animation, s.note,
          s.created_at, s.expires_at, s.last_notified_at, s.lat, s.lng, s.place, s.starts_at, s.reminded_at, s.buzzed_at,
-         s.price_cents, s.collector_id, s.ends_at, s.photo_rev
+         s.price_cents, s.collector_id, s.ends_at, s.photo_rev, s.host_guests
   FROM socials s
   JOIN users u ON u.id = s.creator_id
 `;
@@ -2946,7 +2952,7 @@ const PLAN_SELECT = `
   SELECT p.id, p.circle_id, p.creator_id, u.name AS creator_name, u.color AS creator_color, u.avatar_rev AS creator_avatar_rev, p.note, p.for_date, p.created_at,
          p.lat, p.lng, p.place, p.at_time, p.ended_at, p.share_id, p.description, p.link, p.reminded_at, p.updated_at,
          p.price_cents, p.collector_id, p.card_color, p.ends_at, p.ends_on, p.photo_rev,
-         p.series_id, p.recurrence, p.series_day, p.category, p.category_manual
+         p.series_id, p.recurrence, p.series_day, p.category, p.category_manual, p.host_guests
   FROM plans p
   JOIN users u ON u.id = p.creator_id
 `;

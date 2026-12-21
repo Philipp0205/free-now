@@ -196,7 +196,12 @@ export async function replyPlan(deps: AppDeps, user: UserRow, rawId: string, bod
   const now = deps.now();
   const today = isoDate(now, deps.config.tz);
   assertPlanOpen(plan, today, now);
-  if (plan.creator_id === user.id) throw new HttpError(400, "you made this plan");
+  if (plan.creator_id === user.id) {
+    const guests = readGuests(body.guests);
+    if (normalizeReply(body.reply) !== "coming" || guests === undefined || body.arriveAt !== undefined || body.eta !== undefined) throw new HttpError(400, "you made this plan");
+    deps.db.prepare("UPDATE plans SET host_guests = ? WHERE id = ?").run(guests, plan.id);
+    return planPayload(deps.db, { ...plan, host_guests: guests }, today, user.id, now);
+  }
   const reply = normalizeReply(body.reply);
   const guests = readGuests(body.guests);
   const planReplyBlock = getPlanReply(deps.db, plan.id, user.id);
