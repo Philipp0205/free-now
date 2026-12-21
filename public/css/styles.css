@@ -310,6 +310,12 @@ html.ak-native .tabbar { view-transition-name: ak-tabbar; }
   padding: 0;
 }
 .alert-dismiss svg { width: 16px; height: 16px; }
+.alert-host-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 0 44px 10px 16px;
+}
 @media (prefers-reduced-motion: reduce) {
   .alert-row .alert-card,
   .alert-row.ak-swipe-leaving .alert-card { transition: none; }

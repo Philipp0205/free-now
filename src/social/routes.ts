@@ -48,6 +48,16 @@ import {
   muteSocial,
   removePlanGuest,
   removeSocialGuest,
+  transferSocialHost,
+  transferPlanHost,
+  requestSocialHost,
+  requestPlanHost,
+  cancelSocialHostRequest,
+  cancelPlanHostRequest,
+  acceptSocialHostRequest,
+  acceptPlanHostRequest,
+  declineSocialHostRequest,
+  declinePlanHostRequest,
 } from "./events.js";
 import { handleLive } from "./live.js";
 import { planPayload, socialPayload } from "./payload.js";
@@ -134,6 +144,26 @@ export async function handleSocialRoutes(ctx: AuthedRouteContext): Promise<boole
   const socialMute = matchPath(pathname, /^\/api\/socials\/([^/]+)\/mute$/);
   if (socialMute && method === "POST") {
     sendJson(res, 200, { social: muteSocial(deps, me, socialMute[1], body.muted !== false, requested) });
+    return true;
+  }
+  const socialHost = matchPath(pathname, /^\/api\/socials\/([^/]+)\/host$/);
+  if (socialHost && method === "POST") {
+    sendJson(res, 200, { social: await transferSocialHost(deps, me, socialHost[1], String(body.userId || ""), requested) });
+    return true;
+  }
+  const socialHostRequest = matchPath(pathname, /^\/api\/socials\/([^/]+)\/host-request$/);
+  if (socialHostRequest && method === "POST") {
+    sendJson(res, 200, { social: await requestSocialHost(deps, me, socialHostRequest[1], requested) });
+    return true;
+  }
+  if (socialHostRequest && method === "DELETE") {
+    sendJson(res, 200, { social: cancelSocialHostRequest(deps, me, socialHostRequest[1], requested) });
+    return true;
+  }
+  const socialHostDecision = matchPath(pathname, /^\/api\/socials\/([^/]+)\/host-request\/([^/]+)\/(accept|decline)$/);
+  if (socialHostDecision && method === "POST") {
+    const decide = socialHostDecision[3] === "accept" ? acceptSocialHostRequest : declineSocialHostRequest;
+    sendJson(res, 200, { social: await decide(deps, me, socialHostDecision[1], socialHostDecision[2], requested) });
     return true;
   }
   const socialId = matchPath(pathname, /^\/api\/socials\/([^/]+)$/);
@@ -233,6 +263,26 @@ export async function handlePlanRoutes(ctx: AuthedRouteContext): Promise<boolean
   const planMute = matchPath(pathname, /^\/api\/plans\/([^/]+)\/mute$/);
   if (planMute && method === "POST") {
     sendJson(res, 200, { plan: mutePlan(deps, me, planMute[1], body.muted !== false, requested) });
+    return true;
+  }
+  const planHost = matchPath(pathname, /^\/api\/plans\/([^/]+)\/host$/);
+  if (planHost && method === "POST") {
+    sendJson(res, 200, { plan: await transferPlanHost(deps, me, planHost[1], String(body.userId || ""), requested) });
+    return true;
+  }
+  const planHostRequest = matchPath(pathname, /^\/api\/plans\/([^/]+)\/host-request$/);
+  if (planHostRequest && method === "POST") {
+    sendJson(res, 200, { plan: await requestPlanHost(deps, me, planHostRequest[1], requested) });
+    return true;
+  }
+  if (planHostRequest && method === "DELETE") {
+    sendJson(res, 200, { plan: cancelPlanHostRequest(deps, me, planHostRequest[1], requested) });
+    return true;
+  }
+  const planHostDecision = matchPath(pathname, /^\/api\/plans\/([^/]+)\/host-request\/([^/]+)\/(accept|decline)$/);
+  if (planHostDecision && method === "POST") {
+    const decide = planHostDecision[3] === "accept" ? acceptPlanHostRequest : declinePlanHostRequest;
+    sendJson(res, 200, { plan: await decide(deps, me, planHostDecision[1], planHostDecision[2], requested) });
     return true;
   }
 

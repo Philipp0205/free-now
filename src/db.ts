@@ -286,6 +286,14 @@ CREATE TABLE IF NOT EXISTS plan_proposals (
   PRIMARY KEY (plan_id, proposer_id)
 );
 
+CREATE TABLE IF NOT EXISTS host_transfer_requests (
+  kind TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  requester_id TEXT NOT NULL REFERENCES users(id),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (kind, event_id, requester_id)
+);
+
 CREATE TABLE IF NOT EXISTS plan_moments (
   plan_id TEXT PRIMARY KEY REFERENCES plans(id) ON DELETE CASCADE,
   moment_at INTEGER NOT NULL,
@@ -1825,11 +1833,11 @@ export function hasSocialJoin(db: DatabaseSync, socialId: string, userId: string
 }
 
 export function addSocialJoin(db: DatabaseSync, socialId: string, userId: string, joinedAt: number): void {
-  db.prepare("INSERT INTO social_joins (social_id, user_id, joined_at, reply, eta_min, arrive_at) VALUES (?, ?, ?, 'coming', NULL, NULL)").run(
-    socialId,
-    userId,
-    joinedAt,
-  );
+  db.prepare(
+    `INSERT INTO social_joins (social_id, user_id, joined_at, reply, eta_min, arrive_at, guests)
+     VALUES (?, ?, ?, 'coming', NULL, NULL, 0)
+     ON CONFLICT(social_id, user_id) DO UPDATE SET reply = 'coming', eta_min = NULL, arrive_at = NULL, guests = 0, blocked = 0, removed_by = NULL`,
+  ).run(socialId, userId, joinedAt);
 }
 
 export function getSocialReply(
@@ -2214,6 +2222,50 @@ export function deletePlanProposal(db: DatabaseSync, planId: string, proposerId:
 
 export function clearPlanProposals(db: DatabaseSync, planId: string): void {
   db.prepare("DELETE FROM plan_proposals WHERE plan_id = ?").run(planId);
+}
+
+export type HostTransferRequestRow = {
+  kind: EventKind;
+  event_id: string;
+  requester_id: string;
+  created_at: number;
+};
+
+/** One open host request per person and event. A new request replaces the timestamp. */
+export function setHostTransferRequest(db: DatabaseSync, kind: EventKind, eventId: string, requesterId: string, createdAt: number): void {
+  db.prepare(
+    `INSERT INTO host_transfer_requests (kind, event_id, requester_id, created_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(kind, event_id, requester_id) DO UPDATE SET created_at = excluded.created_at`,
+  ).run(kind, eventId, requesterId, createdAt);
+}
+
+export function getHostTransferRequest(db: DatabaseSync, kind: EventKind, eventId: string, requesterId: string): HostTransferRequestRow | undefined {
+  return one<HostTransferRequestRow>(
+    db,
+    "SELECT kind, event_id, requester_id, created_at FROM host_transfer_requests WHERE kind = ? AND event_id = ? AND requester_id = ?",
+    kind,
+    eventId,
+    requesterId,
+  );
+}
+
+export function deleteHostTransferRequest(db: DatabaseSync, kind: EventKind, eventId: string, requesterId: string): void {
+  db.prepare("DELETE FROM host_transfer_requests WHERE kind = ? AND event_id = ? AND requester_id = ?").run(kind, eventId, requesterId);
+}
+
+export function clearHostTransferRequests(db: DatabaseSync, kind: EventKind, eventId: string): void {
+  db.prepare("DELETE FROM host_transfer_requests WHERE kind = ? AND event_id = ?").run(kind, eventId);
+}
+
+export function setSocialHost(db: DatabaseSync, socialId: string, hostId: string): void {
+  db.prepare("UPDATE socials SET creator_id = ?, host_guests = 0 WHERE id = ?").run(hostId, socialId);
+  db.prepare("UPDATE chats SET host_id = ? WHERE kind = 'social' AND ref_id = ?").run(hostId, socialId);
+}
+
+export function setPlanHost(db: DatabaseSync, planId: string, hostId: string): void {
+  db.prepare("UPDATE plans SET creator_id = ?, host_guests = 0 WHERE id = ?").run(hostId, planId);
+  db.prepare("UPDATE chats SET host_id = ? WHERE kind = 'plan' AND ref_id = ?").run(hostId, planId);
 }
 
 export function removePlanJoin(db: DatabaseSync, planId: string, userId: string): void {

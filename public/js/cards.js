@@ -5,7 +5,7 @@ import { chatRow } from "./chat.js";
 import { ENDED_COPY } from "./chat/ended-copy.js";
 import { youAreAdmin } from "./members.js";
 import { canShareCircles, endManaged, mapsUrl, openAdminEdit, openArrivalPicker, openEventDetail, openShareCircles } from "./event-sheets.js";
-import { clock, appTz, el, icon, remaining } from "./lib.js";
+import { clock, appTz, el, icon, remaining, run } from "./lib.js";
 import { arrivalDefault, arriveClock, avatarStack, replySummary, sendReply } from "./replies.js";
 import { avatar } from "./avatars.js";
 import { compactTitle, compactWhen, compactWho } from "./compact-home.js";
@@ -17,6 +17,8 @@ import { eventIsNow } from "./map-pin.js";
 import { eventRange } from "./plans/event-end.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
 import { privateBadge } from "./plans/private-event-ui.js";
+import { api, refresh } from "./session.js";
+import { HOST_TRANSFER_COPY } from "./plans/host-transfer-copy.js";
 import { categoryChip } from "./plans/category-ui.js";
 import { repeatMarker } from "./plans/repeat-ui.js";
 import { eventPhoto, photoThumb } from "./plans/event-photo-ui.js";
@@ -279,6 +281,47 @@ export function canManageEvent(item) {
   return Boolean(item?.creator) && (item.creator.id === state.me.user.id || adminOver(item));
 }
 
+/** Opens a small host-picker sheet for people who are joining this event. */
+export function openHostTransfer(kind, item) {
+  const people = (item.joined || []).filter((person) => (
+    person.id !== state.me.user.id &&
+    ["coming", "join", "in"].includes(person.reply)
+  ));
+  state.confirm = {
+    title: HOST_TRANSFER_COPY.transfer,
+    body: "Choose who becomes host:",
+    confirmLabel: "Cancel",
+    confirmClass: "btn ghost",
+    extra: el("div", { class: "list" }, people.map((person) => el("button", {
+      id: `host-transfer-${kind}-${person.id}`,
+      class: "action",
+      type: "button",
+      text: person.name,
+      onclick: () => {
+        state.confirm = null;
+        void run(async () => {
+          await api(`/api/${kind}s/${item.id}/host`, { method: "POST", body: { userId: person.id } });
+          await refresh({ initial: true });
+          render();
+        });
+      },
+    }))),
+    action: () => {},
+  };
+  render();
+}
+
+/** Requests or cancels a request for this member to become host. */
+export async function toggleHostRequest(kind, item) {
+  await run(async () => {
+    await api(`/api/${kind}s/${item.id}/host-request`, {
+      method: item.hostRequestPending ? "DELETE" : "POST",
+      body: {},
+    });
+    await refresh({ initial: true });
+  });
+}
+
 /** Admins manage events of their own circle. A shared plan belongs to its home circle (circles[0]). */
 export function adminOver(item) {
   const home = item?.circles?.[0]?.id;
@@ -360,6 +403,12 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
         openArrivalPicker(kind, item, chosen || preset);
       },
     });
+    if (mine && ["coming", "join", "in"].includes(mine.reply)) {
+      items.push({
+        text: item.hostRequestPending ? HOST_TRANSFER_COPY.cancelRequest : HOST_TRANSFER_COPY.request,
+        action: () => { state.cardMenu = null; void toggleHostRequest(kind, item); },
+      });
+    }
     items.push({
       text: "Maybe",
       action: () => { state.cardMenu = null; void sendReply(kind, item, "maybe"); },
@@ -386,6 +435,12 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
       text: "Edit",
       action: () => { state.cardMenu = null; openAdminEdit(kind, item); },
     });
+    if (isHost) {
+      items.push({
+        text: HOST_TRANSFER_COPY.transfer,
+        action: () => { state.cardMenu = null; openHostTransfer(kind, item); },
+      });
+    }
     items.push({
       text: kind === "plan" ? "End plan" : "End",
       danger: true,

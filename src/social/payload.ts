@@ -15,6 +15,7 @@ import {
   listPlanJoins,
   listPlanProposals,
   listSocialJoins,
+  getHostTransferRequest,
 } from "../db.js";
 import { visiblePaymentUrls, visibleWeroEmails } from "../lib/payment-url.js";
 import { dayLabel, shortRange } from "../lib/time.js";
@@ -74,6 +75,7 @@ export function socialPayload(db: DatabaseSync, social: SocialRow, viewerId: str
     location: pointPayload(social.lat, social.lng),
     circleId: social.circle_id,
     circleName: getCircleById(db, social.circle_id)?.name ?? "",
+    hostRequestPending: Boolean(viewerId && getHostTransferRequest(db, "social", social.id, viewerId)),
     creator: { id: social.creator_id, name: social.creator_name, color: colorHex(social.creator_id, social.creator_color), avatarRev: social.creator_avatar_rev || null, status: statuses.get(social.creator_id) ?? null, paymentUrl: payments.get(social.creator_id) ?? null, weroEmail: weroEmails.get(social.creator_id) ?? null, guests: social.host_guests, ...buzzAnimationField(social.creator_buzz_animation) },
     removedBy: removedByName(viewerId ? getSocialReply(db, social.id, viewerId) : undefined),
     muted: mutedField(db, "social", social.id, viewerId),
@@ -145,6 +147,7 @@ export function planPayload(db: DatabaseSync, plan: PlanRow, today: string, view
     // Home circle. `circles` below still lists every linked circle.
     circleId: plan.circle_id,
     circleName: getCircleById(db, plan.circle_id)?.name ?? "",
+    hostRequestPending: Boolean(viewerId && getHostTransferRequest(db, "plan", plan.id, viewerId)),
     shareId: plan.share_id ?? null,
     // Last "Remind friends" and when the next one is allowed, so the menu can grey out.
     remindedAt: plan.reminded_at ?? null,
