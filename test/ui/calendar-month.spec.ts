@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { SIZES, UA, useHangry } from "./harness.js";
@@ -340,7 +340,7 @@ test("calendar: the Events tab opens on a month of events, This circle and All c
       assert.match((await oldRow.getAttribute("class")) || "", /\bpast\b/, `${tag} past row class`);
       assert.ok(Number(await oldRow.evaluate((node) => getComputedStyle(node).opacity)) < 1, `${tag} past row is dimmed`);
       assert.equal(await cell(page, PAST).locator(".cal-stacks .cal-stack.past").count(), 1, `${tag} dimmed stack on the past day`);
-      await page.locator(".cal-day").scrollIntoViewIfNeeded();
+      await page.locator(".cal-day").evaluate((node) => node.scrollIntoView({ block: "nearest" }));
       fs.mkdirSync(PAST_SHOT_DIR, { recursive: true });
       await page.screenshot({ path: path.join(PAST_SHOT_DIR, `calendar-past-${tag}.png`), animations: "disabled" });
       await shot(page, `calendar-past-${tag}.png`);
@@ -362,9 +362,14 @@ test("calendar: the Events tab opens on a month of events, This circle and All c
       for (const face of rowFaces.slice(1)) assert.ok(GUEST_INITIALS.includes(String(face)), `${tag} ${face}`);
       assert.equal((await rowStack.locator(".cal-face-more").textContent())?.trim(), "+2", tag);
       assert.match((await rowStack.getAttribute("aria-label")) || "", /^Dana, \w+, \w+, \w+ and 2 more are in$/);
-      const rowBox = (await partyRow.boundingBox())!;
-      const crowdBox = (await rowStack.boundingBox())!;
-      assert.ok(crowdBox.x + crowdBox.width <= rowBox.x + rowBox.width + 0.5, `${tag} row stack fits`);
+      await expect.poll(() => page.evaluate((title) => {
+        const row = [...document.querySelectorAll(".cal-event")].find((item) => item.textContent?.includes(title));
+        const crowd = row?.querySelector(".cal-row-crowd");
+        if (!row || !crowd) return false;
+        const rowBox = row.getBoundingClientRect();
+        const crowdBox = crowd.getBoundingClientRect();
+        return rowBox.width > 0 && crowdBox.width > 0 && crowdBox.right <= rowBox.right + 0.5;
+      }, PARTY), { message: `${tag} row stack fits` }).toBe(true);
       assert.equal(await page.locator(".cal-free").count(), 0, `${tag} no free-today line yet`);
       await noSideScroll(page, width, tag);
       if (mobile) await shot(page, `calendar-friends-${tag}.png`, ".cal-event");

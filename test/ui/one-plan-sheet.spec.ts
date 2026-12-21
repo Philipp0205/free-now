@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
-import { isoDate } from "../../src/lib/time.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
@@ -98,11 +97,14 @@ test("a typed later time makes a scheduled plan", { timeout: 90_000 }, async () 
   const who = await user();
   const { page, errors } = await phone(who, 360, 740);
   try {
-    // Between 19:00 and 20:00 a 20:00 start is inside the hour, so that one hour uses 23:30.
-    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(Date.now()));
-    const time = hour === 19 ? "23:30" : "20:00";
+    const time = "20:00";
     await openSheet(page);
-    await typeCard(page, `Kino heute ${time} Delphi`);
+    const tomorrow = await page.evaluate(() => {
+      const date = new Date();
+      date.setDate(date.getDate() + 1);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    });
+    await typeCard(page, `Kino morgen ${time} Delphi`);
     const when = (await page.locator("#plan-card-when").innerText()).trim();
     assert.match(when, new RegExp(`^[A-Z][a-z]{2} \\d{1,2} [A-Z][a-z]{2} \\u00b7 ${time}$`));
     await expect(page.locator("#plan-card-title")).toHaveValue("Kino Delphi");
@@ -115,7 +117,7 @@ test("a typed later time makes a scheduled plan", { timeout: 90_000 }, async () 
     assert.equal(response.status(), 201);
     const body = response.request().postDataJSON();
     assert.equal(body.note, "Kino Delphi");
-    assert.equal(body.date, isoDate(Date.now(), TZ));
+    assert.equal(body.date, tomorrow);
     assert.equal(body.time, time);
     await page.locator("form.sheet").waitFor({ state: "detached" });
     assert.equal(socials, 0);

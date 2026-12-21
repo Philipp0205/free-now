@@ -126,27 +126,34 @@ async function pullAndRefresh(page: Page, calls: { socials: number }, what: stri
 const PTR_MIN_MS = Number(/export const PTR_MIN_MS = (\d+);/.exec(fs.readFileSync(path.resolve("public/js/native.js"), "utf8"))?.[1]);
 
 /**
- * Watch the indicator's class in the page, so timing is not skewed by test round trips. Records when the loading
- * state starts and ends, and the opacity in the same turn the loading state ends and 90ms later.
+ * Watch the loading state and the actual opacity transition inside the page.
  */
 async function watchIndicator(page: Page) {
   await page.evaluate(() => {
     const node = document.querySelector(".ak-ptr")!;
-    const log: { start?: number; end?: number; opacityAtEnd?: number; opacityLater?: number } = {};
+    const log: { start?: number; end?: number; opacityAtEnd?: number; fade?: { from: string; to: string; duration: number } } = {};
     (window as unknown as { __ptr: typeof log }).__ptr = log;
+    node.addEventListener("transitionrun", (event) => {
+      if ((event as TransitionEvent).propertyName !== "opacity" || log.end === undefined) return;
+      const animation = node.getAnimations().find((item) => (item as CSSTransition).transitionProperty === "opacity");
+      const effect = animation?.effect as KeyframeEffect | null;
+      const frames = effect?.getKeyframes();
+      if (frames && frames.length >= 2) {
+        log.fade = { from: String(frames[0].opacity), to: String(frames[frames.length - 1].opacity), duration: Number(effect!.getTiming().duration) };
+      }
+    });
     new MutationObserver(() => {
       const loading = node.classList.contains("ak-ptr-loading");
       if (loading && log.start === undefined) log.start = performance.now();
       if (!loading && log.start !== undefined && log.end === undefined) {
         log.end = performance.now();
         log.opacityAtEnd = Number(getComputedStyle(node).opacity);
-        setTimeout(() => { log.opacityLater = Number(getComputedStyle(node).opacity); }, 90);
       }
     }).observe(node, { attributes: true, attributeFilter: ["class"] });
   });
 }
 
-const watched = (page: Page) => page.evaluate(() => (window as unknown as { __ptr: { start?: number; end?: number; opacityAtEnd?: number; opacityLater?: number } }).__ptr);
+const watched = (page: Page) => page.evaluate(() => (window as unknown as { __ptr: { start?: number; end?: number; opacityAtEnd?: number; fade?: { from: string; to: string; duration: number } } }).__ptr);
 
 for (const [width, height] of SIZES) {
   test(`a fast refresh keeps the spinner up for the minimum, then fades it out, ${width}x${height}`, { timeout: 120_000 }, async () => {
@@ -167,11 +174,13 @@ for (const [width, height] of SIZES) {
       const shownFor = log.end! - log.start!;
       assert.ok(shownFor >= PTR_MIN_MS - 60, `the spinner stayed up ${Math.round(shownFor)}ms, at least about ${PTR_MIN_MS}ms`);
       assert.ok(shownFor < PTR_MIN_MS + 1500, `and not much longer (${Math.round(shownFor)}ms)`);
-      // The hide is a fade: not already gone in the turn loading ends, partway a moment later.
+      // The hide transitions from visible to hidden, rather than disappearing in the same turn.
       assert.ok(log.opacityAtEnd! > 0.5, `not hidden in the same turn (opacity ${log.opacityAtEnd})`);
-      await page.waitForFunction(() => (window as unknown as { __ptr: { opacityLater?: number } }).__ptr.opacityLater !== undefined);
-      const later = (await watched(page)).opacityLater!;
-      assert.ok(later > 0 && later < 1, `fading partway after 90ms (opacity ${later})`);
+      await page.waitForFunction(() => (window as unknown as { __ptr: { fade?: unknown } }).__ptr.fade !== undefined);
+      const fade = (await watched(page)).fade!;
+      assert.equal(Number(fade.from), 1);
+      assert.equal(Number(fade.to), 0);
+      assert.ok(fade.duration > 0, "opacity fades over time");
       await indicatorHidden(page);
       assert.equal(await indicatorOpacity(page), 0, "gone once the fade is over");
       assert.deepEqual(errors, []);

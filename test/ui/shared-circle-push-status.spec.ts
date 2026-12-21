@@ -8,7 +8,7 @@ import { skipWhatsNew } from "./whats-new-seen.js";
 import { SIZES, UA, useHangry } from "./harness.js";
 import { testEmail } from "../http.js";
 /** Screenshots of the push sheet. Override with SCS_SHOT_DIR=/some/folder. */
-const SHOT_DIR = path.resolve(process.env.SCS_SHOT_DIR || "/workspace/hangry-shared-status-artifacts");
+const SHOT_DIR = path.resolve(process.env.SCS_SHOT_DIR || "test/ui/screenshots/shared-circle-push-status");
 
 const sent: Array<{ endpoint: string; payload: PushPayload }> = [];
 const push: PushSender = {
