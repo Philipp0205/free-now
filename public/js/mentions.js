@@ -1,12 +1,16 @@
 /** Quick reactions, in the order the bar and the pills show them. Same list as REACTIONS in src/chat/chat.ts. */
 export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🔥", "😍"];
 
-// Same rule as canonicalEmoji in src/chat/emoji.ts: the picker sends some emoji with a redundant U+FE0F (its check mark button).
+// Same normalization as canonicalEmoji in src/chat/emoji.ts, so variants share one pill and toggle together.
 const RGI_EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v");
+const TEXT_EMOJI = new RegExp("[\\p{Emoji}--\\p{Emoji_Presentation}--\\p{Emoji_Component}](?!\\p{Emoji_Modifier})", "gv");
+/** Returns the standard emoji presentation, leaving invalid input for the server to reject. */
 export function canonicalEmoji(emoji) {
   if (typeof emoji !== "string" || RGI_EMOJI.test(emoji)) return emoji;
-  const stripped = emoji.replaceAll("\uFE0F", "");
-  return stripped.length > 0 && RGI_EMOJI.test(stripped) ? stripped : emoji;
+  const stripped = emoji.replace(/[\uFE0E\uFE0F]/g, "");
+  if (RGI_EMOJI.test(stripped)) return stripped;
+  const qualified = stripped.replace(TEXT_EMOJI, "$&\uFE0F").replace(/([#*0-9])\u20E3/g, "$1\uFE0F\u20E3");
+  return RGI_EMOJI.test(qualified) ? qualified : emoji;
 }
 
 /** Where `@` starts a mention: the text start, or after anything that is not a letter, digit or underscore. */

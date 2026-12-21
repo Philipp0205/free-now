@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-20-emoji-reactions",
+    "date": "2026-12-20",
+    "title": "Check marks work in chat reactions",
+    "bullets": [
+      "React with check marks and other single emoji, including text or emoji presentation variants.",
+      "Different presentations share one reaction pill. Tap it again to remove your reaction."
+    ]
+  },
+  {
     "id": "2026-12-20-calendar-date-sync",
     "date": "2026-12-20",
     "title": "Plan changes update subscribed calendars",

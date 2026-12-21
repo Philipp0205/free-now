@@ -150,7 +150,6 @@ test("the picker's check mark (with a redundant U+FE0F) is stored plain, shares 
     assert.deepEqual(rows.map((row) => row.emoji), ["\u2705", "\u2705"]);
     const off = await react(port, ada, id, "\u2705\uFE0F");
     assert.deepEqual(off.reactions, [{ emoji: "\u2705", count: 1, mine: false, names: ["Nia"] }]);
-    await react(port, ada, id, "\u2714", 400);
   });
 });
 
@@ -233,13 +232,34 @@ test("the three check marks react in circle, event and direct chats and toggle o
     for (const [path, author] of posts) {
       const posted = await api(port, "POST", path, { token: author.token, body: { text: "Done?" }, status: 201 });
       const id = posted.chat.messages.at(-1).id;
-      for (const emoji of ["\u2705", "\u2705\uFE0F", "\u2714\uFE0F", "\u2611\uFE0F"]) {
+      for (const emoji of ["\u2705", "\u2705\uFE0F", "\u2705\uFE0E", "\u2714", "\u2714\uFE0F", "\u2714\uFE0E", "\u2611", "\u2611\uFE0F", "\u2611\uFE0E"]) {
         const on = await react(port, ada, id, emoji);
         assert.equal(on.reactions.length, 1, `${path} ${JSON.stringify(emoji)} adds`);
         assert.equal(on.reactions[0].mine, true);
         const off = await react(port, ada, id, emoji);
         assert.deepEqual(off.reactions, [], `${path} ${JSON.stringify(emoji)} removes`);
       }
+    }
+  });
+});
+
+test("presentation variants share a stored reaction and toggle off using the canonical pill", async () => {
+  await withChat(async ({ port, db }) => {
+    const [alex, ada, nia] = await circleOf(port, ["Alex", "Ada", "Nia"]);
+    const posted = await api(port, "POST", "/api/circles/chat", { token: alex.token, body: { text: "All done" }, status: 201 });
+    const id = posted.chat.messages.at(-1).id;
+    for (const [raw, canonical] of [["✔", "✔️"], ["☑\uFE0E", "☑️"], ["❤\uFE0E‍🔥\uFE0F", "❤️‍🔥"], ["1\u20E3", "1️⃣"]]) {
+      const first = await react(port, ada, id, raw);
+      assert.deepEqual(first.reactions, [{ emoji: canonical, count: 1, mine: true, names: ["Ada"] }]);
+      const shared = await react(port, nia, id, canonical);
+      assert.equal(shared.reactions.length, 1);
+      assert.equal(shared.reactions[0].count, 2);
+      const rows = db.prepare("SELECT emoji FROM message_reactions WHERE message_id = ?").all(id) as Array<{ emoji: string }>;
+      assert.deepEqual(rows.map((row) => row.emoji), [canonical, canonical]);
+      const thread = await api(port, "GET", "/api/circles/chat", { token: ada.token });
+      assert.equal(thread.chat.messages.find((message: { id: string }) => message.id === id).reactions[0].emoji, canonical);
+      await react(port, ada, id, canonical);
+      assert.deepEqual((await react(port, nia, id, raw)).reactions, []);
     }
   });
 });

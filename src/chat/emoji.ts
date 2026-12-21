@@ -3,13 +3,13 @@ export const EMOJI_MAX_UNITS = 32;
 
 // The `v` flag needs ES2024 in a literal, so build it. RGI_Emoji is the standard set: single emoji, skin tones, flags, keycaps and ZWJ sequences.
 const RGI_EMOJI = new RegExp("^\\p{RGI_Emoji}$", "v");
+const TEXT_EMOJI = new RegExp("[\\p{Emoji}--\\p{Emoji_Presentation}--\\p{Emoji_Component}](?!\\p{Emoji_Modifier})", "gv");
 const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
 
 /**
  * The canonical form of exactly one emoji grapheme of bounded length, or null.
- * The picker data adds a redundant U+FE0F to emoji that already show as emoji (a check mark button),
- * so when the value is not RGI but is once every U+FE0F is stripped, the stripped form wins.
- * Text-default characters (a bare heavy check, a copyright sign) stay rejected.
+ * Normalize presentation selectors, then qualify text-default emoji and keycaps.
+ * The final RGI check rejects text, standalone digits and non-emoji ZWJ chains.
  */
 export function canonicalEmoji(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0 || value.length > EMOJI_MAX_UNITS) return null;
@@ -19,11 +19,13 @@ export function canonicalEmoji(value: unknown): string | null {
     if (count > 1) return null;
   }
   if (RGI_EMOJI.test(value)) return value;
-  const stripped = value.replaceAll("\uFE0F", "");
-  return stripped.length > 0 && RGI_EMOJI.test(stripped) ? stripped : null;
+  const stripped = value.replace(/[\uFE0E\uFE0F]/g, "");
+  if (RGI_EMOJI.test(stripped)) return stripped;
+  const qualified = stripped.replace(TEXT_EMOJI, "$&\uFE0F").replace(/([#*0-9])\u20E3/g, "$1\uFE0F\u20E3");
+  return RGI_EMOJI.test(qualified) ? qualified : null;
 }
 
-/** True for exactly one emoji grapheme of bounded length (the picker's redundant U+FE0F form counts). */
+/** True for exactly one emoji grapheme of bounded length, including presentation variants. */
 export function isSingleEmoji(value: unknown): value is string {
   return canonicalEmoji(value) !== null;
 }
