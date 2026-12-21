@@ -9,9 +9,10 @@ import { considerReminders, noteInviteJoin, reportDisplay } from "./push-install
 import { scheduleErrorClear } from "./lib.js";
 import { initAppUpdates } from "./app-update.js";
 import { requestReminder, stepReminder } from "./payment-reminder-ui.js";
+import { openWrappedFromUrl } from "./wrapped/wrapped-ui.js";
 
 /** The build label. Sent with feedback so a report names the build it came from. */
-export const APP_VERSION = "hangry-v300";
+export const APP_VERSION = "hangry-v301";
 
 // The kit keeps the browser bar colour equal to the page background, and follows scheme and width changes.
 // The saved theme was already set on html by the inline script in index.html, so this reads the right colour.
@@ -101,6 +102,7 @@ async function boot() {
     }
     landCalendar();
     render();
+    openWrappedFromUrl();
     scheduleErrorClear();
     if (!state.offline && state.me?.user?.email !== null) {
       reportDisplay();

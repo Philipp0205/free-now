@@ -128,6 +128,7 @@ test("Wrapped counts a known year for one user", async () => {
       ],
       busiestMonth: { month: 11, count: 3 },
       busiestWeekday: { weekday: 6, count: 3 },
+      favouriteCategory: null,
       circles: 2,
       circlesJoined: 1,
     });
@@ -140,7 +141,7 @@ test("Wrapped never names people outside the user's circles, and never shows oth
     const { alex, bea, dan, D } = await seed(ctx);
     assert.ok(!JSON.stringify(await get(ctx.port, alex.token)).includes(D), "Dan is in no shared circle");
     const outsider = await get(ctx.port, dan.token);
-    assert.equal(outsider.plansJoined, 1);
+    assert.equal(outsider.plansJoined, 0);
     assert.equal(outsider.plansHosted, 0);
     assert.equal(outsider.freeNowPresses, 0);
     assert.equal(outsider.messagesSent, 0);
@@ -151,6 +152,32 @@ test("Wrapped never names people outside the user's circles, and never shows oth
     assert.equal(friend.freeNowPresses, 1);
     assert.ok(friend.topBuddies.every((buddy: { id: string }) => buddy.id !== D));
     assert.ok(friend.topBuddies.every((buddy: { name: string }) => buddy.name !== "Bea"), "never their own buddy");
+  }, { now: "controllable" });
+});
+
+test("Wrapped only counts visible events and messages in current circles, and finds the favourite category", async () => {
+  await withApp(async (ctx) => {
+    ctx.at(NOW);
+    const { alex, bea, A, B, friends, uni } = await seed(ctx);
+    const hidden = plan(ctx.db, friends.id, B, "2026-11-25", [], [], "2026-11-01T10:00:00Z");
+    const invite = ctx.db.prepare("INSERT INTO event_invitees (kind, event_id, user_id) VALUES ('plan', ?, ?)");
+    invite.run(hidden, B);
+    ctx.db.prepare("INSERT INTO plan_joins (plan_id, user_id, joined_at, reply) VALUES (?, ?, ?, 'coming')").run(hidden, A, NOW);
+    const joined = plan(ctx.db, friends.id, B, "2026-11-26", [A], [], "2026-11-01T10:00:00Z");
+    ctx.db.prepare("UPDATE plans SET category = 'coffee' WHERE id = ?").run(joined);
+    const hosted = plan(ctx.db, friends.id, A, "2026-11-27", [], [], "2026-11-01T10:00:00Z");
+    ctx.db.prepare("UPDATE plans SET category = 'coffee' WHERE id = ?").run(hosted);
+    const future = plan(ctx.db, friends.id, A, "2026-12-30", [], [], "2026-11-01T10:00:00Z");
+    ctx.db.prepare("UPDATE plans SET category = 'party' WHERE id = ?").run(future);
+    const before = await get(ctx.port, alex.token);
+    assert.deepEqual(before.favouriteCategory, { category: "coffee", count: 2 });
+    assert.equal(before.plansHosted, 2, "future plans do not count");
+    assert.equal(before.circleAwards.find((item: { circleId: string }) => item.circleId === friends.id).activity, 6, "uninvited private plans do not affect awards");
+    ctx.db.prepare("DELETE FROM memberships WHERE circle_id = ? AND user_id = ?").run(uni.id, A);
+    const after = await get(ctx.port, alex.token);
+    assert.equal(after.messagesSent, 4, "messages in a former circle are excluded");
+    assert.equal(after.plansJoined, before.plansJoined - 1);
+    assert.ok(after.topBuddies.every((buddy: { id: string }) => buddy.id === bea.user.id));
   }, { now: "controllable" });
 });
 
