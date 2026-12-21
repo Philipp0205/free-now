@@ -11,6 +11,10 @@ Invite-only friends PWA. Product name Hangry; npm name `free-now`.
 
 GitHub Actions runs checks and 8 UI shards on every PR and push to main. Merge a PR only when CI is green. The local `scripts/check.sh` stays the pre-PR check.
 
+### Playwright quarantine
+
+CI retries failures once and reports flaky tests in each job summary. The required UI shards exclude the entries in `test/ui/quarantine.json`; the non-blocking `ui-quarantine` job still runs them. Locally all tests run by default; set `QUARANTINE=skip` to exclude them or `QUARANTINE=only` to run only them. Fix quarantined tests and remove them from the list promptly, never leave them to rot. New specs never go straight into quarantine.
+
 ## Tests with every change
 
 Every behavior change or bug fix adds or extends an `npm test` (`test/*.test.ts`) that fails without the change. Every visible UI change or new user flow adds a Playwright spec (`test/ui/*.spec.ts`) that clicks through it. Bug fixes get a regression test. Skip tests only for docs, copy, or config-only changes and say so in the PR.
@@ -21,7 +25,7 @@ The full check runs all three from the repo root (the bot runs it; see below for
 
 - `npm run typecheck`
 - `npm test` runs `node:test` via tsx on `test/**/*.test.ts`. It talks to a real Hangry server with in-memory SQLite (`withApp` in `test/http.ts`, or `openDb(":memory:")`).
-- `npm run test:ui` runs `@playwright/test` (`playwright.config.ts`) with per-file parallelism: `fullyParallel: false`, `workers: 4`, `retries: 0`. Each spec file gets its own app, in-memory db and Chrome from `useHangry`, so files run side by side. Tests inside one file share that db and server, so they stay serial; do not turn on `fullyParallel` or raise `workers` as a casual tweak (more load on the box makes timing-sensitive specs flaky). `useHangry` in `test/ui/harness.ts` registers `test.beforeAll` / `test.afterAll`, starts the real app on `127.0.0.1` with a random port and an in-memory db, then launches headless system Chrome through `playwright-core` (Chrome channel, else `/usr/bin/google-chrome`; no downloaded browser). Specs seed fake users through the real API, log in, and drive the UI at `SIZES` 320x568, 360x640 and 412x915, plus 1280x800 when the desktop layout matters.
+- `npm run test:ui` runs `@playwright/test` (`playwright.config.ts`) with per-file parallelism: `fullyParallel: false`, `workers: 4`, `retries: 0` locally and `1` in CI. Each spec file gets its own app, in-memory db and Chrome from `useHangry`, so files run side by side. Tests inside one file share that db and server, so they stay serial; do not turn on `fullyParallel` or raise `workers` as a casual tweak (more load on the box makes timing-sensitive specs flaky). `useHangry` in `test/ui/harness.ts` registers `test.beforeAll` / `test.afterAll`, starts the real app on `127.0.0.1` with a random port and an in-memory db, then launches headless system Chrome through `playwright-core` (Chrome channel, else `/usr/bin/google-chrome`; no downloaded browser). Specs seed fake users through the real API, log in, and drive the UI at `SIZES` 320x568, 360x640 and 412x915, plus 1280x800 when the desktop layout matters.
 
 Full `scripts/check.sh` takes about 17 minutes with 4 workers, mostly `test:ui`.
 
