@@ -20,6 +20,8 @@ export type UserRow = {
   payment_url?: string | null;
   /** Optional Wero email, separate from the login email. */
   wero_email?: string | null;
+  /** Optional home address, shared only with circle members. */
+  home_address?: string | null;
   /** Normalized address, null for accounts made before email was required. */
   email?: string | null;
   /** epoch ms of the verify link, null until used. */
@@ -156,6 +158,7 @@ export type MemberRow = {
   name: string;
   color: number | null;
   avatar_rev: number | null;
+  home_address: string | null;
   joined_at: number;
   is_admin: number;
 };
@@ -670,6 +673,7 @@ export function openDb(dbPath: string): DatabaseSync {
   ensureColumn(db, "users", "timezone", "timezone TEXT");
   ensureColumn(db, "users", "payment_url", "payment_url TEXT");
   ensureColumn(db, "users", "wero_email", "wero_email TEXT");
+  ensureColumn(db, "users", "home_address", "home_address TEXT");
   ensureColumn(db, "users", "email", "email TEXT");
   ensureColumn(db, "users", "email_verified_at", "email_verified_at INTEGER");
   ensureColumn(db, "users", "recovery_hash", "recovery_hash TEXT");
@@ -1090,6 +1094,10 @@ export function setWeroEmail(db: DatabaseSync, id: string, email: string | null)
   db.prepare("UPDATE users SET wero_email = ? WHERE id = ?").run(email, id);
 }
 
+export function setHomeAddress(db: DatabaseSync, id: string, address: string | null): void {
+  db.prepare("UPDATE users SET home_address = ? WHERE id = ?").run(address, id);
+}
+
 /** Bumps the photo revision and returns it. A new rev means a new URL, so caches never serve the old photo. */
 export function bumpAvatarRev(db: DatabaseSync, id: string, now: number): number {
   // Seconds since epoch as a floor, so a photo set after a remove never reuses an old (cached) rev.
@@ -1350,7 +1358,7 @@ export function countCirclesForUser(db: DatabaseSync, userId: string): number {
 export function listMembers(db: DatabaseSync, circleId: string): MemberRow[] {
   return all<MemberRow>(
     db,
-    `SELECT u.id, u.name, u.color, u.avatar_rev, m.joined_at, m.is_admin
+    `SELECT u.id, u.name, u.color, u.avatar_rev, u.home_address, m.joined_at, m.is_admin
      FROM memberships m
      JOIN users u ON u.id = m.user_id
      WHERE m.circle_id = ?
