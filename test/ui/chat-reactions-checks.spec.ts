@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { UA, useHangry } from "./harness.js";
@@ -123,6 +123,73 @@ test("the three check marks react in a private message from the + picker", { tim
     await page.getByRole("button", { name: /^Private messages/ }).click();
     await page.locator(".dm-row", { hasText: "Ada" }).click();
     await reactWithChecks(page, "dm");
+  } finally {
+    await page.context().close();
+  }
+});
+
+/** Sends a keyboard's presentation variant through the real picker's selection event. */
+async function pickVariant(page: Page, emoji: string) {
+  await longPress(page, ".chat-msg:has-text('Dinner is sorted') p");
+  const row = page.locator(".chat-msg", { hasText: "Dinner is sorted" });
+  const bar = row.locator(".react-bar");
+  await bar.waitFor();
+  await page.waitForTimeout(750);
+  await bar.locator(".react-more").tap();
+  const picker = row.locator("emoji-picker");
+  await picker.waitFor();
+  const response = reactionPost(page);
+  await picker.evaluate((node, unicode) => {
+    node.dispatchEvent(new CustomEvent("emoji-click", { detail: { unicode } }));
+  }, emoji);
+  return response;
+}
+
+test("plain check marks and presentation variants share a pill and toggle through the picker", { timeout: 150_000 }, async () => {
+  const { alex, ada } = await seed();
+  await hangry.call("POST", "/api/circles/chat", ada.token, { text: "Dinner is sorted" });
+  const page = await openApp(alex.token);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.locator(".tabbar").getByRole("button", { name: /^Chat/ }).click();
+    const row = page.locator(".chat-msg", { hasText: "Dinner is sorted" });
+    await row.waitFor();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null))));
+    const pairs = [
+      ["✅", "✅"], ["✅\uFE0F", "✅"], ["✅\uFE0E", "✅"],
+      ["✔", "✔️"], ["✔️", "✔️"], ["✔\uFE0E", "✔️"],
+      ["☑", "☑️"], ["☑️", "☑️"], ["☑\uFE0E", "☑️"],
+      ["❤\uFE0E‍🔥\uFE0F", "❤️‍🔥"],
+    ];
+    fs.mkdirSync(shotsDir, { recursive: true });
+    for (const [index, [raw, canonical]] of pairs.entries()) {
+      const added = await pickVariant(page, raw);
+      assert.equal(added.status(), 200, JSON.stringify(raw));
+      assert.deepEqual(added.request().postDataJSON(), { emoji: canonical, on: true });
+      const pill = row.locator(".react-pill");
+      await expect(pill).toHaveCount(1);
+      await expect(pill).toHaveAttribute("data-emoji", canonical);
+      await expect(pill).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".toast")).toHaveCount(0);
+      await page.screenshot({ path: path.join(shotsDir, `variant-${index}-320x568.png`) });
+      const removed = await pickVariant(page, raw);
+      assert.equal(removed.status(), 200);
+      assert.deepEqual(removed.request().postDataJSON(), { emoji: canonical, on: false });
+      await expect(pill).toHaveCount(0);
+    }
+    await pickVariant(page, "✔");
+    await page.reload();
+    await page.locator(".tabbar").getByRole("button", { name: /^Chat/ }).click();
+    const persisted = page.locator('.chat-msg:has-text("Dinner is sorted") .react-pill[data-emoji="✔️"]');
+    await expect(persisted).toHaveAttribute("aria-pressed", "true");
+    const removed = reactionPost(page);
+    await persisted.tap();
+    assert.equal((await removed).status(), 200);
+    await expect(persisted).toHaveCount(0);
+    await expect(page.locator(".toast")).toHaveCount(0);
+    assert.deepEqual(errors, []);
   } finally {
     await page.context().close();
   }

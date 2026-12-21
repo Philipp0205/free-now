@@ -13,12 +13,12 @@ test("one emoji grapheme is accepted: quick set, pictographs, skin tones, flags,
 });
 
 test("empty, plain text, digits, several emoji, whitespace and stray joiners are rejected", () => {
-  for (const bad of ["", " ", "a", "A", "1", "#", "*", "hello", "👍a", "a👍", "👍 ", " 👍", "👍👍", "🎉🎉", "👍🏽👍🏽", "🇩🇪🇫🇷", "\u200d", "\u{1F3FD}x", "\ufe0f", "👍\n", "<b>", "©", "™"]) {
+  for (const bad of ["", " ", "a", "A", "1", "#", "*", "hello", "👍a", "a👍", "👍 ", " 👍", "👍👍", "🎉🎉", "👍🏽👍🏽", "🇩🇪🇫🇷", "\u200d", "\u{1F3FD}x", "\ufe0f", "👍\n", "<b>", "a\uFE0F", "👩‍🍕"]) {
     assert.equal(isSingleEmoji(bad), false, JSON.stringify(bad));
   }
 });
 
-test("the picker's redundant U+FE0F form is accepted and canonicalized; text-default characters stay rejected", () => {
+test("the picker's redundant U+FE0F form is accepted and canonicalized", () => {
   for (const ok of ["\u2705\uFE0F", "👍\uFE0F", "\u2B50\uFE0F", "\u2714\uFE0F", "\u2611\uFE0F", "😍"]) {
     assert.equal(isSingleEmoji(ok), true, JSON.stringify(ok));
   }
@@ -26,8 +26,27 @@ test("the picker's redundant U+FE0F form is accepted and canonicalized; text-def
   assert.equal(canonicalEmoji("👍\uFE0F"), "👍");
   assert.equal(canonicalEmoji("\u2764\uFE0F"), "\u2764\uFE0F");
   assert.equal(canonicalEmoji("\u2714\uFE0F"), "\u2714\uFE0F");
-  for (const bad of ["\u2714", "\u2611", "\u2764", "©", "™", "hello", "👍😍", "\u2705\uFE0F\u2705\uFE0F"]) {
+  for (const bad of ["hello", "👍😍", "\u2705\uFE0F\u2705\uFE0F"]) {
     assert.equal(canonicalEmoji(bad), null, JSON.stringify(bad));
+  }
+});
+
+test("text-default emoji and variation selectors normalize identically on client and server", () => {
+  const pairs = [
+    ["✅", "✅"], ["✅\uFE0F", "✅"], ["✅\uFE0E", "✅"],
+    ["✔", "✔️"], ["✔\uFE0E", "✔️"], ["✔️", "✔️"],
+    ["☑", "☑️"], ["☑\uFE0E", "☑️"], ["☑️", "☑️"],
+    ["❤", "❤️"], ["©", "©️"], ["™", "™️"],
+    ["1\u20E3", "1️⃣"], ["1\uFE0E\u20E3", "1️⃣"],
+    ["🏳‍🌈", "🏳️‍🌈"], ["👩‍⚕", "👩‍⚕️"],
+    ["🕵🏽‍♀", "🕵🏽‍♀️"],
+    ["❤\uFE0E‍🔥\uFE0F", "❤️‍🔥"],
+    ["👁️‍🗨", "👁️‍🗨️"],
+  ];
+  for (const [input, expected] of pairs) {
+    assert.equal(canonicalEmoji(input), expected, JSON.stringify(input));
+    assert.equal(clientCanonicalEmoji(input), expected, JSON.stringify(input));
+    assert.equal(canonicalEmoji(expected), expected, "canonicalization is idempotent");
   }
 });
 
@@ -43,6 +62,13 @@ test("every emoji in the picker data is accepted", () => {
   const all = data.flatMap((item) => [item.emoji, ...(item.skins ?? []).map((skin) => skin.emoji)]);
   assert.ok(all.length > 1000);
   assert.deepEqual(all.filter((emoji) => !isSingleEmoji(emoji)), []);
+  for (const emoji of all) {
+    const expected = canonicalEmoji(emoji);
+    for (const variant of [emoji.replaceAll("\uFE0F", ""), emoji.replaceAll("\uFE0F", "\uFE0E"), `${emoji}\uFE0F`]) {
+      assert.equal(canonicalEmoji(variant), expected, JSON.stringify(variant));
+      assert.equal(clientCanonicalEmoji(variant), expected, JSON.stringify(variant));
+    }
+  }
 });
 
 test("non-strings, indexes and overlong values are rejected", () => {
