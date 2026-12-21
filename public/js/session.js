@@ -19,6 +19,7 @@ import { forgetMomentPhotos, momentIsOpen } from "./plans/moment-logic.js";
 import { forgetChatPhotos } from "./chat/photo-cache.js";
 import { openDm, refreshInbox } from "./chat/dm-inbox.js";
 import { noteMascot } from "./home/mascot.js";
+import { openWrappedFromUrl } from "./wrapped/wrapped-ui.js";
 
 /**
  * Every refresh() is numbered when it starts. The 3s poll, a switch and an action can overlap, and their
@@ -669,6 +670,7 @@ export async function onStart(event) {
     state.pushSnooze = false;
     if (!state.me.circle) useNamedCircleDefault();
     render();
+    openWrappedFromUrl();
     reportDisplay();
     refresh({ initial: true }).catch(() => {});
     void considerReminders();
@@ -707,6 +709,7 @@ export async function onRecover(event) {
     if (state.shareLink) await resolveShareLink();
     state.pushSnooze = false;
     render();
+    openWrappedFromUrl();
     reportDisplay();
     refresh({ initial: true }).catch(() => {});
     void considerReminders();

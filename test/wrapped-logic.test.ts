@@ -93,9 +93,18 @@ test("the copy reads plainly and carries the since date", () => {
   assert.match(cardText({ id: "busiest", month: null, weekday: FULL.busiestWeekday }, 2026).line, /Saturday/);
   assert.equal(cardText({ id: "intro" }, 2026).big, "Your 2026 Wrapped");
   assert.match(sinceNote("2026-09-09"), /since 9 September 2026/);
+  assert.match(sinceNote("2027-02-01", 2026), /no event history remains for 2026/);
   assert.deepEqual(summaryRows(EMPTY), []);
   assert.deepEqual(summaryRows(FULL).map(([label]) => label), [
     "Plans joined", "Plans hosted", "Free now presses", "Messages sent", "Circles", "Circles joined", "Top buddy", "Busiest month", "Busiest day",
   ]);
   for (const text of [JSON.stringify(cardText({ id: "intro" }, 2026)), sinceNote("2026-09-09")]) assert.ok(!text.includes("\u2014"));
+});
+
+test("favourite category appears only when there is a known category", () => {
+  const data = { ...FULL, favouriteCategory: { category: "coffee", count: 3 } };
+  assert.equal(cardsFor(data).at(-2)?.id, "category");
+  assert.equal(cardText({ id: "category", category: "coffee" }, 2026).big, "coffee");
+  assert.deepEqual(summaryRows(data).at(-1), ["Favourite category", "coffee"]);
+  assert.ok(!cardsFor(FULL).some((card) => card.id === "category"));
 });

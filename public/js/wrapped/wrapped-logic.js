@@ -51,6 +51,7 @@ export function cardsFor(data) {
     cards.push({ id: "busiest", month: data.busiestMonth, weekday: data.busiestWeekday });
   }
   if (data.circles > 0 || data.circlesJoined > 0) cards.push({ id: "circles", count: data.circles, joined: data.circlesJoined });
+  if (data.favouriteCategory) cards.push({ id: "category", category: data.favouriteCategory.category });
   cards.push({ id: "summary", data });
   return cards;
 }

@@ -18,7 +18,7 @@ import { themePanel, themeSummary } from "./app-meta/theme-ui.js";
 import { THEME_COPY } from "./app-meta/theme-copy.js";
 import { circleTacoCard } from "./taco/taco-ui.js";
 import { WRAPPED_COPY } from "./wrapped/wrapped-copy.js";
-import { WRAPPED_YEAR } from "./wrapped/wrapped-logic.js";
+import { WRAPPED_YEAR, wrappedYear } from "./wrapped/wrapped-logic.js";
 import { openWrapped } from "./wrapped/wrapped-ui.js";
 
 const YOU_SECTIONS = [
@@ -79,6 +79,7 @@ export function youScreen() {
   return el("div", {}, [
     screenHeader("You"),
     circleTacoCard(state.me),
+    wrappedYear(Date.now()) === WRAPPED_YEAR ? el("div", { class: "panel panel-rows" }, [wrappedRow()]) : null,
     el("div", { class: "panel panel-rows" }, YOU_SECTIONS.map((section) => (
       youMenuRow(section.title, youSectionSummary(section.id), () => openYouSection(section.id))
     ))),

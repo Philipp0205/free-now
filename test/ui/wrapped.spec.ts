@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
-import { SIZES, UA, openYouSection, testEmail, useHangry } from "./harness.js";
+import { SIZES, UA, openYou, openYouSection, testEmail, useHangry } from "./harness.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 
 // Tue 8 Dec 2026, 12:00 in Berlin. The server and the page share this clock unless a test moves the page.
@@ -109,6 +109,28 @@ async function checkAwards(page: Page, name: string) {
   await shot(page, name);
 }
 
+test("You and the direct link open the story with the favourite category", { timeout: 120_000 }, async () => {
+  const seeded = await seed(true);
+  hangry.db.prepare("UPDATE plans SET category = 'coffee' WHERE circle_id = ?").run(seeded.circleId);
+  const page = await open(seeded, SIZES[1]);
+  try {
+    await openYou(page);
+    await page.locator(".page").getByRole("button", { name: "Your 2026 Wrapped", exact: true }).click();
+    await waitForCard(page, /Your 2026 Wrapped/);
+    for (let i = 0; i < 8; i += 1) await tap(page, "next");
+    await waitForCard(page, /Your favourite category[\s\S]*coffee/);
+    await shot(page, "favourite-category");
+    await tap(page, "next");
+    await waitForCard(page, /Favourite category\s*coffee/);
+    await shot(page, "category-summary");
+    await page.goto(`${hangry.baseUrl}/wrapped/2026`);
+    await waitForCard(page, /Your 2026 Wrapped/);
+    assert.equal(new URL(page.url()).pathname, "/");
+  } finally {
+    await page.context().close();
+  }
+});
+
 test("December: the card on Now opens the story, tapping walks every card, and the summary has the numbers", { timeout: 120_000 }, async () => {
   const page = await open(await seed(true), SIZES[1]);
   try {
@@ -204,6 +226,8 @@ test("in February the card is gone, but the Account row still opens Wrapped", { 
   try {
     await page.waitForTimeout(500);
     assert.equal(await entry(page).count(), 0, "outside December and January there is no card");
+    await openYou(page);
+    assert.equal(await page.locator(".page").getByRole("button", { name: "Your 2026 Wrapped", exact: true }).count(), 0);
     await openYouSection(page, "Account");
     await page.locator(".you-section").getByRole("button", { name: "Your 2026 Wrapped", exact: true }).click();
     await story(page).waitFor();

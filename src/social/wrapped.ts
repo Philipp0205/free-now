@@ -25,6 +25,7 @@ export type Wrapped = {
   circleAwards: WrappedCircleAward[];
   busiestMonth: { month: number; count: number } | null;
   busiestWeekday: { weekday: number; count: number } | null;
+  favouriteCategory: { category: string; count: number } | null;
   circles: number;
   circlesJoined: number;
 };
@@ -33,6 +34,15 @@ export type Wrapped = {
 const YES = "reply IN ('coming', 'join', 'in') AND blocked = 0";
 
 type Window = { userId: string; from: string; to: string; fromMs: number; toMs: number };
+
+/** An event must be in a current circle and visible to the viewer. */
+function eventScope(kind: "plan" | "social", alias: string): string {
+  const circle = kind === "plan"
+    ? `EXISTS (SELECT 1 FROM plan_circles pc JOIN memberships m ON m.circle_id = pc.circle_id WHERE pc.plan_id = ${alias}.id AND m.user_id = ?1)`
+    : `EXISTS (SELECT 1 FROM memberships m WHERE m.circle_id = ${alias}.circle_id AND m.user_id = ?1)`;
+  return `${circle} AND (NOT EXISTS (SELECT 1 FROM event_invitees i WHERE i.kind = '${kind}' AND i.event_id = ${alias}.id)
+    OR ${alias}.creator_id = ?1 OR EXISTS (SELECT 1 FROM event_invitees i WHERE i.kind = '${kind}' AND i.event_id = ${alias}.id AND i.user_id = ?1))`;
+}
 
 function count(db: DatabaseSync, sql: string, ...args: (string | number)[]): number {
   const row = db.prepare(sql).get(...args) as { n: number } | undefined;
@@ -43,7 +53,7 @@ function plansJoined(db: DatabaseSync, w: Window): number {
   return count(
     db,
     `SELECT COUNT(*) AS n FROM plan_joins j JOIN plans p ON p.id = j.plan_id
-     WHERE j.user_id = ? AND j.reply IN ('coming', 'join', 'in') AND j.blocked = 0 AND p.for_date BETWEEN ? AND ?`,
+     WHERE j.user_id = ?1 AND j.reply IN ('coming', 'join', 'in') AND j.blocked = 0 AND p.for_date BETWEEN ?2 AND ?3 AND ${eventScope("plan", "p")}`,
     w.userId,
     w.from,
     w.to,
@@ -51,11 +61,11 @@ function plansJoined(db: DatabaseSync, w: Window): number {
 }
 
 function plansHosted(db: DatabaseSync, w: Window): number {
-  return count(db, "SELECT COUNT(*) AS n FROM plans WHERE creator_id = ? AND for_date BETWEEN ? AND ?", w.userId, w.from, w.to);
+  return count(db, `SELECT COUNT(*) AS n FROM plans p WHERE p.creator_id = ?1 AND p.for_date BETWEEN ?2 AND ?3 AND ${eventScope("plan", "p")}`, w.userId, w.from, w.to);
 }
 
 function pressesIn(db: DatabaseSync, w: Window): number {
-  return count(db, "SELECT COUNT(*) AS n FROM socials WHERE creator_id = ? AND created_at BETWEEN ? AND ?", w.userId, w.fromMs, w.toMs);
+  return count(db, `SELECT COUNT(*) AS n FROM socials p WHERE p.creator_id = ?1 AND p.created_at BETWEEN ?2 AND ?3 AND ${eventScope("social", "p")}`, w.userId, w.fromMs, w.toMs);
 }
 
 /** Real messages in circle chats. Event chats are swept after 90 days, so they would undercount. */
@@ -63,8 +73,9 @@ function messagesIn(db: DatabaseSync, w: Window): number {
   return count(
     db,
     `SELECT COUNT(*) AS n FROM messages m JOIN chats c ON c.id = m.chat_id
-     WHERE m.user_id = ? AND c.kind = 'circle' AND m.kind IN ('text', 'gif', 'photo')
-       AND m.deleted_at IS NULL AND m.created_at BETWEEN ? AND ?`,
+     WHERE m.user_id = ?1 AND c.kind = 'circle' AND m.kind IN ('text', 'gif', 'photo')
+       AND m.deleted_at IS NULL AND m.created_at BETWEEN ?2 AND ?3
+       AND EXISTS (SELECT 1 FROM memberships member WHERE member.circle_id = c.circle_id AND member.user_id = ?1)`,
     w.userId,
     w.fromMs,
     w.toMs,
@@ -79,11 +90,13 @@ function buddyRows(db: DatabaseSync, w: Window): BuddyRow[] {
     `SELECT plan_id AS event_id, user_id FROM plan_joins WHERE ${YES} UNION SELECT id, creator_id FROM plans`,
     "plans p ON p.id = mine.event_id",
     "p.for_date",
+    "plan",
   );
   const socials = buddySql(
     `SELECT social_id AS event_id, user_id FROM social_joins WHERE ${YES} UNION SELECT id, creator_id FROM socials`,
     "socials p ON p.id = mine.event_id",
     "COALESCE(p.starts_at, p.created_at)",
+    "social",
   );
   const total = new Map<string, number>();
   const add = (rows: unknown) => {
@@ -96,11 +109,11 @@ function buddyRows(db: DatabaseSync, w: Window): BuddyRow[] {
 }
 
 /** Per person, how many of the user's events they were on too. ?1 user, ?2 and ?3 the window. */
-function buddySql(members: string, eventJoin: string, when: string): string {
+function buddySql(members: string, eventJoin: string, when: string, kind: "plan" | "social"): string {
   return `WITH members AS (${members})
     SELECT o.user_id AS id, COUNT(*) AS shared FROM members mine
     JOIN members o ON o.event_id = mine.event_id JOIN ${eventJoin}
-    WHERE mine.user_id = ?1 AND o.user_id <> ?1 AND ${when} BETWEEN ?2 AND ?3
+    WHERE mine.user_id = ?1 AND o.user_id <> ?1 AND ${when} BETWEEN ?2 AND ?3 AND ${eventScope(kind, "p")}
       AND o.user_id IN (SELECT b.user_id FROM memberships a JOIN memberships b ON b.circle_id = a.circle_id WHERE a.user_id = ?1)
     GROUP BY o.user_id`;
 }
@@ -119,7 +132,7 @@ function awardRows(db: DatabaseSync, people: string, w: Window): Awardee[] {
        JOIN memberships mine ON mine.circle_id = pc.circle_id AND mine.user_id = ?1
        JOIN memberships m ON m.circle_id = pc.circle_id AND m.user_id = x.user_id
        JOIN users u ON u.id = x.user_id
-       WHERE p.for_date BETWEEN ?2 AND ?3
+       WHERE p.for_date BETWEEN ?2 AND ?3 AND ${eventScope("plan", "p")}
        GROUP BY pc.circle_id, p.id, u.id
        ORDER BY at`,
     )
@@ -168,7 +181,7 @@ function circleAwards(db: DatabaseSync, w: Window): WrappedCircleAward[] {
        JOIN circles c ON c.id = mine.circle_id
        JOIN plan_circles pc ON pc.circle_id = c.id
        JOIN plans p ON p.id = pc.plan_id
-       WHERE mine.user_id = ? AND p.for_date BETWEEN ? AND ?
+       WHERE mine.user_id = ?1 AND p.for_date BETWEEN ?2 AND ?3 AND ${eventScope("plan", "p")}
        GROUP BY c.id`,
     )
     .all(w.userId, w.from, w.to) as { circleId: string; circleName: string; activity: number }[];
@@ -189,18 +202,29 @@ function topBuddies(db: DatabaseSync, w: Window): WrappedBuddy[] {
 function eventMoments(db: DatabaseSync, w: Window, tz: string): { month: number; weekday: number }[] {
   const planDays = db
     .prepare(
-      `SELECT for_date AS day FROM plans WHERE for_date BETWEEN ?2 AND ?3 AND (creator_id = ?1 OR id IN
-         (SELECT plan_id FROM plan_joins WHERE user_id = ?1 AND ${YES}))`,
+      `SELECT p.for_date AS day FROM plans p WHERE p.for_date BETWEEN ?2 AND ?3 AND (p.creator_id = ?1 OR p.id IN
+         (SELECT plan_id FROM plan_joins WHERE user_id = ?1 AND ${YES})) AND ${eventScope("plan", "p")}`,
     )
     .all(w.userId, w.from, w.to) as { day: string }[];
   const socialTimes = db
     .prepare(
-      `SELECT COALESCE(starts_at, created_at) AS at FROM socials
-       WHERE COALESCE(starts_at, created_at) BETWEEN ?2 AND ?3 AND (creator_id = ?1 OR id IN
-         (SELECT social_id FROM social_joins WHERE user_id = ?1 AND ${YES}))`,
+      `SELECT COALESCE(p.starts_at, p.created_at) AS at FROM socials p
+       WHERE COALESCE(p.starts_at, p.created_at) BETWEEN ?2 AND ?3 AND (p.creator_id = ?1 OR p.id IN
+         (SELECT social_id FROM social_joins WHERE user_id = ?1 AND ${YES})) AND ${eventScope("social", "p")}`,
     )
     .all(w.userId, w.fromMs, w.toMs) as { at: number }[];
   return [...planDays.map((row) => row.day), ...socialTimes.map((row) => isoDate(row.at, tz))].map(dayParts);
+}
+
+/** The most frequent explicit category of a visible plan the viewer attended. */
+function favouriteCategory(db: DatabaseSync, w: Window): Wrapped["favouriteCategory"] {
+  return (db.prepare(
+    `SELECT p.category AS category, COUNT(*) AS count FROM plans p
+     WHERE p.for_date BETWEEN ?2 AND ?3 AND p.category IS NOT NULL AND p.category <> 'other'
+       AND (p.creator_id = ?1 OR p.id IN (SELECT plan_id FROM plan_joins WHERE user_id = ?1 AND ${YES}))
+       AND ${eventScope("plan", "p")}
+     GROUP BY p.category ORDER BY count DESC, p.category ASC LIMIT 1`,
+  ).get(w.userId, w.from, w.to) as Wrapped["favouriteCategory"] | undefined) ?? null;
 }
 
 function dayParts(iso: string): { month: number; weekday: number } {
@@ -221,8 +245,9 @@ function busiest(keys: number[]): { key: number; count: number } | null {
 
 function windowFor(userId: string, year: number, now: number, tz: string): Window & { eventsSince: string } {
   const jan1 = `${year}-01-01`;
-  const dec31 = `${year}-12-31`;
-  const floor = addDays(isoDate(now, tz), -HISTORY_DAYS);
+  const today = isoDate(now, tz);
+  const dec31 = `${year}-12-31` < today ? `${year}-12-31` : today;
+  const floor = addDays(today, -HISTORY_DAYS);
   const eventsSince = jan1 > floor ? jan1 : floor;
   return {
     userId,
@@ -263,6 +288,7 @@ export function computeWrapped(db: DatabaseSync, userId: string, year: number, n
     circleAwards: circleAwards(db, w),
     busiestMonth: month && { month: month.key, count: month.count },
     busiestWeekday: weekday && { weekday: weekday.key, count: weekday.count },
+    favouriteCategory: favouriteCategory(db, w),
     circles: count(db, "SELECT COUNT(*) AS n FROM memberships WHERE user_id = ?", userId),
     circlesJoined: count(db, "SELECT COUNT(*) AS n FROM memberships WHERE user_id = ? AND joined_at BETWEEN ? AND ?", userId, yearStart, yearEnd),
   };

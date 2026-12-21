@@ -19,6 +19,13 @@ export function openWrapped(year = WRAPPED_YEAR) {
   void loadWrapped();
 }
 
+/** Opens a direct link after the signed-in shell is ready. */
+export function openWrappedFromUrl() {
+  if (!/^\/wrapped\/2026\/?$/.test(location.pathname) || !state.me?.circle || state.me.user.email === null) return;
+  history.replaceState(history.state, "", "/");
+  openWrapped(WRAPPED_YEAR);
+}
+
 async function loadWrapped() {
   const story = state.wrapped;
   story.status = "loading";
@@ -132,7 +139,7 @@ function summaryBody(data) {
     el("h2", { class: "wrapped-big small", text: COPY.summaryTitle }),
     isQuiet(data) ? el("p", { class: "wrapped-line", text: COPY.quiet }) : null,
     rows.length ? el("ul", { class: "wrapped-summary" }, rows) : null,
-    el("p", { class: "wrapped-note", text: sinceNote(data.eventsSince) }),
+    el("p", { class: "wrapped-note", text: sinceNote(data.eventsSince, data.year) }),
   ];
 }
 

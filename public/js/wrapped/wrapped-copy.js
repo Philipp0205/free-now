@@ -1,5 +1,7 @@
 /** Every word Wrapped shows. Short, playful, lowercase friendly, with a little taco. */
 
+import { CATEGORY_COPY } from "../plans/category-copy.js";
+
 export const WRAPPED_COPY = {
   taco: "🌮",
   entryTitle: (year) => `Your ${year} Wrapped`,
@@ -36,7 +38,8 @@ function sinceLabel(iso) {
 }
 
 /** The footnote that says why event numbers cover less than the year. */
-export function sinceNote(iso) {
+export function sinceNote(iso, year) {
+  if (year && iso > `${year}-12-31`) return `Plans are only kept for 90 days, so no event history remains for ${year}.`;
   return `Plans are only kept for 90 days, so plans and free now numbers count since ${sinceLabel(iso)}.`;
 }
 
@@ -78,6 +81,7 @@ const CARD_TEXT = {
   awards: () => ({ kicker: "Circle awards", big: "", line: "Who hosted and who joined the most." }),
   busiest: busiestText,
   circles: circlesText,
+  category: (card) => ({ kicker: "Your favourite category", big: CATEGORY_COPY.names[card.category]?.name || CATEGORY_COPY.other, line: "The kind of plan you joined or hosted most." }),
 };
 
 /** The kicker, big text and line for one card. The buddy list and the summary rows come from their own helpers. */
@@ -112,5 +116,6 @@ export function summaryRows(data) {
   if (top) rows.push(["Top buddy", top.name]);
   if (data.busiestMonth) rows.push(["Busiest month", MONTHS[data.busiestMonth.month - 1]]);
   if (data.busiestWeekday) rows.push(["Busiest day", WEEKDAYS[data.busiestWeekday.weekday]]);
+  if (data.favouriteCategory) rows.push(["Favourite category", CATEGORY_COPY.names[data.favouriteCategory.category]?.name || CATEGORY_COPY.other]);
   return rows.filter(([, value]) => value !== 0);
 }
