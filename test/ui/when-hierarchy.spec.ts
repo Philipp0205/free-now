@@ -100,7 +100,7 @@ test("one sheet, no tabs and no Now / Later choice, with a visible (?) at every 
       await openPlanDetails(page);
       await page.locator("#plan-date").waitFor();
       assert.equal(await page.getByRole("button", { name: "I'm free now instead" }).count(), 0);
-      assert.equal((await page.locator(".sheet .plan-intro").innerText()).trim(), "Type it like you would text it.");
+      assert.equal((await page.locator(".sheet .plan-intro").innerText()).trim(), "Type a sentence like this and the fields fill in.");
       await shot(page, `date-path-${width}x${height}`);
       assert.deepEqual(errors, []);
     } finally {

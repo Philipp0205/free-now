@@ -72,7 +72,7 @@ function whoText() {
   const picked = planPeople().filter((person) => state.inviteDraft.picked.has(person.id));
   const names = picked.map((person) => person.name).join(", ");
   const strangers = state.planOpen.unmatched || [];
-  if (!strangers.length) return names;
+  if (!strangers.length) return names || (state.planOpen.everyone ? C.rows.who.hint : "");
   return `${names ? `${names} + ` : ""}${strangers.join(", ")} ${C.notInCircle}`;
 }
 
@@ -150,7 +150,7 @@ const noDay = () => !state.planDate && !state.planTime;
 /** The row builders by key. */
 const ROWS = {
   title: titleRow,
-  when: () => pickRow({ key: "when", field: "when", id: "plan-card-edit-when", valueId: "plan-card-when", text: whenText(), missing: noDay(), open: isOpen("end"), onclick: () => flipFocus("end", "plan-date") }),
+  when: () => pickRow({ key: "when", field: "when", id: "plan-card-edit-when", valueId: "plan-card-when", text: noDay() && !state.noteDraft && !state.planOpen.touched.time && !state.planOpen.touched.date ? "" : whenText(), missing: noDay(), open: isOpen("end"), onclick: () => flipFocus("end", "plan-date") }),
   repeat: () => pickRow({ key: "repeat", field: "when", id: "plan-row-repeat", text: repeatText(), open: isOpen("repeat"), onclick: () => flipFocus("repeat", "plan-repeat") }),
   place: () => pickRow({ key: "place", field: "place", id: "plan-row-place", valueId: "plan-card-place", text: state.planWhere.where.place, open: state.planWhere.whereOpen, onclick: togglePlace }),
   description: () => pickRow({ key: "description", field: "description", id: "plan-row-description", text: state.planDraft.description.trim(), open: isOpen("description"), onclick: () => flipFocus("description", "sheet-description") }),

@@ -2,7 +2,7 @@
 export const PLAN_SHEET_COPY = {
   sheetTitle: "Free now",
   planTitle: "New plan",
-  planSubtitle: "Type it like you would text it.",
+  planSubtitle: "Type a sentence like this and the fields fill in.",
   addPlan: "Add plan",
   category: "Category",
   auto: "AUTO",

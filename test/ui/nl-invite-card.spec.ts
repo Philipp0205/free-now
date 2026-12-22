@@ -17,7 +17,7 @@ const TZ = "UTC";
 const hangry = useHangry({ tz: TZ });
 const { call } = hangry;
 const TACOS = "tacos tomorrow 7 at luigi's";
-const PLAN_PLACEHOLDER = "Amanda's inviting everyone for free tacos";
+const PLAN_PLACEHOLDER = "Tacos every Wednesday 19:00 at Amanda's. I will make the invite. https://tacos.example/invite invite everyone";
 
 async function shot(page: Page, name: string) {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -94,7 +94,7 @@ test("typing highlights the day, time and place inside the text", { timeout: 180
     try {
       await openPlan(page);
       await page.getByRole("heading", { name: "New plan", exact: true }).waitFor();
-      await page.locator("form.sheet").getByText("Type it like you would text it.").waitFor();
+      await page.locator("form.sheet").getByText("Type a sentence like this and the fields fill in.").waitFor();
       assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), PLAN_PLACEHOLDER);
       assert.equal(await page.locator("#sheet-note").evaluate((node) => node.tagName), "TEXTAREA");
 
@@ -288,10 +288,10 @@ test("the detail rows show their hints while empty and their values after, each 
       await toCard(page, TACOS);
       const row = (key: string) => page.locator(`#plan-row-${key}`);
       const rows: Array<[string, string, string]> = [
-        ["description", "Details", "add details after a full stop"],
-        ["link", "Link", "paste a link, e.g. https://..."],
-        ["repeat", "Repeat", "add 'every tuesday'"],
-        ["who", "Who", "everyone, or add 'with max, tim'"],
+        ["description", "Details", "I will make the invite."],
+        ["link", "Link", "https://tacos.example/invite"],
+        ["repeat", "Repeat", "Every Wednesday"],
+        ["who", "Who", "Everyone"],
       ];
       for (const [key, label, hint] of rows) {
         assert.equal(await row(key).locator(".prow-label").innerText(), label);

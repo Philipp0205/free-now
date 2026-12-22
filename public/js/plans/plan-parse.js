@@ -193,7 +193,8 @@ const REPEAT_DAILY_RE = new RegExp(`${WORD}(?:every\\s*day|each\\s+day|daily|jed
 const REPEAT_WEEKLY_RE = new RegExp(`${WORD}(?:every\\s+week|each\\s+week|weekly|jede\\s+woche|w[oö]chentlich|woechentlich)${END}`, "giu");
 const WITH_RE = new RegExp(`${WORD}(?:with|mit)\\s+`, "giu");
 const NAME_GAP_RE = /^\s*(?:,|&|\+|\band\b|\bund\b)\s*/iu;
-const SEPARATOR_RE = /(?:(?<=\p{L}{3}|\d(?:am|pm))\.(?=\s+\S)|[!?](?=\s+\S)|[;|])/gu;
+const SEPARATOR_RE = /(?:(?<=\p{L}{3}|\p{L}{2}['’]s|\d(?:am|pm))\.(?=\s+\S)|[!?](?=\s+\S)|[;|])/gu;
+const EVERYONE_RE = new RegExp(`${WORD}invite\\s+everyone${END}`, "giu");
 const ABBREV_RE = /(?:\p{L}str|^(?:st|rd|ave|ln|blvd|dr|nr|mr|mrs|ms|ca|bzw|ggf|inkl))$/iu;
 const STREET_DE_RE = /^\p{L}[\p{L}'-]{2,}(?:str\.?|stra(?:ß|ss)e|weg|platz|allee|gasse|ring|damm|ufer)(?:\s+\d{1,4}[a-z]?)?\.?$/iu;
 const STREET_EN_RE = /^(?:\d{1,4}\s+)?(?:\p{L}[\p{L}'-]*\s+){1,3}(?:street|st\.?|road|rd\.?|avenue|ave\.?|lane|ln\.?|boulevard|blvd\.?)(?:\s+\d{1,4})?\.?$/iu;
@@ -376,7 +377,13 @@ export function parsePlanText(text, now = Date.now(), tz = "UTC", people = []) {
     const spans = findLinks(raw);
     const quote = findQuote(raw, spans);
     if (quote) spans.push(quote.span);
-    const who = findWho(raw, people, spans);
+    const everyone = hits(EVERYONE_RE, raw, spans).find((hit) => {
+      const before = raw.slice(0, hit.start).trimEnd();
+      return !before || /[.!?;|]$/.test(before) || spans.some((span) => span.kind === "link" && span.end === before.length);
+    });
+    const who = everyone
+      ? { people: [], unmatched: [], span: { start: everyone.start, end: everyone.end, kind: "who", everyone: true } }
+      : findWho(raw, people, spans);
     if (who) spans.push(who.span);
     const sep = findSeparator(raw, spans);
     const head = sep ? raw.slice(0, sep.start) : raw;
