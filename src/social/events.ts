@@ -143,6 +143,8 @@ export async function removeSocialGuest(deps: AppDeps, user: UserRow, rawSocialI
   assertEventHost(deps, user, circle.id, social.creator_id);
   const guest = listMembers(deps.db, circle.id).find((member) => member.id === guestId);
   if (!guest) throw new HttpError(404, "member not found");
+  const reply = getSocialReply(deps.db, social.id, guestId);
+  const joining = Boolean(reply && !reply.blocked && (isInReply(reply.reply) || reply.reply === "maybe"));
   blockSocialGuest(deps.db, social.id, guestId, deps.now(), user.name);
   const eventName = social.note.trim() || "Free now";
   recordEventLine(deps.db, {
@@ -161,6 +163,7 @@ export async function removeSocialGuest(deps: AppDeps, user: UserRow, rawSocialI
       title: "Removed",
       body: `${user.name} removed you from ${eventName}`,
       kind: "removed",
+      joining,
       refId: social.id,
       tag: `removed:social:${social.id}:${guestId}`,
     },
@@ -177,6 +180,8 @@ export async function removePlanGuest(deps: AppDeps, user: UserRow, rawPlanId: s
   assertEventHost(deps, user, plan.circle_id, plan.creator_id);
   const guest = listPlanAudience(deps.db, plan.id).find((member) => member.id === guestId);
   if (!guest) throw new HttpError(404, "member not found");
+  const reply = getPlanReply(deps.db, plan.id, guestId);
+  const joining = Boolean(reply && !reply.blocked && (isInReply(reply.reply) || reply.reply === "maybe"));
   blockPlanGuest(deps.db, plan.id, guestId, deps.now(), user.name);
   recordEventLine(deps.db, {
     circleId: plan.circle_id,
@@ -194,6 +199,7 @@ export async function removePlanGuest(deps: AppDeps, user: UserRow, rawPlanId: s
       title: "Removed",
       body: `${user.name} removed you from ${plan.note}`,
       kind: "removed",
+      joining,
       refId: plan.id,
       tag: `removed:plan:${plan.id}:${guestId}`,
     },
@@ -423,7 +429,7 @@ function endedNotice(userId: string, body: string, kind: "social" | "plan", refI
 
 /** People who said they're in, minus the given ids. Declined and silent people are left out. */
 function comingIds(joins: Array<{ id: string; reply: string | null }>, skip: string[]): string[] {
-  return joins.filter((join) => (isInReply(join.reply) || join.reply === "maybe") && !skip.includes(join.id)).map((join) => join.id);
+  return joins.filter((join) => isInReply(join.reply) && !skip.includes(join.id)).map((join) => join.id);
 }
 
 export function isInReply(reply: string | null | undefined): boolean {

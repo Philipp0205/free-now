@@ -57,3 +57,34 @@ test("event updates alert and push only to host, in and maybe, while All retains
     }
   }, { sent: "envelope" });
 });
+
+test("removal uses the reply before blocking, and leaves silent and declined guests quiet", async () => {
+  await withApp(async (ctx) => {
+    const host = (await api(ctx, "POST", "/api/auth/start", { body: { name: "Host", email: testEmail() }, status: 201 })).json;
+    const circle = (await api(ctx, "POST", "/api/circles", { token: host.token, body: { name: "Friends" }, status: 201 })).json.circle;
+    const people = [];
+    for (const name of ["In", "Maybe", "No", "Silent"]) {
+      const person = (await api(ctx, "POST", "/api/auth/start", { body: { name, email: testEmail(), code: circle.inviteCode }, status: 201 })).json;
+      people.push(person);
+      await api(ctx, "POST", "/api/push/subscribe", { token: person.token, body: {
+        endpoint: `https://push.example/${person.user.id}`, keys: { p256dh: "p", auth: "a" },
+      }, status: 204 });
+    }
+    for (const kind of ["plans", "socials"]) {
+      const made = await api(ctx, "POST", `/api/${kind}`, { token: host.token, body: { note: kind }, status: 201 });
+      const id = made.json[kind === "plans" ? "plan" : "social"].id;
+      for (const [index, reply] of ["in", "maybe", "declined"].entries()) {
+        await api(ctx, "POST", `/api/${kind}/${id}/reply`, { token: people[index].token, body: { reply }, status: 200 });
+      }
+      ctx.sent.length = 0;
+      for (const [index, person] of people.entries()) {
+        await api(ctx, "DELETE", `/api/${kind}/${id}/people/${person.user.id}`, { token: host.token, status: 204 });
+        const pushed = ctx.sent.some((item) => item.endpoint.endsWith(person.user.id) && item.payload.title === "Removed");
+        assert.equal(pushed, index < 2, `${kind} removal ${index}`);
+        const all = (await api(ctx, "GET", "/api/notifications?all=1", { token: person.token })).json.notifications;
+        const removal = all.find((note: { kind: string; refId: string }) => note.kind === "removed" && note.refId === id);
+        assert.equal(removal.joining, index < 2);
+      }
+    }
+  }, { sent: "envelope" });
+});

@@ -164,7 +164,7 @@ function recentArrival(db: DatabaseSync, kind: EventKind, id: string, userId: st
 /** The host and everyone in, minus the person who arrived, who may still see the event. */
 function arrivalAudience(db: DatabaseSync, kind: EventKind, event: EventRow, arriverId: string): string[] {
   const joins = kind === "social" ? listSocialJoins(db, event.id) : listPlanJoins(db, event.id);
-  const ids = new Set([event.creator_id, ...joins.filter((join) => IN_REPLIES.has(join.reply) || join.reply === "maybe").map((join) => join.id)]);
+  const ids = new Set([event.creator_id, ...joins.filter((join) => IN_REPLIES.has(join.reply)).map((join) => join.id)]);
   ids.delete(arriverId);
   return [...ids].filter((id) => canSeeEvent(db, kind, event, id));
 }

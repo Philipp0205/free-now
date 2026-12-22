@@ -138,10 +138,11 @@ for (const [width, height] of SIZES) {
   test(`at ${width}: opening a plan chat clears its mention and reaction alerts, and they stay cleared after a reload`, { timeout: 120_000 }, async () => {
     const { finn, uma, home } = await signUpPair(width);
     const plan = (await call("POST", `/api/plans?circle=${home.id}`, finn.token, { note: "Pizza night", time: "19:30" })).plan;
+    await call("POST", `/api/plans/${plan.id}/reply?circle=${home.id}`, uma.token, { reply: "in" });
     // Uma has seen the new-plan alert; only chat alerts are left to arrive.
     await call("POST", `/api/notifications/read?circle=${home.id}`, uma.token);
     const mine = await call("POST", `/api/plans/${plan.id}/chat?circle=${home.id}`, uma.token, { text: "Who brings drinks?" });
-    const mineId = mine.chat.messages.find((m: { mine: boolean }) => m.mine).id as string;
+    const mineId = mine.chat.messages.find((m: { mine: boolean; system: boolean }) => m.mine && !m.system).id as string;
     await flushChatNotices(true);
 
     const page = await phone(width, height, uma.token, home.id);

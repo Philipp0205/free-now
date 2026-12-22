@@ -1880,7 +1880,7 @@ export function setSocialReply(
 export function listComingUserIds(db: DatabaseSync, socialId: string): string[] {
   return all<{ user_id: string }>(
     db,
-    "SELECT user_id FROM social_joins WHERE social_id = ? AND reply IN ('join', 'coming')",
+    "SELECT user_id FROM social_joins WHERE social_id = ? AND blocked = 0 AND reply IN ('join', 'coming')",
     socialId,
   ).map((row) => row.user_id);
 }

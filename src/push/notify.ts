@@ -54,6 +54,8 @@ export type Notice = {
   skipPush?: boolean;
   /** The first announcement is delivered to everyone who can discover the event. */
   discovery?: boolean;
+  /** Recipient's event status before an operation that replaces their reply. */
+  joining?: boolean;
   /** The body already says which circle, so no " · circle" suffix. */
   namesCircle?: boolean;
   /** Skip the push throttle entirely (chat mentions and replies). */
@@ -70,6 +72,7 @@ const EVENT_KINDS = new Set(["plan", "social", "plan-reply", "plan-proposal", "r
 
 /** Whether this event activity should alert this recipient at delivery time. */
 function joiningNotice(db: DatabaseSync, notice: Notice): boolean {
+  if (notice.joining !== undefined) return notice.joining;
   if (notice.discovery || !notice.refId) return true;
   let id = notice.refId;
   if (notice.kind === "chat") {

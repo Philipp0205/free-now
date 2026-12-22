@@ -34,6 +34,7 @@ test("a time change pushes every member but the editor with an absolute date", a
       body: { note: "Board games", place: "Near you", date: "2026-06-02", time: "19:00" },
       status: 201,
     });
+    for (const person of [bea, sam, kim]) await api(port, "POST", `/api/plans/${made.plan.id}/reply`, { token: person.token, body: { reply: "in" }, status: 200 });
     sent.length = 0;
     await api(port, "PATCH", `/api/plans/${made.plan.id}`, { token: alex.token, body: { time: "20:00" }, status: 200 });
     assert.deepEqual(endpoints(sent), [to(bea), to(sam), to(kim)].sort());
@@ -50,6 +51,7 @@ test("a day change pushes, and an untimed plan has no clock in the title", async
   await withApp(async ({ port, sent }) => {
     const { alex, bea, sam, kim } = await circle(port);
     const made = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Picnic" }, status: 201 });
+    for (const person of [bea, sam, kim]) await api(port, "POST", `/api/plans/${made.plan.id}/reply`, { token: person.token, body: { reply: "in" }, status: 200 });
     sent.length = 0;
     await api(port, "PATCH", `/api/plans/${made.plan.id}`, { token: alex.token, body: { date: "2026-06-05" }, status: 200 });
     assert.deepEqual(endpoints(sent), [to(bea), to(sam), to(kim)].sort());
@@ -62,6 +64,7 @@ test("a place change pushes, and clearing the place says so", async () => {
   await withApp(async ({ port, sent }) => {
     const { alex, bea, sam, kim } = await circle(port);
     const made = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Dinner", place: "Cafe" }, status: 201 });
+    for (const person of [bea, sam, kim]) await api(port, "POST", `/api/plans/${made.plan.id}/reply`, { token: person.token, body: { reply: "in" }, status: 200 });
     sent.length = 0;
     await api(port, "PATCH", `/api/plans/${made.plan.id}`, { token: alex.token, body: { place: "Bar" }, status: 200 });
     assert.deepEqual(endpoints(sent), [to(bea), to(sam), to(kim)].sort());
@@ -102,17 +105,17 @@ test("the editor never gets their own push, even with a joined reply", async () 
     await api(port, "PATCH", `/api/plans/${made.plan.id}`, { token: alex.token, body: { time: "08:00" }, status: 200 });
     assert.equal(sent.some((item) => item.endpoint === to(alex)), false);
     assert.equal(sent.filter((item) => item.endpoint === to(sam)).length, 1, "one push per person");
-    assert.equal(sent.length, 3);
+    assert.equal(sent.length, 1, "silent members do not get a push");
   }, { sent: "envelope" });
 });
 
 test("an admin who is not the creator: the creator gets it once, the admin does not", async () => {
   await withApp(async ({ port, sent }) => {
-    const { alex, bea, sam, kim } = await circle(port);
+    const { alex, bea } = await circle(port);
     const made = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Climb", time: "18:00" }, status: 201 });
     sent.length = 0;
     await api(port, "PATCH", `/api/plans/${made.plan.id}`, { token: bea.token, body: { time: "18:30" }, status: 200 });
-    assert.deepEqual(endpoints(sent), [to(alex), to(sam), to(kim)].sort());
+    assert.deepEqual(endpoints(sent), [to(alex)]);
     const host = sent.filter((item) => item.endpoint === to(alex));
     assert.equal(host.length, 1);
     assert.equal(host[0].payload.title, "Climb moved to Tue 2 Jun · 18:30");
@@ -128,6 +131,7 @@ test("a plan whose time has passed today still pushes when moved to a future day
       body: { note: "Board games", place: "Kim's", date: "2026-06-01", time: "16:00" },
       status: 201,
     });
+    for (const person of [bea, sam, kim]) await api(port, "POST", `/api/plans/${made.plan.id}/reply`, { token: person.token, body: { reply: "in" }, status: 200 });
     at(START + 2 * HOUR);
     sent.length = 0;
     await api(port, "PATCH", `/api/plans/${made.plan.id}`, { token: alex.token, body: { date: "2026-06-05", time: "20:00" }, status: 200 });
@@ -137,7 +141,7 @@ test("a plan whose time has passed today still pushes when moved to a future day
   }, { sent: "envelope" });
 });
 
-test("people who said they can't come are left out; 'in' and no answer still get it, and changing back to 'in' brings them back", async () => {
+test("declined and silent people are left out, and changing back to 'in' brings them back", async () => {
   await withApp(async ({ port, sent }) => {
     const { alex, bea, sam, kim } = await circle(port);
     const made = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Picnic", time: "12:00" }, status: 201 });
@@ -146,7 +150,8 @@ test("people who said they can't come are left out; 'in' and no answer still get
     sent.length = 0;
     await api(port, "PATCH", `/api/plans/${made.plan.id}`, { token: alex.token, body: { time: "13:00" }, status: 200 });
     // Bea said in, Kim never answered, Sam declined, Alex edited.
-    assert.deepEqual(endpoints(sent), [to(bea), to(kim)].sort());
+    assert.deepEqual(endpoints(sent), [to(bea)]);
+    assert.ok(!endpoints(sent).includes(to(kim)));
 
     await api(port, "POST", `/api/plans/${made.plan.id}/reply`, { token: sam.token, body: { reply: "in" }, status: 200 });
     sent.length = 0;
@@ -157,11 +162,11 @@ test("people who said they can't come are left out; 'in' and no answer still get
 
 test("an admin edit still reaches the creator, but not a creator-side decliner or the admin", async () => {
   await withApp(async ({ port, sent }) => {
-    const { alex, bea, sam, kim } = await circle(port);
+    const { alex, bea, kim } = await circle(port);
     const made = await api(port, "POST", "/api/plans", { token: alex.token, body: { note: "Swim", time: "09:00" }, status: 201 });
     await api(port, "POST", `/api/plans/${made.plan.id}/reply`, { token: kim.token, body: { reply: "declined" }, status: 200 });
     sent.length = 0;
     await api(port, "PATCH", `/api/plans/${made.plan.id}`, { token: bea.token, body: { place: "Lake" }, status: 200 });
-    assert.deepEqual(endpoints(sent), [to(alex), to(sam)].sort());
+    assert.deepEqual(endpoints(sent), [to(alex)]);
   }, { sent: "envelope" });
 });

@@ -132,6 +132,8 @@ test("one shared chat: a message from either circle shows in both", async () => 
     const plan = await makePlan(port, alex, a.id);
     await api(port, "PATCH", `/api/plans/${plan.id}?circle=${a.id}`, { token: alex.token, body: { circleIds: [a.id, b.id] }, status: 200 });
 
+    await api(port, "POST", `/api/plans/${plan.id}/reply?circle=${a.id}`, { token: bea.token, body: { reply: "in" }, status: 200 });
+    await api(port, "POST", `/api/plans/${plan.id}/reply?circle=${b.id}`, { token: cam.token, body: { reply: "in" }, status: 200 });
     await api(port, "POST", `/api/plans/${plan.id}/chat?circle=${b.id}`, { token: cam.token, body: { text: "from B" }, status: 201 });
     advance(1000);
     await api(port, "POST", `/api/plans/${plan.id}/chat?circle=${a.id}`, { token: bea.token, body: { text: "from A" }, status: 201 });
@@ -217,6 +219,9 @@ test("reschedule push reaches every linked circle once, minus the editor and peo
     const { alex, bea, cam, dan, ed, a, b } = await seed(port);
     const plan = await makePlan(port, alex, a.id);
     await api(port, "PATCH", `/api/plans/${plan.id}?circle=${a.id}`, { token: alex.token, body: { circleIds: [a.id, b.id] }, status: 200 });
+    for (const person of [bea, cam, dan]) {
+      await api(port, "POST", `/api/plans/${plan.id}/reply?circle=${person === cam ? b.id : a.id}`, { token: person.token, body: { reply: "in" }, status: 200 });
+    }
     await api(port, "POST", `/api/plans/${plan.id}/reply?circle=${b.id}`, { token: ed.token, body: { reply: "declined" }, status: 200 });
 
     sent.length = 0;
