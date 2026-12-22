@@ -2,10 +2,18 @@ import { guestCount } from "../map-pin.js";
 
 export const GUEST_COPY = {
   label: "Bringing guests",
-  bubble: (count) => `+${count} ${count === 1 ? "guest" : "guests"}`,
-  of: (count, name) => `${count} ${count === 1 ? "guest" : "guests"} of ${name}`,
+  brings: (name, count) => `${name} brings ${count} ${count === 1 ? "guest" : "guests"}`,
   coming: (count) => `${count} coming`,
 };
+
+export function guestName(person) {
+  return person.guests ? `${person.name} · +${person.guests}` : person.name;
+}
+
+export function guestReplyLine(person, text, mine) {
+  if (!person.guests) return text;
+  return text.replace(mine ? "You're" : person.name, mine ? `${guestName(person)} is` : guestName(person));
+}
 
 /** Count everyone coming, including guests. */
 export function attendanceText(crowd) {

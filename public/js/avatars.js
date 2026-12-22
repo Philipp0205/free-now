@@ -3,6 +3,7 @@ import { state } from "./state.js";
 import { api, friendlyMessage, refresh } from "./session.js";
 import { render } from "./render.js";
 import { colorFor, el, initial, run } from "./lib.js";
+import { GUEST_COPY } from "./plans/guest-copy.js";
 
 /** Blob URLs for photos, by `${id}:${rev}`. A string is ready, a Promise is loading, null failed. */
 export const avatarUrls = new Map();
@@ -71,6 +72,18 @@ export function avatar(person, size = 28, extra = "") {
   badge.style.height = `${mark}px`;
   badge.style.fontSize = `${Math.round(mark * 0.62)}px`;
   wrap.append(badge);
+  return wrap;
+}
+
+/** An event attendee's avatar with their own guest count. */
+export function guestAvatar(person, size = 28) {
+  const wrap = avatar(person, size);
+  if (person.guests) wrap.append(el("span", {
+    class: "avatar-guests",
+    role: "img",
+    "aria-label": GUEST_COPY.brings(person.name, person.guests),
+    text: `+${person.guests}`,
+  }));
   return wrap;
 }
 

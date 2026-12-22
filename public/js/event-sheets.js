@@ -41,7 +41,7 @@ import { liveToggle } from "./map-places/live-ui.js";
 import { calendarSavedState, planWhenWhere, readSaved } from "./calendar-saved.js";
 import { CALENDAR_OLD_TIME } from "./calendar-copy.js";
 import { guestSelect } from "./plans/guest-ui.js";
-import { attendanceText, GUEST_COPY } from "./plans/guest-copy.js";
+import { attendanceText, guestName, guestReplyLine } from "./plans/guest-copy.js";
 
 export function openEventDetail(kind, item, from = "") {
   if (!item?.id) return;
@@ -132,14 +132,13 @@ function detailClose() {
 }
 
 /** The shared attendee groups, with guest counts in the people sheet. */
-export function peopleLists(kind, item, over, showGuests = false) {
+export function peopleLists(kind, item, over) {
   const crowd = cardCrowd(item.creator, item.joined);
   const line = (person) => (kind === "plan" ? planReplyLine(person) : replyLine(person, item));
   const personRow = (text, person) => {
-    const label = showGuests && person.guests ? `${text} · ${GUEST_COPY.bubble(person.guests)}` : text;
     return over
-      ? el("div", { class: "guest-row" }, [avatar(person), el("p", { class: "reply-line guest-line", text: label }), payButton(person)])
-      : guestDetailRow(label, person, kind, item);
+      ? el("div", { class: "guest-row" }, [avatar(person), el("p", { class: "reply-line guest-line", text }), payButton(person)])
+      : guestDetailRow(text, person, kind, item);
   };
   return [
     el("div", { class: "members-heading" }, [
@@ -148,7 +147,8 @@ export function peopleLists(kind, item, over, showGuests = false) {
     ]),
     kind === "plan" ? circleCountsLine(item) : null,
     el("div", { class: "list" }, crowd.people.map((person) => personRow(
-      person.id === item.creator.id ? `${person.name} · host` : line(person), person,
+      person.id === item.creator.id ? `${guestName(person)} · host`
+        : guestReplyLine(person, line(person), person.id === state.me.user.id), person,
     ))),
     crowd.maybe.length ? el("h3", { class: "members-title", text: MAYBE_COPY.group }) : null,
     crowd.maybe.length ? el("div", { class: "list maybe-list" }, crowd.maybe.map((person) => personRow(line(person), person))) : null,
@@ -170,7 +170,7 @@ export function peopleSheet() {
         el("h2", { text: "People" }),
       ]),
       el("div", { class: "sheet-scroll" }, item && detail
-        ? peopleLists(detail.kind, item, detail.from === "ended", true)
+        ? peopleLists(detail.kind, item, detail.from === "ended")
         : [el("p", { class: "help", text: "This hangout is gone." })]),
     ]),
   ]);

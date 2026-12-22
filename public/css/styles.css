@@ -1060,6 +1060,25 @@ img.avatar { object-fit: cover; display: block; flex: none; }
 .avatar-wrap { border-radius: 50%; }
 .avatar-wrap > .avatar:not(.cal-face) { border-color: transparent; }
 .profile-hero .avatar-wrap { margin: 0; }
+.avatar-guests {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  z-index: 2;
+  min-width: 16px;
+  padding: 1px 3px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #222;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+.avatars > .avatar-wrap:has(.avatar-guests) + .avatar-wrap,
+.compact-faces > .avatar-wrap:has(.avatar-guests) + .avatar-wrap { margin-left: 0; }
 .status-badge {
   position: absolute;
   right: -3px;
