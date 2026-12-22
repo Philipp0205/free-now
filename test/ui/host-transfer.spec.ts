@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { BrowserContext, Page } from "playwright-core";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { UA as CHROME_UA, useHangry } from "./harness.js";
@@ -60,41 +60,74 @@ async function shot(page: Page, name: string) {
 
 test("host transfer and host requests work through cards and Alerts", { timeout: 90_000 }, async () => {
   const host = await user("Alex");
-  const member = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: `Veit${++seq}`, code: host.code });
+  const memberName = `Veit${++seq}`;
+  const member = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: memberName, code: host.code });
   const memberPerson = { token: member.token as string, id: member.user.id as string, circleId: host.circleId };
 
   const social = await call("POST", "/api/socials", host.token, { note: "Coffee" });
   await call("POST", `/api/socials/${social.social.id}/join`, member.token, {});
 
-  const hostPhone = await phone(host);
-  await hostPhone.page.goto(hangry.baseUrl);
-  await hostPhone.page.getByRole("button", { name: "More for Coffee" }).click();
-  await hostPhone.page.getByRole("menuitem", { name: "Make someone else host" }).click();
-  await hostPhone.page.getByRole("dialog", { name: "Make someone else host" }).waitFor();
-  await hostPhone.page.getByRole("button", { name: `Veit${seq}`, exact: true }).click();
-  await hostPhone.page.getByText("You're the host").waitFor({ timeout: 3000 }).catch(() => {});
-  await shot(hostPhone.page, "social-host-transferred");
+  let hostPhone: Awaited<ReturnType<typeof phone>> | undefined;
+  let memberPhone: Awaited<ReturnType<typeof phone>> | undefined;
+  try {
+    hostPhone = await phone(host);
+    await hostPhone.page.goto(hangry.baseUrl);
+    await hostPhone.page.getByRole("button", { name: "More for Coffee" }).click();
+    await hostPhone.page.getByRole("menuitem", { name: "Make someone else host" }).click();
+    const picker = hostPhone.page.getByRole("dialog", { name: "Make someone else host" });
+    await expect(picker).toBeVisible();
+    assert.equal(await picker.getByRole("button", { name: "Cancel", exact: true }).count(), 1);
+    await picker.getByRole("button", { name: memberName, exact: true }).click();
 
-  const plan = await call("POST", "/api/plans", host.token, { note: "Pizza", date: "2027-01-10", time: "19:30" });
-  await call("POST", `/api/plans/${plan.plan.id}/join`, member.token, {});
+    const coffeeCard = hostPhone.page.locator(`[data-social="${social.social.id}"]`);
+    await expect(coffeeCard.locator(".card-body > p")).toContainText(memberName);
+    await expect(coffeeCard.locator(".who-row")).toHaveText("You're in");
+    await shot(hostPhone.page, "social-host-transferred");
 
-  const memberPhone = await phone(memberPerson);
-  await memberPhone.page.goto(hangry.baseUrl);
-  await memberPhone.page.getByRole("button", { name: "More for Pizza" }).click();
-  await memberPhone.page.getByRole("menuitem", { name: "Ask to host" }).click();
-  await memberPhone.page.getByRole("menuitem", { name: "Cancel host request" }).waitFor({ timeout: 3000 }).catch(() => {});
+    const plan = await call("POST", "/api/plans", host.token, { note: "Pizza", date: "2027-01-10", time: "19:30" });
+    await call("POST", `/api/plans/${plan.plan.id}/join`, member.token, {});
+    memberPhone = await phone(memberPerson);
+    await memberPhone.page.goto(hangry.baseUrl);
+    await memberPhone.page.getByRole("button", { name: "More for Pizza" }).click();
+    await memberPhone.page.getByRole("menuitem", { name: "Ask to host", exact: true }).click();
+    await memberPhone.page.getByRole("button", { name: "More for Pizza" }).click();
+    await expect(memberPhone.page.getByRole("menuitem", { name: "Cancel host request", exact: true })).toBeVisible();
 
-  await hostPhone.page.goto(hangry.baseUrl);
-  await hostPhone.page.getByRole("button", { name: /^Alerts/ }).click();
-  await hostPhone.page.getByText("Veit", { exact: false }).first().waitFor({ timeout: 5000 });
-  await hostPhone.page.getByRole("button", { name: "Accept" }).click();
-  await hostPhone.page.waitForTimeout(300);
-  await shot(hostPhone.page, "host-request-accepted");
+    await hostPhone.page.goto(hangry.baseUrl);
+    await hostPhone.page.getByRole("button", { name: /^Alerts/ }).click();
+    const pizzaRequest = hostPhone.page.locator(".alert-row").filter({ hasText: `${memberName} asked to host Pizza` });
+    await expect(pizzaRequest.getByRole("button", { name: "Accept", exact: true })).toBeVisible();
+    await expect(pizzaRequest.getByRole("button", { name: "Decline", exact: true })).toBeVisible();
+    await pizzaRequest.getByRole("button", { name: "Accept", exact: true }).click();
+    await shot(hostPhone.page, "host-request-accepted");
 
-  await memberPhone.page.goto(hangry.baseUrl);
-  await memberPhone.page.getByRole("button", { name: "More for Pizza" }).waitFor();
-  await shot(memberPhone.page, "member-now-host");
-  await assert.doesNotReject(async () => hostPhone.page.locator("body").waitFor());
-  await hostPhone.context.close();
-  await memberPhone.context.close();
+    await memberPhone.page.goto(hangry.baseUrl);
+    const pizzaCard = memberPhone.page.locator(`[data-plan="${plan.plan.id}"]`);
+    await expect(pizzaCard.locator(".card-body > p")).toContainText(memberName);
+    await memberPhone.page.getByRole("button", { name: "More for Pizza" }).click();
+    await expect(memberPhone.page.getByRole("menuitem", { name: "Make someone else host", exact: true })).toBeVisible();
+    await shot(memberPhone.page, "member-now-host");
+
+    const socialToDecline = await call("POST", "/api/socials", host.token, { note: "Park" });
+    await call("POST", `/api/socials/${socialToDecline.social.id}/join`, member.token, {});
+    await memberPhone.page.goto(hangry.baseUrl);
+    await memberPhone.page.getByRole("button", { name: "More for Park" }).click();
+    await memberPhone.page.getByRole("menuitem", { name: "Ask to host", exact: true }).click();
+
+    await hostPhone.page.goto(hangry.baseUrl);
+    await hostPhone.page.getByRole("button", { name: /^Alerts/ }).click();
+    const parkRequest = hostPhone.page.locator(".alert-row").filter({ hasText: `${memberName} asked to host Park` });
+    await expect(parkRequest.getByRole("button", { name: "Accept", exact: true })).toBeVisible();
+    await expect(parkRequest.getByRole("button", { name: "Decline", exact: true })).toBeVisible();
+    await parkRequest.getByRole("button", { name: "Decline", exact: true }).click();
+
+    await memberPhone.page.goto(hangry.baseUrl);
+    await memberPhone.page.getByRole("button", { name: "More for Park" }).click();
+    await expect(memberPhone.page.getByRole("menuitem", { name: "Ask to host", exact: true })).toBeVisible();
+    assert.equal(await memberPhone.page.getByRole("menuitem", { name: "Cancel host request", exact: true }).count(), 0);
+    await shot(memberPhone.page, "host-request-declined");
+  } finally {
+    await hostPhone?.context.close();
+    await memberPhone?.context.close();
+  }
 });

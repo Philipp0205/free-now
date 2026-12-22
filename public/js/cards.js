@@ -290,8 +290,6 @@ export function openHostTransfer(kind, item) {
   state.confirm = {
     title: HOST_TRANSFER_COPY.transfer,
     body: "Choose who becomes host:",
-    confirmLabel: "Cancel",
-    confirmClass: "btn ghost",
     extra: el("div", { class: "list" }, people.map((person) => el("button", {
       id: `host-transfer-${kind}-${person.id}`,
       class: "action",
@@ -306,7 +304,6 @@ export function openHostTransfer(kind, item) {
         });
       },
     }))),
-    action: () => {},
   };
   render();
 }
