@@ -137,7 +137,7 @@ export function peopleLists(kind, item, over) {
   const line = (person) => (kind === "plan" ? planReplyLine(person) : replyLine(person, item));
   const personRow = (text, person) => {
     return over
-      ? el("div", { class: "guest-row" }, [avatar(person), el("p", { class: "reply-line guest-line", text }), payButton(person)])
+      ? el("div", { class: "guest-row" }, [avatar(person), el("p", { class: "reply-line guest-line", text }), payButton(person, item.payment)])
       : guestDetailRow(text, person, kind, item);
   };
   return [

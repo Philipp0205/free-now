@@ -88,6 +88,48 @@ async function setPrice(page: Page, note: string, price: string, collector?: str
   return dialog;
 }
 
+test("event wallet links include only the collector's price", async () => {
+  const note = "Pizza wallet";
+  const { alex, bea, sam, id, route } = await seed("plan", note);
+  const beaLink = "https://www.paypal.com/paypalme/HangryBea";
+  await call("PATCH", "/api/me", bea.token, { paymentUrl: beaLink });
+  await call("PATCH", `/api/${route}/${id}`, alex.token, { price: "12.50" });
+  const page = await openAs(sam.token, 360, 640, note);
+  try {
+    const details = await openDetails(page, note);
+    const alexRow = details.locator(".guest-row", { hasText: "Alex" });
+    const beaRow = details.locator(".guest-row", { hasText: "Bea" });
+    await alexRow.getByRole("button", { name: "Pay Alex" }).click();
+    assert.equal(await page.locator(".pay-menu").getByRole("menuitem", { name: /PayPal/ }).getAttribute("href"), "https://www.paypal.me/HangryAlex/12.50EUR");
+    await page.keyboard.press("Escape");
+    assert.equal(await beaRow.getByRole("link", { name: "Pay Bea" }).getAttribute("href"), beaLink);
+    await alexRow.scrollIntoViewIfNeeded();
+    await shot(page, "wallet-event", 360, 640);
+    await closeDetails(page);
+    await page.locator("nav.tabbar").getByRole("button", { name: "Circle", exact: true }).click();
+    const member = page.locator(".member-row", { hasText: "Alex" });
+    await member.getByRole("button", { name: "Pay Alex" }).click();
+    assert.equal(await page.locator(".pay-menu").getByRole("menuitem", { name: /PayPal/ }).getAttribute("href"), ALEX_PAYPAL);
+    await page.keyboard.press("Escape");
+    await shot(page, "wallet-member", 360, 640);
+  } finally {
+    await page.context().close();
+  }
+
+  await call("POST", `/api/${route}/${id}/paid`, alex.token, { userId: bea.user.id, paid: true });
+  await call("PATCH", `/api/${route}/${id}`, alex.token, { collectorId: bea.user.id });
+  const again = await openAs(sam.token, 360, 640, note);
+  try {
+    const details = await openDetails(again, note);
+    const beaRow = details.locator(".guest-row", { hasText: "Bea" });
+    assert.equal(await beaRow.getByRole("link", { name: "Pay Bea" }).getAttribute("href"), "https://www.paypal.me/HangryBea/12.50EUR");
+    await details.locator(".guest-row", { hasText: "Alex" }).getByRole("button", { name: "Pay Alex" }).click();
+    assert.equal(await again.locator(".pay-menu").getByRole("menuitem", { name: /PayPal/ }).getAttribute("href"), ALEX_PAYPAL);
+  } finally {
+    await again.context().close();
+  }
+});
+
 for (const kind of ["plan", "social"] as const) {
   const note = kind === "plan" ? "Pizza night" : "Ramen now";
 
