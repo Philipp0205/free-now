@@ -7,6 +7,17 @@ Invite-only friends PWA. Product name Hangry; npm name `free-now`.
 - Work on an `oc/<topic>` branch cut from current `origin/main`.
 - Never push to `main`. Never merge. Leave the PR unmerged until the human says yes.
 
+## Working principles
+
+1. Goal first: every PR description starts with the goal in one sentence.
+2. Smallest change that meets the goal. Remove dead weight before adding.
+3. Bugs: write the failing test first, then fix.
+4. Fix root causes: find the first place it went wrong instead of patching symptoms. After two fixes that share one premise, test the premise.
+5. Prove it works against the real app (e2e, screenshots), not "it compiles". Test behavior, not implementation.
+6. Before the PR: strip junk from the diff (needless comments, dead code, AI tone) and check the blast radius: what else could this break?
+7. After the PR: watch it until merged. Keep CI green, fix failing CI, resolve conflicts, answer review comments.
+8. PR text and reports: short, plain, no filler.
+
 ## CI
 
 GitHub Actions runs checks and 8 UI shards on every PR and push to main. Merge a PR only when CI is green. The local `scripts/check.sh` stays the pre-PR check.
