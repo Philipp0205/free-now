@@ -138,7 +138,7 @@ export function peopleLists(kind, item, over, showGuests = false) {
   const personRow = (text, person) => {
     const label = showGuests && person.guests ? `${text} · ${GUEST_COPY.bubble(person.guests)}` : text;
     return over
-      ? el("div", { class: "guest-row" }, [avatar(person), el("p", { class: "reply-line guest-line", text: label }), payButton(person)])
+      ? el("div", { class: "guest-row" }, [avatar(person), el("p", { class: "reply-line guest-line", text: label }), payButton(person, item.payment)])
       : guestDetailRow(label, person, kind, item);
   };
   return [

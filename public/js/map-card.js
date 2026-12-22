@@ -130,7 +130,7 @@ export function guestDetailRow(text, person, kind, event) {
   return el("div", { class: "guest-row" }, [
     avatar(person),
     line,
-    payButton(person),
+    payButton(person, event?.payment),
     removable ? removeButton(person, () => confirmRemoveGuest(kind, event, person)) : null,
   ]);
 }

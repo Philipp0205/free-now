@@ -85,8 +85,8 @@ function showMenu(trigger, person, methods) {
 }
 
 /** The pay icon for a list row: a link (PayPal only), a copy button (Wero only) or a menu button (both). Null without methods. */
-export function payButton(person) {
-  const methods = payMethods(person, state.me?.user?.id);
+export function payButton(person, payment) {
+  const methods = payMethods(person, state.me?.user?.id, payment);
   if (!methods.length) return null;
   const label = PAY_COPY.pay(person.name);
   const attrs = { class: "icon-btn pay-btn", "aria-label": label, title: label };
