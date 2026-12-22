@@ -80,7 +80,7 @@ export function setInvitees(db: DatabaseSync, kind: EventKind, id: string, userI
   const marks = userIds.map(() => "?").join(", ");
   db.prepare(`DELETE FROM ${joins.table} WHERE ${joins.column} = ? AND blocked = 0 AND user_id NOT IN (${marks})`).run(id, ...userIds);
   // Drop leftover alerts so someone taken off the list does not keep seeing the event in Alerts.
-  db.prepare(`DELETE FROM notifications WHERE ref_id = ? AND user_id NOT IN (${marks})`).run(id, ...userIds);
+  db.prepare(`DELETE FROM notifications WHERE ref_id IN (?, ?) AND user_id NOT IN (${marks})`).run(id, `${kind}:${id}`, ...userIds);
 }
 
 function isMemberOfAny(db: DatabaseSync, userId: string, circleIds: string[]): boolean {

@@ -153,6 +153,7 @@ export type NotificationRow = {
   circle_id: string | null;
   created_at: number;
   read_at: number | null;
+  joining: number;
 };
 
 export type MemberRow = {
@@ -703,6 +704,7 @@ export function openDb(dbPath: string): DatabaseSync {
   migrateAccounts(db);
   backfillUserColors(db);
   ensureColumn(db, "notifications", "circle_id", "circle_id TEXT");
+  ensureColumn(db, "notifications", "joining", "joining INTEGER NOT NULL DEFAULT 1");
   backfillNotificationCircles(db);
   migrateFeedbackDoneAlert(db);
   ensureFeedbackDoneIndex(db);
@@ -2746,36 +2748,38 @@ export function insertNotification(
     refId: string | null;
     circleId?: string | null;
     createdAt: number;
+    joining?: boolean;
   },
 ): void {
   db.prepare(
-    `INSERT INTO notifications (id, user_id, title, body, kind, ref_id, circle_id, created_at, read_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-  ).run(note.id, note.userId, note.title, note.body, note.kind, note.refId, note.circleId ?? null, note.createdAt);
+    `INSERT INTO notifications (id, user_id, title, body, kind, ref_id, circle_id, created_at, read_at, joining)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+  ).run(note.id, note.userId, note.title, note.body, note.kind, note.refId, note.circleId ?? null, note.createdAt, note.joining === false ? 0 : 1);
 }
 
 /** This circle's alerts plus this person's own personal alerts (see PERSONAL_ALERT_KINDS). */
-export function listNotifications(db: DatabaseSync, userId: string, circleId: string, limit = 50): NotificationRow[] {
+export function listNotifications(db: DatabaseSync, userId: string, circleId: string, limit = 50, includeAll = false): NotificationRow[] {
   return all<NotificationRow>(
     db,
     `SELECT * FROM notifications
-     WHERE user_id = ? AND read_at IS NULL AND (circle_id = ? OR (circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL})))
+     WHERE user_id = ? AND read_at IS NULL AND (joining = 1 OR ? = 1) AND (circle_id = ? OR (circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL})))
      ORDER BY created_at DESC, rowid DESC LIMIT ?`,
     userId,
+    includeAll ? 1 : 0,
     circleId,
     limit,
   );
 }
 
 /** Already-read alerts, same scope as listNotifications (or personal only with no circle), newest created first. */
-export function listReadNotifications(db: DatabaseSync, userId: string, circleId: string | null, limit = 50): NotificationRow[] {
+export function listReadNotifications(db: DatabaseSync, userId: string, circleId: string | null, limit = 50, includeAll = false): NotificationRow[] {
   const scope = circleId
     ? `(circle_id = ? OR (circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL})))`
     : `(circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL}))`;
-  const args = circleId ? [userId, circleId, limit] : [userId, limit];
+  const args = circleId ? [userId, includeAll ? 1 : 0, circleId, limit] : [userId, includeAll ? 1 : 0, limit];
   return all<NotificationRow>(
     db,
-    `SELECT * FROM notifications WHERE user_id = ? AND read_at IS NOT NULL AND ${scope}
+    `SELECT * FROM notifications WHERE user_id = ? AND read_at IS NOT NULL AND (joining = 1 OR ? = 1) AND ${scope}
      ORDER BY created_at DESC, rowid DESC LIMIT ?`,
     ...args,
   );
@@ -2828,7 +2832,7 @@ export function unreadNotificationsByCircle(
     db,
     `SELECT n.circle_id, n.kind, n.ref_id FROM notifications n
      JOIN memberships m ON m.circle_id = n.circle_id AND m.user_id = n.user_id
-     WHERE n.user_id = ? AND n.read_at IS NULL AND n.circle_id IS NOT NULL`,
+     WHERE n.user_id = ? AND n.read_at IS NULL AND n.circle_id IS NOT NULL AND n.joining = 1`,
     userId,
   );
   const totals: Record<string, number> = {};
@@ -2837,11 +2841,11 @@ export function unreadNotificationsByCircle(
 }
 
 /** Reading a circle's alerts also reads personal ones, since that list shows them too. */
-export function markNotificationsRead(db: DatabaseSync, userId: string, circleId: string, readAt: number): void {
+export function markNotificationsRead(db: DatabaseSync, userId: string, circleId: string, readAt: number, all = false): void {
   db.prepare(
     `UPDATE notifications SET read_at = ?
-     WHERE user_id = ? AND (circle_id = ? OR (circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL}))) AND read_at IS NULL`,
-  ).run(readAt, userId, circleId);
+     WHERE user_id = ? AND (joining = 1 OR ? = 1) AND (circle_id = ? OR (circle_id IS NULL AND kind IN (${PERSONAL_KINDS_SQL}))) AND read_at IS NULL`,
+  ).run(readAt, userId, all ? 1 : 0, circleId);
 }
 
 /**

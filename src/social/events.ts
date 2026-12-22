@@ -423,7 +423,7 @@ function endedNotice(userId: string, body: string, kind: "social" | "plan", refI
 
 /** People who said they're in, minus the given ids. Declined and silent people are left out. */
 function comingIds(joins: Array<{ id: string; reply: string | null }>, skip: string[]): string[] {
-  return joins.filter((join) => isInReply(join.reply) && !skip.includes(join.id)).map((join) => join.id);
+  return joins.filter((join) => (isInReply(join.reply) || join.reply === "maybe") && !skip.includes(join.id)).map((join) => join.id);
 }
 
 export function isInReply(reply: string | null | undefined): boolean {
@@ -542,7 +542,7 @@ export async function editSocial(deps: AppDeps, user: UserRow, rawId: string, bo
     if (text) {
       recordEventLine(deps.db, { circleId: circle.id, kind: "social", refId: social.id, hostId: social.creator_id, title: label, actorId: user.id, text, now: deps.now() });
     }
-    const coming = listSocialJoins(deps.db, social.id).filter((join) => isInReply(join.reply) && join.id !== user.id && join.id !== social.creator_id);
+    const coming = visibleMembers(deps.db, "social", social, listMembers(deps.db, circle.id)).filter((member) => member.id !== user.id && member.id !== social.creator_id);
     await pushEdit(
       deps,
       deps.now(),
@@ -688,8 +688,7 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
     const when = `${shortDate(forDate, today)}${atTime ? ` · ${atTime}` : ""}`;
     const title = moved ? `${note} moved to ${when}` : spot ? `${note} moved to ${spot}` : `${note}: place removed`;
     // Every linked circle, once each. People who said they can't come are left out.
-    const others = visibleMembers(deps.db, "plan", plan, listPlanAudience(deps.db, plan.id)).filter((member) =>
-      member.id !== user.id && getPlanReply(deps.db, plan.id, member.id)?.reply !== "declined");
+    const others = visibleMembers(deps.db, "plan", plan, listPlanAudience(deps.db, plan.id)).filter((member) => member.id !== user.id);
     await pushEdit(
       deps,
       now,

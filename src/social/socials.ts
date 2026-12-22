@@ -130,7 +130,7 @@ export async function publishSocial(
     const notices = flic
       ? flicNotices(user, circle.name, socialId, recipients, nextNote)
       : freeNotices(user, socialId, recipients, { shifted, fromTime, place: nextPlace, note: nextNote });
-    await notifyUsers(deps.db, deps.push, now, notices, circle);
+    await notifyUsers(deps.db, deps.push, now, notices.map((notice) => ({ ...notice, discovery: created })), circle);
   }
   const social = getSocial(deps.db, socialId);
   if (!social) throw new HttpError(500, "social missing");
