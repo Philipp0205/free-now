@@ -28,6 +28,7 @@ export const BUBBLE_COPY = {
   fedPlan: "A new plan! Yum",
   fedPoll: "Poll answers! Yum",
   tummyLabel: "Taco tummy",
+  tacoLevel: (level) => `Lvl ${level}`,
   // One line per mood reason (see moodReason in mascot-mood.js).
   mood: {
     today: "You've got plans today, I'm excited!",
