@@ -288,15 +288,20 @@ test("a start-time change notifies immediately, and a quick ETA does not send a 
       body: { endpoint: "https://push.example/philipp", keys: { p256dh: "p", auth: "a" } },
       status: 204,
     });
-    await api(port, "POST", "/api/push/subscribe", {
-      token: dana.token,
-      body: { endpoint: "https://push.example/dana", keys: { p256dh: "p", auth: "a" } },
-      status: 204,
-    });
     const social = await api(port, "POST", "/api/socials", {
       token: philipp.token,
       body: { note: "Coffee" },
       status: 201,
+    });
+    await api(port, "POST", `/api/socials/${social.social.id}/reply`, {
+      token: dana.token,
+      body: { reply: "maybe" },
+      status: 200,
+    });
+    await api(port, "POST", "/api/push/subscribe", {
+      token: dana.token,
+      body: { endpoint: "https://push.example/dana", keys: { p256dh: "p", auth: "a" } },
+      status: 204,
     });
     const before = sent.length;
     const shifted = await api(port, "POST", "/api/socials", {

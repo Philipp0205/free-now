@@ -143,6 +143,8 @@ export async function removeSocialGuest(deps: AppDeps, user: UserRow, rawSocialI
   assertEventHost(deps, user, circle.id, social.creator_id);
   const guest = listMembers(deps.db, circle.id).find((member) => member.id === guestId);
   if (!guest) throw new HttpError(404, "member not found");
+  const reply = getSocialReply(deps.db, social.id, guestId);
+  const joining = Boolean(reply && !reply.blocked && (isInReply(reply.reply) || reply.reply === "maybe"));
   blockSocialGuest(deps.db, social.id, guestId, deps.now(), user.name);
   const eventName = social.note.trim() || "Free now";
   recordEventLine(deps.db, {
@@ -161,6 +163,7 @@ export async function removeSocialGuest(deps: AppDeps, user: UserRow, rawSocialI
       title: "Removed",
       body: `${user.name} removed you from ${eventName}`,
       kind: "removed",
+      joining,
       refId: social.id,
       tag: `removed:social:${social.id}:${guestId}`,
     },
@@ -177,6 +180,8 @@ export async function removePlanGuest(deps: AppDeps, user: UserRow, rawPlanId: s
   assertEventHost(deps, user, plan.circle_id, plan.creator_id);
   const guest = listPlanAudience(deps.db, plan.id).find((member) => member.id === guestId);
   if (!guest) throw new HttpError(404, "member not found");
+  const reply = getPlanReply(deps.db, plan.id, guestId);
+  const joining = Boolean(reply && !reply.blocked && (isInReply(reply.reply) || reply.reply === "maybe"));
   blockPlanGuest(deps.db, plan.id, guestId, deps.now(), user.name);
   recordEventLine(deps.db, {
     circleId: plan.circle_id,
@@ -194,6 +199,7 @@ export async function removePlanGuest(deps: AppDeps, user: UserRow, rawPlanId: s
       title: "Removed",
       body: `${user.name} removed you from ${plan.note}`,
       kind: "removed",
+      joining,
       refId: plan.id,
       tag: `removed:plan:${plan.id}:${guestId}`,
     },
@@ -460,6 +466,7 @@ async function pushEdit(
   refId: string,
   url: string,
   circle: CircleRow,
+  joining?: boolean,
 ): Promise<void> {
   const ids = [...new Set(userIds)];
   if (!ids.length || !body) return;
@@ -471,6 +478,7 @@ async function pushEdit(
     refId,
     tag: `plan-change:${refId}`,
     url,
+    joining,
   })), circle);
 }
 
@@ -542,7 +550,7 @@ export async function editSocial(deps: AppDeps, user: UserRow, rawId: string, bo
     if (text) {
       recordEventLine(deps.db, { circleId: circle.id, kind: "social", refId: social.id, hostId: social.creator_id, title: label, actorId: user.id, text, now: deps.now() });
     }
-    const coming = listSocialJoins(deps.db, social.id).filter((join) => isInReply(join.reply) && join.id !== user.id && join.id !== social.creator_id);
+    const coming = visibleMembers(deps.db, "social", social, listMembers(deps.db, circle.id)).filter((member) => member.id !== user.id && member.id !== social.creator_id);
     await pushEdit(
       deps,
       deps.now(),
@@ -687,7 +695,7 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
     const moved = dateChanged || timeChanged;
     const when = `${shortDate(forDate, today)}${atTime ? ` · ${atTime}` : ""}`;
     const title = moved ? `${note} moved to ${when}` : spot ? `${note} moved to ${spot}` : `${note}: place removed`;
-    // Every linked circle, once each. People who said they can't come are left out.
+    // Moves help undecided people choose, so every eligible member is alerted except decliners.
     const others = visibleMembers(deps.db, "plan", plan, listPlanAudience(deps.db, plan.id)).filter((member) =>
       member.id !== user.id && getPlanReply(deps.db, plan.id, member.id)?.reply !== "declined");
     await pushEdit(
@@ -699,6 +707,7 @@ export async function editPlan(deps: AppDeps, user: UserRow, rawId: string, body
       plan.id,
       `/?chat=plan:${plan.id}`,
       getCircleById(deps.db, plan.circle_id) ?? circle,
+      true,
     );
   }
   const fresh = getPlan(deps.db, plan.id);

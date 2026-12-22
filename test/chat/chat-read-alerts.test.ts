@@ -71,9 +71,10 @@ const chatPath = (kind: Kind, id: string, circleId: string) => `/api/${kind}s/${
  * Returns once Bea has four unread chat alerts for this chat.
  */
 async function pingBea(ctx: AppCtx, kind: Kind, id: string, circleId: string, alex: Person, bea: Person) {
+  await api(ctx, "POST", `/api/${kind}s/${id}/reply?circle=${circleId}`, { token: bea.token, body: { reply: "in" }, status: 200 });
   const path = chatPath(kind, id, circleId);
   const first = await api(ctx, "POST", path, { token: bea.token, body: { text: "who is coming?" }, status: 201 });
-  const beaMessage = first.json.chat.messages.find((message: { mine: boolean }) => message.mine).id as string;
+  const beaMessage = first.json.chat.messages.find((message: { mine: boolean; system: boolean }) => message.mine && !message.system).id as string;
   await flushChatNotices(true);
   ctx.advance(1000);
 
@@ -264,6 +265,7 @@ test("a batched notice for a recipient who has not read the chat still makes an 
     const { alex, bea, a } = await twoCircles(ctx);
     await subscribe(ctx, bea);
     const id = await newEvent(ctx, "plan", alex.token, a.id, "Pizza");
+    await api(ctx, "POST", `/api/plans/${id}/reply?circle=${a.id}`, { token: bea.token, body: { reply: "in" }, status: 200 });
     await api(ctx, "POST", `/api/notifications/read?circle=${a.id}`, { token: bea.token, status: 204 });
     await api(ctx, "POST", chatPath("plan", id, a.id), { token: bea.token, body: { text: "hello" }, status: 201 });
     await flushChatNotices(true);

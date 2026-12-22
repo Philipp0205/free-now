@@ -163,11 +163,11 @@ test("joining a circle you are already in tells nobody", async () => {
   });
 });
 
-test("a fresh database needs no new columns and the unread helpers are safe when empty", () => {
+test("a fresh database has the notification columns and unread helpers are safe when empty", () => {
   const db = openDb(":memory:");
   try {
     const cols = (db.prepare("PRAGMA table_info(notifications)").all() as Array<{ name: string }>).map((col) => col.name);
-    assert.deepEqual(cols.sort(), ["body", "circle_id", "created_at", "id", "kind", "read_at", "ref_id", "title", "user_id"]);
+    assert.deepEqual(cols.sort(), ["body", "circle_id", "created_at", "id", "joining", "kind", "read_at", "ref_id", "title", "user_id"]);
     assert.deepEqual(unreadNotificationsByCircle(db, "nobody"), {});
     assert.equal(countUnreadNotifications(db, "nobody", "nowhere"), 0);
   } finally {

@@ -51,9 +51,10 @@ for (const [width, height] of SIZES) {
     const finn = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Finn" });
     const circle = (await call("POST", "/api/circles", finn.token, { name: `Club ${width}` })).circle;
     const uma = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Uma", code: circle.inviteCode });
-    // A plan, a free-now post, and a plan chat message. Chat alerts only reach people in the chat: Uma writes first.
+    // A plan, a free-now post, and a plan chat message for someone joining the plan.
     const plan = (await call("POST", `/api/plans?circle=${circle.id}`, finn.token, { note: "Pizza night", time: "19:30" })).plan;
     await call("POST", `/api/socials?circle=${circle.id}`, finn.token, { note: "Coffee now" });
+    await call("POST", `/api/plans/${plan.id}/reply?circle=${circle.id}`, uma.token, { reply: "in" });
     await call("POST", `/api/plans/${plan.id}/chat?circle=${circle.id}`, uma.token, { text: "who is coming?" });
     await flushChatNotices(true);
     await new Promise((resolve) => setTimeout(resolve, 1100));

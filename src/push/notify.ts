@@ -2,6 +2,10 @@ import crypto from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import {
   isEventMuted,
+  getPlan,
+  getSocial,
+  getPlanReply,
+  getSocialReply,
   countCirclesForUser,
   deletePushSub,
   insertNotification,
@@ -48,6 +52,10 @@ export type Notice = {
   skipAlert?: boolean;
   /** Alert row only. The person already got this push through another circle. */
   skipPush?: boolean;
+  /** The first announcement is delivered to everyone who can discover the event. */
+  discovery?: boolean;
+  /** Override the joining filter for a notice with its own recipient rules. */
+  joining?: boolean;
   /** The body already says which circle, so no " · circle" suffix. */
   namesCircle?: boolean;
   /** Skip the push throttle entirely (chat mentions and replies). */
@@ -59,6 +67,26 @@ export type Notice = {
   preview?: string;
   add?: boolean;
 };
+
+const EVENT_KINDS = new Set(["plan", "social", "plan-reply", "plan-proposal", "reply", "join", "plan-change", "social-start", "arrived", "ended", "removed", "plan-moment", "host-transfer"]);
+
+/** Whether this event activity should alert this recipient at delivery time. */
+function joiningNotice(db: DatabaseSync, notice: Notice): boolean {
+  if (notice.joining !== undefined) return notice.joining;
+  if (notice.discovery || !notice.refId) return true;
+  let id = notice.refId;
+  if (notice.kind === "chat") {
+    const match = /^(plan|social):(.+)$/.exec(id);
+    if (!match) return true;
+    id = match[2];
+  } else if (!EVENT_KINDS.has(notice.kind)) return true;
+  const plan = getPlan(db, id);
+  const social = plan ? null : getSocial(db, id);
+  if (!plan && !social) return true;
+  if ((plan ?? social)?.creator_id === notice.userId) return true;
+  const reply = plan ? getPlanReply(db, id, notice.userId) : getSocialReply(db, id, notice.userId);
+  return Boolean(reply && !reply.blocked && ["coming", "join", "in", "maybe"].includes(reply.reply));
+}
 
 export function eventTitle(kind: "now" | "later" | "reply" | "time" | "start"): string {
   if (kind === "later") return "Free later";
@@ -154,6 +182,7 @@ export async function notifyUsers(
   withTx(db, () => {
     for (const notice of notices) {
       const scoped = scopeNotice(db, notice, circle);
+      const joining = joiningNotice(db, notice);
       if (!notice.skipAlert) {
         insertNotification(db, {
           id: crypto.randomUUID(),
@@ -164,10 +193,11 @@ export async function notifyUsers(
           refId: notice.refId,
           circleId: circle?.id ?? null,
           createdAt: now,
+          joining,
         });
       }
       const track = Boolean(circle && notice.refId && TRACKED_KINDS.has(notice.kind));
-      for (const sub of pushTargets(db, notice, now)) {
+      for (const sub of joining ? pushTargets(db, notice, now) : []) {
         const deliveryId = crypto.randomUUID();
         let tracked = false;
         if (track && circle && notice.refId) {

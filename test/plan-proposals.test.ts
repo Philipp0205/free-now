@@ -144,6 +144,7 @@ test("dismissing removes one proposal, tells the proposer, and leaves the date",
   await withApp(async ({ port, sent }) => {
     const { alex, bea, sam } = await circle(port);
     const id = await plan(port, alex.token);
+    await api(port, "POST", `/api/plans/${id}/reply`, { token: bea.token, body: { reply: "in" }, status: 200 });
     await api(port, "POST", `/api/plans/${id}/proposals`, { token: bea.token, body: { date: "2026-06-05" }, status: 201 });
     await api(port, "POST", `/api/plans/${id}/proposals`, { token: sam.token, body: { date: "2026-06-06" }, status: 201 });
     sent.length = 0;

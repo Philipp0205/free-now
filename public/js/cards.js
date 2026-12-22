@@ -30,6 +30,7 @@ import { PROPOSE_COPY } from "./plans/propose-date-copy.js";
 
 /** Card menu opened by the latest ⋯ tap; the render that draws it pops it in once. */
 let menuJustOpened = null;
+const pendingMaybe = new Set();
 
 /** The kit's pop for a menu that was just opened by a ⋯ tap. render() calls it once the menu is placed. */
 export function playMenuPop() {
@@ -421,7 +422,15 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
     }
     items.push({
       text: "Maybe",
-      action: () => { state.cardMenu = null; void sendReply(kind, item, "maybe"); },
+      action: () => {
+        state.cardMenu = null;
+        pendingMaybe.add(key);
+        render();
+        void sendReply(kind, item, "maybe").finally(() => {
+          pendingMaybe.delete(key);
+          render();
+        });
+      },
       on: maybe,
     });
   }
@@ -465,6 +474,7 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
       "aria-label": `More for ${label}`,
       "aria-expanded": String(open),
       "aria-haspopup": "menu",
+      disabled: pendingMaybe.has(key),
       onclick: (event) => {
         event.stopPropagation();
         state.cardMenu = open ? null : key;

@@ -100,9 +100,10 @@ export async function handlePushRoutes(ctx: AuthedRouteContext): Promise<boolean
     const circle = !requested && listCirclesForUser(deps.db, me.id).length === 0 ? null : requireCircle(deps, me.id, requested);
     const keep = alertKeeper(deps.db, deps.now(), deps.config.tz);
     const earlier = ctx.url.searchParams.get("earlier") === "1";
+    const all = ctx.url.searchParams.get("all") === "1";
     const rows = earlier
-      ? listReadNotifications(deps.db, me.id, circle ? circle.id : null, 200).filter(keep).slice(0, 50)
-      : circle ? listNotifications(deps.db, me.id, circle.id, 200).filter(keep).slice(0, 50) : listPersonalNotifications(deps.db, me.id);
+      ? listReadNotifications(deps.db, me.id, circle ? circle.id : null, 200, all).filter(keep).slice(0, 50)
+      : circle ? listNotifications(deps.db, me.id, circle.id, 200, all).filter(keep).slice(0, 50) : listPersonalNotifications(deps.db, me.id);
     const notifications = rows.map((row) => ({
       id: row.id,
       title: row.title,
@@ -112,6 +113,7 @@ export async function handlePushRoutes(ctx: AuthedRouteContext): Promise<boolean
       circleId: row.circle_id,
       createdAt: row.created_at,
       readAt: row.read_at,
+      joining: row.joining === 1,
     }));
     sendJson(res, 200, { notifications, unreadByCircle: unreadNotificationsByCircle(deps.db, me.id, keep) });
     return true;
@@ -119,7 +121,7 @@ export async function handlePushRoutes(ctx: AuthedRouteContext): Promise<boolean
 
   if (method === "POST" && pathname === "/api/notifications/read") {
     const circle = !requested && listCirclesForUser(deps.db, me.id).length === 0 ? null : requireCircle(deps, me.id, requested);
-    if (circle) markNotificationsRead(deps.db, me.id, circle.id, deps.now());
+    if (circle) markNotificationsRead(deps.db, me.id, circle.id, deps.now(), ctx.url.searchParams.get("all") === "1");
     else markPersonalNotificationsRead(deps.db, me.id, deps.now());
     sendEmpty(res, 204);
     return true;
