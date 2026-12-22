@@ -1,6 +1,7 @@
 import { state } from "../state.js";
 import { el } from "../lib.js";
 import { BUBBLE_COPY } from "./taco-bubble-copy.js";
+import { tacoLevel } from "./taco-joy.js";
 import { fedSignature, fedSince, levelChanged, petMood, tummyOf } from "./taco-pet.js";
 
 const PET_KEY = "fn_taco_pet";
@@ -9,10 +10,13 @@ const PET_KEY = "fn_taco_pet";
 export function tummyMeter() {
   const tummy = tummyOf(state.me?.circle?.heat);
   if (tummy == null) return null;
-  return el("div", {
-    class: "taco-tummy", role: "meter", "aria-label": BUBBLE_COPY.tummyLabel,
-    "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(tummy)), "data-pet-mood": petMood(tummy),
-  }, [el("span", { class: "taco-tummy-fill", style: `width:${Math.round(tummy)}%` })]);
+  return el("div", { class: "taco-tummy-group" }, [
+    el("div", {
+      class: "taco-tummy", role: "meter", "aria-label": BUBBLE_COPY.tummyLabel,
+      "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(tummy)), "data-pet-mood": petMood(tummy),
+    }, [el("span", { class: "taco-tummy-fill", style: `width:${Math.round(tummy)}%` })]),
+    el("span", { class: "taco-tummy-level", text: BUBBLE_COPY.tacoLevel(tacoLevel(state.me?.circle?.heat)) }),
+  ]);
 }
 
 function readPet() {

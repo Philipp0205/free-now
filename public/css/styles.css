@@ -4492,8 +4492,10 @@ html.ak-native .card-body[role="button"]:active { opacity: 1; }
 }
 .taco-shell[data-pet-mood="ecstatic"] .t-body { filter: brightness(1.1) saturate(1.15); }
 /* The tummy bar under the taco. */
+.taco-tummy-group { display: contents; }
 .taco-tummy { position: absolute; z-index: 2; left: 42px; bottom: -6px; width: 84px; height: 6px; border-radius: 3px; background: var(--hairline); box-shadow: 0 0 0 2px var(--bg); overflow: hidden; }
 .taco-tummy-fill { display: block; height: 100%; border-radius: 3px; background: #ffb13d; }
+.taco-tummy-level { position: absolute; z-index: 2; left: 132px; bottom: -10px; color: var(--text); font-size: 12px; font-weight: 650; line-height: 14px; white-space: nowrap; }
 /* The speech bubble beside the taco. */
 /* Always on while Now is open. Absolute with a fixed box, so a longer line never moves anything. The row keeps
    a fixed strip above the taco for it. The fill is white in dark and near black in light (--fill / --ink). */
