@@ -90,7 +90,7 @@ test("a host adds a link, guests tap it in the details, Edit changes and removes
       assert.equal(await field.getAttribute("type"), "url");
       assert.equal(await field.getAttribute("inputmode"), "url");
       assert.equal(await field.getAttribute("maxlength"), "500");
-      assert.equal(await field.getAttribute("placeholder"), "Tickets, menu, trailer…");
+      assert.equal(await field.getAttribute("placeholder"), "https://tacos.example/invite");
       assert.equal(await page.locator("#sheet-link").count(), 1);
       await field.fill("example.com/tickets");
       await shot(page, `add-sheet-${size.width}`);

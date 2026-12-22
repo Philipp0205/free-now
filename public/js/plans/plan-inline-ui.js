@@ -6,6 +6,7 @@ import { planDayRange } from "../when.js";
 import { whereInline } from "../where.js";
 import { invitePeople } from "./private-event.js";
 import { inviteField } from "./private-event-ui.js";
+import { INVITE_CARD_COPY as C } from "./invite-card-copy.js";
 
 /** The editors that sit inside a plan row, in place of its value. Each returns the nodes the open row holds. */
 
@@ -50,8 +51,8 @@ function textInline(tag, id, label, key, attrs) {
   return [field];
 }
 
-const detailsInline = () => textInline("textarea", "sheet-description", "Details", "description", { rows: "1", maxlength: "280", placeholder: "Optional" });
-const linkInline = () => textInline("input", "sheet-link", "Link", "link", { type: "url", inputmode: "url", autocapitalize: "off", autocorrect: "off", spellcheck: "false", maxlength: "500", placeholder: "Tickets, menu, trailer…" });
+const detailsInline = () => textInline("textarea", "sheet-description", "Details", "description", { rows: "1", maxlength: "280", placeholder: C.rows.description.hint });
+const linkInline = () => textInline("input", "sheet-link", "Link", "link", { type: "url", inputmode: "url", autocapitalize: "off", autocorrect: "off", spellcheck: "false", maxlength: "500", placeholder: C.rows.link.hint });
 
 /** The Who row: picked friends as chips, the search input, and the list of the rest as a dropdown. */
 function whoInline() {

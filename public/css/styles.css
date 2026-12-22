@@ -2805,7 +2805,7 @@ html.kb-open .plan-chips .plan-pill, html.ak-kb-open .plan-chips .plan-pill { mi
 /* With the keyboard up the field is snug, so it still fits above a short keyboard window. */
 html.kb-open .plan-mirror, html.kb-open textarea.plan-text { min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
 textarea.plan-text { height: 100%; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: var(--text); }
-textarea.plan-text::placeholder { color: var(--faint); }
+textarea.plan-text::placeholder { color: var(--faint); font-size: 14px; font-weight: 500; line-height: 1.35; }
 textarea.plan-text:focus { outline: none; box-shadow: inset 0 0 0 2px var(--ring); }
 .hl { color: inherit; border-radius: 6px; }
 /* One colour per field, used by its highlight in the text and by its row. Dark colours are bright, light ones deep, so both read on the control grey. */

@@ -44,6 +44,7 @@ export function cardFields(text, now, tz, { touched, autoPlace, current, people 
     link: keep("link"),
     repeat: keep("repeat"),
     who: keep("who"),
+    everyone: parsed.spans.some((span) => span.kind === "who" && span.everyone),
     unmatched: parsed.unmatched,
     auto: Object.fromEntries(Object.keys(auto).map((key) => [key, byHand(key) ? auto[key] : read[key]])),
   };

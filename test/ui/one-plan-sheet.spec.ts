@@ -81,7 +81,7 @@ test("the red orb opens the New plan sheet without tabs", { timeout: 90_000 }, a
     try {
       await openSheet(page);
       assert.equal((await page.locator("form.sheet h2").innerText()).trim(), "New plan");
-      assert.equal((await page.locator("form.sheet .plan-intro").innerText()).trim(), "Type it like you would text it.");
+      assert.equal((await page.locator("form.sheet .plan-intro").innerText()).trim(), "Type a sentence like this and the fields fill in.");
       assert.equal(await page.locator("#sheet-tab-now, #sheet-tab-plan").count(), 0, "no tabs");
       assert.equal(await page.getByRole("tab").count(), 0);
       await page.locator("#plan-help").waitFor();

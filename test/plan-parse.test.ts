@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parsePlanText } from "../public/js/plans/plan-parse.js";
+import { INVITE_CARD_COPY } from "../public/js/plans/invite-card-copy.js";
 
 const NOW = Date.parse("2026-12-13T12:00:00Z"); // Sunday 13 Dec 2026, 13:00 in Berlin
 const TZ = "Europe/Berlin";
@@ -160,6 +161,20 @@ test("place sentences: title, day, time, place and spans", () => {
 
 const FRIENDS = [{ id: "u-max", name: "Max Muster" }, { id: "u-tim", name: "Tim" }, { id: "u-tina", name: "Tina Turner" }];
 const full = (text: string) => parsePlanText(text, NOW, TZ, FRIENDS);
+
+test("the plan placeholder fills every field including the public audience", () => {
+  const text = INVITE_CARD_COPY.placeholder;
+  const read = full(text);
+  assert.deepEqual(
+    { title: read.title, date: read.date, time: read.time, place: read.place, repeat: read.repeat, description: read.description, link: read.link, who: read.who, unmatched: read.unmatched },
+    { title: "Tacos", date: "2026-12-16", time: "19:00", place: "Amanda's", repeat: "weekly", description: "I will make the invite.", link: "https://tacos.example/invite", who: [], unmatched: [] },
+  );
+  assert.deepEqual(spanTexts(text, FRIENDS).map(([kind]) => kind), ["title", "repeat", "time", "place", "description", "link", "who"]);
+  assert.equal(text.slice(read.spans.at(-1).start, read.spans.at(-1).end), "invite everyone");
+  assert.equal(full("Tacos at Amanda’s. Bring napkins").place, "Amanda’s");
+  assert.deepEqual(spanTexts("Tacos. INVITE EVERYONE").filter(([kind]) => kind === "who"), [["who", "INVITE EVERYONE"]]);
+  assert.equal(full("Tacos. Please don't invite everyone").description, "Please don't invite everyone");
+});
 
 test("a repeat is read together with its day and time, in English and German", () => {
   const en = full("Tacos every tuesday 7pm at luigis");

@@ -10,13 +10,22 @@ test("typed text fills the card", () => {
   const fields = cardFields("tacos tomorrow 7 at luigi's", NOW, TZ, fresh);
   assert.deepEqual(fields, {
     title: "tacos", date: "2026-12-14", time: "19:00", place: "luigi's", autoPlace: "luigi's",
-    description: "", link: "", repeat: "", who: "", unmatched: [], auto: noAuto(),
+    description: "", link: "", repeat: "", who: "", everyone: false, unmatched: [], auto: noAuto(),
   });
 });
 
 const PEOPLE = [{ id: "u-max", name: "Max" }, { id: "u-tim", name: "Tim" }];
 const EXAMPLE = "Tacos every tuesday 7pm at luigis. https://luigis.example with max, tim";
 const withPeople = (current: Record<string, string>, auto = noAuto()) => ({ ...fresh, people: PEOPLE, auto, current: { date: "", time: "", place: "", ...current } });
+
+test("invite everyone clears automatically selected friends, but not a manual choice", () => {
+  const typed = cardFields(EXAMPLE, NOW, TZ, withPeople({}));
+  const all = cardFields("Tacos. invite everyone", NOW, TZ, withPeople({ who: typed.who }, typed.auto));
+  assert.equal(all.who, "");
+  assert.equal(all.everyone, true);
+  const manual = cardFields("Tacos. invite everyone", NOW, TZ, withPeople({ who: "u-tim" }, typed.auto));
+  assert.equal(manual.who, "u-tim");
+});
 
 test("repeat, link and friends read from the text fill their fields and are remembered as auto", () => {
   const fields = cardFields(EXAMPLE, NOW, TZ, withPeople({}));

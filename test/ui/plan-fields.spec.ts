@@ -166,6 +166,7 @@ test("every row is edited inline, nothing opens under the list, and the edits su
       assert.equal(await page.locator("#where-query").inputValue(), "Augustenstr.", "the place text is the editor");
       await page.locator("#where-query").fill("Luigis");
       assert.equal(await page.locator("#plan-row-place .prow-pop").evaluate((node) => getComputedStyle(node).position), "absolute", "suggestions float over the content");
+      await page.locator("#plan-row-place .where-status.is-searching").waitFor({ state: "hidden" });
       await page.locator("#plan-row-place .prow-close").click();
       assert.equal(await page.locator("#plan-card-place").innerText(), "Luigis", "closing the row shows the typed place");
       await page.locator("#plan-row-description").click();
@@ -290,15 +291,15 @@ test("an empty sheet guides the text with muted hints, and each row is one compa
     const page = await openPlan(width, height);
     try {
       const hints: Record<string, string> = {
-        "#plan-card-place": "add a place, e.g. 'at luigi's'",
-        "#plan-row-description .prow-value": "add details after a full stop",
-        "#plan-row-link .prow-value": "paste a link, e.g. https://...",
-        "#plan-row-repeat .prow-value": "add 'every tuesday'",
-        "#plan-row-who .prow-value": "everyone, or add 'with max, tim'",
-        "#plan-card-edit-when .prow-hint": "add a time, e.g. 'tomorrow 7pm'",
+        "#plan-card-place": "Amanda's",
+        "#plan-row-description .prow-value": "I will make the invite.",
+        "#plan-row-link .prow-value": "https://tacos.example/invite",
+        "#plan-row-repeat .prow-value": "Every Wednesday",
+        "#plan-row-who .prow-value": "Everyone",
+        "#plan-card-when": "Wednesday 19:00",
       };
       for (const [selector, text] of Object.entries(hints)) assert.equal((await page.locator(selector).innerText()).trim(), text, selector);
-      assert.equal(await page.locator("#plan-card-title").getAttribute("placeholder"), "start with a name, e.g. 'Tacos'");
+      assert.equal(await page.locator("#plan-card-title").getAttribute("placeholder"), "Tacos");
       assert.equal(await page.locator(".plan-rows .prow.is-missing").count(), 6, "every row but the title shows muted");
       const heights = await page.locator(".plan-rows .prow").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
       assert.equal(heights.length, 7);
@@ -308,6 +309,42 @@ test("an empty sheet guides the text with muted hints, and each row is one compa
     } finally {
       await page.context().close();
     }
+  }
+});
+
+test("the suggested sentence fills and creates a public weekly plan on a phone", { timeout: 120_000 }, async () => {
+  const page = await openPlan(360, 640, ["Max", "Tim"]);
+  try {
+    const text = "Tacos every Wednesday 19:00 at Amanda's. I will make the invite. https://tacos.example/invite invite everyone";
+    assert.equal(await page.locator("#sheet-note").getAttribute("placeholder"), text);
+    await page.getByText("Type a sentence like this and the fields fill in.").waitFor();
+    await shot(page, "suggested-empty-360");
+    await page.locator("#sheet-note").click();
+    await page.locator("#sheet-note").fill(text);
+    assert.equal(await page.locator("#plan-card-title").inputValue(), "Tacos");
+    assert.match(await page.locator("#plan-card-when").innerText(), /^Wed .*19:00$/);
+    assert.match(await page.locator("#plan-row-repeat .prow-value").innerText(), /Wed/);
+    assert.equal(await page.locator("#plan-card-place").innerText(), "Amanda's");
+    assert.equal(await page.locator("#plan-row-description .prow-value").innerText(), "I will make the invite.");
+    assert.equal(await page.locator("#plan-row-link .prow-value").innerText(), "tacos.example");
+    assert.equal(await page.locator("#plan-row-who .prow-value").innerText(), "Everyone");
+    assert.equal(await page.locator("#plan-row-who.is-missing").count(), 0);
+    await shot(page, "suggested-filled-360");
+    const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
+    await page.locator(".sheet-dock").getByRole("button", { name: "Add plan", exact: true }).click();
+    const response = await created;
+    assert.equal(response.status(), 201);
+    const posted = response.request().postDataJSON();
+    assert.equal(posted.note, "Tacos");
+    assert.equal(posted.time, "19:00");
+    assert.equal(new Date(`${posted.date}T00:00:00Z`).getUTCDay(), 3);
+    assert.equal(posted.place, "Amanda's");
+    assert.equal(posted.description, "I will make the invite.");
+    assert.equal(posted.link, "https://tacos.example/invite");
+    assert.deepEqual(posted.invitees, []);
+    assert.deepEqual({ freq: posted.recurrence.freq, byDay: posted.recurrence.byDay }, { freq: "weekly", byDay: [3] });
+  } finally {
+    await page.context().close();
   }
 });
 
