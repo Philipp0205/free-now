@@ -9,11 +9,14 @@ import { forgetOpenDm, openDm } from "./chat/dm-inbox.js";
 import { openWhatsNewList } from "./whats-new-ui.js";
 import { showOnMap } from "./map-card.js";
 import { closeAlerts, onTab } from "./nav.js";
+import { ALERTS_FILTER_COPY } from "./notifications/alerts-filter-copy.js";
 
 // Alerts shown during this Alerts visit. Seen alerts leave the server list, but stay here until the visit ends.
 let hold = { key: "", notes: [] };
 // Read alerts fetched by "Show earlier". Null until asked; lives only for the visit.
 let earlier = null;
+let filter = "joining";
+let extra = [];
 
 /** Alerts is on screen: its tab is active and no chat covers it. */
 function alertsOnScreen() {
@@ -41,6 +44,8 @@ export function syncAlertsVisit() {
 export function endAlertsVisit() {
   hold = { key: "", notes: [] };
   earlier = null;
+  filter = "joining";
+  extra = [];
 }
 
 /** Fresh server list merged with the visit's hold, deduped by id, newest first. */
@@ -152,10 +157,11 @@ export function applyAlertUnread(totals) {
 
 /** Marks the alerts read (this circle's, or personal ones without a circle), then clears the bell badge and the circle dot together. */
 export async function markAlertsRead() {
-  await api("/api/notifications/read", { method: "POST", body: {} });
+  await api(`/api/notifications/read${filter === "all" ? "?all=1" : ""}`, { method: "POST", body: {} });
   const readAt = Date.now();
   state.notifications = withReadAt(state.notifications, readAt);
   hold.notes = withReadAt(hold.notes, readAt);
+  if (filter === "all") extra = withReadAt(extra, readAt);
   const current = state.me?.circles?.find((circle) => circle.id === state.me?.circle?.id);
   if (current) current.alertUnread = 0;
   persistCachedState();
@@ -164,14 +170,15 @@ export async function markAlertsRead() {
 /** Marks one alert read on the server, then lowers the bell badge and its circle dot by one if it was unread. */
 async function markOneRead(note) {
   await api(`/api/notifications/${encodeURIComponent(note.id)}/read`, { method: "POST", body: {} });
-  const now = [...state.notifications, ...hold.notes].find((item) => item.id === note.id);
+  const now = [...state.notifications, ...hold.notes, ...extra].find((item) => item.id === note.id);
   if (!now || now.readAt) return;
   const readAt = Date.now();
   const mark = (list) => list.map((item) => (item.id === note.id ? { ...item, readAt } : item));
   state.notifications = mark(state.notifications);
   hold.notes = mark(hold.notes);
+  extra = mark(extra);
   const circle = note.circleId && state.me?.circles?.find((item) => item.id === note.circleId);
-  if (circle) circle.alertUnread = Math.max(0, (circle.alertUnread || 0) - 1);
+  if (circle && note.joining !== false) circle.alertUnread = Math.max(0, (circle.alertUnread || 0) - 1);
   persistCachedState();
 }
 
@@ -199,6 +206,7 @@ async function dismissAlert(note) {
   await markOneRead(note);
   state.notifications = state.notifications.filter((item) => item.id !== note.id);
   hold.notes = hold.notes.filter((item) => item.id !== note.id);
+  extra = extra.filter((item) => item.id !== note.id);
   state.signature = "";
   setTimeout(() => {
     if (!state.sheet && !isTyping()) render();
@@ -373,10 +381,33 @@ function pastCard(note) {
 
 /** "Show earlier" fetches the already-read alerts once for this visit. */
 async function loadEarlier() {
-  const data = await api("/api/notifications?earlier=1");
+  const data = await api(`/api/notifications?earlier=1${filter === "all" ? "&all=1" : ""}`);
   earlier = (data.notifications || []).map((note) => ({ ...note, readAt: note.readAt ?? 1 }));
   state.signature = "";
   render();
+}
+
+/** Fetch the additional quiet activity only when All is selected. */
+async function setAlertFilter(next) {
+  if (next === "all") {
+    const data = await api("/api/notifications?all=1");
+    extra = data.notifications.filter((note) => !note.joining);
+  }
+  filter = next;
+  earlier = null;
+  state.signature = "";
+  render();
+}
+
+function alertFilters() {
+  return el("div", { class: "home-chips", role: "group", "aria-label": ALERTS_FILTER_COPY.label }, ["joining", "all"].map((id) =>
+    el("button", {
+      class: filter === id ? "home-chip on" : "home-chip",
+      type: "button",
+      "aria-pressed": filter === id ? "true" : "false",
+      text: ALERTS_FILTER_COPY[id],
+      onclick: () => { void run(() => setAlertFilter(id)); },
+    })));
 }
 
 /** Below the unread list: the Show earlier button, or the loaded read alerts (no X, no swipe). */
@@ -401,7 +432,7 @@ function earlierSection() {
 }
 
 export function alertsScreen() {
-  const notes = shownAlerts();
+  const notes = [...shownAlerts(), ...(filter === "all" ? extra : [])].sort((a, b) => b.createdAt - a.createdAt);
   const items = notes.length
     ? notes.map(alertCard)
     : [el("p", { class: "help", style: "padding: 8px 20px", text: "When a friend is free, it shows up here." })];
@@ -415,6 +446,7 @@ export function alertsScreen() {
   return el("div", {}, [
     screenHeader("Alerts"),
     dev,
+    alertFilters(),
     markAllRow(notes),
     el("div", { class: "list" }, items),
     earlierSection(),

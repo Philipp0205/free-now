@@ -915,7 +915,7 @@ async function fireSlot(chatId: string, userId: string, force: boolean): Promise
 type ChatPushInfo = { count: number; preview: string; add: boolean };
 
 async function deliverChatPush(deps: ChatDeps, chat: ChatRow, userIds: string[], body: string, info: ChatPushInfo): Promise<void> {
-  const allowed = new Set(chatAudience(deps.db, chat).map((member) => member.id));
+  const allowed = new Set(noticeAudience(deps.db, chat).map((member) => member.id));
   const recipients = userIds.filter((id) => allowed.has(id) && !isMuted(deps.db, chat.id, id));
   if (recipients.length === 0) return;
   deps.db.prepare("UPDATE chats SET last_push_at = ? WHERE id = ?").run(deps.now(), chat.id);
@@ -976,12 +976,21 @@ function readerCircle(db: DatabaseSync, chat: Pick<ChatRow, "ref_id" | "circle_i
 }
 
 function noticeRecipients(db: DatabaseSync, chat: ChatRow, senderId: string): Array<{ id: string }> {
-  return chatAudience(db, chat).filter((member) => member.id !== senderId && !isMuted(db, chat.id, member.id));
+  return noticeAudience(db, chat).filter((member) => member.id !== senderId && !isMuted(db, chat.id, member.id));
 }
 
 function recipientStillEligible(db: DatabaseSync, chat: ChatRow, userId: string): boolean {
   if (isMuted(db, chat.id, userId)) return false;
-  return chatAudience(db, chat).some((member) => member.id === userId);
+  return noticeAudience(db, chat).some((member) => member.id === userId);
+}
+
+/** Event activity can be browsed by everyone who can see the event, without changing chat membership. */
+function noticeAudience(db: DatabaseSync, chat: ChatRow): MemberRow[] {
+  if (chat.kind !== "plan" && chat.kind !== "social") return chatAudience(db, chat);
+  const members = chat.kind === "plan" ? listPlanAudience(db, chat.ref_id) : listMembers(db, chat.circle_id);
+  const invited = inviteeIds(db, chat.kind, chat.ref_id);
+  return members.filter((member) => (!invited || invited.has(member.id) || member.id === chat.host_id)
+    && !(chat.kind === "plan" ? getPlanReply(db, chat.ref_id, member.id) : getSocialReply(db, chat.ref_id, member.id))?.blocked);
 }
 
 /** Who may read and write a chat: the circle, or for an event the host, people coming, and earlier writers. Never blocked people. */
@@ -1008,12 +1017,12 @@ export function chatAudience(db: DatabaseSync, chat: ChatRow): MemberRow[] {
   const coming = chat.kind === "social"
     ? all<{ user_id: string }>(
       db,
-      "SELECT user_id FROM social_joins WHERE social_id = ? AND blocked = 0 AND reply IN ('coming', 'join')",
+      "SELECT user_id FROM social_joins WHERE social_id = ? AND blocked = 0 AND reply IN ('coming', 'join', 'maybe')",
       chat.ref_id,
     )
     : all<{ user_id: string }>(
       db,
-      "SELECT user_id FROM plan_joins WHERE plan_id = ? AND blocked = 0 AND reply IN ('coming', 'join')",
+      "SELECT user_id FROM plan_joins WHERE plan_id = ? AND blocked = 0 AND reply IN ('coming', 'join', 'maybe')",
       chat.ref_id,
     );
   for (const row of coming) {

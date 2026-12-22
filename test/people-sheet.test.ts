@@ -3,7 +3,7 @@ import fs from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { cardCrowd } from "../public/js/map-pin.js";
-import { attendanceText, GUEST_COPY } from "../public/js/plans/guest-copy.js";
+import { attendanceText, guestName, guestReplyLine } from "../public/js/plans/guest-copy.js";
 import { api, testEmail, withApp } from "./http.js";
 
 test("people sheet groups real replies and identifies their guests", async () => {
@@ -23,20 +23,20 @@ test("people sheet groups real replies and identifies their guests", async () =>
     assert.ok(start >= 0 && end > start);
     type Node = { attrs: { class?: string; text?: string }; children: Node[] };
     const draw = vm.runInNewContext(`${source.slice(start, end).replace("export function", "function")}\npeopleLists`, {
-      cardCrowd, attendanceText, GUEST_COPY,
+      cardCrowd, attendanceText, guestName, guestReplyLine,
+      state: { me: { user: { id: host.user.id } } },
       MAYBE_COPY: { group: "Maybe" },
       el: (_tag: string, attrs: Node["attrs"] = {}, children: Node[] = []) => ({ attrs, children: children.filter(Boolean) }),
       planReplyLine: (person: { name: string; reply: string }) => `${person.name} is ${person.reply === "maybe" ? "maybe" : "in"}`,
       guestDetailRow: (text: string) => ({ attrs: { text }, children: [] }),
       circleCountsLine: () => null,
-    }) as (kind: string, item: unknown, over: boolean, showGuests: boolean) => Node[];
+    }) as (kind: string, item: unknown, over: boolean) => Node[];
     const texts = (node: Node): string[] => [node.attrs.text || "", ...node.children.flatMap(texts)];
-    const shown = draw("plan", item, false, true).filter(Boolean).flatMap(texts);
+    const shown = draw("plan", item, false).filter(Boolean).flatMap(texts);
     assert.ok(shown.includes("4 coming"));
     assert.ok(shown.includes("Hana · host"));
-    assert.ok(shown.includes("Alex is in · +2 guests"));
+    assert.ok(shown.includes("Alex · +2 is in"));
     assert.ok(shown.includes("Maybe"));
     assert.ok(shown.includes("Bea is maybe"));
-    assert.ok(!draw("plan", item, false, false).filter(Boolean).flatMap(texts).includes("Alex is in · +2 guests"));
   });
 });

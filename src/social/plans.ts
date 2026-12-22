@@ -143,6 +143,7 @@ export function newPlanNotice(plan: PlanRow, hostName: string, today: string) {
     title: noticeDay(plan.for_date, today),
     body: place ? `${hostName}: ${plan.note}${when} · ${audiencePlace(place)}` : `${hostName}: ${plan.note}${when}`,
     kind: "plan",
+    discovery: true,
     refId: plan.id,
     tag: `plan:${plan.id}`,
     url: `/?chat=plan:${plan.id}`,

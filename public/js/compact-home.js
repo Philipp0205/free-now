@@ -2,7 +2,7 @@
  * Pure rules for the compact view of the Now list: the saved choice, the who-line and the date.
  * No DOM and no app state, so the rules can be tested with a plain storage object and a frozen clock.
  */
-import { cardCrowd, guestCount } from "./map-pin.js";
+import { cardCrowd } from "./map-pin.js";
 import { clockText, dayLabel, zonedParts } from "./when.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
 import { eventRange } from "./plans/event-end.js";
@@ -49,7 +49,7 @@ export function compactWho(host, joined = [], cap = COMPACT_WHO_CAP) {
   const crowd = cardCrowd(host, joined);
   const shown = crowd.people.slice(0, cap);
   const names = shown.map((person) => String(person?.name ?? "").trim() || "Someone");
-  const more = crowd.people.length - shown.length + guestCount(crowd.people);
+  const more = crowd.people.length - shown.length;
   const maybe = crowd.maybe.length;
   const going = more > 0 ? `${names.join(", ")} and ${more} more` : names.join(", ");
   const text = maybe > 0 ? [going, MAYBE_COPY.count(maybe)].filter(Boolean).join(", ") : going;

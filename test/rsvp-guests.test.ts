@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { compactWho } from "../public/js/compact-home.js";
 import { cardCrowd, goingCrowd, guestCount } from "../public/js/map-pin.js";
-import { attendanceText } from "../public/js/plans/guest-copy.js";
+import { attendanceText, guestName, guestReplyLine, GUEST_COPY } from "../public/js/plans/guest-copy.js";
 import { groupJoinedByCircle } from "../src/social/circle-counts.js";
 import { openDb } from "../src/db.js";
 import { api, testEmail, withApp } from "./http.js";
@@ -28,7 +28,9 @@ for (const kind of ["plans", "socials"] as const) {
       assert.equal(item.joined.length, 0);
       assert.equal(goingCrowd(item.creator, item.joined).total, 3);
       assert.equal(attendanceText(cardCrowd(item.creator, item.joined)), "3 coming");
-      assert.equal(compactWho(item.creator, item.joined).text, "Host and 2 more");
+      assert.equal(compactWho(item.creator, item.joined).text, "Host");
+      assert.equal(guestName(item.creator), "Host · +2");
+      assert.equal(GUEST_COPY.brings(item.creator.name, item.creator.guests), "Host brings 2 guests");
       const listed = await api(port, "GET", `/api/${kind}`, { token: host.token });
       assert.equal(listed[kind][0].creator.guests, 2);
       const groups = groupJoinedByCircle({
@@ -67,8 +69,14 @@ for (const kind of ["plans", "socials"] as const) {
       assert.equal(attendanceText(crowd), "4 coming");
       assert.equal(crowd.people.length + guestCount(crowd.people), 4);
       assert.equal(goingCrowd(item.creator, item.joined).total, 4);
-      assert.equal(compactWho(item.creator, item.joined).more, 2);
-      assert.equal(compactWho(item.creator, item.joined).text, "Host, Alex and 2 more");
+      assert.equal(compactWho(item.creator, item.joined).more, 0);
+      assert.equal(compactWho(item.creator, item.joined).text, "Host, Alex");
+      assert.equal(guestName(item.creator), "Host");
+      assert.equal(guestName(item.joined[0]), "Alex · +2");
+      assert.equal(guestReplyLine(item.joined[0], "Alex is in, arriving 18:00", false), "Alex · +2 is in, arriving 18:00");
+      assert.equal(guestReplyLine(item.joined[0], "You're in", true), "Alex · +2 is in");
+      assert.equal(guestReplyLine(item.creator, "Host is in", false), "Host is in");
+      assert.equal(GUEST_COPY.brings(item.joined[0].name, 1), "Alex brings 1 guest");
       result = await reply({ reply: "in" });
       assert.equal(result[key].joined[0].guests, 2);
       if (kind === "socials") {

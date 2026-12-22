@@ -49,7 +49,7 @@ for (const kind of ["plan", "social"] as const) {
       await expect(page.getByRole("dialog", { name: "Details" })).toHaveCount(0);
       await expect(people.locator(".members-count")).toHaveText("4 coming");
       await expect(people.getByText("Hana · host", { exact: true })).toBeVisible();
-      await expect(people.getByText("Alex is in · +2 guests", { exact: true })).toBeVisible();
+      await expect(people.getByText("Alex · +2 is in", { exact: true })).toBeVisible();
       await expect(people.getByText("Bea is maybe", { exact: true })).toBeVisible();
       await expect(people.getByText("Cy can't", { exact: true })).toBeVisible();
       const box = await people.boundingBox();

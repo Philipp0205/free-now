@@ -48,8 +48,10 @@ test("a Flic press sends one Buzz push to each other member and a confirmation t
 
 test("a repeat press skips the renotify wait but a bounce inside 15 s sends nothing", async () => {
   await withApp(async (ctx) => {
-    const { alex } = await seed(ctx);
+    const { alex, bea, cam } = await seed(ctx);
     await press(ctx, alex);
+    const id = (ctx.db.prepare("SELECT id FROM socials").get() as { id: string }).id;
+    for (const person of [bea, cam]) await api(ctx, "POST", `/api/socials/${id}/reply`, { token: person.token, body: { reply: "in" }, status: 200 });
     ctx.advance(5_000);
     ctx.sent.length = 0;
     assert.equal((await press(ctx, alex)).status, 200);
@@ -65,6 +67,7 @@ test("a muted social skips the Buzz push for the muted member", async () => {
     const { alex, bea, cam } = await seed(ctx);
     await press(ctx, alex);
     const id = (ctx.db.prepare("SELECT id FROM socials").get() as { id: string }).id;
+    for (const person of [bea, cam]) await api(ctx, "POST", `/api/socials/${id}/reply`, { token: person.token, body: { reply: "in" }, status: 200 });
     await api(ctx, "POST", `/api/socials/${id}/mute`, { token: bea.token, body: { muted: true }, status: 200 });
     ctx.advance(20_000);
     ctx.sent.length = 0;

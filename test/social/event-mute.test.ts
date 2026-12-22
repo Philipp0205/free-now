@@ -125,6 +125,10 @@ test("a muted person gets no push and no alert for any event update kind, but a 
     const { alex, bea, cam, circle } = await seed(ctx.port);
     const plan = await makePlan(ctx, alex, circle.id);
     const social = await makeSocial(ctx, alex, circle.id);
+    for (const [kind, id] of [["plan", plan.id], ["social", social.id]] as const) {
+      await reply(ctx, kind, id, bea);
+      await reply(ctx, kind, id, cam);
+    }
     for (const [kind, id] of [["plan", plan.id], ["social", social.id]] as const) await mute(ctx, kind, id, bea);
     const sender: PushSender = { async send(sub, payload: PushPayload) { ctx.sent.push({ endpoint: sub.endpoint, payload }); } };
     const notice = (person: Person, kind: string, refId: string | null): Notice => ({ userId: person.user.id, title: "T", body: "B", kind, refId, tag: `${kind}:${refId}` });
@@ -155,6 +159,7 @@ test("a muted plan stays quiet for plan changes, reminders, replies and ends, an
     const { alex, bea, cam, circle } = await seed(ctx.port);
     const plan = await makePlan(ctx, alex, circle.id);
     await reply(ctx, "plan", plan.id, cam);
+    await reply(ctx, "plan", plan.id, bea);
     await mute(ctx, "plan", plan.id, bea);
     await mute(ctx, "plan", plan.id, cam);
 
@@ -162,7 +167,7 @@ test("a muted plan stays quiet for plan changes, reminders, replies and ends, an
     await api(ctx, "PATCH", `/api/plans/${plan.id}?circle=${circle.id}`, { token: alex.token, body: { time: "19:00" }, status: 200 });
     assert.deepEqual(endpoints(ctx.sent), [], "plan-change skips both muted people");
     await api(ctx, "POST", `/api/plans/${plan.id}/remind?circle=${circle.id}`, { token: alex.token, status: 200 });
-    assert.deepEqual(endpoints(ctx.sent), [], "plan-remind skips Bea, who has not answered");
+    assert.deepEqual(endpoints(ctx.sent), [], "plan-remind skips people who have answered");
 
     await mute(ctx, "plan", plan.id, bea, false);
     ctx.sent.length = 0;
@@ -188,6 +193,7 @@ test("a muted person who is removed is still told", async () => {
   await withApp(async (ctx) => {
     const { alex, bea, circle } = await seed(ctx.port);
     const plan = await makePlan(ctx, alex, circle.id);
+    await reply(ctx, "plan", plan.id, bea);
     await mute(ctx, "plan", plan.id, bea);
     ctx.sent.length = 0;
     await api(ctx, "DELETE", `/api/plans/${plan.id}/people/${bea.user.id}?circle=${circle.id}`, { token: alex.token, status: 204 });

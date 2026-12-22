@@ -7,7 +7,7 @@ import { youAreAdmin } from "./members.js";
 import { canShareCircles, endManaged, mapsUrl, openAdminEdit, openArrivalPicker, openEventDetail, openPeopleSheet, openShareCircles } from "./event-sheets.js";
 import { clock, appTz, el, icon, remaining, run } from "./lib.js";
 import { arrivalDefault, arriveClock, avatarStack, replySummary, sendReply } from "./replies.js";
-import { avatar } from "./avatars.js";
+import { guestAvatar } from "./avatars.js";
 import { compactTitle, compactWhen, compactWho } from "./compact-home.js";
 import { addPlanToCalendar, cardActions, planOpen, remindCooling, remindFriends, shareMenuItem } from "./plan-share.js";
 import { calendarSavedState, readSaved } from "./calendar-saved.js";
@@ -30,6 +30,7 @@ import { PROPOSE_COPY } from "./plans/propose-date-copy.js";
 
 /** Card menu opened by the latest ⋯ tap; the render that draws it pops it in once. */
 let menuJustOpened = null;
+const pendingMaybe = new Set();
 
 /** The kit's pop for a menu that was just opened by a ⋯ tap. render() calls it once the menu is placed. */
 export function playMenuPop() {
@@ -230,9 +231,9 @@ export function compactRow(kind, item, { ended = false } = {}) {
     item.private ? privateBadge("private-badge compact-private") : null,
     kind === "plan" ? momentChip(item) : null,
     el("span", { class: "compact-who" }, [
-      el("span", { class: "compact-faces", "aria-hidden": "true" }, [
-        ...who.shown.map((person) => avatar(person, 22)),
-        who.more ? el("span", { class: "compact-more", text: `+${who.more}` }) : null,
+      el("span", { class: "compact-faces" }, [
+        ...who.shown.map((person) => guestAvatar(person, 22)),
+        who.more ? el("span", { class: "compact-more", "aria-hidden": "true", text: `+${who.more}` }) : null,
       ]),
       el("span", { class: "visually-hidden", text: who.text }),
       who.maybe ? el("span", { class: "compact-maybe", "aria-hidden": "true", text: MAYBE_COPY.count(who.maybe) }) : null,
@@ -421,7 +422,15 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
     }
     items.push({
       text: "Maybe",
-      action: () => { state.cardMenu = null; void sendReply(kind, item, "maybe"); },
+      action: () => {
+        state.cardMenu = null;
+        pendingMaybe.add(key);
+        render();
+        void sendReply(kind, item, "maybe").finally(() => {
+          pendingMaybe.delete(key);
+          render();
+        });
+      },
       on: maybe,
     });
   }
@@ -465,6 +474,7 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
       "aria-label": `More for ${label}`,
       "aria-expanded": String(open),
       "aria-haspopup": "menu",
+      disabled: pendingMaybe.has(key),
       onclick: (event) => {
         event.stopPropagation();
         state.cardMenu = open ? null : key;

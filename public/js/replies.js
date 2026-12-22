@@ -7,7 +7,7 @@ import { render } from "./render.js";
 import { openEventDetail } from "./event-sheets.js";
 import { appTz, clock, el, icon, run, scheduleErrorClear } from "./lib.js";
 import { inReply } from "./composer.js";
-import { avatar } from "./avatars.js";
+import { guestAvatar } from "./avatars.js";
 import { whoLine } from "./plans/who-line.js";
 import { playRsvpTaco } from "./plans/rsvp-taco.js";
 import { MAYBE_COPY } from "./plans/maybe-copy.js";
@@ -37,11 +37,9 @@ export function maybeLine(person, mine) {
 /** The card's faces: host first, then everyone In. Maybe and Can't stay out of the stack. */
 export function avatarStack(item) {
   const crowd = cardCrowd(item.creator, item.joined);
-  const guests = guestCount(crowd.people);
   return el("div", { class: "avatars" }, [
-    ...crowd.stack.map((person) => avatar(person)),
+    ...crowd.stack.map((person) => guestAvatar(person)),
     crowd.more ? el("span", { class: "avatar avatar-more", text: `+${crowd.more}`, "aria-label": `${crowd.more} more` }) : null,
-    guests ? el("span", { class: "avatar avatar-more", role: "img", text: GUEST_COPY.bubble(guests), "aria-label": crowd.people.filter((person) => person.guests).map((person) => GUEST_COPY.of(person.guests, person.name)).join(", ") }) : null,
   ]);
 }
 
