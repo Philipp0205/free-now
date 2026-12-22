@@ -27,6 +27,13 @@ const byId = (id: string) => RAW.find((e) => e.id === id)!;
 const entry = (id: string) => ({ id, date: "2026-11-05", title: id, bullets: ["one", "two"] });
 const LIST = [entry("c"), entry("b"), entry("a")];
 
+test("host role transfer is the newest entry", () => {
+  const item = byId("2026-12-21-host-transfer");
+  assert.equal(item.title, "Hand off or ask for the host role");
+  assert.match(item.bullets.join(" "), /Ask to host/);
+  assert.equal(RAW.findIndex((e) => e.id === item.id), 0);
+});
+
 test("hosts can bring guests", () => {
   const item = byId("2026-12-21-host-guests");
   assert.equal(item.title, "Hosts can bring guests too");
@@ -34,11 +41,11 @@ test("hosts can bring guests", () => {
   assert.equal(RAW.findIndex((e) => e.id === item.id), RAW.findIndex((e) => e.id === "2026-12-21-whats-new-every-change") + 1);
 });
 
-test("the What's new restoration entry is newest and describes full per-entry details", () => {
+test("the What's new restoration entry follows host transfer and describes full per-entry details", () => {
   const item = byId("2026-12-21-whats-new-every-change");
   assert.equal(item.title, "Every change, with the details");
   assert.equal(item.bullets.length, 3);
-  assert.ok(RAW.findIndex((e) => e.id === item.id) === 0);
+  assert.equal(RAW.findIndex((e) => e.id === item.id), RAW.findIndex((e) => e.id === "2026-12-21-host-transfer") + 1);
 });
 
 test("the calendar email sharing entry follows host guests", () => {
@@ -1166,9 +1173,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v305 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v306 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v305");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v306");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

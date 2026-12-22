@@ -5,7 +5,7 @@ import { audiencePlace } from "./place.js";
 import { emptyWhereSession, state } from "./state.js";
 import { api, isNetworkFailure, refresh } from "./session.js";
 import { render } from "./render.js";
-import { canManageEvent, linkify } from "./cards.js";
+import { canManageEvent, linkify, openHostTransfer, toggleHostRequest } from "./cards.js";
 import { chatRow } from "./chat.js";
 import { deliveryLine } from "./push-install.js";
 import { calPlanOver, calSocialDay, calSocialOver, calToday, mapCircleLine, mapEvents } from "./events.js";
@@ -18,6 +18,7 @@ import { whereBlock, wherePayload } from "./where.js";
 import { guestDetailRow, planReplyLine } from "./map-card.js";
 import { avatar } from "./avatars.js";
 import { closeSheet } from "./sheets.js";
+import { HOST_TRANSFER_COPY } from "./plans/host-transfer-copy.js";
 import { canProposeDate } from "./plans/propose-date.js";
 import { openProposeDate, proposalsBlock } from "./plans/propose-date-ui.js";
 import { PROPOSE_COPY } from "./plans/propose-date-copy.js";
@@ -141,6 +142,8 @@ export function eventDetailSheet() {
   const calendar = detail.from === "calendar";
   const over = detail.from === "ended" || ((calendar || detail.from === "bills") && (kind === "plan" ? calPlanOver(item) : calSocialOver(item)));
   const mine = item.creator?.id === state.me.user.id;
+  const myJoin = (item.joined || []).find((person) => person.id === state.me.user.id);
+  const isJoining = Boolean(myJoin && ["coming", "join", "in"].includes(myJoin.reply));
   const when = detailWhen(kind, item, over);
   const crowd = cardCrowd(item.creator, item.joined);
   const line = (person) => (kind === "plan" ? planReplyLine(person) : replyLine(person, item));
@@ -163,7 +166,16 @@ export function eventDetailSheet() {
         kind === "plan" ? categoryChip(item, "category-chip detail-category") : null,
         kind === "plan" ? repeatMarker(item, "detail-private repeat-line") : null,
         eventPhoto(kind, item, "event-photo detail-photo"),
-        mine && !over ? hostPhotoRow(kind, item, [editButton(kind, item)]) : null,
+        mine && !over ? hostPhotoRow(kind, item, [
+          editButton(kind, item),
+          el("button", { class: "text-btn", type: "button", text: HOST_TRANSFER_COPY.transfer, onclick: () => openHostTransfer(kind, item) }),
+        ]) : null,
+        !mine && isJoining && !over ? el("button", {
+          class: "text-btn",
+          type: "button",
+          text: item.hostRequestPending ? HOST_TRANSFER_COPY.cancelRequest : HOST_TRANSFER_COPY.request,
+          onclick: () => { void toggleHostRequest(kind, item); },
+        }) : null,
         kind === "plan" && item.description ? el("p", { class: "detail-desc" }, linkify(item.description)) : null,
         kind === "plan" && item.link ? detailLink(item.link) : null,
         item.place || item.location ? el("p", { class: "detail-place", text: audiencePlace(item.place) || "nearby" }) : null,

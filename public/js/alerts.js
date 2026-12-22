@@ -299,8 +299,39 @@ function alertCard(note) {
       el("p", { text: note.body }),
     ]),
   ]);
+  const requestParts = note.kind === "host-request" && note.refId?.includes(":") ? note.refId.split(":") : null;
+  const requestedKind = requestParts
+    ? (state.plans.some((item) => item.id === requestParts[0]) ? "plan" : state.socials.some((item) => item.id === requestParts[0]) ? "social" : "")
+    : "";
+  const actions = requestParts && requestedKind ? el("div", { class: "alert-host-actions" }, [
+    el("button", {
+      class: "text-btn",
+      type: "button",
+      text: "Accept",
+      onclick: () => {
+        void run(async () => {
+          await api(`/api/${requestedKind}s/${requestParts[0]}/host-request/${requestParts[1]}/accept`, { method: "POST", body: {} });
+          await markOneRead(note);
+          await refresh({ initial: true });
+        });
+      },
+    }),
+    el("button", {
+      class: "text-btn",
+      type: "button",
+      text: "Decline",
+      onclick: () => {
+        void run(async () => {
+          await api(`/api/${requestedKind}s/${requestParts[0]}/host-request/${requestParts[1]}/decline`, { method: "POST", body: {} });
+          await markOneRead(note);
+          await refresh({ initial: true });
+        });
+      },
+    }),
+  ]) : null;
   const row = el("div", { class: "alert-row" }, [
     card,
+    actions,
     el("button", { id: `alert-x-${note.id}`, class: "alert-dismiss", type: "button", "aria-label": "Dismiss alert" }, [icon("close")]),
   ]);
   window.AppKit.swipeDismiss(row, {
@@ -416,6 +447,7 @@ function openNotification(note) {
     void openWhatsNewList();
     return;
   }
+  if (note.kind === "host-request") return;
   if (note.kind === "chat" && note.refId) {
     endAlertsVisit();
     if (note.refId === "circle") void openChat({ kind: "circle" });

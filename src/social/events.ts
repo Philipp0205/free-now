@@ -39,6 +39,14 @@ import {
   setEventPrice,
   setPlanCardColor,
   unlinkPlanCircle,
+  setPlanReply,
+  setSocialHost,
+  setPlanHost,
+  setHostTransferRequest,
+  getHostTransferRequest,
+  deleteHostTransferRequest,
+  clearHostTransferRequests,
+  withTx,
 } from "../db.js";
 import { HttpError } from "../lib/http.js";
 import { readCategory, type Category } from "./category.js";
@@ -201,6 +209,193 @@ function removedMessage(actor: string | null | undefined): string {
 export function assertEventHost(deps: AppDeps, user: UserRow, circleId: string, hostId: string): void {
   if (user.id === hostId || isCircleAdmin(deps.db, circleId, user.id)) return;
   throw new HttpError(403, "Only the host can do that.");
+}
+
+function assertCurrentHost(user: UserRow, hostId: string): void {
+  if (user.id !== hostId) throw new HttpError(403, "Only the host can do that.");
+}
+
+function socialForHostTransfer(deps: AppDeps, user: UserRow, rawId: string, requested: string | null): SocialRow {
+  const circle = requireCircle(deps, user.id, requested);
+  const social = getSocial(deps.db, parseId(rawId));
+  if (!social || social.circle_id !== circle.id || !canSeeEvent(deps.db, "social", social, user.id)) throw new HttpError(404, "social not found");
+  if (social.expires_at <= deps.now()) throw new HttpError(410, "That social has ended.");
+  return social;
+}
+
+function planForHostTransfer(deps: AppDeps, user: UserRow, rawId: string, requested: string | null): PlanRow {
+  const circle = requireCircle(deps, user.id, requested);
+  const plan = getPlan(deps.db, parseId(rawId));
+  if (!plan || !planInCircle(deps.db, plan.id, circle.id) || !canSeeEvent(deps.db, "plan", plan, user.id)) throw new HttpError(404, "plan not found");
+  if (!isOpenPlan(plan, isoDate(deps.now(), deps.config.tz), deps.now())) throw new HttpError(410, "That plan has ended.");
+  return plan;
+}
+
+function joiningSocialMember(deps: AppDeps, social: SocialRow, userId: string): UserRow | undefined {
+  const joined = listSocialJoins(deps.db, social.id).find((join) => join.id === userId && isInReply(join.reply));
+  if (joined) return listMembers(deps.db, social.circle_id).find((member) => member.id === joined.id) as UserRow | undefined;
+  return undefined;
+}
+
+function joiningPlanMember(deps: AppDeps, plan: PlanRow, userId: string): UserRow | undefined {
+  const joined = listPlanJoins(deps.db, plan.id).find((join) => join.id === userId && isInReply(join.reply));
+  if (joined) return listPlanAudience(deps.db, plan.id).find((member) => member.id === joined.id) as UserRow | undefined;
+  return undefined;
+}
+
+export async function transferSocialHost(deps: AppDeps, user: UserRow, rawId: string, rawTargetId: string, requested: string | null = null) {
+  const social = socialForHostTransfer(deps, user, rawId, requested);
+  assertCurrentHost(user, social.creator_id);
+  const targetId = parseId(rawTargetId);
+  const target = targetId === social.creator_id ? undefined : joiningSocialMember(deps, social, targetId);
+  if (!target) throw new HttpError(400, "Only people who are in can become host.");
+  const now = deps.now();
+  withTx(deps.db, () => {
+    if (!hasSocialJoin(deps.db, social.id, social.creator_id)) addSocialJoin(deps.db, social.id, social.creator_id, now);
+    setSocialHost(deps.db, social.id, target.id);
+    clearHostTransferRequests(deps.db, "social", social.id);
+    recordEventLine(deps.db, {
+      circleId: social.circle_id,
+      kind: "social",
+      refId: social.id,
+      hostId: target.id,
+      title: social.note.trim() || "Free now",
+      actorId: target.id,
+      text: `${target.name} is now the host`,
+      now,
+    });
+  });
+  await notifyUsers(deps.db, deps.push, now, [
+    { userId: social.creator_id, title: "Host changed", body: `You handed host to ${target.name}`, kind: "host-transfer", refId: social.id, tag: `host-transfer:social:${social.id}:${target.id}` },
+    { userId: target.id, title: "You're the host", body: `${user.name} made you host of ${social.note.trim() || "Free now"}`, kind: "host-transfer", refId: social.id, tag: `host-transfer:social:${social.id}:${target.id}` },
+  ], getCircleById(deps.db, social.circle_id));
+  return socialPayload(deps.db, getSocial(deps.db, social.id)!, user.id, now);
+}
+
+export async function transferPlanHost(deps: AppDeps, user: UserRow, rawId: string, rawTargetId: string, requested: string | null = null) {
+  const plan = planForHostTransfer(deps, user, rawId, requested);
+  assertCurrentHost(user, plan.creator_id);
+  const targetId = parseId(rawTargetId);
+  const target = targetId === plan.creator_id ? undefined : joiningPlanMember(deps, plan, targetId);
+  if (!target) throw new HttpError(400, "Only people who are in can become host.");
+  const now = deps.now();
+  withTx(deps.db, () => {
+    setPlanReply(deps.db, plan.id, plan.creator_id, now, "coming", null, 0);
+    setPlanHost(deps.db, plan.id, target.id);
+    clearHostTransferRequests(deps.db, "plan", plan.id);
+    recordEventLine(deps.db, {
+      circleId: plan.circle_id,
+      kind: "plan",
+      refId: plan.id,
+      hostId: target.id,
+      title: plan.note,
+      actorId: target.id,
+      text: `${target.name} is now the host`,
+      now,
+    });
+  });
+  await notifyUsers(deps.db, deps.push, now, [
+    { userId: plan.creator_id, title: "Host changed", body: `You handed host to ${target.name}`, kind: "host-transfer", refId: plan.id, tag: `host-transfer:plan:${plan.id}:${target.id}` },
+    { userId: target.id, title: "You're the host", body: `${user.name} made you host of ${plan.note}`, kind: "host-transfer", refId: plan.id, tag: `host-transfer:plan:${plan.id}:${target.id}` },
+  ], getCircleById(deps.db, plan.circle_id));
+  return planPayload(deps.db, getPlan(deps.db, plan.id)!, isoDate(now, deps.config.tz), user.id, now);
+}
+
+export async function requestSocialHost(deps: AppDeps, user: UserRow, rawId: string, requested: string | null = null) {
+  const social = socialForHostTransfer(deps, user, rawId, requested);
+  if (social.creator_id === user.id) throw new HttpError(400, "you are already the host");
+  const join = listSocialJoins(deps.db, social.id).find((row) => row.id === user.id);
+  if (!join || !isInReply(join.reply)) throw new HttpError(400, "Only people who are in can ask to host.");
+  const now = deps.now();
+  setHostTransferRequest(deps.db, "social", social.id, user.id, now);
+  await notifyUsers(deps.db, deps.push, now, [{
+    userId: social.creator_id,
+    title: "Host request",
+    body: `${user.name} asked to host ${social.note.trim() || "Free now"}`,
+    kind: "host-request",
+    refId: `${social.id}:${user.id}`,
+    tag: `host-request:social:${social.id}:${user.id}`,
+  }], getCircleById(deps.db, social.circle_id));
+  return socialPayload(deps.db, social, user.id, now);
+}
+
+export async function requestPlanHost(deps: AppDeps, user: UserRow, rawId: string, requested: string | null = null) {
+  const plan = planForHostTransfer(deps, user, rawId, requested);
+  if (plan.creator_id === user.id) throw new HttpError(400, "you are already the host");
+  const join = listPlanJoins(deps.db, plan.id).find((row) => row.id === user.id);
+  if (!join || !isInReply(join.reply)) throw new HttpError(400, "Only people who are in can ask to host.");
+  const now = deps.now();
+  setHostTransferRequest(deps.db, "plan", plan.id, user.id, now);
+  await notifyUsers(deps.db, deps.push, now, [{
+    userId: plan.creator_id,
+    title: "Host request",
+    body: `${user.name} asked to host ${plan.note}`,
+    kind: "host-request",
+    refId: `${plan.id}:${user.id}`,
+    tag: `host-request:plan:${plan.id}:${user.id}`,
+  }], getCircleById(deps.db, plan.circle_id));
+  return planPayload(deps.db, plan, isoDate(now, deps.config.tz), user.id, now);
+}
+
+export function cancelSocialHostRequest(deps: AppDeps, user: UserRow, rawId: string, requested: string | null = null) {
+  const social = socialForHostTransfer(deps, user, rawId, requested);
+  deleteHostTransferRequest(deps.db, "social", social.id, user.id);
+  return socialPayload(deps.db, social, user.id, deps.now());
+}
+
+export function cancelPlanHostRequest(deps: AppDeps, user: UserRow, rawId: string, requested: string | null = null) {
+  const plan = planForHostTransfer(deps, user, rawId, requested);
+  deleteHostTransferRequest(deps.db, "plan", plan.id, user.id);
+  return planPayload(deps.db, plan, isoDate(deps.now(), deps.config.tz), user.id, deps.now());
+}
+
+export async function acceptSocialHostRequest(deps: AppDeps, user: UserRow, rawId: string, rawRequesterId: string, requested: string | null = null) {
+  const social = socialForHostTransfer(deps, user, rawId, requested);
+  const requesterId = parseId(rawRequesterId);
+  if (!getHostTransferRequest(deps.db, "social", social.id, requesterId)) throw new HttpError(404, "host request not found");
+  return transferSocialHost(deps, user, rawId, requesterId, requested);
+}
+
+export async function acceptPlanHostRequest(deps: AppDeps, user: UserRow, rawId: string, rawRequesterId: string, requested: string | null = null) {
+  const plan = planForHostTransfer(deps, user, rawId, requested);
+  const requesterId = parseId(rawRequesterId);
+  if (!getHostTransferRequest(deps.db, "plan", plan.id, requesterId)) throw new HttpError(404, "host request not found");
+  return transferPlanHost(deps, user, rawId, requesterId, requested);
+}
+
+export async function declineSocialHostRequest(deps: AppDeps, user: UserRow, rawId: string, rawRequesterId: string, requested: string | null = null) {
+  const social = socialForHostTransfer(deps, user, rawId, requested);
+  assertCurrentHost(user, social.creator_id);
+  const requesterId = parseId(rawRequesterId);
+  if (!getHostTransferRequest(deps.db, "social", social.id, requesterId)) throw new HttpError(404, "host request not found");
+  deleteHostTransferRequest(deps.db, "social", social.id, requesterId);
+  const requester = listMembers(deps.db, social.circle_id).find((member) => member.id === requesterId);
+  if (requester) await notifyUsers(deps.db, deps.push, deps.now(), [{
+    userId: requesterId,
+    title: "Host request declined",
+    body: `${user.name} declined your host request for ${social.note.trim() || "Free now"}`,
+    kind: "host-request",
+    refId: social.id,
+    tag: `host-request-declined:social:${social.id}:${requesterId}`,
+  }], getCircleById(deps.db, social.circle_id));
+  return socialPayload(deps.db, social, user.id, deps.now());
+}
+
+export async function declinePlanHostRequest(deps: AppDeps, user: UserRow, rawId: string, rawRequesterId: string, requested: string | null = null) {
+  const plan = planForHostTransfer(deps, user, rawId, requested);
+  assertCurrentHost(user, plan.creator_id);
+  const requesterId = parseId(rawRequesterId);
+  if (!getHostTransferRequest(deps.db, "plan", plan.id, requesterId)) throw new HttpError(404, "host request not found");
+  deleteHostTransferRequest(deps.db, "plan", plan.id, requesterId);
+  await notifyUsers(deps.db, deps.push, deps.now(), [{
+    userId: requesterId,
+    title: "Host request declined",
+    body: `${user.name} declined your host request for ${plan.note}`,
+    kind: "host-request",
+    refId: plan.id,
+    tag: `host-request-declined:plan:${plan.id}:${requesterId}`,
+  }], getCircleById(deps.db, plan.circle_id));
+  return planPayload(deps.db, plan, isoDate(deps.now(), deps.config.tz), user.id, deps.now());
 }
 
 export async function endSocial(deps: AppDeps, user: UserRow, rawId: string, requested: string | null = null): Promise<void> {

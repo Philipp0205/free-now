@@ -264,7 +264,7 @@ export function confirmSheet() {
               onclick: () => copyText(pending.copy, "Recovery code copied"),
             })
           : null,
-        el("button", {
+        pending.confirmLabel ? el("button", {
           class: pending.confirmClass || "btn danger",
           type: "button",
           text: pending.confirmLabel,
@@ -274,7 +274,7 @@ export function confirmSheet() {
             render();
             void action();
           },
-        }),
+        }) : null,
         el("button", {
           class: "btn ghost",
           type: "button",
