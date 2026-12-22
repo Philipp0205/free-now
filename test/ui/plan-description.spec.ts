@@ -43,7 +43,7 @@ const vvMock = `(() => {
   Object.defineProperty(window, "visualViewport", { configurable: true, get: () => fake });
 })();`;
 
-test("host adds a description in Edit, the card clamps it to two lines, and a tap opens it", { timeout: 120_000 }, async () => {
+test("host adds a description in Edit, the card opens details and the map expands it", { timeout: 120_000 }, async () => {
   const page = await phone(412, 915, false);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -77,15 +77,14 @@ test("host adds a description in Edit, the card clamps it to two lines, and a ta
     const lineHeight = await desc.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight));
     const closed = await desc.boundingBox();
     assert.ok(closed && closed.height <= lineHeight * 2 + 2, `clamped height ${closed?.height} vs line ${lineHeight}`);
-    assert.equal(await desc.getAttribute("aria-expanded"), "false");
     assert.equal(await desc.locator("a").getAttribute("href"), "https://example.com/menu");
 
     await desc.click({ position: { x: 10, y: 5 } });
-    assert.equal(await desc.getAttribute("aria-expanded"), "true");
-    const open = await desc.boundingBox();
-    assert.ok(open && open.height > lineHeight * 3, `open height ${open?.height}`);
-    await desc.click({ position: { x: 10, y: 5 } });
-    assert.equal(await desc.getAttribute("aria-expanded"), "false");
+    const details = page.getByRole("dialog", { name: "Details" });
+    await details.locator(".detail-desc").waitFor();
+    assert.match((await details.locator(".detail-desc").textContent()) ?? "", /^Meet at the side door/);
+    await details.getByRole("button", { name: "Close" }).click();
+    await details.waitFor({ state: "detached" });
 
     await openEventsMap(page);
     const pin = page.locator(".leaflet-marker-icon.pin").first();
