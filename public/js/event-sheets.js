@@ -41,7 +41,7 @@ import { liveToggle } from "./map-places/live-ui.js";
 import { calendarSavedState, planWhenWhere, readSaved } from "./calendar-saved.js";
 import { CALENDAR_OLD_TIME } from "./calendar-copy.js";
 import { guestSelect } from "./plans/guest-ui.js";
-import { attendanceText } from "./plans/guest-copy.js";
+import { attendanceText, GUEST_COPY } from "./plans/guest-copy.js";
 
 export function openEventDetail(kind, item, from = "") {
   if (!item?.id) return;
@@ -49,6 +49,15 @@ export function openEventDetail(kind, item, from = "") {
   // Bills can show an event no list holds (over and settled), so that sheet keeps its own copy.
   state.eventDetail = { kind, id: item.id, from, ...(from === "bills" ? { item } : {}) };
   state.sheet = "event-detail";
+  render();
+}
+
+/** Opens the attendee list without leaving the card. */
+export function openPeopleSheet(kind, item, ended = false) {
+  if (!item?.id) return;
+  state.cardMenu = null;
+  state.eventDetail = { kind, id: item.id, from: ended ? "ended" : "" };
+  state.sheet = "event-people";
   render();
 }
 
@@ -122,6 +131,51 @@ function detailClose() {
   return el("button", { class: "sheet-close", type: "button", "aria-label": "Close", onclick: closeSheet }, [icon("close")]);
 }
 
+/** The shared attendee groups, with guest counts in the people sheet. */
+export function peopleLists(kind, item, over, showGuests = false) {
+  const crowd = cardCrowd(item.creator, item.joined);
+  const line = (person) => (kind === "plan" ? planReplyLine(person) : replyLine(person, item));
+  const personRow = (text, person) => {
+    const label = showGuests && person.guests ? `${text} · ${GUEST_COPY.bubble(person.guests)}` : text;
+    return over
+      ? el("div", { class: "guest-row" }, [avatar(person), el("p", { class: "reply-line guest-line", text: label }), payButton(person)])
+      : guestDetailRow(label, person, kind, item);
+  };
+  return [
+    el("div", { class: "members-heading" }, [
+      el("h3", { class: "members-title", text: "Who's in" }),
+      el("span", { class: "members-count", text: attendanceText(crowd) }),
+    ]),
+    kind === "plan" ? circleCountsLine(item) : null,
+    el("div", { class: "list" }, crowd.people.map((person) => personRow(
+      person.id === item.creator.id ? `${person.name} · host` : line(person), person,
+    ))),
+    crowd.maybe.length ? el("h3", { class: "members-title", text: MAYBE_COPY.group }) : null,
+    crowd.maybe.length ? el("div", { class: "list maybe-list" }, crowd.maybe.map((person) => personRow(line(person), person))) : null,
+    crowd.cant.length ? el("h3", { class: "members-title", text: "Can't make it" }) : null,
+    crowd.cant.length ? el("div", { class: "list cant-list" }, crowd.cant.map((person) => personRow(line(person), person))) : null,
+  ];
+}
+
+/** A bottom sheet containing the event's full attendee list. */
+export function peopleSheet() {
+  const detail = state.eventDetail;
+  const item = eventDetailItem();
+  return el("div", {}, [
+    el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
+    el("div", { class: "sheet", role: "dialog", "aria-label": "People", "data-snap": `event-people:${detail?.kind}:${detail?.id}` }, [
+      el("div", { class: "sheet-head" }, [
+        el("div", { class: "grabber" }),
+        detailClose(),
+        el("h2", { text: "People" }),
+      ]),
+      el("div", { class: "sheet-scroll" }, item && detail
+        ? peopleLists(detail.kind, item, detail.from === "ended", true)
+        : [el("p", { class: "help", text: "This hangout is gone." })]),
+    ]),
+  ]);
+}
+
 export function eventDetailSheet() {
   const detail = state.eventDetail;
   const item = eventDetailItem();
@@ -145,11 +199,6 @@ export function eventDetailSheet() {
   const myJoin = (item.joined || []).find((person) => person.id === state.me.user.id);
   const isJoining = Boolean(myJoin && ["coming", "join", "in"].includes(myJoin.reply));
   const when = detailWhen(kind, item, over);
-  const crowd = cardCrowd(item.creator, item.joined);
-  const line = (person) => (kind === "plan" ? planReplyLine(person) : replyLine(person, item));
-  const personRow = (text, person) => over
-    ? el("div", { class: "guest-row" }, [avatar(person), el("p", { class: "reply-line guest-line", text }), payButton(person)])
-    : guestDetailRow(text, person, kind, item);
   return el("div", {}, [
     el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
     el("div", { class: "sheet sheet-full", role: "dialog", "aria-label": "Details", "data-snap": `event-detail:${kind}:${item.id}` }, [
@@ -188,22 +237,7 @@ export function eventDetailSheet() {
         kind === "plan" && !over && canProposeDate(item)
           ? el("button", { class: "btn secondary propose-btn", type: "button", text: PROPOSE_COPY.menu, onclick: () => openProposeDate(item) })
           : null,
-        el("div", { class: "members-heading" }, [
-          el("h3", { class: "members-title", text: "Who's in" }),
-          el("span", { class: "members-count", text: attendanceText(crowd) }),
-        ]),
-        kind === "plan" ? circleCountsLine(item) : null,
-        el("div", { class: "list" }, crowd.people.map((person) => personRow(
-          person.id === item.creator.id ? `${person.name} · host` : line(person), person,
-        ))),
-        crowd.maybe.length ? el("h3", { class: "members-title", text: MAYBE_COPY.group }) : null,
-        crowd.maybe.length ? el("div", { class: "list maybe-list" }, crowd.maybe.map((person) => (
-          personRow(line(person), person)
-        ))) : null,
-        crowd.cant.length ? el("h3", { class: "members-title", text: "Can't make it" }) : null,
-        crowd.cant.length ? el("div", { class: "list cant-list" }, crowd.cant.map((person) => (
-          personRow(line(person), person)
-        ))) : null,
+        ...peopleLists(kind, item, over),
         paySection(item),
         paidList(kind, item),
       ]),

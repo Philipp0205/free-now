@@ -27,6 +27,7 @@ test("shared plan circle names appear in details opened from a card", async () =
       eventPhoto: nothing, hostPhotoRow: nothing, editButton: nothing, detailLink: nothing, deliveryLine: nothing, liveToggle: nothing,
       detailActions: nothing, guestSelect: nothing, proposalsBlock: nothing, canProposeDate: () => false,
       attendanceText: () => "", circleCountsLine: nothing, paySection: nothing, paidList: nothing,
+      peopleLists: () => [],
       canManageEvent: () => false, audiencePlace: nothing, euro: nothing, linkify: nothing,
       HOST_TRANSFER_COPY: { transfer: "", request: "", cancelRequest: "" }, openHostTransfer: nothing, toggleHostRequest: nothing,
     }) as () => Node;

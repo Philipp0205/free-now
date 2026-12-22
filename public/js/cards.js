@@ -4,7 +4,7 @@ import { render } from "./render.js";
 import { chatRow } from "./chat.js";
 import { ENDED_COPY } from "./chat/ended-copy.js";
 import { youAreAdmin } from "./members.js";
-import { canShareCircles, endManaged, mapsUrl, openAdminEdit, openArrivalPicker, openEventDetail, openShareCircles } from "./event-sheets.js";
+import { canShareCircles, endManaged, mapsUrl, openAdminEdit, openArrivalPicker, openEventDetail, openPeopleSheet, openShareCircles } from "./event-sheets.js";
 import { clock, appTz, el, icon, remaining, run } from "./lib.js";
 import { arrivalDefault, arriveClock, avatarStack, replySummary, sendReply } from "./replies.js";
 import { avatar } from "./avatars.js";
@@ -99,7 +99,15 @@ function socialEndedWhen(social) {
 /** Keeps the faces and menu on a separate row above the card title. */
 function cardHeader(kind, item, ended) {
   return el("div", { class: "card-header" }, [
-    avatarStack(item),
+    el("button", {
+      type: "button",
+      "aria-label": "Show people",
+      style: "border:0;padding:0;background:transparent;cursor:pointer",
+      onclick: (event) => {
+        event.stopPropagation();
+        openPeopleSheet(kind, item, ended);
+      },
+    }, [avatarStack(item)]),
     ended ? null : cardOverflow(kind, item),
   ]);
 }
@@ -186,7 +194,7 @@ export function planCard(plan, { ended = false } = {}) {
         el("h3", { text: plan.note }),
         cardMeta(`${plan.whenLabel}${planTime(plan) ? ` · ${planTime(plan)}` : ""} · ${plan.creator.name}`, plan, true),
         momentChip(plan),
-        planDescription(plan),
+        planDescription(plan, { details: true, ended }),
         placeLine(plan.location, plan.place, { kind: "plan", id: plan.id }),
       ]),
       eventPhoto("plan", plan),
@@ -233,13 +241,18 @@ export function compactRow(kind, item, { ended = false } = {}) {
   ]);
 }
 
-export function planDescription(plan) {
+export function planDescription(plan, { details = false, ended = false } = {}) {
   const text = (plan?.description || "").trim();
   if (!text) return null;
   const open = state.openDescriptions.has(plan.id);
   const toggle = (event) => {
     event.stopPropagation();
     if (event.target.closest("a")) return;
+    if (details) {
+      const node = event.currentTarget;
+      if (node.scrollHeight > node.clientHeight + 1) openEventDetail("plan", plan, ended ? "ended" : undefined);
+      return;
+    }
     const next = !state.openDescriptions.has(plan.id);
     if (next) state.openDescriptions.add(plan.id);
     else state.openDescriptions.delete(plan.id);
@@ -249,11 +262,11 @@ export function planDescription(plan) {
     });
   };
   return el("p", {
-    class: open ? "plan-desc open" : "plan-desc",
+    class: open && !details ? "plan-desc open" : "plan-desc",
     "data-plan": plan.id,
     role: "button",
     tabindex: "0",
-    "aria-expanded": String(open),
+    "aria-expanded": details ? null : String(open),
     onclick: toggle,
     onkeydown: (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
