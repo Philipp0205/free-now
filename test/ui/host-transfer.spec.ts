@@ -80,8 +80,8 @@ test("host transfer and host requests work through cards and Alerts", { timeout:
     await picker.getByRole("button", { name: memberName, exact: true }).click();
 
     const coffeeCard = hostPhone.page.locator(`[data-social="${social.social.id}"]`);
-    await expect(coffeeCard.locator(".card-body > p")).toContainText(memberName);
-    await expect(coffeeCard.locator(".who-row")).toHaveText("You're in");
+    await expect(coffeeCard.locator(".card-meta > p")).toContainText(memberName);
+    await expect(coffeeCard.locator(".card-header .avatars .avatar")).toHaveCount(2);
     await shot(hostPhone.page, "social-host-transferred");
 
     const plan = await call("POST", "/api/plans", host.token, { note: "Pizza", date: "2027-01-10", time: "19:30" });
@@ -103,7 +103,7 @@ test("host transfer and host requests work through cards and Alerts", { timeout:
 
     await memberPhone.page.goto(hangry.baseUrl);
     const pizzaCard = memberPhone.page.locator(`[data-plan="${plan.plan.id}"]`);
-    await expect(pizzaCard.locator(".card-body > p")).toContainText(memberName);
+    await expect(pizzaCard.locator(".card-meta > p")).toContainText(memberName);
     await memberPhone.page.getByRole("button", { name: "More for Pizza" }).click();
     await expect(memberPhone.page.getByRole("menuitem", { name: "Make someone else host", exact: true })).toBeVisible();
     await shot(memberPhone.page, "member-now-host");

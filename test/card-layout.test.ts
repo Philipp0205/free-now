@@ -28,6 +28,7 @@ test("shared plan circle names appear in details opened from a card", async () =
       detailActions: nothing, guestSelect: nothing, proposalsBlock: nothing, canProposeDate: () => false,
       attendanceText: () => "", circleCountsLine: nothing, paySection: nothing, paidList: nothing,
       canManageEvent: () => false, audiencePlace: nothing, euro: nothing, linkify: nothing,
+      HOST_TRANSFER_COPY: { transfer: "", request: "", cancelRequest: "" }, openHostTransfer: nothing, toggleHostRequest: nothing,
     }) as () => Node;
     const texts = (node: Node): string[] => [node.attrs.text || "", ...node.children.flatMap(texts)];
     assert.ok(texts(draw()).includes("Friends + Climbing"));
