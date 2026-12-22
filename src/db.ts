@@ -1833,11 +1833,11 @@ export function hasSocialJoin(db: DatabaseSync, socialId: string, userId: string
 }
 
 export function addSocialJoin(db: DatabaseSync, socialId: string, userId: string, joinedAt: number): void {
-  db.prepare(
-    `INSERT INTO social_joins (social_id, user_id, joined_at, reply, eta_min, arrive_at, guests)
-     VALUES (?, ?, ?, 'coming', NULL, NULL, 0)
-     ON CONFLICT(social_id, user_id) DO UPDATE SET reply = 'coming', eta_min = NULL, arrive_at = NULL, guests = 0, blocked = 0, removed_by = NULL`,
-  ).run(socialId, userId, joinedAt);
+  db.prepare("INSERT INTO social_joins (social_id, user_id, joined_at, reply, eta_min, arrive_at) VALUES (?, ?, ?, 'coming', NULL, NULL)").run(
+    socialId,
+    userId,
+    joinedAt,
+  );
 }
 
 export function getSocialReply(

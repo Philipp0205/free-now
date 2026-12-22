@@ -32,6 +32,39 @@ test("host transfer works for socials and keeps the old host in", async () => {
   });
 });
 
+test("failed social host transfer rolls back the creator and chat host", async () => {
+  await withApp(async ({ port, db }) => {
+    const { host, member } = await setup(port);
+    const created = await api(port, "POST", "/api/socials", { token: host.token, body: { note: "Coffee" }, status: 201 });
+    await api(port, "POST", `/api/socials/${created.social.id}/join`, { token: member.token, body: {}, status: 200 });
+    db.prepare(
+      "INSERT INTO chats (id, circle_id, kind, ref_id, host_id, title, created_at) VALUES (?, ?, 'social', ?, ?, ?, ?)",
+    ).run("host-transfer-chat", created.social.circleId, created.social.id, host.user.id, "Coffee", 1);
+    db.exec(`
+      CREATE TRIGGER fail_host_transfer_event_line
+      BEFORE INSERT ON messages
+      WHEN NEW.kind = 'system'
+      BEGIN
+        SELECT RAISE(ABORT, 'forced host transfer failure');
+      END;
+    `);
+
+    const response = await api({ port }, "POST", `/api/socials/${created.social.id}/host`, {
+      token: host.token,
+      body: { userId: member.user.id },
+    });
+    assert.equal(response.status, 500);
+
+    const row = db.prepare(`
+      SELECT s.creator_id, c.host_id FROM socials s
+      JOIN chats c ON c.kind = 'social' AND c.ref_id = s.id
+      WHERE s.id = ?
+    `).get(created.social.id) as { creator_id: string; host_id: string };
+    assert.equal(row.creator_id, host.user.id);
+    assert.equal(row.host_id, host.user.id);
+  });
+});
+
 test("host requests accept, decline, and cancel once per person", async () => {
   await withApp(async ({ port, db }) => {
     const { host, member, second } = await setup(port);

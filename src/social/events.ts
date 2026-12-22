@@ -46,6 +46,7 @@ import {
   getHostTransferRequest,
   deleteHostTransferRequest,
   clearHostTransferRequests,
+  withTx,
 } from "../db.js";
 import { HttpError } from "../lib/http.js";
 import { readCategory, type Category } from "./category.js";
@@ -249,18 +250,20 @@ export async function transferSocialHost(deps: AppDeps, user: UserRow, rawId: st
   const target = targetId === social.creator_id ? undefined : joiningSocialMember(deps, social, targetId);
   if (!target) throw new HttpError(400, "Only people who are in can become host.");
   const now = deps.now();
-  if (!hasSocialJoin(deps.db, social.id, social.creator_id)) addSocialJoin(deps.db, social.id, social.creator_id, now);
-  setSocialHost(deps.db, social.id, target.id);
-  clearHostTransferRequests(deps.db, "social", social.id);
-  recordEventLine(deps.db, {
-    circleId: social.circle_id,
-    kind: "social",
-    refId: social.id,
-    hostId: target.id,
-    title: social.note.trim() || "Free now",
-    actorId: target.id,
-    text: `${target.name} is now the host`,
-    now,
+  withTx(deps.db, () => {
+    if (!hasSocialJoin(deps.db, social.id, social.creator_id)) addSocialJoin(deps.db, social.id, social.creator_id, now);
+    setSocialHost(deps.db, social.id, target.id);
+    clearHostTransferRequests(deps.db, "social", social.id);
+    recordEventLine(deps.db, {
+      circleId: social.circle_id,
+      kind: "social",
+      refId: social.id,
+      hostId: target.id,
+      title: social.note.trim() || "Free now",
+      actorId: target.id,
+      text: `${target.name} is now the host`,
+      now,
+    });
   });
   await notifyUsers(deps.db, deps.push, now, [
     { userId: social.creator_id, title: "Host changed", body: `You handed host to ${target.name}`, kind: "host-transfer", refId: social.id, tag: `host-transfer:social:${social.id}:${target.id}` },
@@ -276,18 +279,20 @@ export async function transferPlanHost(deps: AppDeps, user: UserRow, rawId: stri
   const target = targetId === plan.creator_id ? undefined : joiningPlanMember(deps, plan, targetId);
   if (!target) throw new HttpError(400, "Only people who are in can become host.");
   const now = deps.now();
-  setPlanReply(deps.db, plan.id, plan.creator_id, now, "coming", null, 0);
-  setPlanHost(deps.db, plan.id, target.id);
-  clearHostTransferRequests(deps.db, "plan", plan.id);
-  recordEventLine(deps.db, {
-    circleId: plan.circle_id,
-    kind: "plan",
-    refId: plan.id,
-    hostId: target.id,
-    title: plan.note,
-    actorId: target.id,
-    text: `${target.name} is now the host`,
-    now,
+  withTx(deps.db, () => {
+    setPlanReply(deps.db, plan.id, plan.creator_id, now, "coming", null, 0);
+    setPlanHost(deps.db, plan.id, target.id);
+    clearHostTransferRequests(deps.db, "plan", plan.id);
+    recordEventLine(deps.db, {
+      circleId: plan.circle_id,
+      kind: "plan",
+      refId: plan.id,
+      hostId: target.id,
+      title: plan.note,
+      actorId: target.id,
+      text: `${target.name} is now the host`,
+      now,
+    });
   });
   await notifyUsers(deps.db, deps.push, now, [
     { userId: plan.creator_id, title: "Host changed", body: `You handed host to ${target.name}`, kind: "host-transfer", refId: plan.id, tag: `host-transfer:plan:${plan.id}:${target.id}` },
