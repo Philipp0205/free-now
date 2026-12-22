@@ -135,7 +135,7 @@ test("changing only the description sends no push", async () => {
       body: { place: "Bar", description: "Newer text" },
       status: 200,
     });
-    assert.equal(sent.length, 1, "only Sam has joined");
+    assert.equal(sent.length, 2);
     assert.equal(sent[0].title, "Dinner at 8 moved to Bar");
     assert.equal(sent[0].body, "Tap to see the plan.");
   });

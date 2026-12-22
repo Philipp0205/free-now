@@ -115,7 +115,6 @@ test("accepting moves the plan, tells the audience, and clears every proposal", 
   await withApp(async ({ port, sent }) => {
     const { alex, bea, sam, kim } = await circle(port);
     const id = await plan(port, alex.token);
-    for (const person of [bea, sam]) await api(port, "POST", `/api/plans/${id}/reply`, { token: person.token, body: { reply: "in" }, status: 200 });
     await api(port, "POST", `/api/plans/${id}/proposals`, { token: bea.token, body: { date: "2026-06-05", time: "20:00" }, status: 201 });
     await api(port, "POST", `/api/plans/${id}/proposals`, { token: sam.token, body: { date: "2026-06-06" }, status: 201 });
     sent.length = 0;
@@ -123,8 +122,7 @@ test("accepting moves the plan, tells the audience, and clears every proposal", 
     assert.equal(res.plan.forDate, "2026-06-05");
     assert.equal(res.plan.time, "20:00");
     assert.deepEqual(res.plan.proposals, []);
-    assert.deepEqual(endpoints(sent), [to(bea), to(sam)].sort());
-    assert.ok(!endpoints(sent).includes(to(kim)), "silent members are not pushed");
+    assert.deepEqual(endpoints(sent), [to(bea), to(sam), to(kim)].sort());
     for (const item of sent) assert.equal(item.payload.title, "Board games moved to Fri 5 Jun · 20:00");
     const seen = await api(port, "GET", "/api/plans", { token: sam.token, status: 200 });
     assert.deepEqual(seen.plans[0].proposals, []);

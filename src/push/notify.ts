@@ -54,7 +54,7 @@ export type Notice = {
   skipPush?: boolean;
   /** The first announcement is delivered to everyone who can discover the event. */
   discovery?: boolean;
-  /** Recipient's event status before an operation that replaces their reply. */
+  /** Override the joining filter for a notice with its own recipient rules. */
   joining?: boolean;
   /** The body already says which circle, so no " · circle" suffix. */
   namesCircle?: boolean;
@@ -68,7 +68,7 @@ export type Notice = {
   add?: boolean;
 };
 
-const EVENT_KINDS = new Set(["plan", "social", "plan-reply", "plan-proposal", "reply", "join", "plan-change", "social-start", "arrived", "ended", "removed", "plan-remind", "plan-moment", "host-transfer"]);
+const EVENT_KINDS = new Set(["plan", "social", "plan-reply", "plan-proposal", "reply", "join", "plan-change", "social-start", "arrived", "ended", "removed", "plan-moment", "host-transfer"]);
 
 /** Whether this event activity should alert this recipient at delivery time. */
 function joiningNotice(db: DatabaseSync, notice: Notice): boolean {

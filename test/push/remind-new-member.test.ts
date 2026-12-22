@@ -55,7 +55,7 @@ async function listed(port: number, person: Person, planId: string, circleId?: s
   return plans.find((row: { id: string }) => row.id === planId);
 }
 
-test("plan predates join: unanswered newcomers get quiet reminder activity", async () => {
+test("plan predates join: the newcomer gets the reminder Alert without push, and a push with one", async () => {
   await withApp(async ({ port, sent, db, advance }) => {
     const { alex, circle, plan } = await seed(port);
     advance(10 * MINUTE);
@@ -67,7 +67,7 @@ test("plan predates join: unanswered newcomers get quiet reminder activity", asy
     assert.equal(res.reminded, 3, "Bea, Kim, Dee");
     assert.equal(remindAlerts(db, kim.user.id), 1, "Kim has no push, still an Alert");
     assert.equal(remindAlerts(db, dee.user.id), 1);
-    assert.ok(!endpoints(sent).includes(to(dee)), "Dee has not replied");
+    assert.ok(endpoints(sent).includes(to(dee)), "Dee's phone rings");
     assert.ok(!endpoints(sent).includes(to(alex)), "not the sender");
   }, { sent: "envelope" });
 });
@@ -86,19 +86,17 @@ test("reminder before the join, then after it: the newcomer is reminded, old mem
     const res = await remind(port, bea, plan.id);
     assert.equal(res.status, 200, `newcomer reminder blocked: ${res.status} ${JSON.stringify(res.json)}`);
     assert.equal(res.json.reminded, 1, "only Kim");
-    assert.deepEqual(endpoints(sent), []);
+    assert.deepEqual(endpoints(sent), [to(kim)]);
     assert.equal(remindAlerts(db, kim.user.id), 1);
     assert.equal(remindAlerts(db, bea.user.id), 1, "Bea not spammed within the hour");
     assert.equal(remindAlerts(db, alex.user.id), 0);
     // The hour still runs from the first reminder.
     assert.equal(res.json.plan.remindAgainAt, START + REMIND_COOLDOWN_MS);
 
-    // Kim sees quiet activity only in All.
+    // Kim sees it in her Alerts list and the bell counts it.
     const notes = await api(port, "GET", `/api/notifications?circle=${circle.id}`, { token: kim.token, status: 200 });
-    assert.ok(!notes.notifications.some((row: { kind: string }) => row.kind === "plan-remind"));
-    const all = await api(port, "GET", `/api/notifications?circle=${circle.id}&all=1`, { token: kim.token, status: 200 });
-    assert.ok(all.notifications.some((row: { kind: string }) => row.kind === "plan-remind"));
-    assert.equal(notes.unreadByCircle[circle.id] ?? 0, 0);
+    assert.ok(notes.notifications.some((row: { kind: string }) => row.kind === "plan-remind"));
+    assert.ok((notes.unreadByCircle[circle.id] ?? 0) >= 1);
 
     // Nobody new: still 429 inside the hour, nothing sent.
     sent.length = 0;
@@ -124,7 +122,7 @@ test("Alerts gone (cleared or pruned) inside the hour: old members are still not
     const res = await remind(port, alex, plan.id);
     assert.equal(res.status, 200);
     assert.equal(res.json.reminded, 1, "only Kim");
-    assert.deepEqual(endpoints(sent), []);
+    assert.deepEqual(endpoints(sent), [to(kim)]);
     assert.equal(remindAlerts(db, bea.user.id), 0, "Bea is not re-notified");
 
     // Every reminder Alert gone, then the sweep runs too: still nobody to remind.
@@ -171,7 +169,7 @@ test("a linked circle is deleted inside the hour: someone reminded there is not 
     const res = await remind(port, bea, plan.id, circle.id);
     assert.equal(res.status, 200);
     assert.equal(res.json.reminded, 1, "only Kim");
-    assert.deepEqual(endpoints(sent), []);
+    assert.deepEqual(endpoints(sent), [to(kim)]);
     assert.equal(remindAlerts(db, dan.user.id), 0, "Dan is not re-notified");
   }, { sent: "envelope" });
 });
@@ -188,7 +186,7 @@ test("after the hour, everyone who still has not answered is reminded again", as
     sent.length = 0;
     const next = await api(port, "POST", `/api/plans/${plan.id}/remind`, { token: alex.token, body: {}, status: 200 });
     assert.equal(next.reminded, 2, "Bea and Kim");
-    assert.deepEqual(endpoints(sent), []);
+    assert.deepEqual(endpoints(sent), [to(bea), to(kim)].sort());
     assert.equal(next.plan.remindAgainAt, START + 2 * REMIND_COOLDOWN_MS);
   }, { sent: "envelope" });
 });
@@ -206,7 +204,7 @@ test("leaving the circle or losing access: never notified, also a newcomer who l
     sent.length = 0;
     const first = await api(port, "POST", `/api/plans/${plan.id}/remind`, { token: alex.token, body: {}, status: 200 });
     assert.equal(first.reminded, 1, "Bea");
-    assert.deepEqual(endpoints(sent), []);
+    assert.deepEqual(endpoints(sent), [to(bea)]);
 
     // A newcomer joins inside the hour, then leaves again before anyone reminds.
     advance(5 * MINUTE);
@@ -264,7 +262,7 @@ test("inside the hour: whoever sent the first reminder is not reminded by a late
     const res = await remind(port, cam, plan.id);
     assert.equal(res.status, 200);
     assert.equal(res.json.reminded, 1, "only Kim, not Bea");
-    assert.deepEqual(endpoints(sent), []);
+    assert.deepEqual(endpoints(sent), [to(kim)]);
     assert.equal(remindAlerts(db, bea.user.id), 0);
     assert.equal(remindAlerts(db, alex.user.id), 0);
   }, { sent: "envelope" });
@@ -292,7 +290,7 @@ test("remindAgainAt per viewer: null with a newcomer to remind, set when none, s
   }, { sent: "envelope" });
 });
 
-test("linked circles: quiet activity per circle for unanswered members, including newcomers", async () => {
+test("linked circles: one push per person, an Alert per circle, a newcomer in two linked circles too", async () => {
   await withApp(async ({ port, sent, db, advance }) => {
     const { alex, bea, circle, plan } = await seed(port);
     const climbing = (await api(port, "POST", "/api/circles", { token: alex.token, body: { name: "Climbing" }, status: 201 })).circle;
@@ -303,7 +301,7 @@ test("linked circles: quiet activity per circle for unanswered members, includin
     sent.length = 0;
     const first = await api(port, "POST", `/api/plans/${plan.id}/remind?circle=${circle.id}`, { token: alex.token, body: {}, status: 200 });
     assert.equal(first.reminded, 2, "Bea and Dan");
-    assert.deepEqual(endpoints(sent), []);
+    assert.deepEqual(endpoints(sent), [to(bea), to(dan)].sort());
     assert.deepEqual(remindCircles(db, dan.user.id), [circle.id, climbing.id].sort());
 
     // Nia joins both linked circles inside the hour.
@@ -315,7 +313,7 @@ test("linked circles: quiet activity per circle for unanswered members, includin
     const res = await remind(port, dan, plan.id, climbing.id);
     assert.equal(res.status, 200);
     assert.equal(res.json.reminded, 1, "Nia, once");
-    assert.deepEqual(endpoints(sent), []);
+    assert.deepEqual(endpoints(sent), [to(nia)]);
     assert.deepEqual(remindCircles(db, nia.user.id), [circle.id, climbing.id].sort());
     assert.deepEqual(remindCircles(db, dan.user.id), [circle.id, climbing.id].sort(), "Dan not again");
     assert.equal(remindAlerts(db, bea.user.id), 1);
@@ -333,13 +331,13 @@ test("double tap and two senders at once inside the hour: the newcomer is remind
     const results = await Promise.all([alex, alex, bea].map((person) => remind(port, person, plan.id)));
     assert.deepEqual(results.map((item) => item.status).sort(), [200, 429, 429]);
     for (const item of results.filter((row) => row.status === 429)) assert.equal(item.json.retryAt, START + REMIND_COOLDOWN_MS);
-    assert.deepEqual(endpoints(sent), []);
+    assert.deepEqual(endpoints(sent), [to(kim)]);
     assert.equal(remindAlerts(db, kim.user.id), 1);
     assert.equal(remindAlerts(db, bea.user.id), 1);
   }, { sent: "envelope" });
 });
 
-test("a newcomer without a push subscription sees the quiet reminder in All", async () => {
+test("a newcomer without a push subscription still gets the in-app Alert", async () => {
   await withApp(async ({ port, sent, db, advance }) => {
     const { alex, bea, circle, plan } = await seed(port);
     await api(port, "POST", `/api/plans/${plan.id}/remind`, { token: alex.token, body: {}, status: 200 });
@@ -352,9 +350,7 @@ test("a newcomer without a push subscription sees the quiet reminder in All", as
     assert.equal(sent.length, 0, "no phone to ring");
     assert.equal(remindAlerts(db, kim.user.id), 1);
     const notes = await api(port, "GET", `/api/notifications?circle=${circle.id}`, { token: kim.token, status: 200 });
-    assert.ok(!notes.notifications.some((row: { kind: string }) => row.kind === "plan-remind"));
-    const all = await api(port, "GET", `/api/notifications?circle=${circle.id}&all=1`, { token: kim.token, status: 200 });
-    assert.ok(all.notifications.some((row: { kind: string }) => row.kind === "plan-remind"));
+    assert.ok(notes.notifications.some((row: { kind: string }) => row.kind === "plan-remind"));
   }, { sent: "envelope" });
 });
 

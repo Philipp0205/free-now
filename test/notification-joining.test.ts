@@ -3,7 +3,7 @@ import test from "node:test";
 import { flushChatNotices } from "../src/chat/chat.js";
 import { api, testEmail, withApp } from "./http.js";
 
-test("event updates alert and push only to host, in and maybe, while All retains quiet activity", async () => {
+test("event chat and social edits alert only joining people while All retains quiet activity", async () => {
   await withApp(async (ctx) => {
     try {
       const people = [];
@@ -32,15 +32,17 @@ test("event updates alert and push only to host, in and maybe, while All retains
         }
         for (const person of [host, ...people]) await api(ctx, "POST", "/api/notifications/read", { token: person.token, body: {}, status: 204 });
         ctx.sent.length = 0;
-        await api(ctx, "PATCH", `/api/${kind}/${id}`, { token: host.token, body: { place: "Cafe" }, status: 200 });
-        for (const [index, person] of people.entries()) {
-          const normal = (await api(ctx, "GET", "/api/notifications", { token: person.token })).json;
-          const all = (await api(ctx, "GET", "/api/notifications?all=1", { token: person.token })).json;
-          const has = (notes: Array<{ kind: string; refId: string }>) => notes.some((n) => n.kind === "plan-change" && n.refId === id);
-          assert.equal(has(normal.notifications), index < 2, `${kind} normal ${index}`);
-          assert.equal(has(all.notifications), true, `${kind} all ${index}`);
-          assert.equal(Boolean(normal.unreadByCircle[circle.id]), index < 2, "quiet activity does not badge");
-          assert.equal(ctx.sent.some((item) => item.endpoint.endsWith(person.user.id) && item.payload.tag.includes("plan-change")), index < 2);
+        if (kind === "socials") {
+          await api(ctx, "PATCH", `/api/${kind}/${id}`, { token: host.token, body: { place: "Cafe" }, status: 200 });
+          for (const [index, person] of people.entries()) {
+            const normal = (await api(ctx, "GET", "/api/notifications", { token: person.token })).json;
+            const all = (await api(ctx, "GET", "/api/notifications?all=1", { token: person.token })).json;
+            const has = (notes: Array<{ kind: string; refId: string }>) => notes.some((n) => n.kind === "plan-change" && n.refId === id);
+            assert.equal(has(normal.notifications), index < 2, `${kind} normal ${index}`);
+            assert.equal(has(all.notifications), true, `${kind} all ${index}`);
+            assert.equal(Boolean(normal.unreadByCircle[circle.id]), index < 2, "quiet activity does not badge");
+            assert.equal(ctx.sent.some((item) => item.endpoint.endsWith(person.user.id) && item.payload.tag.includes("plan-change")), index < 2);
+          }
         }
         await api(ctx, "POST", `/api/${kind}/${id}/chat`, { token: host.token, body: { text: "Hello friends" }, status: 201 });
         await flushChatNotices(true);
@@ -54,6 +56,35 @@ test("event updates alert and push only to host, in and maybe, while All retains
       }
     } finally {
       await flushChatNotices(true);
+    }
+  }, { sent: "envelope" });
+});
+
+test("reminders alert and push unanswered and maybe guests, but not those in or declined", async () => {
+  await withApp(async (ctx) => {
+    const host = (await api(ctx, "POST", "/api/auth/start", { body: { name: "Host", email: testEmail() }, status: 201 })).json;
+    const circle = (await api(ctx, "POST", "/api/circles", { token: host.token, body: { name: "Friends" }, status: 201 })).json.circle;
+    const people = [];
+    for (const name of ["Silent", "Maybe", "In", "No"]) {
+      const person = (await api(ctx, "POST", "/api/auth/start", { body: { name, email: testEmail(), code: circle.inviteCode }, status: 201 })).json;
+      people.push(person);
+      await api(ctx, "POST", "/api/push/subscribe", { token: person.token, body: {
+        endpoint: `https://push.example/${person.user.id}`, keys: { p256dh: "p", auth: "a" },
+      }, status: 204 });
+    }
+    const plan = (await api(ctx, "POST", "/api/plans", { token: host.token, body: { note: "Dinner" }, status: 201 })).json.plan;
+    for (const [index, reply] of [[1, "maybe"], [2, "in"], [3, "declined"]] as const) {
+      await api(ctx, "POST", `/api/plans/${plan.id}/reply`, { token: people[index].token, body: { reply }, status: 200 });
+    }
+    for (const person of people) await api(ctx, "POST", "/api/notifications/read", { token: person.token, body: {}, status: 204 });
+    ctx.sent.length = 0;
+    await api(ctx, "POST", `/api/plans/${plan.id}/remind`, { token: host.token, body: {}, status: 200 });
+    for (const [index, person] of people.entries()) {
+      const result = (await api(ctx, "GET", "/api/notifications", { token: person.token })).json;
+      const reminder = result.notifications.find((note: { kind: string; refId: string }) => note.kind === "plan-remind" && note.refId === plan.id);
+      assert.equal(Boolean(reminder), index < 2);
+      assert.equal(Boolean(result.unreadByCircle[circle.id]), index < 2);
+      assert.equal(ctx.sent.some((item) => item.endpoint.endsWith(person.user.id) && item.payload.tag === `plan-remind:${plan.id}`), index < 2);
     }
   }, { sent: "envelope" });
 });

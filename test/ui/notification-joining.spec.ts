@@ -10,9 +10,9 @@ test("Joining hides quiet event activity and All reveals it on a phone", async (
   const host = await hangry.call("POST", "/api/auth/start", undefined, { name: "Finn", email: testEmail() });
   const circle = (await hangry.call("POST", "/api/circles", host.token, { name: "Friends" })).circle;
   const guest = await hangry.call("POST", "/api/auth/start", undefined, { name: "Uma", email: testEmail(), code: circle.inviteCode });
-  const plan = (await hangry.call("POST", "/api/plans", host.token, { note: "Pizza night" })).plan;
+  const social = (await hangry.call("POST", "/api/socials", host.token, { note: "Pizza night" })).social;
   await hangry.call("POST", "/api/notifications/read", guest.token, {});
-  await hangry.call("PATCH", `/api/plans/${plan.id}`, host.token, { place: "Cafe" });
+  await hangry.call("PATCH", `/api/socials/${social.id}`, host.token, { place: "Cafe" });
   hangry.confirmEmails();
   const context = await hangry.browser.newContext({ viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, userAgent: UA });
   try {
