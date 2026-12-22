@@ -76,8 +76,8 @@ test("private events wear a lock badge on cards, compact rows and details, publi
       const plan = page.locator(".card-plan", { hasText: "Secret ramen" });
       await assertBadge(social, width);
       await assertBadge(plan, width);
-      await social.getByText("with Bea, Cam", { exact: true }).waitFor();
-      await plan.getByText("with Bea, Cam", { exact: true }).waitFor();
+      assert.equal(await social.getByText("with Bea, Cam", { exact: true }).count(), 0);
+      assert.equal(await plan.getByText("with Bea, Cam", { exact: true }).count(), 0);
       assert.equal(await page.locator(".card-plan", { hasText: "Open picnic" }).locator(".private-badge").count(), 0);
       assert.equal(await page.locator("[data-social]", { hasText: "Open coffee" }).locator(".private-badge").count(), 0);
       await plan.scrollIntoViewIfNeeded();
@@ -86,6 +86,10 @@ test("private events wear a lock badge on cards, compact rows and details, publi
       await plan.getByRole("button", { name: "Open details" }).click();
       const details = page.getByRole("dialog", { name: "Details" });
       await assertBadge(details, width);
+      await details.getByText("with Bea, Cam", { exact: true }).waitFor();
+      await details.locator(".sheet-close").click();
+      await social.getByRole("button", { name: "Open details" }).click();
+      await details.getByText("with Bea, Cam", { exact: true }).waitFor();
       await shot(page, "details");
 
       assert.deepEqual(errors, []);

@@ -158,7 +158,7 @@ export function eventDetailSheet() {
       el("div", { class: "sheet-scroll" }, [
         kind === "plan" ? momentBlock(item, over) : null,
         calendar ? mapCircleLine(item) : null,
-        calendar && kind === "plan" ? planCirclesLine(item) : null,
+        kind === "plan" ? planCirclesLine(item) : null,
         privateMarker(item, "detail-private"),
         kind === "plan" ? categoryChip(item, "category-chip detail-category") : null,
         kind === "plan" ? repeatMarker(item, "detail-private repeat-line") : null,

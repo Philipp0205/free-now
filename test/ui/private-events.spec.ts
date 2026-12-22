@@ -83,7 +83,9 @@ test("the free sheet offers the picker, and one friend picked makes a private po
       const card = page.locator("[data-social]:not(.card-ended)");
       await card.waitFor();
       await card.locator(".private-badge").waitFor();
-      await card.getByText("with Bea", { exact: true }).waitFor();
+      await card.getByRole("button", { name: "Open details" }).click();
+      await page.getByRole("dialog", { name: "Details" }).getByText("with Bea", { exact: true }).waitFor();
+      await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click();
       await shot(page, "social-card-private");
       assert.deepEqual(errors, []);
 
@@ -117,7 +119,6 @@ test("a private plan shows its marker on the card, the compact row and the sheet
 
     const card = page.locator(".card-plan", { hasText: "Secret ramen" });
     await card.locator(".private-badge").waitFor();
-    await card.getByText("with Bea", { exact: true }).waitFor();
     await shot(page, "plan-card-private");
 
     await card.getByRole("button", { name: "Open details" }).click();
@@ -162,7 +163,10 @@ test("Edit shows the picker to the host with the picks on, and Everyone makes th
     await pickPerson(edit, "cam", "Cam");
     await edit.getByRole("button", { name: "Save", exact: true }).click();
     await edit.waitFor({ state: "detached" });
-    await card.getByText("with Cam", { exact: true }).waitFor();
+    await card.locator(".private-badge").waitFor();
+    await card.getByRole("button", { name: "Open details" }).click();
+    await page.getByRole("dialog", { name: "Details" }).getByText("with Cam", { exact: true }).waitFor();
+    await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click();
     assert.equal((await call("GET", "/api/plans", cam.token)).plans.length, 1, "Cam is the one invited");
 
     await card.locator(".card-more").click();

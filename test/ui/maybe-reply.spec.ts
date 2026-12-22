@@ -70,7 +70,7 @@ test("friend says maybe from ⋯, stays not In, then taps I'm in", { timeout: 18
     assert.equal(rows.find((row) => row.text === "Maybe")?.on, false);
     await page.getByRole("menuitem", { name: "Maybe" }).click();
 
-    await card.locator(".who-row", { hasText: "You're maybe" }).waitFor();
+    assert.equal(await card.locator(".who-row").count(), 0);
     assert.equal(await card.locator(".in-toggle").getAttribute("aria-pressed"), "false");
     assert.match(await card.locator(".in-toggle").innerText(), /I'm in/);
     await card.locator(".card-more").click();
@@ -87,7 +87,7 @@ test("friend says maybe from ⋯, stays not In, then taps I'm in", { timeout: 18
 
     await card.locator(".in-toggle").click();
     await card.locator(".in-toggle.on").waitFor();
-    await card.locator(".who-row", { hasText: "You're in" }).waitFor();
+    assert.equal(await card.locator(".who-row").count(), 0);
     const saved = await hangry.call("GET", "/api/plans", friend.token);
     assert.equal(saved.plans[0].joined[0].reply, "coming");
   } finally {
@@ -98,7 +98,7 @@ test("friend says maybe from ⋯, stays not In, then taps I'm in", { timeout: 18
   const hostPage = await phone(360, 640, host.token);
   try {
     const card = hostPage.locator(`.card-plan[data-plan="${plan.id}"]`);
-    await card.locator(".who-row", { hasText: "Philipp is maybe" }).waitFor();
+    assert.equal(await card.locator(".who-row").count(), 0);
     assert.equal(await card.locator(".in-toggle.on").isDisabled(), true);
     await card.locator(".card-more").click();
     assert.equal(await hostPage.getByRole("menuitem", { name: "Maybe" }).count(), 0);
@@ -118,7 +118,7 @@ test("free-now socials get Maybe too, and the menu fits every phone", { timeout:
       const card = page.locator(`.card-now[data-social="${social.id}"]`);
       await card.locator(".card-more").click();
       await page.getByRole("menuitem", { name: "Maybe" }).click();
-      await card.locator(".who-row", { hasText: "You're maybe" }).waitFor();
+      assert.equal(await card.locator(".who-row").count(), 0);
       assert.equal(await card.locator(".in-toggle").getAttribute("aria-pressed"), "false");
     } finally {
       await page.context().close();
@@ -130,7 +130,7 @@ test("free-now socials get Maybe too, and the menu fits every phone", { timeout:
     const page = await phone(width, height, friend.token);
     try {
       const card = page.locator(`.card-plan[data-plan="${plan.id}"]`);
-      await card.locator(".who-row", { hasText: "You're maybe" }).waitFor();
+      assert.equal(await card.locator(".who-row").count(), 0);
       await card.scrollIntoViewIfNeeded();
       await page.screenshot({ path: shot(`who-row-maybe-w${width}.png`) });
       await card.locator(".card-more").click();

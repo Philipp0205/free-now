@@ -237,7 +237,12 @@ test("pick time keeps a one-tap I'm in and can set an arrival clock", { timeout:
     if (await later.waitFor({ timeout: 1500 }).then(() => true).catch(() => false)) await later.click();
     await viewer.getByRole("button", { name: "I'm in" }).click();
     await viewer.getByRole("button", { name: "In ✓" }).waitFor();
-    await viewer.getByText("You're in", { exact: true }).waitFor();
+    const viewerCard = viewer.locator(".card-now").first();
+    await viewerCard.getByRole("button", { name: "Open details" }).click();
+    const viewerDetails = viewer.getByRole("dialog", { name: "Details" });
+    await viewerDetails.locator(".guest-row", { hasText: "You're in" }).waitFor();
+    await viewerDetails.locator(".sheet-close").click();
+    await viewerDetails.waitFor({ state: "detached" });
     assert.equal(await viewer.getByRole("button", { name: "5 min" }).count(), 0);
     assert.equal(await viewer.getByText("Arriving at").count(), 0);
     await viewer.getByRole("button", { name: /^More for / }).click();
@@ -266,7 +271,7 @@ test("pick time keeps a one-tap I'm in and can set an arrival clock", { timeout:
     assert.equal(placed.step, "60");
     assert.ok(placed.height >= 40, JSON.stringify(placed));
     await viewer.getByRole("button", { name: "Save" }).click();
-    await viewer.getByText("You're in", { exact: true }).waitFor();
+    await viewer.getByRole("button", { name: "In ✓" }).waitFor();
     await viewer.getByRole("button", { name: /^More for / }).click();
     await viewer.getByRole("menuitem", { name: `Arriving ${placed.value}` }).waitFor();
     await viewer.keyboard.press("Escape");
@@ -276,8 +281,11 @@ test("pick time keeps a one-tap I'm in and can set an arrival clock", { timeout:
     await page.reload();
     const hostLater = page.locator(".sheet button", { hasText: "Not now" });
     if (await hostLater.waitFor({ timeout: 1500 }).then(() => true).catch(() => false)) await hostLater.click();
-    // The card's who-row is one short line now, so the arrival time lives in the details only.
-    await page.locator(".who-row .reply-line", { hasText: "Fritz is in" }).waitFor();
+    const card = page.locator(".card-now", { hasText: "Coffee" });
+    assert.equal(await card.locator(".who-row").count(), 0);
+    await card.getByRole("button", { name: "Open details" }).click();
+    await page.getByRole("dialog", { name: "Details" }).locator(".guest-row", { hasText: `Fritz is in, arriving ${placed.value}` }).waitFor();
+    await page.keyboard.press("Escape");
     await page.screenshot({ path: shot("fix-arrive-host.png") });
   } finally {
     await page.context().close();

@@ -79,46 +79,7 @@ async function box(locator: Locator) {
   return b;
 }
 
-/** Taps a 3x3 grid across the who row; every tap opens details and none reaches the map. */
-async function tapGrid(page: Page, card: Locator, width: number) {
-  const who = card.locator(".who-row");
-  // The chips row pushes the card down on short phones: centre the row so the fixed taps stay on screen.
-  await who.evaluate((node) => node.scrollIntoView({ block: "center" }));
-  const copy = await box(card.locator(".card-copy"));
-  const row = await box(who);
-  assert.ok(row.height >= 44, `who row is ${row.height}px tall at w${width}`);
-  // Full width of the card copy (minus its 16px padding on each side).
-  assert.ok(row.width >= copy.width - 32 - 2, `who row is ${row.width}px wide, copy ${copy.width}px at w${width}`);
-
-  const home = page.url();
-  const xs = [row.x + 3, row.x + row.width / 2, row.x + row.width - 3];
-  const ys = [row.y + 2, row.y + row.height / 2, row.y + row.height - 2];
-  let n = 0;
-  for (const y of ys) {
-    for (const x of xs) {
-      if (n++ % 2 === 0) await page.touchscreen.tap(x, y);
-      else await page.mouse.click(x, y);
-      const details = page.getByRole("dialog", { name: "Details" });
-      await details.waitFor({ timeout: 5000 });
-      assert.equal(await onMap(page), false, `tap at ${Math.round(x)},${Math.round(y)} opened the map (w${width})`);
-      await page.keyboard.press("Escape");
-      await details.waitFor({ state: "detached" });
-      assert.equal(await onMap(page), false);
-      assert.equal(page.url(), home);
-    }
-  }
-}
-
-async function separated(card: Locator, width: number) {
-  const row = await box(card.locator(".who-row"));
-  const place = await box(card.locator("button.place-line"));
-  const gap = place.y >= row.y ? place.y - (row.y + row.height) : row.y - (place.y + place.height);
-  assert.ok(gap >= 8, `who row and place line are ${gap}px apart at w${width}`);
-  assert.ok(place.height >= 44, `place line is ${place.height}px tall`);
-  assert.ok(place.width < row.width - 40, `place line hugs its text (${place.width}px vs row ${row.width}px)`);
-}
-
-test("tapping Waiting for friends on an empty plan opens details, never the map", { timeout: 180_000 }, async () => {
+test("an empty plan card has no names row; its body opens details and its place still opens the map", { timeout: 180_000 }, async () => {
   const { host } = await people();
   await call("POST", "/api/plans", host.token, {
     note: "Rooftop drinks",
@@ -136,7 +97,7 @@ test("tapping Waiting for friends on an empty plan opens details, never the map"
         await page.goto(hangry.baseUrl);
         await dismiss(page);
         const card = page.locator(".card-plan", { hasText: "Rooftop drinks" });
-        await card.locator(".who-row", { hasText: "Waiting for friends" }).waitFor();
+        assert.equal(await card.locator(".who-row").count(), 0);
         // The page follows the OS; the card is art and stays dark either way.
         assert.equal(
           await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
@@ -144,9 +105,13 @@ test("tapping Waiting for friends on an empty plan opens details, never the map"
           `${scheme} OS: body follows the OS`,
         );
         await page.screenshot({ path: shot(`card-${scheme}-w${width}.png`) });
-        await separated(card, width);
         if (scheme === "light") {
-          await tapGrid(page, card, width);
+          await card.getByRole("button", { name: "Open details" }).tap();
+          const details = page.getByRole("dialog", { name: "Details" });
+          await details.waitFor();
+          assert.equal(await onMap(page), false);
+          await page.keyboard.press("Escape");
+          await details.waitFor({ state: "detached" });
           await card.locator("button.place-line").click();
           await page.locator(".map-screen").waitFor();
           assert.equal(await onMap(page), true, "place line still opens the map");
@@ -158,7 +123,7 @@ test("tapping Waiting for friends on an empty plan opens details, never the map"
   }
 });
 
-test("tapping Waiting for friends on an empty free-now opens details, never the map", { timeout: 180_000 }, async () => {
+test("an empty free-now card has no names row; its body opens details and its place still opens the map", { timeout: 180_000 }, async () => {
   const { friend } = await people();
   await call("POST", "/api/socials", friend.token, { note: "Coffee", place: "Schlossplatz", lat: 48.7784, lng: 9.18 });
 
@@ -169,10 +134,14 @@ test("tapping Waiting for friends on an empty free-now opens details, never the 
       await page.goto(hangry.baseUrl);
       await dismiss(page);
       const card = page.locator(".card-now", { hasText: "Coffee" });
-      await card.locator(".who-row", { hasText: "Waiting for friends" }).waitFor();
+      assert.equal(await card.locator(".who-row").count(), 0);
       await page.screenshot({ path: shot(`social-light-w${width}.png`) });
-      await separated(card, width);
-      await tapGrid(page, card, width);
+      await card.getByRole("button", { name: "Open details" }).tap();
+      const details = page.getByRole("dialog", { name: "Details" });
+      await details.waitFor();
+      assert.equal(await onMap(page), false);
+      await page.keyboard.press("Escape");
+      await details.waitFor({ state: "detached" });
       await card.locator("button.place-line").click();
       await page.locator(".map-screen").waitFor();
       assert.equal(await onMap(page), true, "place line still opens the map");
@@ -182,7 +151,7 @@ test("tapping Waiting for friends on an empty free-now opens details, never the 
   }
 });
 
-test("with people in, the who row lists them and still opens details", { timeout: 90_000 }, async () => {
+test("with people in, the card keeps avatars but leaves the names to details", { timeout: 90_000 }, async () => {
   const { host, friend } = await people();
   const { plan } = await call("POST", "/api/plans", host.token, {
     note: "Board games",
@@ -199,11 +168,10 @@ test("with people in, the who row lists them and still opens details", { timeout
     await page.goto(hangry.baseUrl);
     await dismiss(page);
     const card = page.locator(".card-plan", { hasText: "Board games" });
-    const who = card.locator(".who-row", { hasText: "Finn is in" });
-    await who.waitFor();
-    await separated(card, 360);
+    assert.equal(await card.locator(".who-row").count(), 0);
+    assert.equal(await card.locator(".avatars .avatar").count(), 2);
     await page.screenshot({ path: shot("card-with-people-w360.png") });
-    await who.tap();
+    await card.getByRole("button", { name: "Open details" }).tap();
     const details = page.getByRole("dialog", { name: "Details" });
     await details.waitFor();
     await details.getByRole("button", { name: "Remove Finn" }).waitFor();
@@ -213,7 +181,7 @@ test("with people in, the who row lists them and still opens details", { timeout
   }
 });
 
-test("map card who row is a 44px row that opens details; cards hold at 320 and 412", { timeout: 120_000 }, async () => {
+test("list cards have no names row and map card who row still opens details", { timeout: 120_000 }, async () => {
   const { host, friend } = await people();
   await call("POST", "/api/socials", host.token, { note: "Ramen", place: "Schlossplatz", lat: 48.7784, lng: 9.18 });
 
@@ -224,9 +192,8 @@ test("map card who row is a 44px row that opens details; cards hold at 320 and 4
       await page.goto(hangry.baseUrl);
       await dismiss(page);
       const card = page.locator(".card-now", { hasText: "Ramen" });
-      await card.locator(".who-row", { hasText: "Waiting for friends" }).waitFor();
+      assert.equal(await card.locator(".who-row").count(), 0);
       await card.scrollIntoViewIfNeeded();
-      await separated(card, width);
       await page.screenshot({ path: shot(`social-light-w${width}.png`) });
 
       await openEventsMap(page);

@@ -33,8 +33,9 @@ for (const kind of ["plan", "social"] as const) {
       fs.mkdirSync(dir, { recursive: true });
       await details.screenshot({ path: path.join(dir, `host-${kind}-details.png`), animations: "disabled" });
       await page.keyboard.press("Escape");
+      await expect(card.getByLabel("2 guests of Host")).toHaveText("+2 guests");
       await expect(card.getByLabel("2 guests of Host")).toBeVisible();
-      await expect(card.getByText("3 coming", { exact: true })).toBeVisible();
+      await expect(card.getByText("3 coming", { exact: true })).toHaveCount(0);
       await card.screenshot({ path: path.join(dir, `host-${kind}-card.png`), animations: "disabled" });
       await page.locator("#home-layout-compact").click();
       await expect(page.locator(`.compact-row[data-${kind}="${created[kind].id}"] .compact-more`)).toHaveText("+2");
@@ -76,7 +77,7 @@ test("a member brings guests, then switches to maybe", async () => {
     await expect(details).toBeHidden();
     await page.waitForTimeout(600);
     await expect(card.getByLabel("2 guests of Alex")).toBeVisible();
-    await expect(card.getByText("4 coming", { exact: true })).toBeVisible();
+    await expect(card.getByText("4 coming", { exact: true })).toHaveCount(0);
     await card.screenshot({ path: path.join(dir, "card.png"), animations: "disabled" });
     await page.locator("#home-layout-compact").click();
     const row = page.locator(`.compact-row[data-plan="${plan.id}"]`);

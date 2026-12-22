@@ -136,7 +136,9 @@ for (const [width, height] of SIZES) {
       assert.deepEqual((await patched).request().postDataJSON(), { circleIds: [friends.id, climbing.id] });
       await sheet.waitFor({ state: "detached" });
       await page.locator(".toast", { hasText: "Shared with 2 circles" }).waitFor();
-      await card.locator(".plan-circles", { hasText: "Friends + Climbing" }).waitFor();
+      await card.getByRole("button", { name: "Open details" }).click();
+      await page.getByRole("dialog", { name: "Details" }).locator(".plan-circles", { hasText: "Friends + Climbing" }).waitFor();
+      await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click();
       await shot(page, "4-shared-toast");
       const pushes = sent.slice(before);
       assert.equal(pushes.filter((item) => item.endpoint === ends.cleo && item.payload.tag === `plan:${plan.id}`).length, 1);

@@ -16,7 +16,7 @@ import { el, icon, run, viewerTz } from "./lib.js";
 import { payButton, removeButton } from "./plans/pay-button.js";
 import { rowLine } from "./plans/pay-methods.js";
 import { inReply, paintSummary } from "./composer.js";
-import { arriveClock, maybeLine, replySummary, whoRow, whoRowLine, whoRowPeople } from "./replies.js";
+import { arriveClock, maybeLine, replySummary } from "./replies.js";
 import { cardActions } from "./plan-share.js";
 import { avatar } from "./avatars.js";
 import { tapClosedMenu } from "./nav.js";
@@ -109,10 +109,6 @@ export function planReplyLine(person) {
   if (person.reply === "maybe") return maybeLine(person, mine);
   if (arriving) return mine ? "You're in" : `${person.name} is in, arriving ${arriving}`;
   return mine ? "You're in" : `${person.name} is in`;
-}
-
-export function planReplySummary(plan) {
-  return whoRow("plan", plan, whoRowLine(whoRowPeople(plan.creator, plan.joined)));
 }
 
 function canRemoveGuest(event) {

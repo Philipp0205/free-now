@@ -281,7 +281,7 @@ test("map card has the In toggle and ⋯ menu, and the menu stays on screen", { 
   }
 });
 
-test("a plan shared with two circles shows Friends + Climbing on the redesigned card", { timeout: 90_000 }, async () => {
+test("a shared plan shows its circles in details, not on the card", { timeout: 90_000 }, async () => {
   const { host, circle } = await people();
   const climbing = (await call("POST", "/api/circles", host.token, { name: "Climbing" })).circle;
   const plan = (await call("POST", `/api/plans?circle=${circle.id}`, host.token, { note: "Crag day", time: "10:00" })).plan;
@@ -295,11 +295,13 @@ test("a plan shared with two circles shows Friends + Climbing on the redesigned 
       await page.goto(hangry.baseUrl);
       await dismiss(page);
       const card = page.locator(".card-plan", { hasText: "Crag day" });
-      await card.locator(".card-body .plan-circles").waitFor();
-      assert.equal((await card.locator(".plan-circles").innerText()).trim(), "Friends + Climbing");
+      await card.waitFor();
+      assert.equal(await card.locator(".plan-circles").count(), 0);
       await card.locator(".in-toggle.on").waitFor();
       if (width === 360) await page.screenshot({ path: shot("multi-circle-w360.png") });
       assert.deepEqual(await noOverlap(page, ".card-plan"), []);
+      await card.getByRole("button", { name: "Open details" }).click();
+      assert.equal((await page.getByRole("dialog", { name: "Details" }).locator(".plan-circles").innerText()).trim(), "Friends + Climbing");
     } finally {
       await page.context().close();
     }

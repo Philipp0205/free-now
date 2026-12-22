@@ -238,8 +238,13 @@ for (const [width, height] of SIZES) {
       await page.locator("#plan-time").fill("13:00");
       await page.waitForFunction(() => document.querySelector(".busy-at")?.textContent === "");
       await page.locator("#plan-time").fill("11:30");
-      await page.locator(".busy-at", { hasText: "Alex is busy at 11:30" }).waitFor();
-      await page.locator(".busy-at").scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => {
+        const node = document.querySelector(".busy-at");
+        if (!node?.textContent?.includes("Alex is busy at 11:30")) return false;
+        node.scrollIntoView({ block: "center" });
+        const box = node.getBoundingClientRect();
+        return box.top >= 0 && box.bottom <= window.innerHeight;
+      }, null, { polling: 200 });
       await noSideScroll(page);
       await shot(page, "freebusy-planning-busy", width);
 

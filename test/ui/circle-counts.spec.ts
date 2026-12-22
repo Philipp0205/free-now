@@ -75,17 +75,17 @@ async function openDetails(page: Page, note: string) {
 }
 
 for (const [width, height] of SIZES) {
-  test(`at ${width}x${height}: a viewer in both circles sees the grouped counts on the card and in details`, { timeout: 90_000 }, async () => {
+  test(`at ${width}x${height}: a viewer in both circles sees grouped counts in details`, { timeout: 90_000 }, async () => {
     const { ana, friends } = await world();
     const page = await phone(width, height, ana.token, friends.id);
     try {
-      const line = countsIn(card(page, "Crag day"));
-      await line.waitFor();
-      assert.equal((await line.innerText()).trim(), "4 Friends · 2 Climbing joining");
-      assert.equal((await card(page, "Crag day").locator(".plan-circles").innerText()).trim(), "Friends + Climbing", "the names line is unchanged");
-      await line.scrollIntoViewIfNeeded();
+      await card(page, "Crag day").waitFor();
+      assert.equal(await countsIn(card(page, "Crag day")).count(), 0);
+      assert.equal(await card(page, "Crag day").locator(".plan-circles").count(), 0);
+      await card(page, "Crag day").scrollIntoViewIfNeeded();
       await shot(page, "card-both");
       const sheet = await openDetails(page, "Crag day");
+      assert.equal((await sheet.locator(".plan-circles").innerText()).trim(), "Friends + Climbing");
       const inSheet = countsIn(sheet);
       assert.equal((await inSheet.innerText()).trim(), "4 Friends · 2 Climbing joining");
       assert.equal(await inSheet.getAttribute("aria-label"), "People joining, by circle: 4 Friends · 2 Climbing joining");
@@ -121,14 +121,11 @@ test("a viewer in only one shared circle sees that circle and others, never the 
   for (const item of cases) {
     const page = await phone(360, 640, item.who.token, item.circle);
     try {
-      const line = countsIn(card(page, "Crag day"));
-      await line.waitFor();
-      assert.equal((await line.innerText()).trim(), item.text);
       const sheet = await openDetails(page, "Crag day");
       const inSheet = countsIn(sheet);
       assert.equal((await inSheet.innerText()).trim(), item.text);
       assert.ok(!(await inSheet.getAttribute("aria-label"))!.includes(item.hidden));
-      await line.scrollIntoViewIfNeeded();
+      await inSheet.scrollIntoViewIfNeeded();
       await shot(page, `only-${item.who.user.name.toLowerCase()}`);
     } finally {
       await page.context().close();
@@ -141,14 +138,14 @@ test("a person in both circles counts once, and the light theme looks right", { 
   // Six people are In (Ana, Ben, Bea, Cleo, Cy, Dan). Dan is in both circles and is counted once, under Friends.
   const page = await phone(360, 640, ana.token, friends.id, "light");
   try {
-    const line = countsIn(card(page, "Crag day"));
+    const sheet = await openDetails(page, "Crag day");
+    const line = countsIn(sheet);
     await line.waitFor();
     const text = (await line.innerText()).trim();
     const total = [...text.matchAll(/(\d+) /g)].reduce((sum, match) => sum + Number(match[1]), 0);
     assert.equal(total, 6, text);
     await line.scrollIntoViewIfNeeded();
     await shot(page, "card-light");
-    const sheet = await openDetails(page, "Crag day");
     await countsIn(sheet).scrollIntoViewIfNeeded();
     await shot(page, "details-light");
   } finally {
