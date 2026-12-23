@@ -142,7 +142,7 @@ test("marking someone paid from Bills updates the totals, the event and the othe
 
     // The event says the same: Bea paid, Sam did not.
     await owed.locator(".bill-head").click();
-    const details = page.getByRole("dialog", { name: "Details" });
+    const details = page.getByRole("dialog", { name: "People joining" });
     await details.waitFor();
     // The "Marked paid" toast sits over the sheet for a few seconds. Wait it out so the shot shows the list.
     await page.getByText("Marked paid", { exact: true }).waitFor({ state: "detached" });
@@ -154,7 +154,7 @@ test("marking someone paid from Bills updates the totals, the event and the othe
     // Sam's tick from the sheet reaches the right circle (Alex is in two) and settles the event.
     await group.getByRole("checkbox", { name: "Mark Sam paid" }).check();
     await group.getByText("Paid · by Alex").nth(1).waitFor();
-    await details.locator(".sheet-close").click(); // full-screen details cover the scrim
+    await details.locator(".sheet-close").click(); // close with the x, as before
     await details.waitFor({ state: "detached" });
     await owed.waitFor({ state: "detached" });
     await region(page, "Totals").getByText("€0.00").waitFor();

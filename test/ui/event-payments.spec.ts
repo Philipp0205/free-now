@@ -65,15 +65,15 @@ const card = (page: Page, note: string) => page.locator("article", { has: page.l
 
 async function openDetails(page: Page, note: string) {
   await card(page, note).locator("h3").first().click();
-  const dialog = page.getByRole("dialog", { name: "Details" });
+  const dialog = page.getByRole("dialog", { name: "People joining" });
   await dialog.waitFor();
   return dialog;
 }
 
 async function closeDetails(page: Page) {
-  // The full-screen details cover the scrim, so the close button in the head closes them.
-  await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click();
-  await page.getByRole("dialog", { name: "Details" }).waitFor({ state: "detached" });
+  // The close button in the sheet head closes it.
+  await page.getByRole("dialog", { name: "People joining" }).locator(".sheet-close").click();
+  await page.getByRole("dialog", { name: "People joining" }).waitFor({ state: "detached" });
 }
 
 async function setPrice(page: Page, note: string, price: string, collector?: string) {
@@ -107,7 +107,7 @@ for (const kind of ["plan", "social"] as const) {
       assert.equal(await card(organizer, note).getByText("€12.50 per person").count(), 0);
       await shot(organizer, `${kind}-card-price`, 360, 640);
 
-      // 2. Details: the organizer has no pay buttons, and ticks Bea.
+      // 2. People sheet: the organizer has no pay buttons, and ticks Bea.
       const details = await openDetails(organizer, note);
       await details.getByText(/€12\.50 per person/).first().waitFor();
       assert.equal(await details.getByRole("link", { name: /with PayPal/ }).count(), 0, "the collector is not asked to pay");

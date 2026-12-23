@@ -93,9 +93,10 @@ test("free now with an end of 14:00 shows the range on the card and the event sh
     assert.equal(saved.endsAt, NOW + 120 * 60_000);
     assert.equal(saved.expiresAt, saved.endsAt, "the end is when the post stops");
 
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
-    await details.getByText("Now - 14:00 · Mira").waitFor();
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
+    await details.waitFor();
+    assert.equal(await details.getByText("Now - 14:00 · Mira").count(), 0, "the range is on the card, not in the people sheet");
     await shot(page, "social-sheet-range");
     assert.deepEqual(errors, []);
   } finally {

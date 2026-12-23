@@ -176,7 +176,7 @@ test.afterAll(async () => {
   await closeServer();
 });
 
-test("add a photo on You; it shows on the hero, plan card, members and details; remove brings initials back", { timeout: 180_000 }, async () => {
+test("add a photo on You; it shows on the hero, plan card, members and the people sheet; remove brings initials back", { timeout: 180_000 }, async () => {
   const { host, friend } = await people();
   const plan = (await call("POST", "/api/plans", host.token, { note: "Rooftop drinks", time: "19:30" })).plan;
   await call("POST", `/api/plans/${plan.id}/join`, friend.token);
@@ -213,9 +213,9 @@ test("add a photo on You; it shows on the hero, plan card, members and details; 
     assert.equal(await card.locator(`.avatars span.avatar[data-person="${friend.user.id}"]`).innerText(), "F", "Finn keeps initials");
     await page.screenshot({ path: shot("card-with-photo-w360.png") });
 
-    // Details sheet: Who's in.
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
+    // People sheet: Who's in.
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
     await details.getByText("Who's in").waitFor();
     await photoOk(page, `.sheet .guest-row img.avatar[data-person="${host.user.id}"]`, 28);
     await page.keyboard.press("Escape");

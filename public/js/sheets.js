@@ -3,7 +3,7 @@ import { destroyWhereMap } from "./map-card.js";
 import { render } from "./render.js";
 import { notificationsSheet, pushSheet } from "./push-install.js";
 import { memberSheet } from "./members.js";
-import { adminEditSheet, arrivalSheet, eventDetailSheet, peopleSheet, shareCirclesSheet } from "./event-sheets.js";
+import { adminEditSheet, arrivalSheet, peopleSheet, shareCirclesSheet } from "./event-sheets.js";
 import { feedbackSheet, resetFeedback, whatsNewSheet } from "./whats-new-ui.js";
 import { defaultCurrentWhere, stopWhereSearch, whereBlock, whereFromSocial } from "./where.js";
 import { clock, appTz, copyText, el, mySocial, ttlLabel } from "./lib.js";
@@ -31,7 +31,6 @@ export function sheet() {
   if (state.sheet === "notifications") return notificationsSheet();
   if (state.sheet === "member") return memberSheet();
   if (state.sheet === "admin-edit") return adminEditSheet();
-  if (state.sheet === "event-detail") return eventDetailSheet();
   if (state.sheet === "event-people") return peopleSheet();
   if (state.sheet === "arrival") return arrivalSheet();
   if (state.sheet === "share-circles") return shareCirclesSheet();
@@ -191,7 +190,7 @@ export function closeSheet() {
   if (state.sheet) sheetLeaving(document.querySelector(".sheet:not(.gif-sheet)"));
   if (state.sheet === "feedback" && state.feedbackSent) resetFeedback();
   if (state.sheet === "whats-new") state.whatsNewView = null;
-  if (state.sheet === "event-detail" || state.sheet === "event-people") state.eventDetail = null;
+  if (state.sheet === "event-people") state.eventDetail = null;
   if (state.sheet === "arrival") state.arrivalPick = null;
   if (state.sheet === "share-circles") state.shareCircles = null;
   if (state.sheet === "propose-date") state.proposeDraft = null;

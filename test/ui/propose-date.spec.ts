@@ -57,9 +57,8 @@ for (const [width, height] of SIZES) {
       await shot(memberPage, "card-menu");
       await memberPage.keyboard.press("Escape");
       await memberPage.getByRole("menuitem", { name: "Propose new date" }).waitFor({ state: "detached" });
-      await card.locator(".card-body").click();
-      const detail = memberPage.getByRole("dialog", { name: "Details" });
-      await detail.getByRole("button", { name: "Propose new date" }).click();
+      await card.getByRole("button", { name: /^More for / }).click();
+      await memberPage.getByRole("menuitem", { name: "Propose new date" }).click();
       const sheet = memberPage.getByRole("dialog", { name: "Propose new date" });
       await sheet.getByRole("button", { name: "Pick a date" }).click();
       await sheet.locator("#propose-date").fill(target);
@@ -75,8 +74,8 @@ for (const [width, height] of SIZES) {
     const hostPage = await phone(host.token, width, height);
     try {
       await hostPage.goto(hangry.baseUrl);
-      await hostPage.locator(".card-plan", { hasText: note }).getByRole("button", { name: "Open details" }).click();
-      const detail = hostPage.getByRole("dialog", { name: "Details" });
+      await hostPage.locator(".card-plan", { hasText: note }).getByRole("button", { name: "Show people joining" }).click();
+      const detail = hostPage.getByRole("dialog", { name: "People joining" });
       await detail.getByText("Proposed dates").waitFor();
       await detail.getByText(/Finn \d+ proposed/).waitFor();
       await detail.getByText("Friday works better").waitFor();
@@ -96,8 +95,7 @@ for (const [width, height] of SIZES) {
     const again = await phone(member.token, width, height);
     try {
       await again.goto(hangry.baseUrl);
-      await again.locator(".card-plan", { hasText: note }).locator(".card-body").click();
-      await again.getByRole("dialog", { name: "Details" }).locator(".sheet-head").getByText(moved.whenLabel).waitFor();
+      await again.locator(".card-plan", { hasText: note }).locator(".card-body").getByText(moved.whenLabel).first().waitFor();
       await shot(again, "member-after-accept");
     } finally {
       await again.context().close();
@@ -113,8 +111,8 @@ for (const [width, height] of SIZES) {
     const hostPage = await phone(host.token, width, height);
     try {
       await hostPage.goto(hangry.baseUrl);
-      await hostPage.locator(".card-plan", { hasText: note }).getByRole("button", { name: "Open details" }).click();
-      const detail = hostPage.getByRole("dialog", { name: "Details" });
+      await hostPage.locator(".card-plan", { hasText: note }).getByRole("button", { name: "Show people joining" }).click();
+      const detail = hostPage.getByRole("dialog", { name: "People joining" });
       await detail.getByRole("button", { name: "Dismiss" }).click();
       await detail.getByText("Proposed dates").waitFor({ state: "detached" });
       await shot(hostPage, "dismiss-after");

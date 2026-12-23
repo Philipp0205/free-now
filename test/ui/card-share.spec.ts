@@ -108,10 +108,10 @@ async function phone(token: string, width = 360, height = 640, circleId = "", co
 }
 
 const planCard = (page: Page, note: string) => page.locator(".card-plan", { has: page.getByRole("heading", { name: note }) });
-/** The details sheet of a plan, opened from its row in the compact list: Share lives there, not on the Now card. */
+/** The people sheet of a plan, opened from its row in the compact list: Share lives there, not on the Now card. */
 async function openDetails(page: Page, note: string) {
   await page.locator(".compact-row", { hasText: note }).click();
-  const details = page.getByRole("dialog", { name: "Details" });
+  const details = page.getByRole("dialog", { name: "People joining" });
   await details.waitFor();
   return details;
 }
@@ -197,7 +197,7 @@ async function openMap(page: Page) {
 }
 
 for (const [width, height] of SIZES) {
-  test(`at ${width}x${height}: Share lives on the map card and the details, not the Now card, and goes through the ready state`, { timeout: 120_000 }, async () => {
+  test(`at ${width}x${height}: Share lives on the map card and the people sheet, not the Now card, and goes through the ready state`, { timeout: 120_000 }, async () => {
     const { host, friend } = await people(`Crew ${width}`);
     const note = `Bouldering at the big hall ${width}`;
     const plan = await makePlan(host.token, { note, place: PLACE, lat: 52.5, lng: 13.42, precise: true });
@@ -288,9 +288,9 @@ test("a known link shares inside the tap with title, day and time only, and the 
       assert.ok(!blob.includes(leak), `payload has ${leak}`);
     }
 
-    // The tap stayed on the details sheet: no other sheet, no menu.
+    // The tap stayed on the people sheet: no other sheet, no menu.
     await page.waitForTimeout(300);
-    assert.equal(await page.getByRole("dialog").count(), 1, "only the details sheet is open");
+    assert.equal(await page.getByRole("dialog").count(), 1, "only the people sheet is open");
     assert.equal(await page.getByRole("menu").count(), 0, "no menu opened");
     assert.equal(await page.locator(".toast").count(), 0, "a finished share says nothing");
     await noLinkLeak(member, [plan.shareId]);
@@ -328,7 +328,7 @@ test("cancel is quiet; a share error copies; a failed copy asks to try again and
     await setMode(page, "notallowed", "fail");
     await share.click();
     await page.locator(".toast", { hasText: "Couldn't share. Try again." }).waitFor();
-    const details = page.getByRole("dialog", { name: "Details" });
+    const details = page.getByRole("dialog", { name: "People joining" });
     const retry = details.getByRole("button", { name: "Copy link for Pizza night", exact: true });
     await retry.waitFor();
     await showActions(details);
@@ -460,18 +460,18 @@ test("who sees it: a member does; a free post, a stale past plan and a removed g
     await page.keyboard.press("Escape");
     await open.waitFor({ state: "detached" });
     const past = await openDetails(page, "Yesterday plan");
-    await past.getByRole("heading", { name: "Yesterday plan" }).waitFor();
+    await past.locator(".sheet-head .help", { hasText: "Yesterday plan" }).waitFor();
     assert.equal(await past.locator(".card-share").count(), 0, "past plan");
     await page.keyboard.press("Escape");
     await past.waitFor({ state: "detached" });
     const removedRow = await openDetails(page, "Kicked plan");
-    await removedRow.getByRole("heading", { name: "Kicked plan" }).waitFor();
+    await removedRow.locator(".sheet-head .help", { hasText: "Kicked plan" }).waitFor();
     assert.equal(await removedRow.locator(".card-share").count(), 0, "removed guest");
     await page.keyboard.press("Escape");
     await removedRow.waitFor({ state: "detached" });
     await page.locator(".compact-row", { hasText: "Free for coffee" }).click();
-    const social = page.getByRole("dialog", { name: "Details" });
-    await social.getByRole("heading", { name: "Free for coffee" }).waitFor();
+    const social = page.getByRole("dialog", { name: "People joining" });
+    await social.locator(".sheet-head .help", { hasText: "Free for coffee" }).waitFor();
     assert.equal(await social.locator(".card-share").count(), 0, "free post");
     await page.keyboard.press("Escape");
     await social.waitFor({ state: "detached" });

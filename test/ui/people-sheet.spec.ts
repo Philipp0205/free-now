@@ -9,7 +9,7 @@ const shots = path.resolve("test/ui/screenshots/people-sheet");
 const longDescription = "Meet at the side door and bring a jacket. ".repeat(5);
 
 for (const kind of ["plan", "social"] as const) {
-  test(`${kind} avatar stack opens a people sheet`, async () => {
+  test(`${kind} avatar stack and card tap open the People joining sheet, and a long description expands on the card`, async () => {
     const host = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Hana" });
     const { circle } = await hangry.call("POST", "/api/circles", host.token, { name: "Friends" });
     const join = (name: string) => hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name, code: circle.inviteCode });
@@ -39,14 +39,16 @@ for (const kind of ["plan", "social"] as const) {
     try {
       await page.goto(hangry.baseUrl);
       if (short) {
-        await page.locator(`.card-plan[data-plan="${short.id}"] .plan-desc`).click();
-        await expect(page.getByRole("dialog", { name: "Details" })).toHaveCount(0);
+        const shortDesc = page.locator(`.card-plan[data-plan="${short.id}"] .plan-desc`);
+        await shortDesc.click();
+        await expect(page.getByRole("dialog", { name: "People joining" })).toHaveCount(0);
       }
       const card = page.locator(`.card[data-${kind}="${id}"]`);
-      await card.getByRole("button", { name: "Show people" }).click();
-      const people = page.getByRole("dialog", { name: "People" });
+      await card.getByRole("button", { name: "Show people", exact: true }).click();
+      const people = page.getByRole("dialog", { name: "People joining", exact: true });
       await expect(people).toBeVisible();
-      await expect(page.getByRole("dialog", { name: "Details" })).toHaveCount(0);
+      await expect(people.getByRole("heading", { name: "People joining" })).toBeVisible();
+      await expect(people.getByText(`Picnic ${kind}`, { exact: true })).toBeVisible();
       await expect(people.locator(".members-count")).toHaveText("4 coming");
       await expect(people.getByText("Hana · host", { exact: true })).toBeVisible();
       await expect(people.getByText("Alex · +2 is in", { exact: true })).toBeVisible();
@@ -59,14 +61,20 @@ for (const kind of ["plan", "social"] as const) {
       await people.getByRole("button", { name: "Close" }).click();
       await expect(people).toHaveCount(0);
       if (kind === "plan") {
-        await card.locator(".plan-desc").click({ position: { x: 10, y: 5 } });
-        const details = page.getByRole("dialog", { name: "Details" });
-        await expect(details.locator(".detail-desc")).toHaveText(longDescription.trim());
-        await details.getByRole("button", { name: "Close" }).click();
-        await expect(details).toHaveCount(0);
+        // A long description expands in place on the card and opens nothing.
+        const desc = card.locator(".plan-desc");
+        await expect(desc).not.toHaveClass(/\bopen\b/);
+        await desc.click({ position: { x: 10, y: 5 } });
+        await expect(desc).toHaveClass(/\bopen\b/);
+        await expect(desc).toHaveText(longDescription.trim());
+        await expect(page.getByRole("dialog", { name: "People joining" })).toHaveCount(0);
+        await desc.click({ position: { x: 10, y: 5 } });
+        await expect(desc).not.toHaveClass(/\bopen\b/);
       }
-      await card.getByRole("button", { name: "Open details" }).click();
-      await expect(page.getByRole("dialog", { name: "Details" })).toBeVisible();
+      // Tapping the card opens the same sheet.
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      await expect(page.getByRole("dialog", { name: "People joining", exact: true })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: "People joining", exact: true }).locator(".members-count")).toHaveText("4 coming");
     } finally {
       await context.close();
     }

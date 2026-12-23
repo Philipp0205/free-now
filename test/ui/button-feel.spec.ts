@@ -327,7 +327,7 @@ test("a scroll gesture over cards scrolls the list and opens nothing", { timeout
     await page.waitForTimeout(400);
     const endY = await page.evaluate(() => document.scrollingElement!.scrollTop);
     assert.ok(endY > startY, `list scrolled (${startY} -> ${endY})`);
-    assert.equal(await page.getByRole("dialog", { name: "Details" }).count(), 0, "no details opened");
+    assert.equal(await page.getByRole("dialog", { name: "People joining" }).count(), 0, "no people sheet opened");
     assert.equal(await page.locator(".in-toggle.on").count(), 0, "no In toggled");
   } finally {
     await page.context().close();

@@ -192,21 +192,23 @@ test("Back closes a chat photo and stays in the chat, then a second Back leaves 
   }
 });
 
-test("Back closes a photo opened from the Details sheet and leaves the sheet open", { timeout: 120_000 }, async () => {
+test("Back closes a photo opened from the People joining sheet and leaves the sheet open", { timeout: 120_000 }, async () => {
   const { host, circle } = await seed("details");
   const page = await phone(360, 640, host.token, circle.id);
   try {
-    await page.locator(".card-plan", { hasText: "Lantern night" }).getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details", exact: true });
-    await details.locator(".detail-photo img").waitFor();
-    await details.locator(".detail-photo").click();
+    await page.locator(".card-plan", { hasText: "Lantern night" }).locator(".chat-row").click();
+    await page.locator(".chat-screen").waitFor();
+    await page.getByRole("button", { name: "Event details" }).click();
+    const sheet = page.getByRole("dialog", { name: "People joining", exact: true });
+    await sheet.locator(".detail-photo img").waitFor();
+    await sheet.locator(".detail-photo").click();
     await LIGHTBOX(page).waitFor();
     await back(page);
     await LIGHTBOX(page).waitFor({ state: "detached" });
-    await details.waitFor();
+    await sheet.waitFor();
     await shot(page, "details-after-back");
     await back(page);
-    await details.waitFor({ state: "detached" });
+    await sheet.waitFor({ state: "detached" });
   } finally {
     await page.context().close();
   }

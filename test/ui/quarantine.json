@@ -9,5 +9,5 @@
   { "spec": "test/ui/chat-any-emoji.spec.ts", "title": "react with any emoji from the + picker at", "reason": "flaky in CI", "since": "2026-12-21" },
   { "spec": "test/ui/remind-friends.spec.ts", "title": "after a reminder a newcomer joins, and the sender can remind just them", "reason": "flaky in CI", "since": "2026-12-21" },
   { "spec": "test/ui/map-card-close.spec.ts", "title": "map card: a quiet Close in the corner, Escape and a tap on the map put it away, and the map still moves", "reason": "flaky in CI", "since": "2026-12-21" },
-  { "spec": "test/ui/event-link.spec.ts", "title": "a host adds a link, guests tap it in the details, Edit changes and removes it", "reason": "flaky in CI", "since": "2026-12-21" }
+  { "spec": "test/ui/event-link.spec.ts", "title": "a host adds a link, guests tap it in the people sheet, Edit changes and removes it", "reason": "flaky in CI", "since": "2026-12-21" }
 ]

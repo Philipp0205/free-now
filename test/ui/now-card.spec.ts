@@ -198,7 +198,7 @@ test("a live social is ringed on the cards and in the compact list, an upcoming 
 
       // A tap on the live row still opens the event.
       await page.locator(`.compact-row[data-social="${ids.coffee.id}"]`).click();
-      const details = page.getByRole("dialog", { name: "Details" });
+      const details = page.getByRole("dialog", { name: "People joining" });
       await details.waitFor();
       await details.getByText("Coffee run").first().waitFor();
       await page.keyboard.press("Escape");

@@ -128,7 +128,7 @@ test("an open Taco moment: chip, banner, one photo for the whole group, seen by 
     await shot(mine, "home-chip-dark");
 
     await card.locator(".card-body").click();
-    const sheet = mine.locator(".sheet[aria-label='Details']");
+    const sheet = mine.locator(".sheet[aria-label='People joining']");
     const banner = sheet.locator(".moment-banner");
     await banner.waitFor();
     assert.match((await banner.textContent()) || "", /🌮 Taco moment! Snap the group now/);
@@ -163,7 +163,7 @@ test("an open Taco moment: chip, banner, one photo for the whole group, seen by 
     await card.waitFor();
     assert.equal(await card.locator(".moment-chip").count(), 0, "done: no chip");
     await card.locator(".card-body").click();
-    const sheet = theirs.locator(".sheet[aria-label='Details']");
+    const sheet = theirs.locator(".sheet[aria-label='People joining']");
     await sheet.locator(".moment-big").waitFor();
     assert.equal(await sheet.locator(".moment-banner").count(), 0);
     await loaded(theirs, ".moment-big");
@@ -188,10 +188,10 @@ test("a banner in light, and the missed marker after a plan ended with no photo"
   const page = await phone(bea.token, circle.id, "light");
   try {
     await page.locator(`article[data-plan="${open}"] .card-body`).click();
-    const sheet = page.locator(".sheet[aria-label='Details']");
+    const sheet = page.locator(".sheet[aria-label='People joining']");
     await sheet.locator(".moment-banner").waitFor();
     await shot(page, "banner-light");
-    await sheet.locator(".sheet-close").click(); // full-screen details cover the scrim
+    await sheet.locator(".sheet-close").click();
     await sheet.waitFor({ state: "detached" });
 
     await page.locator(".tabbar").getByRole("button", { name: "Events", exact: true }).click();
@@ -225,7 +225,7 @@ test("a circle member who is not In sees the photo and the missed marker, never 
       await card.waitFor();
       assert.equal(await page.locator(".moment-chip").count(), 0, "no chip while the moment is open");
       await card.locator(".card-body").click();
-      const sheet = page.locator(".sheet[aria-label='Details']");
+      const sheet = page.locator(".sheet[aria-label='People joining']");
       await sheet.waitFor();
       await page.waitForTimeout(300);
       assert.equal(await sheet.locator(".moment-banner").count(), 0, "no banner");

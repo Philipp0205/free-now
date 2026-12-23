@@ -190,7 +190,7 @@ test("friend toggles I'm in and undoes; host stays In ✓; overflow actions work
   }
 });
 
-test("chat row opens chat with badge; card body opens details with Remove and Delivered", { timeout: 120_000 }, async () => {
+test("chat row opens chat with badge; card body opens the people sheet with Remove and Delivered", { timeout: 120_000 }, async () => {
   const { host, friend } = await people();
   const plan = (await call("POST", "/api/plans", host.token, { note: "Board games", time: "18:00" })).plan;
   await call("POST", `/api/plans/${plan.id}/reply`, friend.token, { reply: "in" });
@@ -216,8 +216,8 @@ test("chat row opens chat with badge; card body opens details with Remove and De
       await page.getByText("Bring speakers?").first().waitFor();
       await page.getByRole("button", { name: "Back" }).click();
 
-      await card.getByRole("button", { name: "Open details" }).click();
-      const details = page.getByRole("dialog", { name: "Details" });
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      const details = page.getByRole("dialog", { name: "People joining" });
       await details.waitFor();
       await details.getByText("Who's in").waitFor();
       await details.getByRole("button", { name: "Remove Finn" }).waitFor();
@@ -281,7 +281,7 @@ test("map card has the In toggle and ⋯ menu, and the menu stays on screen", { 
   }
 });
 
-test("a shared plan shows its circles in details, not on the card", { timeout: 90_000 }, async () => {
+test("a shared plan shows its circles in the people sheet, not on the card", { timeout: 90_000 }, async () => {
   const { host, circle } = await people();
   const climbing = (await call("POST", "/api/circles", host.token, { name: "Climbing" })).circle;
   const plan = (await call("POST", `/api/plans?circle=${circle.id}`, host.token, { note: "Crag day", time: "10:00" })).plan;
@@ -300,15 +300,15 @@ test("a shared plan shows its circles in details, not on the card", { timeout: 9
       await card.locator(".in-toggle.on").waitFor();
       if (width === 360) await page.screenshot({ path: shot("multi-circle-w360.png") });
       assert.deepEqual(await noOverlap(page, ".card-plan"), []);
-      await card.getByRole("button", { name: "Open details" }).click();
-      assert.equal((await page.getByRole("dialog", { name: "Details" }).locator(".plan-circles").innerText()).trim(), "Friends + Climbing");
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      assert.equal((await page.getByRole("dialog", { name: "People joining" }).locator(".plan-circles").innerText()).trim(), "Friends + Climbing");
     } finally {
       await page.context().close();
     }
   }
 });
 
-test("Android Back closes the ⋯ menu and the Details sheet, and stays on home", { timeout: 90_000 }, async () => {
+test("Android Back closes the ⋯ menu and the People joining sheet, and stays on home", { timeout: 90_000 }, async () => {
   const { host, friend } = await people();
   await call("POST", "/api/plans", host.token, { note: "Back test", time: "20:00" });
   const page = await phone(360, 640);
@@ -328,8 +328,8 @@ test("Android Back closes the ⋯ menu and the Details sheet, and stays on home"
     assert.equal(page.url(), home);
     assert.equal(await page.locator(".tabbar").isVisible(), true);
 
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
     await details.waitFor();
     await page.evaluate(() => history.back());
     await details.waitFor({ state: "detached" });

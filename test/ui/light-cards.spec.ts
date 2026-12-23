@@ -267,7 +267,7 @@ for (const { name, os, forced } of SCENARIOS.filter((one) => one.scheme === "lig
     try {
       const card = page.locator(`.card-plan[data-plan="${ids.plan.id}"]`);
       await card.locator(".card-body").click();
-      const details = page.getByRole("dialog", { name: "Details" });
+      const details = page.getByRole("dialog", { name: "People joining" });
       await details.waitFor();
       await page.keyboard.press("Escape");
       await details.waitFor({ state: "detached" });

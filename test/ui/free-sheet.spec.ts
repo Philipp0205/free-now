@@ -238,8 +238,8 @@ test("pick time keeps a one-tap I'm in and can set an arrival clock", { timeout:
     await viewer.getByRole("button", { name: "I'm in" }).click();
     await viewer.getByRole("button", { name: "In ✓" }).waitFor();
     const viewerCard = viewer.locator(".card-now").first();
-    await viewerCard.getByRole("button", { name: "Open details" }).click();
-    const viewerDetails = viewer.getByRole("dialog", { name: "Details" });
+    await viewerCard.getByRole("button", { name: "Show people joining" }).click();
+    const viewerDetails = viewer.getByRole("dialog", { name: "People joining" });
     await viewerDetails.locator(".guest-row", { hasText: "You're in" }).waitFor();
     await viewerDetails.locator(".sheet-close").click();
     await viewerDetails.waitFor({ state: "detached" });
@@ -283,8 +283,8 @@ test("pick time keeps a one-tap I'm in and can set an arrival clock", { timeout:
     if (await hostLater.waitFor({ timeout: 1500 }).then(() => true).catch(() => false)) await hostLater.click();
     const card = page.locator(".card-now", { hasText: "Coffee" });
     assert.equal(await card.locator(".who-row").count(), 0);
-    await card.getByRole("button", { name: "Open details" }).click();
-    await page.getByRole("dialog", { name: "Details" }).locator(".guest-row", { hasText: `Fritz is in, arriving ${placed.value}` }).waitFor();
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    await page.getByRole("dialog", { name: "People joining" }).locator(".guest-row", { hasText: `Fritz is in, arriving ${placed.value}` }).waitFor();
     await page.keyboard.press("Escape");
     await page.screenshot({ path: shot("fix-arrive-host.png") });
   } finally {
@@ -1186,8 +1186,8 @@ test("the host can remove someone who is in", { timeout: 90_000 }, async () => {
     const more = card.getByRole("button", { name: /^More for / });
     await more.waitFor();
     assert.ok(await more.evaluate((node) => Math.round(node.getBoundingClientRect().height)) >= 44);
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
     const remove = details.getByRole("button", { name: "Remove Fritz" });
     await remove.waitFor();
     assert.ok(await remove.evaluate((node) => Math.round(node.getBoundingClientRect().height)) >= 44);
@@ -1296,8 +1296,8 @@ test("an admin sees edit, end, and remove on someone else's cards", { timeout: 9
       await menu.getByRole("menuitem", { name: "Edit" }).waitFor();
       await menu.getByRole("menuitem", { name: /End/ }).waitFor();
       await page.keyboard.press("Escape");
-      await card.getByRole("button", { name: "Open details" }).click();
-      const details = page.getByRole("dialog", { name: "Details" });
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      const details = page.getByRole("dialog", { name: "People joining" });
       await details.getByRole("button", { name: `Remove ${guest}` }).waitFor();
       await page.keyboard.press("Escape");
     }

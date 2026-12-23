@@ -45,8 +45,8 @@ for (const [width, height] of SIZES) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(String(error)));
     try {
-      await page.locator(".card-plan").filter({ hasText: "Kerzenschein" }).getByRole("button", { name: "Open details" }).click();
-      await page.getByRole("dialog", { name: "Details" }).getByRole("button", { name: "Delivered to 1 of 3" }).click();
+      await page.locator(".card-plan").filter({ hasText: "Kerzenschein" }).getByRole("button", { name: "Show people joining" }).click();
+      await page.getByRole("dialog", { name: "People joining" }).getByRole("button", { name: "Delivered to 1 of 3" }).click();
       const sheet = page.getByRole("dialog", { name: "Push delivery" });
       await sheet.getByText("Kerzenschein · Delivered to 1 of 3", { exact: true }).waitFor();
       await sheet.locator(".row", { hasText: "Jonas" }).getByText("Delivered", { exact: true }).waitFor();

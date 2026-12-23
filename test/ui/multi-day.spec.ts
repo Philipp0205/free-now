@@ -81,7 +81,7 @@ test("the end date input sits next to End time and fits every phone", { timeout:
   }
 });
 
-test("a plan made for Fri to Sun shows its range on the card, details and compact row, and Edit can change or clear it", { timeout: 240_000 }, async () => {
+test("a plan made for Fri to Sun shows its range on the card and compact row, and Edit can change or clear it", { timeout: 240_000 }, async () => {
   const { host, circle } = await signUp("Lena");
   const page = await phone(360, 640, host.token, circle.id);
   const errors: string[] = [];
@@ -110,10 +110,11 @@ test("a plan made for Fri to Sun shows its range on the card, details and compac
     assert.equal(saved.endsOn, "2026-12-06");
     assert.equal(saved.endsAt, null);
 
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
-    await details.getByText(/Fri 4 - Sun 6 Dec · Lena/).waitFor();
-    await shot(page, "details-range");
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
+    await details.getByText("Cabin weekend", { exact: true }).waitFor();
+    assert.equal(await details.getByText(/Fri 4 - Sun 6 Dec/).count(), 0, "the range stays on the card");
+    await shot(page, "people-sheet-range");
     await page.keyboard.press("Escape");
     await details.waitFor({ state: "detached" }).catch(() => {});
 

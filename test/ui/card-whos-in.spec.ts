@@ -54,9 +54,9 @@ async function faces(card: Locator) {
   return card.locator(".avatars > .avatar, .avatars > .avatar-wrap > .avatar").evaluateAll((nodes) => nodes.map((node) => (node.textContent || "").trim()));
 }
 
-/** The detail sheet, split into the Who's in, Maybe and Can't make it lists. */
+/** The people sheet, split into the Who's in, Maybe and Can't make it lists. */
 async function sheetLists(page: Page) {
-  const details = page.getByRole("dialog", { name: "Details" });
+  const details = page.getByRole("dialog", { name: "People joining" });
   await details.waitFor();
   const text = (selector: string) => details.locator(selector).evaluateAll((nodes) => nodes.map((node) => (node.textContent || "").trim()));
   return {
@@ -76,7 +76,7 @@ async function fitsWidth(page: Page, card: Locator) {
   assert.ok(stack && stack.x + stack.width <= box.x + box.width, "the avatar stack stays inside the card");
 }
 
-test("a plan card shows joined people as avatars and keeps the full list in details", { timeout: 240_000 }, async () => {
+test("a plan card shows joined people as avatars and keeps the full list in the people sheet", { timeout: 240_000 }, async () => {
   const { host, alex, bea, cy } = await circle();
   const { plan } = await hangry.call("POST", "/api/plans", host.token, { note: "Pizza night", time: "19:00" });
   await hangry.call("POST", `/api/plans/${plan.id}/reply`, alex.token, { reply: "in" });
@@ -99,13 +99,13 @@ test("a plan card shows joined people as avatars and keeps the full list in deta
       if (width === 360) publish("plan-card-w360.png", "93-card-whos-in-360.png");
       if (width === 1280) publish("plan-card-w1280.png", "93-card-whos-in-1280.png");
 
-      await card.getByRole("button", { name: "Open details" }).click();
+      await card.getByRole("button", { name: "Show people joining" }).click();
       const lists = await sheetLists(page);
       assert.deepEqual(lists.titles, ["Who's in", "Maybe", "Can't make it"]);
       assert.deepEqual(lists.inLines, ["Hana · host", "Alex is in"]);
       assert.deepEqual(lists.maybeLines, ["Cy is maybe"]);
       assert.deepEqual(lists.cantLines, ["Bea can't"]);
-      const details = page.getByRole("dialog", { name: "Details" });
+      const details = page.getByRole("dialog", { name: "People joining" });
       await details.getByRole("button", { name: "Remove Alex" }).waitFor();
       assert.equal(await details.getByRole("button", { name: "Remove Bea" }).count(), 0);
       await page.screenshot({ path: shot(`plan-detail-w${width}.png`) });
@@ -118,7 +118,7 @@ test("a plan card shows joined people as avatars and keeps the full list in deta
   }
 });
 
-test("a social card shows joined people as avatars and details list declines", { timeout: 120_000 }, async () => {
+test("a social card shows joined people as avatars and the people sheet lists declines", { timeout: 120_000 }, async () => {
   const { host, alex, bea } = await circle();
   const { social } = await hangry.call("POST", "/api/socials", host.token, { note: "Coffee run" });
   await hangry.call("POST", `/api/socials/${social.id}/reply`, alex.token, { reply: "in" });
@@ -132,7 +132,7 @@ test("a social card shows joined people as avatars and details list declines", {
     assert.equal(await body(card).getByText(/can't/).count(), 0);
     assert.deepEqual(await faces(card), ["H", "A"]);
     await page.screenshot({ path: shot("social-card-w360.png") });
-    await card.getByRole("button", { name: "Open details" }).click();
+    await card.getByRole("button", { name: "Show people joining" }).click();
     const lists = await sheetLists(page);
     assert.deepEqual(lists.titles, ["Who's in", "Can't make it"]);
     assert.deepEqual(lists.inLines, ["Hana · host", "You're in"]);
@@ -143,7 +143,7 @@ test("a social card shows joined people as avatars and details list declines", {
   }
 });
 
-test("when the only reply is can't, it stays out of the card and appears in details", { timeout: 180_000 }, async () => {
+test("when the only reply is can't, it stays out of the card and appears in the people sheet", { timeout: 180_000 }, async () => {
   const { host, bea } = await circle();
   const { plan } = await hangry.call("POST", "/api/plans", host.token, { note: "Lake walk", time: "10:00" });
   await hangry.call("POST", `/api/plans/${plan.id}/reply`, bea.token, { reply: "can't" });
@@ -158,7 +158,7 @@ test("when the only reply is can't, it stays out of the card and appears in deta
       assert.deepEqual(await faces(card), ["H"], "only the host");
       await fitsWidth(page, card);
       await page.screenshot({ path: shot(`only-cant-w${width}.png`) });
-      await card.getByRole("button", { name: "Open details" }).click();
+      await card.getByRole("button", { name: "Show people joining" }).click();
       const lists = await sheetLists(page);
       assert.deepEqual(lists.inLines, ["Hana · host"]);
       assert.deepEqual(lists.cantLines, ["Bea can't"]);
@@ -169,7 +169,7 @@ test("when the only reply is can't, it stays out of the card and appears in deta
   }
 });
 
-test("saying Can't make it from the card takes you off the card and into the details", { timeout: 120_000 }, async () => {
+test("saying Can't make it from the card takes you off the card and into the people sheet", { timeout: 120_000 }, async () => {
   const { host, alex } = await circle();
   const { plan } = await hangry.call("POST", "/api/plans", host.token, { note: "Movie night", time: "20:00" });
   await hangry.call("POST", `/api/plans/${plan.id}/reply`, alex.token, { reply: "in" });
@@ -187,7 +187,7 @@ test("saying Can't make it from the card takes you off the card and into the det
     assert.equal(await card.locator(".in-toggle").getAttribute("aria-pressed"), "false");
     const saved = await hangry.call("GET", "/api/plans", alex.token);
     assert.equal(saved.plans[0].joined[0].reply, "declined");
-    await card.getByRole("button", { name: "Open details" }).click();
+    await card.getByRole("button", { name: "Show people joining" }).click();
     const lists = await sheetLists(page);
     assert.deepEqual(lists.inLines, ["Hana · host"]);
     assert.deepEqual(lists.cantLines, ["You can't make it"]);

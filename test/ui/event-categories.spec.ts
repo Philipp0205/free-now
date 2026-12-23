@@ -128,13 +128,8 @@ async function checkChip(page: Page, title: string, category: string | null) {
   }
   await card.getByRole("heading", { name: title, exact: true }).click();
   const detail = page.locator(".sheet .detail-category");
-  if (!category) {
-    await page.locator(".sheet h2", { hasText: title }).waitFor();
-    assert.equal(await detail.count(), 0, `${title} has no chip in the sheet`);
-  } else {
-    await detail.waitFor();
-    assert.equal(await detail.getAttribute("aria-label"), `Category: ${category}`);
-  }
+  await page.getByRole("dialog", { name: "People joining" }).waitFor();
+  assert.equal(await detail.count(), 0, `${title} has no chip in the sheet, the card carries it`);
   await page.locator(".sheet").getByRole("button", { name: "Close", exact: true }).click();
   await page.locator(".sheet").waitFor({ state: "detached" });
 }

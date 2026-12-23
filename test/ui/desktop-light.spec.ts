@@ -210,7 +210,7 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
   await post(`/api/socials/${social.social.id}/chat`, { text: "Running 5 min late" }, bea.token);
   await post(`/api/socials/${social.social.id}/chat`, { text: "Menu is at https://example.com/menu and it looks great" }, bea.token);
   await post(`/api/socials/${social.social.id}/chat`, { text: "@Goblin the buttons feel small on my laptop" }, alex.token);
-  // A plan with a long description, so its details are taller than a half-height sheet.
+  // A plan with a long description, to check the card and the sheet stay readable.
   const description = "Bring a jacket, the terrace gets windy after sunset. We split the bill evenly and nobody counts coffee. "
     .repeat(8).trim();
   const climbing = await post("/api/plans", { note: "Climbing", time: "19:30" }, alex.token);
@@ -283,9 +283,9 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
     assert.equal(await page.evaluate(() => document.documentElement.classList.contains("ak-no-bounce")), true);
     await page.mouse.move(5, 5);
 
-    // Event details open at full height with a mouse: not stuck at the half stop.
+    // The people sheet opens at full height with a mouse: not stuck at the half stop.
     await page.locator("article h3", { hasText: "Climbing" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
+    const details = page.getByRole("dialog", { name: "People joining" });
     await details.waitFor();
     await settle(page);
     const detailBox = (await details.boundingBox())!;
@@ -328,7 +328,7 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
       await friend.page.goto(hangry.baseUrl);
       await friend.page.locator(".tabbar").waitFor();
       await friend.page.locator("article h3", { hasText: "Pizza" }).click();
-      const friendDetails = friend.page.getByRole("dialog", { name: "Details" });
+      const friendDetails = friend.page.getByRole("dialog", { name: "People joining" });
       await friendDetails.waitFor();
       const paypal = friendDetails.getByRole("link", { name: "Pay €12.50 with PayPal" });
       assert.equal(await paypal.getAttribute("href"), "https://www.paypal.me/HangryAlex/12.50EUR");
@@ -388,22 +388,22 @@ test("a light OS gets the readable, mouse-friendly light Spontaco on desktop", {
     await assertContrast(page, ".chat-head h1", "Chat title");
     await assertContrast(page, ".chat-head h1 .chat-title", "Chat title button");
 
-    // The title is a button: a click opens the event details at full height on top of the chat, and closing returns to it.
+    // The event title button opens the people sheet at full height on top of the chat, and closing returns to it.
     const titleButton = page.getByRole("button", { name: "Event details" });
     assert.equal((await titleButton.textContent())?.trim(), "Ramen", "the title button still shows the event name");
     assert.equal(await titleButton.evaluate((node) => getComputedStyle(node).cursor), "pointer", "the title has a pointer cursor");
     await page.locator("#chat-log").evaluate((node) => { node.scrollTop = 0; });
     const chatScroll = await page.locator("#chat-log").evaluate((node) => node.scrollTop);
     await titleButton.click();
-    const chatDetails = page.getByRole("dialog", { name: "Details" });
+    const chatDetails = page.getByRole("dialog", { name: "People joining" });
     await chatDetails.waitFor();
     await settle(page);
     await shot(page, "chat-event-details");
     const chatDetailBox = (await chatDetails.boundingBox())!;
     assert.ok(chatDetailBox.y >= 0 && chatDetailBox.y + chatDetailBox.height <= viewportHeight + 1, `the chat details sheet is inside the window: ${JSON.stringify(chatDetailBox)}`);
     assert.equal(await chatDetails.evaluate((node) => (node as HTMLElement).style.maxHeight), "", "the chat details sheet is not held at a half stop");
-    assert.match((await chatDetails.getAttribute("data-snap")) || "", /^event-detail:social:/);
-    assert.equal((await chatDetails.locator("h2").textContent())?.trim(), "Ramen");
+    assert.match((await chatDetails.getAttribute("data-snap")) || "", /^event-people:social:/);
+    assert.equal((await chatDetails.locator("h2").textContent())?.trim(), "People joining");
     await chatDetails.getByText("Who's in").waitFor();
     assert.equal(await page.locator(".chat-screen").count(), 1, "the chat stays under the sheet");
     await page.locator(".scrim").click({ position: { x: 10, y: 10 } });

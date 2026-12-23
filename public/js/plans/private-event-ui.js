@@ -2,7 +2,7 @@ import { el } from "../lib.js";
 import { render } from "../render.js";
 import { fuzzyFilter } from "./fuzzy.js";
 import { PRIVATE_COPY } from "./private-event-copy.js";
-import { privateWith, toggleInvite } from "./private-event.js";
+import { toggleInvite } from "./private-event.js";
 
 /** The typing state of each picker, kept with its draft so a new sheet starts clean. */
 const views = new WeakMap();
@@ -133,11 +133,4 @@ export function privateBadge(className = "private-badge") {
   const badge = el("span", { class: className }, [el("span", { text: PRIVATE_COPY.marker })]);
   badge.insertAdjacentHTML("afterbegin", LOCK);
   return badge;
-}
-
-/** The "Private" badge with a grey "with Bea" line under it, on a card or sheet, or null for a public event. */
-export function privateMarker(item, className = "private-line") {
-  if (!item?.private) return null;
-  const names = privateWith(item);
-  return el("div", { class: className }, [privateBadge(), names ? el("p", { class: "private-with", text: names }) : null]);
 }

@@ -65,12 +65,12 @@ async function openAs(token: string, width: number, height: number): Promise<Pag
 }
 
 async function closeDetails(page: Page) {
-  // The details sheet covers the scrim now, so its close button does the closing.
-  await page.getByRole("dialog", { name: "Details" }).getByRole("button", { name: "Close" }).click();
-  await page.getByRole("dialog", { name: "Details" }).waitFor({ state: "detached" });
+  // The sheet's close button does the closing.
+  await page.getByRole("dialog", { name: "People joining" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("dialog", { name: "People joining" }).waitFor({ state: "detached" });
 }
 
-test("tapping an event chat title opens its details sheet on top of the chat, and closing keeps the scroll spot", { timeout: 240_000 }, async () => {
+test("tapping an event chat title opens its people sheet on top of the chat, and closing keeps the scroll spot", { timeout: 240_000 }, async () => {
   const { bea } = await seed();
   for (const [width, height] of SIZES) {
     const page = await openAs(bea.token, width, height);
@@ -79,17 +79,14 @@ test("tapping an event chat title opens its details sheet on top of the chat, an
     try {
       for (const [kind, title, card] of [["social", "Ramen", "article.card-now"], ["plan", "Climbing", "article.card-plan"]] as const) {
         const tag = `${kind} ${width}x${height}`;
-        const dialog = page.getByRole("dialog", { name: "Details" });
+        const dialog = page.getByRole("dialog", { name: "People joining" });
 
-        // The card opens the details: the reference for the snap stops.
+        // The card opens the people sheet: the reference for the snap stops.
         await page.locator(card).locator("h3", { hasText: title }).click();
         await dialog.waitFor();
         await page.waitForTimeout(400);
-        const fromCard = {
-          snap: await dialog.getAttribute("data-snap"),
-          maxHeight: await dialog.evaluate((node) => (node as HTMLElement).style.maxHeight),
-        };
-        assert.match(fromCard.snap || "", new RegExp(`^event-detail:${kind}:`), tag);
+        const fromCard = { snap: await dialog.getAttribute("data-snap") };
+        assert.match(fromCard.snap || "", new RegExp(`^event-people:${kind}:`), tag);
         await closeDetails(page);
 
         // Into that event's chat.
@@ -119,17 +116,18 @@ test("tapping an event chat title opens its details sheet on top of the chat, an
         assert.equal(before, 140, `${tag}: the log is scrolled up`);
         await shot(page, `${kind}-chat`, width, height);
 
-        // Tap the title: the same Details sheet, on top of the chat.
+        // Tap the title: the same people sheet, on top of the chat.
         await button.click();
         await dialog.waitFor();
         await page.waitForTimeout(400);
         assert.equal(await dialog.getAttribute("data-snap"), fromCard.snap, `${tag}: same sheet as the card`);
-        assert.equal(
+        // The chat sheet also carries the reply buttons (no card behind it), so it may be taller than the card's: it snaps to a px stop or none.
+        assert.match(
           await dialog.evaluate((node) => (node as HTMLElement).style.maxHeight),
-          fromCard.maxHeight,
-          `${tag}: same snap stop as the card`,
+          /^(\d+px)?$/,
+          `${tag}: a valid snap stop`,
         );
-        assert.equal((await dialog.locator("h2").textContent())?.trim(), title, `${tag}: sheet title`);
+        assert.equal((await dialog.locator("h2").textContent())?.trim(), "People joining", `${tag}: sheet title`);
         await dialog.getByText("Who's in").waitFor();
         await dialog.getByText("Alex · host").waitFor();
         await dialog.getByText("You're in").waitFor();

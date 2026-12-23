@@ -54,15 +54,15 @@ async function open(size: (typeof SIZES)[number], token: string, circleId: strin
   return page;
 }
 
-/** Opens the Details sheet of the plan card called `note`. */
+/** Opens the people sheet of the plan card called `note`. */
 async function openDetails(page: Page, note: string) {
   await page.locator(".card-plan").getByRole("heading", { name: note }).click();
-  await page.getByRole("dialog", { name: "Details" }).waitFor();
+  await page.getByRole("dialog", { name: "People joining" }).waitFor();
 }
 
 async function closeDetails(page: Page) {
-  await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click();
-  await page.getByRole("dialog", { name: "Details" }).waitFor({ state: "detached" });
+  await page.getByRole("dialog", { name: "People joining" }).locator(".sheet-close").click();
+  await page.getByRole("dialog", { name: "People joining" }).waitFor({ state: "detached" });
 }
 
 async function openEdit(page: Page) {
@@ -75,7 +75,7 @@ async function saveEdit(page: Page) {
   await page.locator(".sheet-dock").getByRole("button", { name: "Save" }).click();
 }
 
-test("a host adds a link, guests tap it in the details, Edit changes and removes it", { timeout: 180_000 }, async () => {
+test("a host adds a link, guests tap it in the people sheet, Edit changes and removes it", { timeout: 180_000 }, async () => {
   for (const size of SIZES) {
     const { host, guest, circle } = await seed();
     const page = await open(size, host.token, circle.id);
@@ -100,7 +100,7 @@ test("a host adds a link, guests tap it in the details, Edit changes and removes
       assert.equal(response.request().postDataJSON().link, "example.com/tickets");
       assert.equal((await response.json()).plan.link, "https://example.com/tickets");
       await page.locator(".card-plan", { hasText: note }).waitFor();
-      assert.equal(await page.locator(".card-plan a[href='https://example.com/tickets']").count(), 0, "details only, not on the card");
+      assert.equal(await page.locator(".card-plan a[href='https://example.com/tickets']").count(), 0, "people sheet only, not on the card");
 
       await openDetails(page, note);
       const link = page.locator(".sheet .detail-link");

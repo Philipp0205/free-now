@@ -80,8 +80,8 @@ async function checkOrder(card: Locator, plan: boolean) {
 }
 
 async function checkDetails(page: Page, card: Locator, plan: boolean) {
-  await card.getByRole("button", { name: "Open details" }).click();
-  const sheet = page.getByRole("dialog", { name: "Details" });
+  await card.getByRole("button", { name: "Show people joining" }).click();
+  const sheet = page.getByRole("dialog", { name: "People joining" });
   await sheet.locator(".detail-price", { hasText: "€12.50 per person" }).waitFor();
   if (plan) {
     await sheet.locator(".plan-circles").waitFor();
@@ -89,7 +89,7 @@ async function checkDetails(page: Page, card: Locator, plan: boolean) {
     await sheet.getByText("Proposed dates").waitFor();
     await sheet.getByText("Another day").waitFor();
   } else {
-    await sheet.locator(".detail-private .private-badge").waitFor();
+    await sheet.locator(".private-with.detail-private").waitFor();
   }
   await sheet.locator(".sheet-close").click();
   await sheet.waitFor({ state: "detached" });

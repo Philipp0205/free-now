@@ -4,7 +4,7 @@ import { zonedParts, planDayRange, dayLabel, addDays } from "./when.js";
 import { state } from "./state.js";
 import { api, refresh } from "./session.js";
 import { render } from "./render.js";
-import { openEventDetail } from "./event-sheets.js";
+import { openPeopleSheet } from "./event-sheets.js";
 import { appTz, clock, el, icon, run, scheduleErrorClear } from "./lib.js";
 import { inReply } from "./composer.js";
 import { guestAvatar } from "./avatars.js";
@@ -70,7 +70,7 @@ export function whoRow(kind, item, lines) {
     type: "button",
     onclick: (event) => {
       event.stopPropagation();
-      if (item?.creator) openEventDetail(kind, item);
+      if (item?.creator) openPeopleSheet(kind, item);
     },
   }, [
     icon("people"),
