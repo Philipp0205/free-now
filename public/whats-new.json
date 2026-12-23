@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-23-mascot-icon",
+    "date": "2026-12-23",
+    "title": "New app icon",
+    "bullets": [
+      "The app icon is now the Spontaco taco mascot.",
+      "Re-add the app to your home screen to see it."
+    ]
+  },
+  {
     "id": "2026-12-21-host-transfer",
     "date": "2026-12-21",
     "title": "Hand off or ask for the host role",
