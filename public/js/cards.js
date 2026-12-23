@@ -6,7 +6,7 @@ import { ENDED_COPY } from "./chat/ended-copy.js";
 import { youAreAdmin } from "./members.js";
 import { canShareCircles, endManaged, mapsUrl, openAdminEdit, openArrivalPicker, openPeopleSheet, openShareCircles } from "./event-sheets.js";
 import { clock, appTz, el, icon, remaining, run } from "./lib.js";
-import { arrivalDefault, arriveClock, avatarStack, replySummary, sendReply } from "./replies.js";
+import { arrivalDefault, arriveClock, avatarStack, leaveEvent, replySummary, sendReply } from "./replies.js";
 import { guestAvatar } from "./avatars.js";
 import { compactTitle, compactWhen, compactWho } from "./compact-home.js";
 import { addPlanToCalendar, cardActions, planOpen, remindCooling, remindFriends, shareMenuItem } from "./plan-share.js";
@@ -421,7 +421,8 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
         state.cardMenu = null;
         pendingMaybe.add(key);
         render();
-        void sendReply(kind, item, "maybe").finally(() => {
+        /* Tapping Maybe while already maybe takes the reply back. */
+        void (maybe ? leaveEvent(kind, item) : sendReply(kind, item, "maybe")).finally(() => {
           pendingMaybe.delete(key);
           render();
         });

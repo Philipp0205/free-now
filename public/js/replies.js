@@ -272,7 +272,7 @@ function calendarCheckList(events, day, span) {
   }));
 }
 
-async function leaveEvent(kind, item) {
+export async function leaveEvent(kind, item) {
   await run(async () => {
     const data = await api(`/api/${kind}s/${item.id}/leave`, { method: "POST", body: {} });
     if (kind === "plan" && data.plan) {

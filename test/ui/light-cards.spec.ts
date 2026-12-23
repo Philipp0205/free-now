@@ -299,18 +299,16 @@ for (const { name, os, forced } of SCENARIOS.filter((one) => one.scheme === "lig
   });
 }
 
-test("a compact row still opens its event in light, and map cards and plan sheet heads stay dark art", { timeout: 180_000 }, async () => {
+test("a compact row still opens its People joining sheet in light", { timeout: 180_000 }, async () => {
   const ids = await seed();
   const page = await openAs(ids.finn.token, "light", null);
   try {
     await page.locator("#home-layout-compact").click();
     await page.locator(`.compact-row[data-plan="${ids.plan.id}"]`).click();
-    const head = page.locator(".sheet .sheet-head.card-grad");
-    await head.waitFor();
-    const seen = await head.evaluate((el) => ({ colorScheme: getComputedStyle(el).colorScheme, color: getComputedStyle(el).color, image: getComputedStyle(el).backgroundImage }));
-    assert.equal(seen.colorScheme, "dark", "the sheet head stays dark art in light");
-    assert.equal(seen.color, WHITE);
-    assert.match(seen.image, /linear-gradient\(155deg/);
+    const sheet = page.locator(".sheet[aria-label='People joining']");
+    await sheet.waitFor();
+    assert.equal((await sheet.locator("h2").first().textContent())?.trim(), "People joining");
+    assert.equal(await sheet.locator(".sheet-head.card-grad").count(), 0, "the small sheet head is a plain head");
     await shot(page, "sheet-head-light");
   } finally {
     await page.context().close();
