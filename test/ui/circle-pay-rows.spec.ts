@@ -98,8 +98,8 @@ test("the member sheet and lists show a pay icon with a menu, and no payment row
 
       await page.locator("nav.tabbar").getByRole("button", { name: "Now", exact: true }).click();
       const card = page.locator(".card-now, .card-plan").filter({ hasText: "Coffee" });
-      await card.getByRole("button", { name: "Open details" }).click();
-      const guest = page.getByRole("dialog", { name: "Details" }).locator(".guest-row", { hasText: "Bea" });
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      const guest = page.getByRole("dialog", { name: "People joining" }).locator(".guest-row", { hasText: "Bea" });
       await guest.getByRole("button", { name: "Pay Bea" }).waitFor();
       await page.locator(".toast").waitFor({ state: "detached" }).catch(() => {});
       await guest.scrollIntoViewIfNeeded();

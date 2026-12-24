@@ -143,11 +143,14 @@ test("the plan sheet offers presets and a custom editor, and the card shows the 
       await card.scrollIntoViewIfNeeded();
       await shot(page, "card-sorted");
 
-      await card.getByRole("button", { name: "Open details" }).click();
-      await page.getByRole("dialog", { name: "Details" }).getByText(summary, { exact: true }).waitFor();
-      await shot(page, "details");
+      await card.getByText(summary, { exact: true }).waitFor();
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      const people = page.getByRole("dialog", { name: "People joining" });
+      await people.getByText("Who's in").waitFor();
+      assert.equal(await people.getByText(summary, { exact: true }).count(), 0, "the repeat marker stays on the card");
+      await shot(page, "people-sheet");
       await page.keyboard.press("Escape");
-      await page.getByRole("dialog", { name: "Details" }).waitFor({ state: "detached" }).catch(() => {});
+      await page.getByRole("dialog", { name: "People joining" }).waitFor({ state: "detached" }).catch(() => {});
       assert.deepEqual(errors, []);
     } finally {
       await page.context().close();

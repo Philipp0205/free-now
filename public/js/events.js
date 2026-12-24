@@ -10,7 +10,7 @@ import { destroyLiveMap, refreshPins } from "./map-card.js";
 import { api, isNetworkFailure, noteConnectionProblem } from "./session.js";
 import { render } from "./render.js";
 import { screenHeader } from "./circles.js";
-import { openEventDetail } from "./event-sheets.js";
+import { openPeopleSheet } from "./event-sheets.js";
 import { openSheet } from "./sheets.js";
 import { appTz, clock, colorFor, el, icon, initial, remaining, skeletonList } from "./lib.js";
 import { planOpen } from "./plan-share.js";
@@ -416,7 +416,7 @@ function calendarRow(entry) {
     type: "button",
     "data-kind": kind,
     "data-id": item.id,
-    onclick: () => openEventDetail(kind, item, "calendar"),
+    onclick: () => openPeopleSheet(kind, item, "calendar"),
   }, [
     el("span", { class: "cal-dot", "aria-hidden": "true", style: `background: ${calColor(item.circleId)}` }),
     el("span", { class: "cal-event-copy" }, [

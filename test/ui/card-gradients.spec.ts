@@ -63,7 +63,7 @@ async function backgrounds(page: Page): Promise<Record<string, { cls: string; im
   });
 }
 
-test("each plan card has its own gradient, kept after reload, on the map and in details", { timeout: 120_000 }, async () => {
+test("each plan card has its own gradient, kept after reload, and on the map; the people sheet has none", { timeout: 120_000 }, async () => {
   const host = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Hana" });
   const { circle } = await call("POST", "/api/circles", host.token, { name: "Friends" });
   const friend = await call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Finn", code: circle.inviteCode });
@@ -112,16 +112,16 @@ test("each plan card has its own gradient, kept after reload, on the map and in 
     assert.deepEqual(await backgrounds(page), first, "dark again: the same dark stops");
     assert.equal(await title.evaluate((node) => getComputedStyle(node).color), "rgb(255, 255, 255)", "card type is white again in dark");
 
-    // Details header uses the same gradient.
+    // The people sheet is plain: it does not carry the card gradient.
     await page.locator(`.card-plan[data-plan="${ids[1]}"] .card-body`).click();
     const head = page.locator(".sheet .sheet-head");
     await head.waitFor();
-    assert.ok(await head.evaluate((node, cls) => node.classList.contains(cls), gradientClass(ids[1])));
-    assert.equal(
+    assert.equal(await head.evaluate((node, cls) => node.classList.contains(cls), gradientClass(ids[1])), false);
+    assert.notEqual(
       await head.evaluate((node) => getComputedStyle(node).backgroundImage),
       first[ids[1]].image,
     );
-    await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click(); // full-screen details cover the scrim
+    await page.getByRole("dialog", { name: "People joining" }).locator(".sheet-close").click();
     await head.waitFor({ state: "detached" });
 
     // Map card for the plan with a place.

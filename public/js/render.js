@@ -356,8 +356,8 @@ function shell() {
   const phone = el("div", { class: "phone" });
   if (state.chat) {
     phone.append(inboxShown() ? dmInboxScreen() : chatScreen());
-    // The event details sheet opened from the chat title stacks on top of the chat.
-    if (state.sheet === "event-detail") phone.append(sheet());
+    // The people sheet opened from the chat title stacks on top of the chat.
+    if (state.sheet === "event-people") phone.append(sheet());
     return phone;
   }
   if (state.wrapped) {

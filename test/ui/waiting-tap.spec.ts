@@ -79,7 +79,7 @@ async function box(locator: Locator) {
   return b;
 }
 
-test("an empty plan card has no names row; its body opens details and its place still opens the map", { timeout: 180_000 }, async () => {
+test("an empty plan card has no names row; its body opens the people sheet and its place still opens the map", { timeout: 180_000 }, async () => {
   const { host } = await people();
   await call("POST", "/api/plans", host.token, {
     note: "Rooftop drinks",
@@ -106,8 +106,8 @@ test("an empty plan card has no names row; its body opens details and its place 
         );
         await page.screenshot({ path: shot(`card-${scheme}-w${width}.png`) });
         if (scheme === "light") {
-          await card.getByRole("button", { name: "Open details" }).tap();
-          const details = page.getByRole("dialog", { name: "Details" });
+          await card.getByRole("button", { name: "Show people joining" }).tap();
+          const details = page.getByRole("dialog", { name: "People joining" });
           await details.waitFor();
           assert.equal(await onMap(page), false);
           await page.keyboard.press("Escape");
@@ -123,7 +123,7 @@ test("an empty plan card has no names row; its body opens details and its place 
   }
 });
 
-test("an empty free-now card has no names row; its body opens details and its place still opens the map", { timeout: 180_000 }, async () => {
+test("an empty free-now card has no names row; its body opens the people sheet and its place still opens the map", { timeout: 180_000 }, async () => {
   const { friend } = await people();
   await call("POST", "/api/socials", friend.token, { note: "Coffee", place: "Schlossplatz", lat: 48.7784, lng: 9.18 });
 
@@ -136,8 +136,8 @@ test("an empty free-now card has no names row; its body opens details and its pl
       const card = page.locator(".card-now", { hasText: "Coffee" });
       assert.equal(await card.locator(".who-row").count(), 0);
       await page.screenshot({ path: shot(`social-light-w${width}.png`) });
-      await card.getByRole("button", { name: "Open details" }).tap();
-      const details = page.getByRole("dialog", { name: "Details" });
+      await card.getByRole("button", { name: "Show people joining" }).tap();
+      const details = page.getByRole("dialog", { name: "People joining" });
       await details.waitFor();
       assert.equal(await onMap(page), false);
       await page.keyboard.press("Escape");
@@ -151,7 +151,7 @@ test("an empty free-now card has no names row; its body opens details and its pl
   }
 });
 
-test("with people in, the card keeps avatars but leaves the names to details", { timeout: 90_000 }, async () => {
+test("with people in, the card keeps avatars but leaves the names to the people sheet", { timeout: 90_000 }, async () => {
   const { host, friend } = await people();
   const { plan } = await call("POST", "/api/plans", host.token, {
     note: "Board games",
@@ -171,8 +171,8 @@ test("with people in, the card keeps avatars but leaves the names to details", {
     assert.equal(await card.locator(".who-row").count(), 0);
     assert.equal(await card.locator(".avatars .avatar").count(), 2);
     await page.screenshot({ path: shot("card-with-people-w360.png") });
-    await card.getByRole("button", { name: "Open details" }).tap();
-    const details = page.getByRole("dialog", { name: "Details" });
+    await card.getByRole("button", { name: "Show people joining" }).tap();
+    const details = page.getByRole("dialog", { name: "People joining" });
     await details.waitFor();
     await details.getByRole("button", { name: "Remove Finn" }).waitFor();
     assert.equal(await onMap(page), false);
@@ -181,7 +181,7 @@ test("with people in, the card keeps avatars but leaves the names to details", {
   }
 });
 
-test("list cards have no names row and map card who row still opens details", { timeout: 120_000 }, async () => {
+test("list cards have no names row and map card who row still opens the people sheet", { timeout: 120_000 }, async () => {
   const { host, friend } = await people();
   await call("POST", "/api/socials", host.token, { note: "Ramen", place: "Schlossplatz", lat: 48.7784, lng: 9.18 });
 
@@ -207,7 +207,7 @@ test("list cards have no names row and map card who row still opens details", { 
       assert.ok((await box(who)).height >= 44, "map card who row is 44px+");
       await page.screenshot({ path: shot(`map-card-w${width}.png`) });
       await who.tap();
-      await page.getByRole("dialog", { name: "Details" }).waitFor();
+      await page.getByRole("dialog", { name: "People joining" }).waitFor();
     } finally {
       await page.context().close();
     }

@@ -25,7 +25,7 @@ async function open(token: string, width: number): Promise<Page> {
   return page;
 }
 
-test("with 8 people names stay off the card while the avatar stack and details retain everyone", { timeout: 240_000 }, async () => {
+test("with 8 people names stay off the card while the avatar stack and the people sheet retain everyone", { timeout: 240_000 }, async () => {
   const host = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Hana" });
   const { circle } = await hangry.call("POST", "/api/circles", host.token, { name: "Big crew" });
   const { plan } = await hangry.call("POST", "/api/plans", host.token, { note: "Long picnic", time: "13:00" });
@@ -44,10 +44,10 @@ test("with 8 people names stay off the card while the avatar stack and details r
       assert.ok(await card.locator(".avatars .avatar").count() > 1, "the stack keeps the host and joined people");
       await card.scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(SHOT_DIR, `who-line-${width}.png`) });
-      await card.getByRole("button", { name: "Open details" }).click();
-      const details = page.getByRole("dialog", { name: "Details" });
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      const details = page.getByRole("dialog", { name: "People joining" });
       await details.waitFor();
-      assert.ok((await details.locator(".guest-row").count()) >= 9, "the details keep one row per person");
+      assert.ok((await details.locator(".guest-row").count()) >= 9, "the people sheet keeps one row per person");
       await page.keyboard.press("Escape");
       await details.waitFor({ state: "detached" });
     } finally {

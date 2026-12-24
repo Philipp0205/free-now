@@ -79,8 +79,8 @@ test("friend says maybe from ⋯, stays not In, then taps I'm in", { timeout: 18
     await card.locator(".card-more").click();
     await page.locator(".card-menu").waitFor({ state: "detached" });
 
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
     await details.getByText("You're maybe").waitFor();
     await page.keyboard.press("Escape");
     await details.waitFor({ state: "detached" });

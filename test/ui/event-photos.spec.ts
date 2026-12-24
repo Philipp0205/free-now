@@ -168,7 +168,7 @@ test("a free post made with a photo shows it on the card, opens it large, and le
   }
 });
 
-test("a plan made with a photo shows it on the card and the details sheet, and Edit can remove it", { timeout: 180_000 }, async () => {
+test("a plan made with a photo shows it on the card, the host's people sheet offers Change photo, and Edit can remove it", { timeout: 180_000 }, async () => {
   const { host, circle } = await seed("plan");
   const page = await phone(360, 640, host.token, circle.id);
   const errors: string[] = [];
@@ -191,11 +191,11 @@ test("a plan made with a photo shows it on the card and the details sheet, and E
     await loaded(page, ".card-plan .event-photo");
     await shot(page, "plan-card-photo");
 
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
-    await details.locator(".detail-photo").waitFor();
-    await loaded(page, ".detail-photo");
-    await shot(page, "plan-details-photo");
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
+    await details.getByRole("button", { name: "Change photo", exact: true }).waitFor();
+    assert.equal(await details.locator(".detail-photo").count(), 0, "the photo lives on the card, not in the sheet");
+    await shot(page, "plan-people-sheet-photo");
     await page.keyboard.press("Escape");
     await details.waitFor({ state: "detached" });
 
@@ -276,7 +276,7 @@ async function slowDecode(page: Page, ms: number): Promise<void> {
   }, ms);
 }
 
-const detailsDialog = (page: Page) => page.getByRole("dialog", { name: "Details", exact: true });
+const detailsDialog = (page: Page) => page.getByRole("dialog", { name: "People joining", exact: true });
 
 test("a photo picked just before Add plan or I'm free is still uploaded", { timeout: 180_000 }, async () => {
   const { host, circle } = await seed("race");
@@ -314,7 +314,7 @@ test("a photo picked just before Add plan or I'm free is still uploaded", { time
   }
 });
 
-test("the host adds and changes a photo from the Details sheet, and a guest has no button", { timeout: 240_000 }, async () => {
+test("the host adds and changes a photo from the people sheet, and a guest has no button", { timeout: 240_000 }, async () => {
   const { host, bea, circle } = await seed("detail");
   await call("POST", "/api/plans", host.token, { note: "Late photo", date: daysAhead(1), time: "18:00" });
   for (const [width, height] of SIZES) {
@@ -323,15 +323,15 @@ test("the host adds and changes a photo from the Details sheet, and a guest has 
     page.on("pageerror", (error) => errors.push(error.message));
     try {
       const card = page.locator(".card-plan", { hasText: "Late photo" });
-      await card.getByRole("button", { name: "Open details" }).click();
+      await card.getByRole("button", { name: "Show people joining" }).click();
       const details = detailsDialog(page);
-      await details.getByRole("button", { name: "Edit", exact: true }).waitFor();
+      await details.getByRole("button", { name: "Add photo", exact: true }).waitFor();
+      assert.equal(await card.locator(".event-photo").count(), 0, "no photo on the card yet");
       await shot(page, "details-no-photo");
       await choosePhoto(page, "Add photo");
-      await details.locator(".detail-photo").waitFor();
-      await loaded(page, ".detail-photo");
-      await details.getByRole("button", { name: "Change photo", exact: true }).waitFor();
+      await card.locator(".event-photo").waitFor();
       await loaded(page, ".card-plan .event-photo");
+      await details.getByRole("button", { name: "Change photo", exact: true }).waitFor();
       const first = (await call("GET", "/api/plans", host.token)).plans[0].photoRev;
       assert.ok(first, "the API has a photo revision");
       await shot(page, "details-photo-added");
@@ -340,19 +340,15 @@ test("the host adds and changes a photo from the Details sheet, and a guest has 
 
       await page.keyboard.press("Escape");
       await details.waitFor({ state: "detached" });
-      await card.getByRole("button", { name: "Open details" }).click();
-      await loaded(page, ".detail-photo");
-      await details.locator(".detail-photo").click();
+      await card.locator(".event-photo").click();
       await page.getByRole("dialog", { name: "Photo from Hana" }).waitFor();
       await page.getByRole("button", { name: "Close photo" }).click();
       await page.getByRole("dialog", { name: "Photo from Hana" }).waitFor({ state: "detached" });
       await shot(page, "details-photo-reopened");
 
-      await page.keyboard.press("Escape");
-      await details.waitFor({ state: "detached" });
       await page.reload();
-      await card.getByRole("button", { name: "Open details" }).click();
-      await loaded(page, ".detail-photo");
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      await loaded(page, ".card-plan .event-photo");
       await details.getByRole("button", { name: "Change photo", exact: true }).waitFor();
       assert.equal((await call("GET", "/api/plans", host.token)).plans[0].photoRev, first, "the saved photo survives reopening");
       await shot(page, "details-photo-reloaded");
@@ -365,7 +361,7 @@ test("the host adds and changes a photo from the Details sheet, and a guest has 
         plan = (await call("GET", "/api/plans", host.token)).plans[0];
       }
       assert.notEqual(plan.photoRev, first, "Change photo changes the revision");
-      await loaded(page, ".detail-photo");
+      await loaded(page, ".card-plan .event-photo");
       assert.deepEqual(errors, []);
       await call("DELETE", `/api/plans/${plan.id}/photo`, host.token);
     } finally {
@@ -375,7 +371,7 @@ test("the host adds and changes a photo from the Details sheet, and a guest has 
   const guest = await phone(360, 640, bea.token, circle.id);
   try {
     await call("DELETE", `/api/plans/${(await call("GET", "/api/plans", host.token)).plans[0].id}/photo`, host.token).catch(() => {});
-    await guest.locator(".card-plan", { hasText: "Late photo" }).getByRole("button", { name: "Open details" }).click();
+    await guest.locator(".card-plan", { hasText: "Late photo" }).getByRole("button", { name: "Show people joining" }).click();
     const details = detailsDialog(guest);
     await details.waitFor();
     assert.equal(await details.getByRole("button", { name: "Add photo", exact: true }).count(), 0);
@@ -387,7 +383,7 @@ test("the host adds and changes a photo from the Details sheet, and a guest has 
   }
 });
 
-test("a free post can reopen after its first photo is added from Details, even after reloading", { timeout: 180_000 }, async () => {
+test("a free post can reopen after its first photo is added from the people sheet, even after reloading", { timeout: 180_000 }, async () => {
   const { host, circle } = await seed("social-detail-reopen");
   for (const [width, height] of SIZES) {
     const page = await phone(width, height, host.token, circle.id);
@@ -403,11 +399,11 @@ test("a free post can reopen after its first photo is added from Details, even a
       const before = (await call("GET", "/api/socials", host.token)).socials[0];
       assert.equal(before.photoRev, undefined);
 
-      await card.getByRole("button", { name: "Open details" }).click();
+      await card.getByRole("button", { name: "Show people joining" }).click();
       const details = detailsDialog(page);
       await choosePhoto(page, "Add photo");
       await details.getByRole("button", { name: "Change photo", exact: true }).waitFor();
-      await loaded(page, ".detail-photo");
+      await loaded(page, "[data-social]:not(.card-ended) .event-photo");
       const saved = (await call("GET", "/api/socials", host.token)).socials[0];
       assert.equal(saved.id, before.id);
       assert.ok(saved.photoRev);
@@ -416,14 +412,18 @@ test("a free post can reopen after its first photo is added from Details, even a
         await page.keyboard.press("Escape");
         await details.waitFor({ state: "detached" });
         if (reload) await page.reload();
-        await card.getByRole("button", { name: "Open details" }).click();
-        await loaded(page, ".detail-photo");
-        await details.locator(".detail-photo").click();
+        await card.getByRole("button", { name: "Show people joining" }).click();
+        await details.getByRole("button", { name: "Change photo", exact: true }).waitFor();
+        await page.keyboard.press("Escape");
+        await details.waitFor({ state: "detached" });
+        await loaded(page, "[data-social]:not(.card-ended) .event-photo");
+        await card.locator(".event-photo").click();
         const lightbox = page.getByRole("dialog", { name: "Photo from Hana" });
         await lightbox.waitFor();
         await loaded(page, ".photo-lightbox");
         await page.getByRole("button", { name: "Close photo" }).click();
         await lightbox.waitFor({ state: "detached" });
+        await card.getByRole("button", { name: "Show people joining" }).click();
         await shot(page, reload ? "social-details-photo-reloaded" : "social-details-photo-reopened");
       }
       assert.equal((await call("GET", "/api/socials", host.token)).socials[0].photoRev, saved.photoRev);
@@ -453,18 +453,18 @@ test("a plan made with a photo can be closed and reopened, with the photo openin
     await submitPlan(page);
     const card = page.locator(".card-plan", { hasText: "Reopen plan" });
     await card.locator(".event-photo").waitFor();
+    await loaded(page, ".card-plan .event-photo");
     for (let round = 0; round < 3; round += 1) {
-      await card.getByRole("button", { name: "Open details" }).click();
+      await card.getByRole("button", { name: "Show people joining" }).click();
       const details = detailsDialog(page);
-      await details.locator(".detail-photo").waitFor();
-      await loaded(page, ".detail-photo");
+      await details.getByRole("button", { name: "Change photo", exact: true }).waitFor();
+      await page.keyboard.press("Escape");
+      await details.waitFor({ state: "detached" });
       if (round === 1) {
-        await details.locator(".detail-photo").click();
+        await card.locator(".event-photo").click();
         await page.getByRole("dialog", { name: "Photo from Hana" }).waitFor();
         await page.getByRole("button", { name: "Close photo" }).click();
       }
-      await page.keyboard.press("Escape");
-      await details.waitFor({ state: "detached" });
     }
     assert.deepEqual(errors, []);
   } finally {
@@ -489,10 +489,10 @@ test("Edit adds a photo to an existing plan, and the plan opens again afterwards
     await edit.getByRole("button", { name: "Save", exact: true }).click();
     await edit.waitFor({ state: "detached" });
     await card.locator(".event-photo").waitFor();
-    await card.getByRole("button", { name: "Open details" }).click();
+    await card.getByRole("button", { name: "Show people joining" }).click();
     const details = detailsDialog(page);
-    await details.locator(".detail-photo").waitFor();
-    await loaded(page, ".detail-photo");
+    await details.getByRole("button", { name: "Change photo", exact: true }).waitFor();
+    await loaded(page, ".card-plan .event-photo");
     await shot(page, "edit-added-photo");
     assert.deepEqual(errors, []);
   } finally {

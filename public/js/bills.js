@@ -5,7 +5,7 @@ import { el, run, skeletonList } from "./lib.js";
 import { shortDate } from "./when.js";
 import { calToday } from "./events.js";
 import { euro, paySection, replaceEvent } from "./event-pay.js";
-import { openEventDetail } from "./event-sheets.js";
+import { openPeopleSheet } from "./event-sheets.js";
 import { noteBillsLoaded } from "./payment-reminder-ui.js";
 
 /** A list this old is fetched again the next time the You menu shows. */
@@ -85,7 +85,7 @@ function billHead(bill, extra) {
   return el("button", {
     class: "bill-head",
     type: "button",
-    onclick: () => openEventDetail(bill.kind, bill.event, "bills"),
+    onclick: () => openPeopleSheet(bill.kind, bill.event, "bills"),
   }, [
     el("span", { class: "bill-main" }, [
       el("strong", { class: "bill-title", text: bill.title }),

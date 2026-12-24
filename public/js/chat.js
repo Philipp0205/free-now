@@ -8,7 +8,7 @@ import { navigate } from "./native.js";
 import { chatTargetUrl, eventUnread, forgetOpenUnread, syncChatAlerts } from "./alerts.js";
 import { tick } from "./replies.js";
 import { forgetRain, noteRainThread } from "./emoji-rain.js";
-import { openEventDetail } from "./event-sheets.js";
+import { openPeopleSheet } from "./event-sheets.js";
 import { copyText, el, icon, run, scheduleErrorClear } from "./lib.js";
 import { batch } from "@preact/signals";
 import { EDIT_FAILED, EDIT_GONE, EDIT_OFFLINE } from "./chat/chat-copy.js";
@@ -846,11 +846,11 @@ function confirmDeleteMessage(message) {
   render();
 }
 
-/** The chat title opens the event's details sheet on top of the chat. A circle chat has none. */
+/** The chat title opens the event's people sheet on top of the chat. A circle chat has none. */
 function openDetails() {
   const target = state.chat;
   if (!target || target.kind === "circle" || !target.id) return;
-  openEventDetail(target.kind, { id: target.id });
+  openPeopleSheet(target.kind, { id: target.id }, "chat");
 }
 
 /** What the Preact view calls. Everything else in this file stays private to the chat. */
@@ -955,7 +955,7 @@ export function chatRow(kind, item) {
     onclick: (event) => {
       event.stopPropagation();
       state.cardMenu = null;
-      if (state.sheet === "event-detail") {
+      if (state.sheet === "event-people") {
         state.sheet = null;
         state.eventDetail = null;
       }

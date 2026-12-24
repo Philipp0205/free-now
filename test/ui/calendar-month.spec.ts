@@ -312,11 +312,11 @@ test("calendar: the Events tab opens on a month of events, This circle and All c
       await noSideScroll(page, width, tag);
       await shot(page, `calendar-day-${tag}.png`, ".cal-event:nth-child(3)");
 
-      // The Home plan opens its detail sheet with the circle, chat and In.
+      // The Home plan opens its People joining sheet with the circle, chat and In.
       await rows.nth(3).click();
-      const sheet = page.locator(".sheet[aria-label='Details']");
+      const sheet = page.locator(".sheet[aria-label='People joining']");
       await sheet.waitFor();
-      assert.equal((await sheet.locator("h2").first().textContent())?.trim(), HOME_PLAN);
+      assert.match((await sheet.locator(".sheet-head .help").textContent()) || "", new RegExp(HOME_PLAN));
       await sheet.locator(".map-card-circle", { hasText: "Home" }).waitFor();
       await sheet.locator(".chat-row").waitFor();
       const inBtn = sheet.locator(".in-toggle");
@@ -346,7 +346,7 @@ test("calendar: the Events tab opens on a month of events, This circle and All c
       await shot(page, `calendar-past-${tag}.png`);
       await oldRow.click();
       await sheet.waitFor();
-      assert.equal((await sheet.locator("h2").first().textContent())?.trim(), "Old hike", `${tag} details of the past plan`);
+      assert.equal((await sheet.locator(".sheet-head .help").textContent())?.trim(), "Old hike", `${tag} details of the past plan`);
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "detached", timeout: 5000 });
       // The party in the day list: four faces, then +2, each row still fits.

@@ -71,10 +71,10 @@ async function openPlanCard(page: Page) {
   await page.locator(".map-card").waitFor();
 }
 
-/** The toggle lives in the event details sheet, opened from the map card title. */
+/** The toggle lives in the People joining sheet, opened from the map card title. */
 async function openDetails(page: Page) {
   await page.locator(".map-card .map-card-head strong").click();
-  await page.locator(".sheet[aria-label='Details']").waitFor();
+  await page.locator(".sheet[aria-label='People joining']").waitFor();
 }
 
 test("Bea says she is in, shares live, Hana sees her pin and last seen, and arriving stops it", { timeout: 120_000 }, async () => {
@@ -86,7 +86,10 @@ test("Bea says she is in, shares live, Hana sees her pin and last seen, and arri
     await openPlanCard(beaPage);
     await openDetails(beaPage);
     assert.equal(await beaPage.locator(".live-share").count(), 0, "no toggle before she says she is in");
-    await beaPage.locator(".sheet").getByRole("button", { name: "I'm in" }).click();
+    await beaPage.keyboard.press("Escape");
+    await beaPage.locator(".sheet").waitFor({ state: "detached" });
+    await beaPage.locator(".map-card").getByRole("button", { name: "I'm in" }).click();
+    await openDetails(beaPage);
     const toggle = beaPage.locator(".sheet .live-share");
     await toggle.waitFor({ timeout: 8000 });
     assert.match((await toggle.innerText()).replace(/\s+/g, " "), /Share my live location.*Only works while Spontaco is open/i);

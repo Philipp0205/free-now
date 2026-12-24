@@ -83,9 +83,9 @@ test("the free sheet offers the picker, and one friend picked makes a private po
       const card = page.locator("[data-social]:not(.card-ended)");
       await card.waitFor();
       await card.locator(".private-badge").waitFor();
-      await card.getByRole("button", { name: "Open details" }).click();
-      await page.getByRole("dialog", { name: "Details" }).getByText("with Bea", { exact: true }).waitFor();
-      await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click();
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      await page.getByRole("dialog", { name: "People joining" }).getByText("with Bea", { exact: true }).waitFor();
+      await page.getByRole("dialog", { name: "People joining" }).locator(".sheet-close").click();
       await shot(page, "social-card-private");
       assert.deepEqual(errors, []);
 
@@ -121,9 +121,10 @@ test("a private plan shows its marker on the card, the compact row and the sheet
     await card.locator(".private-badge").waitFor();
     await shot(page, "plan-card-private");
 
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
-    await details.locator(".detail-private", { hasText: "with Bea" }).locator(".private-badge").waitFor();
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
+    await details.locator(".private-with.detail-private", { hasText: "with Bea" }).waitFor();
+    assert.equal(await details.locator(".private-badge").count(), 0, "the badge stays on the card");
     await shot(page, "plan-sheet-private");
     assert.deepEqual(errors, []);
     assert.equal((await call("GET", "/api/plans", cam.token)).plans.length, 0, "Cam gets no plan");
@@ -164,9 +165,9 @@ test("Edit shows the picker to the host with the picks on, and Everyone makes th
     await edit.getByRole("button", { name: "Save", exact: true }).click();
     await edit.waitFor({ state: "detached" });
     await card.locator(".private-badge").waitFor();
-    await card.getByRole("button", { name: "Open details" }).click();
-    await page.getByRole("dialog", { name: "Details" }).getByText("with Cam", { exact: true }).waitFor();
-    await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click();
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    await page.getByRole("dialog", { name: "People joining" }).getByText("with Cam", { exact: true }).waitFor();
+    await page.getByRole("dialog", { name: "People joining" }).locator(".sheet-close").click();
     assert.equal((await call("GET", "/api/plans", cam.token)).plans.length, 1, "Cam is the one invited");
 
     await card.locator(".card-more").click();

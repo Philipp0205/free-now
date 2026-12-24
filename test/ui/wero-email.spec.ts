@@ -35,7 +35,7 @@ test("set a Wero email, circle mates get it with a copy button, bad values are r
   const phil = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Philipp" });
   const circle = (await hangry.call("POST", "/api/circles", phil.token, { name: "Tennis" })).circle;
   const bea = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Bea", code: circle.inviteCode });
-  // An event Bea hosts, so Philipp can open its details.
+  // An event Bea hosts, so Philipp can open its people sheet.
   await hangry.call("POST", "/api/socials", bea.token, { note: "Coffee" });
 
   // Bea saves her Wero email on the profile, with a refusal first.
@@ -103,11 +103,11 @@ test("set a Wero email, circle mates get it with a copy button, bad values are r
       await friend.page.keyboard.press("Escape");
       await sheet.waitFor({ state: "detached" });
 
-      // The event details people list.
+      // The people sheet list.
       await friend.page.locator("nav.tabbar").getByRole("button", { name: "Now", exact: true }).click();
       const card = friend.page.locator(".card-now, .card-plan").filter({ hasText: "Coffee" });
-      await card.getByRole("button", { name: "Open details" }).click();
-      const details = friend.page.getByRole("dialog", { name: "Details" });
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      const details = friend.page.getByRole("dialog", { name: "People joining" });
       const guest = details.locator(".guest-row", { hasText: "Bea" });
       await guest.getByRole("button", { name: "Pay Bea" }).waitFor();
       assert.equal(await guest.locator(".wero-entry").count(), 0, "no Wero row in the event list");

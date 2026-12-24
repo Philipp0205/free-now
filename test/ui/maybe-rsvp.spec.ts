@@ -82,51 +82,61 @@ test("a friend taps Maybe on the event sheet, moves to I'm in, and takes it back
     try {
       const card = page.locator(`.card-plan[data-plan="${plan.id}"]`);
       await card.locator(".in-toggle").waitFor();
-      await card.getByRole("button", { name: "Open details" }).click();
-      const details = page.getByRole("dialog", { name: "Details" });
-      await details.waitFor();
-      const maybe = details.locator(".maybe-toggle");
-      assert.equal(await maybe.count(), 1, `${tag}: one Maybe button on the sheet`);
-      assert.equal(await maybe.getAttribute("aria-pressed"), "false");
-      await fitsSheet(page, details);
-      await shot(page, `sheet-before-${tag}`);
+      const details = page.getByRole("dialog", { name: "People joining" });
+      const openSheet = async () => {
+        await card.getByRole("button", { name: "Show people joining" }).click();
+        await details.waitFor();
+      };
+      const closeSheet = async () => {
+        await page.keyboard.press("Escape");
+        await details.waitFor({ state: "detached" });
+      };
+      const menuMaybe = async () => {
+        await card.locator(".card-more").click();
+        await card.getByRole("menuitem", { name: "Maybe", exact: true }).click();
+      };
 
-      await maybe.click();
-      await details.locator(".maybe-toggle.on").waitFor();
-      assert.equal(await maybe.getAttribute("aria-pressed"), "true");
-      assert.match(await maybe.innerText(), /Maybe ✓/);
+      // A card has no Maybe button on its sheet: Maybe is in the card menu.
+      await openSheet();
+      assert.equal(await details.locator(".maybe-toggle").count(), 0, `${tag}: the sheet from a card has no Maybe button`);
+      await closeSheet();
+
+      await menuMaybe();
+      await card.locator(".card-more").waitFor();
+      await openSheet();
       await details.locator(".maybe-list .reply-line", { hasText: "You're maybe" }).waitFor();
       const asMaybe = await lists(details);
       assert.deepEqual(asMaybe.inLines, ["Amanda · host"], `${tag}: maybe is not in the in list`);
       assert.deepEqual(asMaybe.maybeLines, ["You're maybe"]);
       assert.deepEqual(asMaybe.titles, ["Who's in", "Maybe"]);
-      assert.equal(await details.locator(".in-toggle").getAttribute("aria-pressed"), "false", `${tag}: still not In`);
       await page.waitForTimeout(400);
       await shot(page, `sheet-maybe-${tag}`);
       const saved = await call("GET", "/api/plans", philipp.token);
       assert.equal(saved.plans[0].joined[0].reply, "maybe");
 
       // Maybe is not In: the card's faces stay on the host.
-      await page.keyboard.press("Escape");
-      await details.waitFor({ state: "detached" });
+      await closeSheet();
+      assert.equal(await card.locator(".in-toggle").getAttribute("aria-pressed"), "false", `${tag}: still not In`);
       assert.deepEqual(await faces(card), ["A"], `${tag}: maybe is not a face`);
       assert.equal(await card.locator(".who-row").count(), 0);
 
       // From Maybe to I'm in: leaves the Maybe list.
-      await card.getByRole("button", { name: "Open details" }).click();
-      await details.waitFor();
-      await details.locator(".in-toggle").click();
-      await details.locator(".in-toggle.on").waitFor();
+      await card.locator(".in-toggle").click();
+      await card.locator(".in-toggle.on").waitFor();
+      await openSheet();
       await details.locator(".maybe-list").waitFor({ state: "detached" });
       const asIn = await lists(details);
       assert.deepEqual(asIn.inLines, ["Amanda · host", "You're in"]);
-      assert.equal(await details.locator(".maybe-toggle").getAttribute("aria-pressed"), "false");
       await shot(page, `sheet-in-${tag}`);
+      await closeSheet();
 
-      // Back to Maybe, then tap Maybe again to take it back.
-      await details.locator(".maybe-toggle").click();
-      await details.locator(".maybe-toggle.on").waitFor();
-      await details.locator(".maybe-toggle.on").click();
+      // Back to Maybe from the menu, then tap Maybe again to take it back.
+      await menuMaybe();
+      await openSheet();
+      await details.locator(".maybe-list .reply-line", { hasText: "You're maybe" }).waitFor();
+      await closeSheet();
+      await menuMaybe();
+      await openSheet();
       await details.locator(".maybe-list").waitFor({ state: "detached" });
       assert.deepEqual((await lists(details)).inLines, ["Amanda · host"]);
       const after = await call("GET", "/api/plans", philipp.token);
@@ -148,8 +158,8 @@ test("the host has no Maybe button, and sees who is maybe", { timeout: 120_000 }
     const card = page.locator(`.card-plan[data-plan="${plan.id}"]`);
     assert.equal(await card.locator(".who-row").count(), 0);
     assert.deepEqual(await faces(card), ["A"], "the host's card counts nobody else in");
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
     await details.waitFor();
     assert.equal(await details.locator(".maybe-toggle").count(), 0, "a host cannot be maybe");
     assert.deepEqual((await lists(details)).maybeLines, ["Philipp is maybe"]);
@@ -194,7 +204,7 @@ test("a compact row counts maybe on its own, and the sheet it opens has the Mayb
   try {
     await page.locator("#home-layout-compact").click();
     await page.locator(".compact-row", { hasText: "Pizza night" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
+    const details = page.getByRole("dialog", { name: "People joining" });
     await details.waitFor();
     assert.equal(await details.locator(".maybe-toggle.on").count(), 1, "Bea's own Maybe shows as on");
     assert.equal(await details.locator(".chat-row").count(), 1, "the chat row is still there");

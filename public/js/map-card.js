@@ -9,7 +9,7 @@ import { render } from "./render.js";
 import { adminOver, cardOverflow, placeOpenCardMenus, planDescription } from "./cards.js";
 import { chatRow } from "./chat.js";
 import { memberAvailability } from "./members.js";
-import { mapsUrl, openEventDetail, planCirclesLine } from "./event-sheets.js";
+import { mapsUrl, openPeopleSheet, planCirclesLine } from "./event-sheets.js";
 import { collectPins, mapCircleLine, mapEvents } from "./events.js";
 import { recentPlace, scheduleReverse, whereBag } from "./where.js";
 import { el, icon, run, viewerTz } from "./lib.js";
@@ -56,7 +56,7 @@ function mapCard(pin) {
         text: pin.title,
         role: "button",
         tabindex: "0",
-        onclick: () => item && openEventDetail(kind, item),
+        onclick: () => item && openPeopleSheet(kind, item),
       }),
       item ? cardOverflow(kind, item, { onMap: true }) : null,
       el("button", {
@@ -73,7 +73,7 @@ function mapCard(pin) {
       class: "map-card-body",
       role: item ? "button" : null,
       tabindex: item ? "0" : null,
-      onclick: () => item && openEventDetail(kind, item),
+      onclick: () => item && openPeopleSheet(kind, item),
     }, [
       el("p", { text: pin.note }),
       el("p", { class: "map-card-time", text: distance ? `${pin.time} · ${distance}` : pin.time }),

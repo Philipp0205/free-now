@@ -66,16 +66,16 @@ async function shot(page: Page, name: string) {
 const card = (page: Page, note: string) => page.locator(".card-plan", { has: page.getByRole("heading", { name: note, exact: true }) });
 const countsIn = (scope: Locator) => scope.getByRole("group", { name: /^People joining, by circle: / });
 
-/** Opens the details sheet of a plan card and returns the sheet. */
+/** Opens the people sheet of a plan card and returns the sheet. */
 async function openDetails(page: Page, note: string) {
   await card(page, note).locator(".card-body").click();
-  const sheet = page.getByRole("dialog", { name: "Details", exact: true });
+  const sheet = page.getByRole("dialog", { name: "People joining", exact: true });
   await sheet.waitFor();
   return sheet;
 }
 
 for (const [width, height] of SIZES) {
-  test(`at ${width}x${height}: a viewer in both circles sees grouped counts in details`, { timeout: 90_000 }, async () => {
+  test(`at ${width}x${height}: a viewer in both circles sees grouped counts in the people sheet`, { timeout: 90_000 }, async () => {
     const { ana, friends } = await world();
     const page = await phone(width, height, ana.token, friends.id);
     try {
@@ -98,7 +98,7 @@ for (const [width, height] of SIZES) {
   });
 }
 
-test("a single-circle plan has no counts line, on the card or in details", { timeout: 60_000 }, async () => {
+test("a single-circle plan has no counts line, on the card or in the people sheet", { timeout: 60_000 }, async () => {
   const { ana, friends } = await world();
   const page = await phone(360, 640, ana.token, friends.id);
   try {

@@ -103,7 +103,7 @@ async function padSheet(page: Page) {
 
 async function grab(page: Page) {
   // .phone is the live page. A sheet that was just closed is still sliding off on the body for a moment.
-  const box = (await page.locator(".phone .sheet .grabber, .phone .sheet-full .sheet-head h2").boundingBox())!;
+  const box = (await page.locator(".phone .sheet .grabber").boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
@@ -279,9 +279,9 @@ test("a short sheet has no half stop: a slow pull springs back, a long one or a 
   }
 });
 
-// ---- Event details ----
+// ---- People sheet ----
 
-/** A plan with eight people in, so its details sheet is tall. */
+/** A plan with eight people in, so its people sheet is tall. */
 async function seedCrowd() {
   const host = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: "Hana" });
   const circle = (await hangry.call("POST", "/api/circles", host.token, { name: "Crowd crew" })).circle;
@@ -294,50 +294,44 @@ async function seedCrowd() {
   return { host, circle, plan };
 }
 
-const dockBox = (page: Page) => page.locator(".sheet .sheet-dock").evaluate((node) => {
-  const rect = node.getBoundingClientRect();
-  return { top: rect.top, bottom: rect.bottom, height: rect.height };
-});
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`event details open full screen, keep it through a refresh, close by swipe and Back (${reducedMotion})`, { timeout: 300_000 }, async () => {
+  test(`the people sheet opens on the bottom edge, keeps its height through a refresh, closes by swipe and Back (${reducedMotion})`, { timeout: 300_000 }, async () => {
     const { host, circle, plan } = await seedCrowd();
     for (const [width, height] of SIZES) {
-      const tag = `details ${width}x${height} ${reducedMotion}`;
+      const tag = `people ${width}x${height} ${reducedMotion}`;
       const page = await phone(host.token, { width, height, reducedMotion });
       try {
         await page.locator(`.card-plan[data-plan="${plan.id}"] .card-body`).click();
-        await page.getByRole("dialog", { name: "Details" }).waitFor();
+        await page.getByRole("dialog", { name: "People joining" }).waitFor();
         assert.equal(await page.locator(".sheet.snap-settle").count(), 0, `${tag}: no settle animation on open`);
         const opened = await sheetBox(page);
-        assert.ok(opened.top <= 1, `${tag}: opens full screen, top ${opened.top}`);
+        assert.ok(opened.top > 1 && opened.height <= height / 2 + 2, `${tag}: a normal sheet, not full screen (top ${opened.top}, height ${opened.height})`);
         assert.ok(Math.abs(opened.bottom - height) <= 1, `${tag}: bottom edge`);
-        const dock = await dockBox(page);
-        assert.ok(dock.height > 20 && dock.bottom <= height + 1 && dock.top >= opened.top, `${tag}: the dock stays visible`);
-        await page.locator(".sheet .sheet-dock").getByRole("button", { name: "End plan" }).waitFor();
-        if (width === 360 || width === 390) await shot(page, `details-full-${reducedMotion}`);
+        assert.equal(await page.locator(".sheet .sheet-dock").count(), 0, `${tag}: no dock on a sheet opened from a card`);
+        if (width === 360 || width === 390) await shot(page, `people-sheet-${reducedMotion}`);
 
-        // A re-render (someone else posts, the 3s refresh redraws) keeps it full.
+        // A re-render (someone else posts, the 3s refresh redraws) keeps its height.
         const poster = await hangry.call("POST", "/api/auth/start", undefined, { email: testEmail(), name: `Zed${width}${reducedMotion === "reduce" ? "r" : "m"}`, code: circle.inviteCode });
         await hangry.call("POST", "/api/socials", poster.token, { note: `Coffee ${width}` });
         await page.locator(".card-now", { hasText: `Coffee ${width}` }).waitFor({ state: "attached", timeout: 25_000 });
         const kept = await sheetBox(page);
-        assert.ok(kept.top <= 1 && Math.abs(kept.bottom - height) <= 1, `${tag}: still full screen after a refresh`);
+        assert.ok(Math.abs(kept.height - opened.height) <= 2 && Math.abs(kept.bottom - height) <= 1, `${tag}: same size after a refresh`);
 
-        // A slow pull past 72px closes it: there is no half stop to land on.
+        // A slow pull past 72px below its resting stop closes it.
         await drag(page, 130, "slow");
         await page.getByRole("dialog").waitFor({ state: "detached" });
 
-        // Reopening is full screen again, and a flick down closes it.
+        // Reopening is the same sheet again, and a flick down closes it.
         await page.locator(`.card-plan[data-plan="${plan.id}"] .card-body`).click();
-        await page.getByRole("dialog", { name: "Details" }).waitFor();
+        await page.getByRole("dialog", { name: "People joining" }).waitFor();
         const again = await sheetBox(page);
-        assert.ok(again.top <= 1 && Math.abs(again.bottom - height) <= 1, `${tag}: reopens full screen`);
+        assert.ok(Math.abs(again.height - opened.height) <= 2 && Math.abs(again.bottom - height) <= 1, `${tag}: reopens the same`);
         await flickToClose(page);
 
         // Back closes it and stays on Now.
         await page.locator(`.card-plan[data-plan="${plan.id}"] .card-body`).click();
-        await page.getByRole("dialog", { name: "Details" }).waitFor();
+        await page.getByRole("dialog", { name: "People joining" }).waitFor();
         await page.goBack();
         await page.getByRole("dialog").waitFor({ state: "detached" });
         await page.locator(`.card-plan[data-plan="${plan.id}"]`).waitFor();

@@ -265,9 +265,9 @@ test("the host stops sharing in Edit; the old link no longer works and Share mak
     await hostPage.evaluate(() => localStorage.setItem("fn_compact_home", "1"));
     await hostPage.goto(hangry.baseUrl);
     await dismiss(hostPage);
-    // No link now and no share sheet in this browser: the tap in the details makes a new link and copies it.
+    // No link now and no share sheet in this browser: the tap in the people sheet makes a new link and copies it.
     await hostPage.locator(".compact-row", { hasText: "Board games" }).click();
-    await hostPage.getByRole("dialog", { name: "Details" }).getByRole("button", { name: "Share Board games", exact: true }).click();
+    await hostPage.getByRole("dialog", { name: "People joining" }).getByRole("button", { name: "Share Board games", exact: true }).click();
     await hostPage.locator(".toast", { hasText: "Link copied" }).waitFor();
     const copied = await hostPage.evaluate(() => (window as unknown as { __copied: string[] }).__copied);
     assert.match(copied.at(-1)!, new RegExp(`^${hangry.baseUrl}/p/[A-Za-z0-9_-]{24}$`));

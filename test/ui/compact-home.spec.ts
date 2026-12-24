@@ -155,11 +155,11 @@ test("Now starts on cards, Compact shows one line per event, a tap opens it, and
       await page.locator(".compact-row", { hasText: "Annual neighbourhood" }).scrollIntoViewIfNeeded();
       await shot(page, `compact-long-name-${tag}`);
 
-      // A tap opens the same details a card tap opens.
+      // A tap opens the same people sheet a card tap opens.
       await page.locator(".compact-row", { hasText: "Pizza night" }).click();
-      const details = page.getByRole("dialog", { name: "Details" });
+      const details = page.getByRole("dialog", { name: "People joining" });
       await details.waitFor();
-      await details.getByText("Pizza night").first().waitFor();
+      await details.locator(".sheet-head .help", { hasText: "Pizza night" }).waitFor();
       await shot(page, `compact-opened-${tag}`);
       await page.keyboard.press("Escape");
       await details.waitFor({ state: "detached" });
@@ -187,7 +187,7 @@ test("Now starts on cards, Compact shows one line per event, a tap opens it, and
   assert.deepEqual(errors, []);
 });
 
-test("opening a compact row shows the full event, where I'm in works and can be undone", { timeout: 300_000 }, async () => {
+test("opening a compact row shows the people sheet, where I'm in works and can be undone", { timeout: 300_000 }, async () => {
   const { friends } = await seed();
   const errors: string[] = [];
   for (const [width, height] of SIZES) {
@@ -200,9 +200,10 @@ test("opening a compact row shows the full event, where I'm in works and can be 
       await page.locator(".compact-row", { hasText: "Coffee run" }).waitFor();
       assert.equal(await page.locator(".in-toggle").count(), 0, `${tag}: no In button on the list`);
       await page.locator(".compact-row", { hasText: "Coffee run" }).click();
-      const details = page.getByRole("dialog", { name: "Details" });
+      const details = page.getByRole("dialog", { name: "People joining" });
       await details.waitFor();
-      await details.getByRole("heading", { name: "Coffee run" }).waitFor();
+      await details.getByRole("heading", { name: "People joining" }).waitFor();
+      await details.locator(".sheet-head .help", { hasText: "Coffee run" }).waitFor();
       await details.getByRole("heading", { name: "Who's in" }).waitFor();
       const inButton = details.getByRole("button", { name: "I'm in" });
       await inButton.waitFor();
@@ -264,7 +265,7 @@ test("the layout switch works from the keyboard, names itself, and sits in the c
       const row = page.locator(".compact-row", { hasText: "Coffee run" });
       await row.focus();
       await page.keyboard.press("Enter");
-      await page.getByRole("dialog", { name: "Details" }).waitFor();
+      await page.getByRole("dialog", { name: "People joining" }).waitFor();
     } finally {
       await page.context().close();
     }

@@ -1,6 +1,5 @@
 import { shortDate, planDayChoice, planDayDate, planDayRange, zonedParts } from "./when.js";
 import { cardCrowd } from "./map-pin.js";
-import { planGradientClass } from "./card-grad.js";
 import { audiencePlace } from "./place.js";
 import { emptyWhereSession, state } from "./state.js";
 import { api, isNetworkFailure, refresh } from "./session.js";
@@ -30,8 +29,8 @@ import { endField } from "./plans/event-end-ui.js";
 import { REPEAT_COPY } from "./plans/repeat-copy.js";
 import { emptyRepeat, repeatFromRule, repeatRule, sameRule } from "./plans/repeat-rule.js";
 import { repeatField, repeatMarker, stopRepeatButton } from "./plans/repeat-ui.js";
-import { invitePeople, invitesFromItem, inviteBody } from "./plans/private-event.js";
-import { inviteField, privateMarker } from "./plans/private-event-ui.js";
+import { invitePeople, invitesFromItem, inviteBody, privateWith } from "./plans/private-event.js";
+import { inviteField } from "./plans/private-event-ui.js";
 import { categoryBody, categoryChip, categoryField } from "./plans/category-ui.js";
 import { emptyPhotoDraft } from "./plans/event-photo-draft.js";
 import { savePhotoDraft } from "./plans/event-photo.js";
@@ -43,20 +42,15 @@ import { CALENDAR_OLD_TIME } from "./calendar-copy.js";
 import { guestSelect } from "./plans/guest-ui.js";
 import { attendanceText, guestName, guestReplyLine } from "./plans/guest-copy.js";
 
-export function openEventDetail(kind, item, from = "") {
+/**
+ * Opens the "People joining" sheet. `from` is "" (a card), "ended", "compact", "calendar", "bills" or "chat";
+ * every place but a card lacks the card menu, so the sheet then carries those actions itself.
+ */
+export function openPeopleSheet(kind, item, from = "") {
   if (!item?.id) return;
   state.cardMenu = null;
   // Bills can show an event no list holds (over and settled), so that sheet keeps its own copy.
   state.eventDetail = { kind, id: item.id, from, ...(from === "bills" ? { item } : {}) };
-  state.sheet = "event-detail";
-  render();
-}
-
-/** Opens the attendee list without leaving the card. */
-export function openPeopleSheet(kind, item, ended = false) {
-  if (!item?.id) return;
-  state.cardMenu = null;
-  state.eventDetail = { kind, id: item.id, from: ended ? "ended" : "" };
   state.sheet = "event-people";
   render();
 }
@@ -92,19 +86,7 @@ function detailActions(kind, item, { calendar, compact, over, mine, bills }) {
   return el("div", { class: "detail-actions" }, [chat, reply]);
 }
 
-/** The sheet's when line. An event with an end shows its range ("19:00 - 22:00"). */
-function detailWhen(kind, item, over) {
-  const range = eventRange(kind, item, Date.now(), appTz());
-  if (kind === "plan") {
-    const time = range || item.time;
-    return `${item.whenLabel}${time ? ` · ${time}` : ""}${over ? " · Ended" : ""}`;
-  }
-  if (over) return `${shortDate(calSocialDay(item), calToday())} · ${range || clock(item.startsAt ?? item.createdAt)} · Ended`;
-  if (range) return range;
-  return item.startsAt && item.startsAt > Date.now() ? `from ${clock(item.startsAt)}` : remaining(item.expiresAt);
-}
-
-/** The host's Edit button in the Details sheet: closes the sheet, then opens the Edit sheet. */
+/** The host's Edit button in the people sheet: closes the sheet, then opens the Edit sheet. */
 function editButton(kind, item) {
   return el("button", { class: "text-btn", type: "button", text: "Edit", onclick: () => { closeSheet(); openAdminEdit(kind, item); } });
 }
@@ -157,97 +139,114 @@ export function peopleLists(kind, item, over) {
   ];
 }
 
-/** A bottom sheet containing the event's full attendee list. */
-export function peopleSheet() {
-  const detail = state.eventDetail;
-  const item = eventDetailItem();
-  return el("div", {}, [
-    el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
-    el("div", { class: "sheet", role: "dialog", "aria-label": "People", "data-snap": `event-people:${detail?.kind}:${detail?.id}` }, [
-      el("div", { class: "sheet-head" }, [
-        el("div", { class: "grabber" }),
-        detailClose(),
-        el("h2", { text: "People" }),
-      ]),
-      el("div", { class: "sheet-scroll" }, item && detail
-        ? peopleLists(detail.kind, item, detail.from === "ended")
-        : [el("p", { class: "help", text: "This hangout is gone." })]),
-    ]),
-  ]);
+/** The when line. An event with an end shows its range ("19:00 - 22:00"). */
+function detailWhen(kind, item, over) {
+  const range = eventRange(kind, item, Date.now(), appTz());
+  if (kind === "plan") {
+    const time = range || item.time;
+    return `${item.whenLabel}${time ? ` · ${time}` : ""}${over ? " · Ended" : ""}`;
+  }
+  if (over) return `${shortDate(calSocialDay(item), calToday())} · ${range || clock(item.startsAt ?? item.createdAt)} · Ended`;
+  if (range) return range;
+  return item.startsAt && item.startsAt > Date.now() ? `from ${clock(item.startsAt)}` : remaining(item.expiresAt);
 }
 
-export function eventDetailSheet() {
-  const detail = state.eventDetail;
-  const item = eventDetailItem();
-  if (!detail || !item) {
-    return el("div", {}, [
-      el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
-      el("div", { class: "sheet sheet-full", role: "dialog", "aria-label": "Details" }, [
-        el("div", { class: "sheet-head" }, [
-          detailClose(),
-          el("h2", { text: "Details" }),
-          el("p", { class: "help", text: "This hangout is gone." }),
-        ]),
-      ]),
-    ]);
-  }
-  const kind = detail.kind;
-  const title = item.note || (kind === "plan" ? "Plan" : "Free now");
-  const calendar = detail.from === "calendar";
-  const over = detail.from === "ended" || ((calendar || detail.from === "bills") && (kind === "plan" ? calPlanOver(item) : calSocialOver(item)));
+/** What a card already shows, for the places that open the sheet without one: when, photo, description, place, markers. */
+function sheetFacts(detail, item, over) {
+  const { kind, from } = detail;
+  if (from === "") return [];
+  return [
+    el("p", { class: "help detail-when", text: `${detailWhen(kind, item, over)} · ${item.creator.name}` }),
+    kind === "plan" ? categoryChip(item, "category-chip detail-category") : null,
+    kind === "plan" ? repeatMarker(item, "detail-private repeat-line") : null,
+    eventPhoto(kind, item, "event-photo detail-photo"),
+    kind === "plan" && item.description ? el("p", { class: "detail-desc" }, linkify(item.description)) : null,
+    item.place || item.location ? el("p", { class: "detail-place", text: audiencePlace(item.place) || "nearby" }) : null,
+  ];
+}
+
+/** Whether this event is over for the sheet: opened as ended, or a finished event from the calendar or Bills. */
+function sheetOver(detail, item) {
+  if (detail.from === "ended") return true;
+  if (detail.from !== "calendar" && detail.from !== "bills") return false;
+  return detail.kind === "plan" ? calPlanOver(item) : calSocialOver(item);
+}
+
+/**
+ * The host's Edit and transfer, a joiner's host request, and the reply buttons. A card has these in its menu
+ * and on its face; every other place that opens the sheet has no menu, so the sheet carries them.
+ */
+function sheetActions(detail, item, over) {
+  const { kind, from } = detail;
   const mine = item.creator?.id === state.me.user.id;
   const myJoin = (item.joined || []).find((person) => person.id === state.me.user.id);
   const isJoining = Boolean(myJoin && ["coming", "join", "in"].includes(myJoin.reply));
-  const when = detailWhen(kind, item, over);
+  const menu = from !== "";
+  const extra = menu ? [
+    editButton(kind, item),
+    el("button", { class: "text-btn", type: "button", text: HOST_TRANSFER_COPY.transfer, onclick: () => openHostTransfer(kind, item) }),
+  ] : [];
+  return [
+    mine && !over ? hostPhotoRow(kind, item, extra) : null,
+    menu && !mine && isJoining && !over ? el("button", {
+      class: "text-btn",
+      type: "button",
+      text: item.hostRequestPending ? HOST_TRANSFER_COPY.cancelRequest : HOST_TRANSFER_COPY.request,
+      onclick: () => { void toggleHostRequest(kind, item); },
+    }) : null,
+    menu ? detailActions(kind, item, {
+      calendar: from === "calendar",
+      compact: from === "compact" || from === "ended",
+      over,
+      mine,
+      bills: from === "bills",
+    }) : null,
+  ];
+}
+
+/** Everything about the event beyond the lists, above the people: moment, circles, link, price, delivery, live, guests, dates. */
+function sheetExtras(detail, item, over) {
+  const { kind, from } = detail;
+  return [
+    ...sheetFacts(detail, item, over),
+    kind === "plan" ? momentBlock(item, over) : null,
+    from === "calendar" ? mapCircleLine(item) : null,
+    kind === "plan" ? planCirclesLine(item) : null,
+    item.private && privateWith(item) ? el("p", { class: "private-with detail-private", text: privateWith(item) }) : null,
+    ...sheetActions(detail, item, over),
+    kind === "plan" && item.link ? detailLink(item.link) : null,
+    item.payment ? el("p", { class: "detail-price", text: `${euro(item.payment.amount)} per person · ${item.payment.collector.name} collects` }) : null,
+    deliveryLine(kind, item),
+    over ? null : liveToggle(kind, item),
+    guestSelect(kind, item, over || from === "bills"),
+    kind === "plan" && !over ? proposalsBlock(item) : null,
+    kind === "plan" && !over && from !== "" && canProposeDate(item)
+      ? el("button", { class: "btn secondary propose-btn", type: "button", text: PROPOSE_COPY.menu, onclick: () => openProposeDate(item) })
+      : null,
+  ];
+}
+
+/** The small "People joining" bottom sheet: the extras for the event, then who is in, maybe and can't. */
+export function peopleSheet() {
+  const detail = state.eventDetail;
+  const item = eventDetailItem();
+  const over = Boolean(detail && item && sheetOver(detail, item));
+  const body = item && detail
+    ? [...sheetExtras(detail, item, over), ...peopleLists(detail.kind, item, over), paySection(item), paidList(detail.kind, item)]
+    : [el("p", { class: "help", text: "This hangout is gone." })];
+  const manage = item && detail && detail.from !== "" && !over && canManageEvent(item);
   return el("div", {}, [
     el("button", { class: "scrim", type: "button", "aria-label": "Close", onclick: closeSheet }),
-    el("div", { class: "sheet sheet-full", role: "dialog", "aria-label": "Details", "data-snap": `event-detail:${kind}:${item.id}` }, [
-      el("div", { class: kind === "plan" ? `sheet-head card-grad ${planGradientClass(item)}` : "sheet-head" }, [
+    el("div", { class: "sheet", role: "dialog", "aria-label": "People joining", "data-snap": `event-people:${detail?.kind}:${detail?.id}` }, [
+      el("div", { class: "sheet-head" }, [
+        el("div", { class: "grabber" }),
         detailClose(),
-        el("h2", { text: title }),
-        el("p", { class: "help", text: `${when} · ${item.creator.name}` }),
+        el("h2", { text: "People joining" }),
+        item?.note ? el("p", { class: "help", text: item.note }) : null,
       ]),
-      el("div", { class: "sheet-scroll" }, [
-        kind === "plan" ? momentBlock(item, over) : null,
-        calendar ? mapCircleLine(item) : null,
-        kind === "plan" ? planCirclesLine(item) : null,
-        privateMarker(item, "detail-private"),
-        kind === "plan" ? categoryChip(item, "category-chip detail-category") : null,
-        kind === "plan" ? repeatMarker(item, "detail-private repeat-line") : null,
-        eventPhoto(kind, item, "event-photo detail-photo"),
-        mine && !over ? hostPhotoRow(kind, item, [
-          editButton(kind, item),
-          el("button", { class: "text-btn", type: "button", text: HOST_TRANSFER_COPY.transfer, onclick: () => openHostTransfer(kind, item) }),
-        ]) : null,
-        !mine && isJoining && !over ? el("button", {
-          class: "text-btn",
-          type: "button",
-          text: item.hostRequestPending ? HOST_TRANSFER_COPY.cancelRequest : HOST_TRANSFER_COPY.request,
-          onclick: () => { void toggleHostRequest(kind, item); },
-        }) : null,
-        kind === "plan" && item.description ? el("p", { class: "detail-desc" }, linkify(item.description)) : null,
-        kind === "plan" && item.link ? detailLink(item.link) : null,
-        item.place || item.location ? el("p", { class: "detail-place", text: audiencePlace(item.place) || "nearby" }) : null,
-        item.payment ? el("p", { class: "detail-price", text: `${euro(item.payment.amount)} per person · ${item.payment.collector.name} collects` }) : null,
-        deliveryLine(kind, item),
-        over ? null : liveToggle(kind, item),
-        detailActions(kind, item, { calendar, compact: detail.from === "compact" || detail.from === "ended", over, mine, bills: detail.from === "bills" }),
-        guestSelect(kind, item, over || detail.from === "bills"),
-        kind === "plan" && !over ? proposalsBlock(item) : null,
-        kind === "plan" && !over && canProposeDate(item)
-          ? el("button", { class: "btn secondary propose-btn", type: "button", text: PROPOSE_COPY.menu, onclick: () => openProposeDate(item) })
-          : null,
-        ...peopleLists(kind, item, over),
-        paySection(item),
-        paidList(kind, item),
-      ]),
-      !over && canManageEvent(item) ? el("div", { class: "sheet-dock" }, [
-        el("button", {
-          class: "btn danger",
-          type: "button",
-          text: kind === "plan" ? "End plan" : "End",
-          onclick: () => endManaged(kind, item),
-        }),
+      el("div", { class: "sheet-scroll" }, body),
+      manage ? el("div", { class: "sheet-dock" }, [
+        el("button", { class: "btn danger", type: "button", text: detail.kind === "plan" ? "End plan" : "End", onclick: () => endManaged(detail.kind, item) }),
       ]) : null,
     ]),
   ]);
@@ -641,7 +640,7 @@ export function endManaged(kind, item) {
     action: async () => {
       await run(async () => {
         await api(`/api/${kind}s/${item.id}`, { method: "DELETE" });
-        if (state.sheet === "event-detail") closeSheet();
+        if (state.sheet === "event-people") closeSheet();
         await refresh({ initial: true });
       });
     },

@@ -4,9 +4,9 @@ import { render } from "./render.js";
 import { chatRow } from "./chat.js";
 import { ENDED_COPY } from "./chat/ended-copy.js";
 import { youAreAdmin } from "./members.js";
-import { canShareCircles, endManaged, mapsUrl, openAdminEdit, openArrivalPicker, openEventDetail, openPeopleSheet, openShareCircles } from "./event-sheets.js";
+import { canShareCircles, endManaged, mapsUrl, openAdminEdit, openArrivalPicker, openPeopleSheet, openShareCircles } from "./event-sheets.js";
 import { clock, appTz, el, icon, remaining, run } from "./lib.js";
-import { arrivalDefault, arriveClock, avatarStack, replySummary, sendReply } from "./replies.js";
+import { arrivalDefault, arriveClock, avatarStack, leaveEvent, replySummary, sendReply } from "./replies.js";
 import { guestAvatar } from "./avatars.js";
 import { compactTitle, compactWhen, compactWho } from "./compact-home.js";
 import { addPlanToCalendar, cardActions, planOpen, remindCooling, remindFriends, shareMenuItem } from "./plan-share.js";
@@ -106,7 +106,7 @@ function cardHeader(kind, item, ended) {
       style: "border:0;padding:0;background:transparent;cursor:pointer",
       onclick: (event) => {
         event.stopPropagation();
-        openPeopleSheet(kind, item, ended);
+        openPeopleSheet(kind, item, ended ? "ended" : "");
       },
     }, [avatarStack(item)]),
     ended ? null : cardOverflow(kind, item),
@@ -129,7 +129,7 @@ export function socialCard(social, { ended = false } = {}) {
   const upcoming = !ended && social.startsAt && social.startsAt > Date.now();
   const happening = !ended && eventIsNow("social", social, Date.now(), appTz());
   const menuOpen = state.cardMenu === `social:${social.id}`;
-  const open = () => openEventDetail("social", social, ended ? "ended" : undefined);
+  const open = () => openPeopleSheet("social", social, ended ? "ended" : "");
   return el("article", {
     class: [
       state.focusSocial === social.id ? "card card-now focused" : upcoming ? "card card-now later" : "card card-now",
@@ -146,7 +146,7 @@ export function socialCard(social, { ended = false } = {}) {
         class: "card-body",
         role: "button",
         tabindex: "0",
-        "aria-label": "Open details",
+        "aria-label": "Show people joining",
         onclick: open,
       }, [
         cardHeader("social", social, ended),
@@ -168,7 +168,7 @@ export function planCard(plan, { ended = false } = {}) {
   const mine = plan.creator.id === state.me.user.id;
   const menuOpen = state.cardMenu === `plan:${plan.id}`;
   const happening = !ended && eventIsNow("plan", plan, Date.now(), appTz());
-  const open = () => openEventDetail("plan", plan, ended ? "ended" : undefined);
+  const open = () => openPeopleSheet("plan", plan, ended ? "ended" : "");
   return el("article", {
     class: [
       state.focusPlan === plan.id ? "card card-plan focused" : "card card-plan",
@@ -186,7 +186,7 @@ export function planCard(plan, { ended = false } = {}) {
         class: "card-body",
         role: "button",
         tabindex: "0",
-        "aria-label": "Open details",
+        "aria-label": "Show people joining",
         onclick: open,
       }, [
         cardHeader("plan", plan, ended),
@@ -195,7 +195,7 @@ export function planCard(plan, { ended = false } = {}) {
         el("h3", { text: plan.note }),
         cardMeta(`${plan.whenLabel}${planTime(plan) ? ` · ${planTime(plan)}` : ""} · ${plan.creator.name}`, plan, true),
         momentChip(plan),
-        planDescription(plan, { details: true, ended }),
+        planDescription(plan),
         placeLine(plan.location, plan.place, { kind: "plan", id: plan.id }),
       ]),
       eventPhoto("plan", plan),
@@ -224,7 +224,7 @@ export function compactRow(kind, item, { ended = false } = {}) {
     type: "button",
     [`data-${kind}`]: item.id,
     "data-happening-now": happening ? "1" : null,
-    onclick: () => openEventDetail(kind, item, ended ? "ended" : "compact"),
+    onclick: () => openPeopleSheet(kind, item, ended ? "ended" : "compact"),
   }, [
     el("strong", { class: "compact-title", text: title }),
     photoThumb(kind, item),
@@ -242,18 +242,13 @@ export function compactRow(kind, item, { ended = false } = {}) {
   ]);
 }
 
-export function planDescription(plan, { details = false, ended = false } = {}) {
+export function planDescription(plan) {
   const text = (plan?.description || "").trim();
   if (!text) return null;
   const open = state.openDescriptions.has(plan.id);
   const toggle = (event) => {
     event.stopPropagation();
     if (event.target.closest("a")) return;
-    if (details) {
-      const node = event.currentTarget;
-      if (node.scrollHeight > node.clientHeight + 1) openEventDetail("plan", plan, ended ? "ended" : undefined);
-      return;
-    }
     const next = !state.openDescriptions.has(plan.id);
     if (next) state.openDescriptions.add(plan.id);
     else state.openDescriptions.delete(plan.id);
@@ -263,11 +258,11 @@ export function planDescription(plan, { details = false, ended = false } = {}) {
     });
   };
   return el("p", {
-    class: open && !details ? "plan-desc open" : "plan-desc",
+    class: open ? "plan-desc open" : "plan-desc",
     "data-plan": plan.id,
     role: "button",
     tabindex: "0",
-    "aria-expanded": details ? null : String(open),
+    "aria-expanded": String(open),
     onclick: toggle,
     onkeydown: (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
@@ -426,7 +421,8 @@ export function cardOverflow(kind, item, { onMap = false } = {}) {
         state.cardMenu = null;
         pendingMaybe.add(key);
         render();
-        void sendReply(kind, item, "maybe").finally(() => {
+        /* Tapping Maybe while already maybe takes the reply back. */
+        void (maybe ? leaveEvent(kind, item) : sendReply(kind, item, "maybe")).finally(() => {
           pendingMaybe.delete(key);
           render();
         });

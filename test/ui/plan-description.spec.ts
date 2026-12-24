@@ -43,7 +43,7 @@ const vvMock = `(() => {
   Object.defineProperty(window, "visualViewport", { configurable: true, get: () => fake });
 })();`;
 
-test("host adds a description in Edit, the card opens details and the map expands it", { timeout: 120_000 }, async () => {
+test("host adds a description in Edit, the card expands it in place and the map expands it", { timeout: 120_000 }, async () => {
   const page = await phone(412, 915, false);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -80,11 +80,14 @@ test("host adds a description in Edit, the card opens details and the map expand
     assert.equal(await desc.locator("a").getAttribute("href"), "https://example.com/menu");
 
     await desc.click({ position: { x: 10, y: 5 } });
-    const details = page.getByRole("dialog", { name: "Details" });
-    await details.locator(".detail-desc").waitFor();
-    assert.match((await details.locator(".detail-desc").textContent()) ?? "", /^Meet at the side door/);
-    await details.getByRole("button", { name: "Close" }).click();
-    await details.waitFor({ state: "detached" });
+    assert.equal(await desc.getAttribute("aria-expanded"), "true");
+    assert.ok(await desc.evaluate((node) => node.classList.contains("open")));
+    assert.equal(await page.getByRole("dialog").count(), 0, "tapping the description opens no dialog");
+    const openBox = await desc.boundingBox();
+    assert.ok(openBox && closed && openBox.height > closed.height, "the description grew in place");
+    // The open state is per plan, so the map would show it open too: put it away first.
+    await desc.click({ position: { x: 10, y: 5 } });
+    assert.equal(await desc.getAttribute("aria-expanded"), "false");
 
     await openEventsMap(page);
     const pin = page.locator(".leaflet-marker-icon.pin").first();
@@ -152,7 +155,7 @@ test("at 320 the Save button stays clear of the keyboard with the description fo
   }
 });
 
-test("a plan added with a description shows it on the card, the details and the Edit sheet", { timeout: 120_000 }, async () => {
+test("a plan added with a description shows it on the card (it expands there) and in the Edit sheet", { timeout: 120_000 }, async () => {
   for (const [width, height] of [[320, 568], [412, 915]]) {
     const page = await phone(width, height, false);
     const errors: string[] = [];
@@ -180,12 +183,16 @@ test("a plan added with a description shows it on the card, the details and the 
       await desc.scrollIntoViewIfNeeded();
       await shot(page, `card-${width}`);
 
+      await desc.click({ position: { x: 10, y: 5 } });
+      assert.equal(await desc.getAttribute("aria-expanded"), "true");
+      assert.equal(await page.getByRole("dialog").count(), 0, "tapping the description opens no dialog");
+
       await page.locator(".card-plan").getByRole("heading", { name: "Tacos on the roof" }).click();
-      const detail = page.locator(".sheet .detail-desc");
-      await detail.waitFor();
-      assert.match((await detail.textContent()) ?? "", /^Meet at the side door/);
-      await page.getByRole("dialog", { name: "Details" }).locator(".sheet-close").click(); // full-screen details cover the scrim
-      await detail.waitFor({ state: "detached" });
+      const people = page.getByRole("dialog", { name: "People joining" });
+      await people.waitFor();
+      assert.equal(await people.locator(".detail-desc").count(), 0, "the description stays on the card");
+      await people.locator(".sheet-close").click();
+      await people.waitFor({ state: "detached" });
 
       await page.locator(".card-plan").getByRole("button", { name: /^More for / }).click();
       await page.getByRole("menuitem", { name: "Edit" }).click();

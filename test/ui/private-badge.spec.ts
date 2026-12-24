@@ -65,7 +65,7 @@ async function assertBadge(scope: Locator, width: number) {
   assert.ok(box.height < 28, "badge is one line");
 }
 
-test("private events wear a lock badge on cards, compact rows and details, public ones do not", { timeout: 240_000 }, async () => {
+test("private events wear a lock badge on cards and compact rows, the people sheet names who it is with, public ones do not", { timeout: 240_000 }, async () => {
   const { host, circle } = await seed();
   for (const [width, height] of SIZES) {
     const page = await phone(width, height, host.token, circle.id, false);
@@ -83,12 +83,12 @@ test("private events wear a lock badge on cards, compact rows and details, publi
       await plan.scrollIntoViewIfNeeded();
       await shot(page, "cards");
 
-      await plan.getByRole("button", { name: "Open details" }).click();
-      const details = page.getByRole("dialog", { name: "Details" });
-      await assertBadge(details, width);
+      await plan.getByRole("button", { name: "Show people joining" }).click();
+      const details = page.getByRole("dialog", { name: "People joining" });
+      assert.equal(await details.locator(".private-badge").count(), 0, "the badge stays on the card");
       await details.getByText("with Bea, Cam", { exact: true }).waitFor();
       await details.locator(".sheet-close").click();
-      await social.getByRole("button", { name: "Open details" }).click();
+      await social.getByRole("button", { name: "Show people joining" }).click();
       await details.getByText("with Bea, Cam", { exact: true }).waitFor();
       await shot(page, "details");
 

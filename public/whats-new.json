@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-23-people-joining",
+    "date": "2026-12-23",
+    "title": "Tap a card to see who is joining",
+    "bullets": [
+      "The full Details page is gone. Tapping a card opens a small People joining sheet.",
+      "The sheet holds Taco moment, guests, dates, price, who paid and live location.",
+      "Long plan descriptions open in place on the card."
+    ]
+  },
+  {
     "id": "2026-12-23-mascot-icon",
     "date": "2026-12-23",
     "title": "New app icon",

@@ -64,7 +64,7 @@ for (const [width, height] of SIZES) {
       await row.waitFor();
       assert.doesNotMatch((await row.textContent()) || "", /Ended/);
       await row.click();
-      const sheet = page.locator(".sheet[aria-label='Details']");
+      const sheet = page.locator(".sheet[aria-label='People joining']");
       await sheet.waitFor();
       await sheet.getByRole("button", { name: "End plan", exact: true }).click();
       const confirm = page.locator(".sheet-confirm");
@@ -81,7 +81,7 @@ for (const [width, height] of SIZES) {
 
       await ended.click();
       await sheet.waitFor();
-      assert.match((await sheet.locator(".help").first().textContent()) || "", /Ended/);
+      assert.match((await sheet.locator(".detail-when").first().textContent()) || "", /Ended/);
       assert.equal(await sheet.getByRole("button", { name: "End plan", exact: true }).count(), 0, "no End");
       assert.equal(await sheet.getByRole("button", { name: "Edit", exact: true }).count(), 0, "no Edit");
       assert.equal(await sheet.locator(".in-toggle").count(), 0, "no join toggle");

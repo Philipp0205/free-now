@@ -582,11 +582,12 @@ function consumeDeepLink() {
   state.homeFilter = "all";
   writeHomeFilter("all");
   if (moment && momentIsOpen(item)) {
-    // A Taco moment push lands on the plan's sheet, where the Snap photo button is.
+    // A Taco moment push lands on the plan's people sheet, where the Snap photo button is.
     state.tab = "home";
     state.eventDetail = { kind, id: item.id, from: "" };
-    state.sheet = "event-detail";
-    return false;
+    state.sheet = "event-people";
+    render();
+    return true;
   }
   if (item.location) {
     showOnMap(kind, item.id);

@@ -84,7 +84,7 @@ for (const [width, height] of [[320, 568], [360, 640], [412, 915]] as const) {
   });
 }
 
-test("compact home and the light scheme mute an ended plan, and its chat opens from the details", { timeout: 120_000 }, async () => {
+test("compact home and the light scheme mute an ended plan, and its chat opens from the people sheet", { timeout: 120_000 }, async () => {
   const { alex, circle } = await seed();
   const page = await open(360, 640, alex.token, circle.id, "light");
   try {
@@ -97,7 +97,7 @@ test("compact home and the light scheme mute an ended plan, and its chat opens f
     assert.match((await row.locator(".compact-when").textContent()) || "", /Ended/);
     await shot(page, "home-ended-compact.png");
     await row.click();
-    const sheet = page.getByRole("dialog", { name: "Details" });
+    const sheet = page.getByRole("dialog", { name: "People joining" });
     assert.equal(await sheet.getByRole("button", { name: "I'm in" }).count(), 0);
     assert.equal(await sheet.getByRole("button", { name: "End plan" }).count(), 0);
     await sheet.locator(".chat-row").click();

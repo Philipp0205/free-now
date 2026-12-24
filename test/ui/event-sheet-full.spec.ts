@@ -6,7 +6,7 @@ import type { Page } from "playwright-core";
 import { UA, testEmail, useHangry } from "./harness.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 
-// The event details open full screen, with a close button, and the Now card has no Share. Fake people only.
+// The people sheet opens as a bottom sheet with a close button, and the Now card has no Share. Fake people only.
 // Screenshots go to test/ui/screenshots (gitignored).
 const SHOT_DIR = path.resolve("test/ui/screenshots/event-sheet-full");
 const hangry = useHangry({ tz: "UTC" });
@@ -49,14 +49,14 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: path.join(SHOT_DIR, `${name}.png`) });
 }
 
-const panelBox = (page: Page) => page.getByRole("dialog", { name: "Details" }).evaluate((node) => {
+const panelBox = (page: Page) => page.getByRole("dialog", { name: "People joining" }).evaluate((node) => {
   const rect = node.getBoundingClientRect();
   return { top: rect.top, bottom: rect.bottom, width: rect.width, left: rect.left, radius: getComputedStyle(node).borderTopLeftRadius };
 });
 
 async function openDetails(page: Page, planId: string) {
   await page.locator(`.card-plan[data-plan="${planId}"] .card-body`).click();
-  const dialog = page.getByRole("dialog", { name: "Details" });
+  const dialog = page.getByRole("dialog", { name: "People joining" });
   await dialog.waitFor();
   await page.waitForTimeout(400);
   return dialog;
@@ -64,7 +64,7 @@ async function openDetails(page: Page, planId: string) {
 
 /** Pull the head down with the pointer, slowly, past the 72px close distance. */
 async function dragHead(page: Page) {
-  const box = (await page.locator(".phone .sheet-full .sheet-head h2").boundingBox())!;
+  const box = (await page.locator(".phone .sheet .sheet-head h2").boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
@@ -78,7 +78,7 @@ async function dragHead(page: Page) {
 
 for (const view of VIEWS) {
   for (const scheme of ["dark", "light"] as const) {
-    test(`event details open full screen with a close button, ${view.name} ${scheme}`, { timeout: 120_000 }, async () => {
+    test(`the people sheet opens as a bottom sheet with a close button, ${view.name} ${scheme}`, { timeout: 120_000 }, async () => {
       const { friend, plan } = await seed();
       const page = await open(friend.token, view, scheme);
       const tag = `${view.name}-${scheme}`;
@@ -89,14 +89,14 @@ for (const view of VIEWS) {
         assert.equal(await card.locator(".in-toggle").count(), 1, `${tag}: In stays`);
         await shot(page, `${tag}-now-card`);
 
-        // Opens full screen: top edge to bottom edge, even though the content is short.
+        // Opens as a bottom sheet: not full screen, bottom edge on the window edge.
         const dialog = await openDetails(page, plan.id);
         const box = await panelBox(page);
-        assert.ok(box.top <= 1, `${tag}: top ${box.top}`);
+        assert.ok(box.top > 1, `${tag}: not full screen, top ${box.top}`);
         assert.ok(Math.abs(box.bottom - view.height) <= 1, `${tag}: bottom ${box.bottom}`);
-        assert.equal(box.radius, "0px", `${tag}: square top corners`);
-        if (!view.touch) assert.ok(box.width <= 481 && Math.abs(box.left * 2 + box.width - view.width) <= 2, `${tag}: centred phone column`);
-        const close = dialog.getByRole("button", { name: "Close" });
+        assert.equal(await page.locator(".sheet-full").count(), 0, `${tag}: no full-screen sheet`);
+        assert.equal(await dialog.locator("h2").innerText(), "People joining", `${tag}: head`);
+        const close = dialog.getByRole("button", { name: "Close", exact: true });
         const closeBox = (await close.boundingBox())!;
         assert.ok(closeBox.width >= 44 && closeBox.height >= 44, `${tag}: 44px tap target`);
         await shot(page, `${tag}-details`);

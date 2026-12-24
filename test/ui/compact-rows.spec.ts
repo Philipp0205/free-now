@@ -78,14 +78,14 @@ async function assertTapSize(button: Locator, label: string) {
   assert.ok(box && box.width >= 44 && box.height >= 44, `${label}: 44px tap target, got ${box?.width}x${box?.height}`);
 }
 
-test("event details people list: one line per row, pay icons and menu", async () => {
+test("people sheet list: one line per row, pay icons and menu", async () => {
   const { host } = await seed();
   for (const [width, height] of [[320, 568], [412, 915]]) {
     const { context, page } = await phone(host.token, width, height);
     try {
       const card = page.locator(".card-now, .card-plan").filter({ hasText: "Coffee" });
-      await card.getByRole("button", { name: "Open details" }).click();
-      const details = page.getByRole("dialog", { name: "Details" });
+      await card.getByRole("button", { name: "Show people joining" }).click();
+      const details = page.getByRole("dialog", { name: "People joining" });
       const rows = details.locator(".guest-row");
       await rows.nth(5).waitFor();
       await settle(page);
@@ -153,8 +153,8 @@ test("the remove icon asks first and removes the guest", async () => {
   const { host } = await seed();
   const { context, page } = await phone(host.token, 360, 640);
   try {
-    await page.locator(".card-now, .card-plan").filter({ hasText: "Coffee" }).getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
+    await page.locator(".card-now, .card-plan").filter({ hasText: "Coffee" }).getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
     const remove = details.getByRole("button", { name: "Remove Nia" });
     await remove.waitFor();
     assert.equal(await remove.getAttribute("title"), "Remove Nia");

@@ -119,11 +119,11 @@ test("Can't make it marks you out, I'm in joins again, and a second tap undoes i
     assert.equal(await card.locator(".avatars > .avatar, .avatars > .avatar-wrap > .avatar").count(), 1, "only the host is on the card");
     assert.equal(await join.getAttribute("aria-pressed"), "false");
     await shot(page, "declined-w360");
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = page.getByRole("dialog", { name: "Details" });
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = page.getByRole("dialog", { name: "People joining" });
     await details.getByRole("heading", { name: "Can't make it" }).waitFor();
     await details.getByText("You can't make it").waitFor();
-    await cant(details).waitFor();
+    assert.equal(await cant(card).getAttribute("aria-pressed"), "true", "the card's own Can't stays pressed behind the sheet");
     await page.keyboard.press("Escape");
     await details.waitFor({ state: "detached" });
 
@@ -145,14 +145,14 @@ test("Can't make it marks you out, I'm in joins again, and a second tap undoes i
   }
 });
 
-test("the event sheet shows In, Maybe and Can't make it, in Dark and Light", { timeout: 240_000 }, async () => {
+test("the people sheet from a compact row shows In, Maybe and Can't make it, in Dark and Light", { timeout: 240_000 }, async () => {
   for (const scheme of ["dark", "light"] as const) {
     for (const [width, height] of SIZES) {
       const { alex, plan } = await seed();
-      const page = await openAs(alex.token, width, height, { scheme });
+      const page = await openAs(alex.token, width, height, { scheme, compact: true });
       try {
-        await page.locator(`.card-plan[data-plan="${plan.id}"]`).getByRole("button", { name: "Open details" }).click();
-        const details = page.getByRole("dialog", { name: "Details" });
+        await page.locator(`.compact-row[data-plan="${plan.id}"]`).click();
+        const details = page.getByRole("dialog", { name: "People joining" });
         await details.waitFor();
         const tag = `${scheme}-w${width}`;
         const join = details.getByRole("button", { name: "I'm in", exact: true });
@@ -184,8 +184,8 @@ test("the host does not see Can't make it, and a compact row has no button", { t
     const card = hostPage.locator(`.card-plan[data-plan="${plan.id}"]`);
     await card.locator(".in-toggle.on").waitFor();
     assert.equal(await cant(hostPage).count(), 0, "not on the card");
-    await card.getByRole("button", { name: "Open details" }).click();
-    await hostPage.getByRole("dialog", { name: "Details" }).waitFor();
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    await hostPage.getByRole("dialog", { name: "People joining" }).waitFor();
     assert.equal(await cant(hostPage).count(), 0, "not in the sheet");
     await shot(hostPage, "host-sheet-w360");
   } finally {

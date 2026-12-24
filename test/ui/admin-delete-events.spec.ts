@@ -81,7 +81,7 @@ test("an admin ends someone else's plan from the card menu and it is gone for ev
   assert.equal(plans.plans.some((row: { id: string }) => row.id === plan.id), false);
 });
 
-test("an admin ends someone else's free post from the details sheet, and a member has no End there", { timeout: 120_000 }, async () => {
+test("an admin ends someone else's free post from the card menu, and a member has no End in the people sheet", { timeout: 120_000 }, async () => {
   const { alex, sam, plan } = await circleOfThree();
   const admin = await phone(360, 640, alex.token);
   try {
@@ -89,16 +89,10 @@ test("an admin ends someone else's free post from the details sheet, and a membe
     await card.waitFor();
     await card.locator(".card-more").click();
     await admin.getByRole("menuitem", { name: "End", exact: true }).waitFor();
-    await admin.keyboard.press("Escape");
-
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = admin.getByRole("dialog", { name: "Details" });
-    await details.waitFor();
-    await details.getByRole("button", { name: "End", exact: true }).waitFor();
     await admin.screenshot({ path: shot("admin-details-social-w360.png") });
-    await details.getByRole("button", { name: "End", exact: true }).click();
+    await admin.getByRole("menuitem", { name: "End", exact: true }).click();
     await admin.locator(".sheet-confirm").getByRole("button", { name: "End", exact: true }).click();
-    await details.waitFor({ state: "detached" });
+    await admin.locator(".sheet-confirm").waitFor({ state: "detached" });
     // An ended free post stays on home for 48h, muted and marked Ended.
     await admin.locator(".card-now.card-ended", { hasText: "Quick coffee" }).locator(".ended-label").waitFor();
     await admin.screenshot({ path: shot("admin-details-social-ended-w360.png") });
@@ -112,8 +106,8 @@ test("an admin ends someone else's free post from the details sheet, and a membe
     await member.locator(".card-now.card-ended", { hasText: "Quick coffee" }).locator(".ended-label").waitFor();
     const card = member.locator(".card-plan", { hasText: "Rooftop drinks" });
     await card.waitFor();
-    await card.getByRole("button", { name: "Open details" }).click();
-    const details = member.getByRole("dialog", { name: "Details" });
+    await card.getByRole("button", { name: "Show people joining" }).click();
+    const details = member.getByRole("dialog", { name: "People joining" });
     await details.getByText("Who's in").waitFor();
     assert.equal(await details.getByRole("button", { name: /^End/ }).count(), 0);
     await member.screenshot({ path: shot("member-details-plan-w360.png") });

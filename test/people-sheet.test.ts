@@ -19,7 +19,7 @@ test("people sheet groups real replies and identifies their guests", async () =>
     const item = (await api(port, "GET", "/api/plans", { token: host.token, status: 200 })).plans.find((p: { id: string }) => p.id === plan.id);
     const source = fs.readFileSync("public/js/event-sheets.js", "utf8");
     const start = source.indexOf("export function peopleLists(");
-    const end = source.indexOf("/** A bottom sheet", start);
+    const end = source.indexOf("/** Whether this event is over", start);
     assert.ok(start >= 0 && end > start);
     type Node = { attrs: { class?: string; text?: string }; children: Node[] };
     const draw = vm.runInNewContext(`${source.slice(start, end).replace("export function", "function")}\npeopleLists`, {
