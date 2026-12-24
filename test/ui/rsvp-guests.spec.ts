@@ -1,11 +1,28 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dismissPaymentReminder, UA, useHangry } from "./harness.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { testEmail } from "../http.js";
 
 const hangry = useHangry({ tz: "UTC" });
+
+/**
+ * Screenshots the area a card covers. Closing a sheet repaints the page, and the 3s poll then repaints it once more
+ * (it skips while a sheet is open and keeps the stale signature), so a screenshot bound to the card element can hit
+ * the node just before it is replaced. A clip of the page does not hold on to a node.
+ */
+async function shootCardArea(page: Page, card: Locator, file: string) {
+  const box = await card.boundingBox();
+  expect(box).not.toBeNull();
+  const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+  await page.screenshot({
+    path: file,
+    animations: "disabled",
+    fullPage: true,
+    clip: { x: box!.x + scroll.x, y: box!.y + scroll.y, width: box!.width, height: box!.height },
+  });
+}
 
 for (const kind of ["plan", "social"] as const) {
   test(`a host brings guests to their ${kind}`, async () => {
@@ -36,7 +53,7 @@ for (const kind of ["plan", "social"] as const) {
       await expect(card.getByLabel("Host brings 2 guests")).toHaveText("+2");
       await expect(card.getByLabel("Host brings 2 guests")).toBeVisible();
       await expect(card.getByText("3 coming", { exact: true })).toHaveCount(0);
-      await card.screenshot({ path: path.join(dir, `host-${kind}-card.png`), animations: "disabled" });
+      await shootCardArea(page, card, path.join(dir, `host-${kind}-card.png`));
       await page.locator("#home-layout-compact").click();
       const row = page.locator(`.compact-row[data-${kind}="${created[kind].id}"]`);
       await expect(row.getByLabel("Host brings 2 guests")).toHaveText("+2");
