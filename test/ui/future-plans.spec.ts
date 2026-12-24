@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "@playwright/test";
 import type { Page } from "playwright-core";
 import { addDays, dayLabel, isoDate } from "../../src/lib/time.js";
+import { whenLine } from "../../public/js/plans/invite-card-logic.js";
 import { skipWhatsNew } from "./whats-new-seen.js";
 import { closeRow, openPlanDetails, openPlanSheet, openWhenEditor, submitPlan } from "./plan-sheet.js";
 import { UA as CHROME_UA, testEmail, useHangry } from "./harness.js";
@@ -18,7 +19,7 @@ function days() {
   const today = isoDate(Date.now(), TZ);
   const tomorrow = addDays(today, 1);
   const nextWeek = addDays(today, 8);
-  return { today, tomorrow, nextWeek, max: addDays(today, 365), nextWeekLabel: dayLabel(nextWeek, today) };
+  return { today, tomorrow, nextWeek, max: addDays(today, 365), nextWeekLabel: dayLabel(nextWeek, today), nextWeekSheetLabel: whenLine(nextWeek, "") };
 }
 
 test("a plan picked for next week is labelled, sorted, moved to tomorrow and back, then ended", { timeout: 90_000 }, async () => {
@@ -45,7 +46,7 @@ test("a plan picked for next week is labelled, sorted, moved to tomorrow and bac
     await date.fill(d.nextWeek);
     await page.locator("#plan-time").fill("19:30");
     await closeRow(page, "#plan-card-edit-when");
-    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), `${d.nextWeekLabel} \u00b7 19:30`);
+    assert.equal((await page.locator("#plan-card-when").innerText()).trim(), `${d.nextWeekSheetLabel} \u00b7 19:30`);
     const created = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/plans"));
     await submitPlan(page);
     const posted = (await created).request().postDataJSON();
