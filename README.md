@@ -138,7 +138,7 @@ The 16 MiB cap on a single range is our own defensive limit, not a PMTiles rule.
 
 ### App icon
 
-Taco emoji by Twemoji (jdecked/twemoji), CC-BY 4.0.
+Taco emoji by Noto Emoji (googlefonts/noto-emoji), Apache 2.0.
 
 ## Generate VAPID keys
 

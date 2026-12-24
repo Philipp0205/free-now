@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
+import zlib from "node:zlib";
 import { FEED_NAME } from "../../src/calendar/calendar.js";
 import { PRODID } from "../../src/calendar/ics.js";
 import { api, testEmail, withApp } from "../http.js";
@@ -77,5 +79,36 @@ test("every app icon exists at its declared size and the manifest points at real
     assert.ok(fs.existsSync(new URL(file, PUBLIC)), `${icon.src} exists`);
     const side = Number(icon.sizes.split("x")[0]);
     assert.deepEqual(pngSize(file), { width: side, height: side }, icon.src);
+  }
+});
+
+const OLD_TWEMOJI_ICONS: Record<string, string> = {
+  "icons/icon-32.png": "3d5a6f93c7138dfdca7fabcd4ab1a8a926bf03197a5d5129cd689acbceb0a8e3",
+  "icons/icon-180.png": "ecf67e7b311962eb6d886b5f029b7f0a8414b530424a5e4ed3c075d7afacde59",
+  "icons/icon-192.png": "0b289004cda980c5eb083734e3f2ae7d58b955070a594d7ed97c64df0edb3cc0",
+  "icons/icon-512.png": "bb35b29182c913713dfbbf1df748c41659cae40d31e4caad647d65383074f521",
+  "icons/icon-maskable-192.png": "07869ad3edbaf0be00e196cec6b4d6a57c847a6df71f9090338de8708edcdc8b",
+  "icons/icon-maskable-512.png": "8295bb6d39ccc411cd3db78db17093fc11587c1013fa0d0cdd4cb1c7a12747d3",
+};
+
+/** First pixel of an 8-bit RGB PNG: every PNG filter leaves the first pixel of row 0 unchanged. */
+function firstPixel(bytes: Buffer): number[] {
+  const idat: Buffer[] = [];
+  for (let at = 8; at < bytes.length; ) {
+    const len = bytes.readUInt32BE(at);
+    if (bytes.subarray(at + 4, at + 8).toString("latin1") === "IDAT") idat.push(bytes.subarray(at + 8, at + 8 + len));
+    at += 12 + len;
+  }
+  const row = zlib.inflateSync(Buffer.concat(idat));
+  return [row[1], row[2], row[3]];
+}
+
+test("app icons are the opaque Spontaco mascot on plum, not the old Twemoji taco", () => {
+  for (const [file, oldHash] of Object.entries(OLD_TWEMOJI_ICONS)) {
+    const bytes = fs.readFileSync(new URL(file, PUBLIC));
+    assert.equal(bytes[24], 8, `${file} bit depth`);
+    assert.equal(bytes[25], 2, `${file} is RGB with no alpha`);
+    assert.deepEqual(firstPixel(bytes), [0x4a, 0x14, 0x5a], `${file} plum corner`);
+    assert.notEqual(crypto.createHash("sha256").update(bytes).digest("hex"), oldHash, `${file} was regenerated`);
   }
 });
