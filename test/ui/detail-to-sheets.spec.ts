@@ -75,7 +75,7 @@ test("tapping a plan or a social card opens People joining and never a Details d
     try {
       for (const [kind, id] of [["plan", plan.id], ["social", social.id]] as const) {
         const card = page.locator(`.card[data-${kind}="${id}"]`);
-        await card.getByRole("button", { name: "Show people joining" }).click();
+        await card.locator("h3").first().click();
         const sheet = sheetOf(page);
         await expect(sheet).toBeVisible();
         await expect(page.getByRole("dialog", { name: "Details" })).toHaveCount(0);
