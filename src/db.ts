@@ -518,6 +518,47 @@ CREATE TABLE IF NOT EXISTS bill_paid (
   PRIMARY KEY (message_id, user_id)
 );
 
+-- One-way WhatsApp sync: groups the bridge reported, links from an event chat to a group, per-person consent, and the send queue.
+CREATE TABLE IF NOT EXISTS wa_groups (
+  wa_group_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS wa_links (
+  id TEXT PRIMARY KEY,
+  chat_id TEXT NOT NULL,
+  wa_group_id TEXT NOT NULL,
+  wa_group_name TEXT NOT NULL,
+  requested_by TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('pending','active','stopped')),
+  created_at INTEGER NOT NULL,
+  stopped_at INTEGER,
+  stopped_by TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_wa_links_open ON wa_links(chat_id) WHERE status != 'stopped';
+
+CREATE TABLE IF NOT EXISTS wa_consents (
+  link_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('approved','declined','revoked')),
+  decided_at INTEGER NOT NULL,
+  PRIMARY KEY (link_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS wa_outbox (
+  id TEXT PRIMARY KEY,
+  message_id TEXT NOT NULL,
+  link_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK(status IN ('pending','sent','failed','skipped')),
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at INTEGER NOT NULL DEFAULT 0,
+  wa_message_id TEXT,
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS calendar_feeds (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,

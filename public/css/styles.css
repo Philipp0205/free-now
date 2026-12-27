@@ -2260,6 +2260,17 @@ button.chat-photo { cursor: zoom-in; border-radius: 12px; }
 .mention-dot { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--person); }
 .goblin-face { flex: none; font-size: 14px; line-height: 1; margin: 0 -2px; }
 .chat-closed { margin: 0; padding: 16px; text-align: center; color: var(--muted); }
+.chat-head .chat-wa { flex: none; min-height: 44px; padding: 0 8px; }
+.wa-card { margin: 8px 16px 0; padding: 12px; border-radius: 12px; background: var(--lift); border: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 6px; }
+.wa-card-text { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.wa-card-who { margin: 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.wa-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wa-badge { padding: 2px 10px; border-radius: 999px; background: var(--wash-2); font-size: 12px; }
+.wa-badge-approved { background: var(--fill); color: var(--ink); }
+.wa-card .wa-stop { margin-left: auto; color: var(--danger); }
+.wa-card .wa-card-actions .btn { width: auto; flex: none; min-height: 40px; padding: 0 18px; }
+.wa-groups { display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 900px) { .wa-card { max-width: 640px; margin-left: auto; margin-right: auto; width: calc(100% - 32px); } }
 .chat-compose {
   display: flex;
   flex-wrap: wrap;

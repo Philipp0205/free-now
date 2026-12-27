@@ -26,6 +26,7 @@ import type { PushSender } from "../app-kit/web-push.ts";
 import { canSeeEventId, inviteeIds } from "../social/visibility.js";
 import { isPlanCancelled, isRemoved, isSocialCancelled } from "../social/over.js";
 import { topicCards } from "./topics.js";
+import { waSyncState } from "./wa-sync.js";
 
 export class ChatError extends Error {
   constructor(
@@ -1070,6 +1071,7 @@ export function threadPayload(deps: ChatDeps, access: Access, userId: string, to
     closed: access.closed,
     removed: access.blocked,
     muted: isMuted(deps.db, access.chat.id, userId),
+    waSync: topicId ? null : waSyncState(deps, access.chat, userId),
     pins: topicId ? [] : pinsFor(deps.db, access.chat.id),
     topics: access.chat.kind === "circle" && !topicId ? topicCards(deps.db, access.chat.circle_id, userId) : undefined,
     messages: messages.map((message) => ({
