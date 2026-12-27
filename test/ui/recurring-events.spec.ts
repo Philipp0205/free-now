@@ -37,10 +37,10 @@ function mondayOnOrAfter(iso: string): string {
   return addDay(iso, (8 - weekdayOf(iso)) % 7);
 }
 
-/** "31 Mar", with the year when it is not the year of `start`. */
-function shortDay(iso: string, start: string): string {
+/** "31 Mar", with the year when it is not the year of `today`. */
+function shortDay(iso: string, today: string): string {
   const base = `${Number(iso.slice(8))} ${MONTH[Number(iso.slice(5, 7)) - 1]}`;
-  return iso.slice(0, 4) === start.slice(0, 4) ? base : `${base} ${iso.slice(0, 4)}`;
+  return iso.slice(0, 4) === today.slice(0, 4) ? base : `${base} ${iso.slice(0, 4)}`;
 }
 
 /** Alex hosts a circle with Bea. */
@@ -99,7 +99,7 @@ test("the plan sheet offers presets and a custom editor, and the card shows the 
     const date = daysAhead(2);
     const monday = mondayOnOrAfter(date);
     const until = addDay(monday, 28);
-    const summary = `Every 2 weeks on Mon \u00b7 until ${shortDay(until, date)}`;
+    const summary = `Every 2 weeks on Mon \u00b7 until ${shortDay(until, daysAhead(0))}`;
     try {
       await call("POST", "/api/plans", host.token, { note: `Before ${width}`, date: addDay(monday, -1), time: "09:00" });
       await call("POST", "/api/plans", host.token, { note: `After ${width}`, date: addDay(monday, 1), time: "09:00" });
@@ -175,7 +175,7 @@ test("Edit shows the saved rule, Custom starts from it, and a preset can replace
     const edit = page.getByRole("dialog", { name: "Edit" });
     const repeats = edit.locator("#admin-repeat");
     await repeats.scrollIntoViewIfNeeded();
-    const summary = `Every 2 weeks on Mon \u00b7 until ${shortDay(until, monday)}`;
+    const summary = `Every 2 weeks on Mon \u00b7 until ${shortDay(until, daysAhead(0))}`;
     assert.equal(await repeats.locator("option:checked").innerText(), `Custom: ${summary}`);
     await shot(page, "edit-rule");
 

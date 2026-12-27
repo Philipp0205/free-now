@@ -60,11 +60,11 @@ export function presetLabel(kind, weekday, nth) {
   return REPEAT_COPY.never;
 }
 
-/** "31 Mar", with the year when it is not the year of `start`. */
-function shortDay(iso, start) {
+/** "31 Mar", with the year when it is not the year of `today`. */
+function shortDay(iso, today) {
   const [year, month, day] = iso.split("-").map(Number);
   const base = `${day} ${MONTHS[month - 1]}`;
-  return start && String(year) === start.slice(0, 4) ? base : `${base} ${year}`;
+  return today && String(year) === today.slice(0, 4) ? base : `${base} ${year}`;
 }
 
 function every(rule, unit, plural) {
@@ -82,21 +82,25 @@ function pattern(rule) {
   return `Every ${rule.interval} months on ${where}`;
 }
 
-/** One line for a rule: "Every 2 weeks on Mon, Thu · until 31 Mar". Empty for no rule. */
-export function ruleSummary(rule) {
+/**
+ * One line for a rule: "Every 2 weeks on Mon, Thu · until 31 Mar". Empty for no rule.
+ * The year shows when the end is not in the year of `today` (the rule's start when omitted), so the
+ * picker and the saved card agree even though saving moves the start to the first occurrence.
+ */
+export function ruleSummary(rule, today = rule?.start) {
   if (!rule) return "";
   let end = "";
-  if (rule.until) end = ` \u00b7 until ${shortDay(rule.until, rule.start)}`;
+  if (rule.until) end = ` \u00b7 until ${shortDay(rule.until, today)}`;
   if (rule.count) end = ` \u00b7 ${rule.count} ${rule.count === 1 ? "time" : "times"}`;
   return `${pattern(rule)}${end}`;
 }
 
 /** The quiet line on a card or in the detail sheet, or an empty string when the plan does not repeat. */
-export function repeatsLine(rule) {
-  return ruleSummary(rule);
+export function repeatsLine(rule, today) {
+  return ruleSummary(rule, today);
 }
 
 /** The label of the selected custom option. */
-export function customLabel(rule) {
-  return `Custom: ${ruleSummary(rule)}`;
+export function customLabel(rule, today) {
+  return `Custom: ${ruleSummary(rule, today)}`;
 }

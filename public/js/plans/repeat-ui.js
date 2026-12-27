@@ -1,10 +1,13 @@
-import { el } from "../lib.js";
+import { appTz, el } from "../lib.js";
+import { planDayRange } from "../when.js";
 import { NTH_OPTIONS, REPEAT_COPY, UNIT_OPTIONS, WEEK, customLabel, presetLabel, repeatsLine, ruleSummary } from "./repeat-copy.js";
 import { dayFacts, panelFromRule, repeatRule, ruleFromPanel } from "./repeat-rule.js";
 
+const todayIn = () => planDayRange(Date.now(), appTz()).today;
+
 /** The quiet summary line ("Every 2 weeks on Mon") on a card or in the detail sheet, or null when the plan does not repeat. */
 export function repeatMarker(item, className = "repeat-line") {
-  const text = repeatsLine(item?.recurrence);
+  const text = repeatsLine(item?.recurrence, todayIn());
   return text ? el("p", { class: className, text }) : null;
 }
 
@@ -19,7 +22,7 @@ function selectOptions(draft, date) {
     { value: "weekly", label: presetLabel("weekly", weekday) },
     { value: "monthly", label: presetLabel("monthly", weekday, nth) },
   ];
-  if (draft.kind === "custom") list.push({ value: "custom-set", label: customLabel(draft.rule) });
+  if (draft.kind === "custom") list.push({ value: "custom-set", label: customLabel(draft.rule, todayIn()) });
   list.push({ value: "custom", label: REPEAT_COPY.custom });
   return list;
 }
@@ -52,7 +55,7 @@ export function repeatField(draft, date, rerender, idBase = "plan-repeat") {
     onchange: (event) => choose(draft, event.target.value, date, rerender),
   }, options(selectOptions(draft, date), shownValue(draft)));
   select.value = shownValue(draft);
-  const summary = ruleSummary(repeatRule(draft, date));
+  const summary = ruleSummary(repeatRule(draft, date), todayIn());
   return el("div", { class: "sheet-group repeat-picker" }, [
     el("label", { class: "sheet-group" }, [
       el("span", { class: "sheet-label", text: REPEAT_COPY.label }),

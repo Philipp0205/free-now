@@ -1,5 +1,14 @@
 [
   {
+    "id": "2026-12-27-repeat-year",
+    "date": "2026-12-27",
+    "title": "Repeat end dates read the same everywhere",
+    "bullets": [
+      "A repeat that ends next year now shows the year in the picker and on the card.",
+      "Before, the picker and the saved card could disagree around New Year."
+    ]
+  },
+  {
     "id": "2026-12-23-people-joining",
     "date": "2026-12-23",
     "title": "Tap a card to see who is joining",
