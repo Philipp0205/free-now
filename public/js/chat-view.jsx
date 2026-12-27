@@ -26,6 +26,7 @@ import { pinnedMessages, pinPreview, pinSlot } from "./chat/pins.js";
 import { DM_COPY } from "./chat/dm-copy.js";
 import { badgeText } from "./chat/dm-logic.js";
 import { PollSheet, PollBody } from "./chat/poll-view.jsx";
+import { WaButton, WaCard, WaSheet } from "./chat/wa-view.jsx";
 import { BillSheet, BillBody } from "./chat/bill-view.jsx";
 import { FollowButton, NewTopicButton, TopicCard, TopicList, TopicSheet, TopicsButton } from "./chat/topic-view.jsx";
 import { timelineItems } from "./chat/topic-logic.js";
@@ -105,7 +106,9 @@ function ChatScreen() {
           {thread?.kind === "topic" ? (
             <FollowButton topic={thread.topic} A={A} />
           ) : thread ? (
-            <button
+            <>
+              <WaButton thread={thread} />
+              <button
               class="text-btn chat-mute"
               type="button"
               aria-label={thread.muted ? UNMUTE_CHAT_LABEL : MUTE_CHAT_LABEL}
@@ -114,6 +117,7 @@ function ChatScreen() {
             >
               <Icon name={thread.muted ? "bell-off" : "bell"} />
             </button>
+            </>
           ) : null}
         </div>
         {thread?.kind === "circle" ? (
@@ -121,6 +125,7 @@ function ChatScreen() {
         ) : null}
       </header>
       <PinBar />
+      <WaCard thread={thread} />
       <ChatLog />
       {thread?.removed ? (
         <p class="chat-closed">You were removed from this event.</p>
@@ -131,6 +136,7 @@ function ChatScreen() {
       )}
       <GifSheet />
       <PollSheet A={A} />
+      <WaSheet />
       <TopicSheet A={A} />
       {thread?.kind === "circle" ? <TopicList topics={thread.topics} A={A} when={messageWhen} /> : null}
       <BillSheet A={A} />
