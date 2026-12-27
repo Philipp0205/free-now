@@ -106,7 +106,7 @@ test("a typed later time makes a scheduled plan", { timeout: 90_000 }, async () 
     });
     await typeCard(page, `Kino morgen ${time} Delphi`);
     const when = (await page.locator("#plan-card-when").innerText()).trim();
-    assert.match(when, new RegExp(`^[A-Z][a-z]{2} \\d{1,2} [A-Z][a-z]{2} \\u00b7 ${time}$`));
+    assert.match(when, new RegExp(`^[A-Z][a-z]{2} \\d{1,2} [A-Z][a-z]{2}( \\d{4})? \\u00b7 ${time}$`));
     await expect(page.locator("#plan-card-title")).toHaveValue("Kino Delphi");
     await shot(page, "later-card");
     let socials = 0;

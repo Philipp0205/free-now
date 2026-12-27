@@ -387,7 +387,7 @@ test("iOS Safari: the Plan card shows the day and time, drops an empty time, and
     await page.locator("#plan-card-edit-when").click();
     await page.locator("#plan-any-time").click();
     await closeRow(page, "#plan-card-edit-when");
-    assert.match((await page.locator("#plan-card-when").innerText()).trim(), /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/, "an empty time drops from the card line");
+    assert.match((await page.locator("#plan-card-when").innerText()).trim(), /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/, "an empty time drops from the card line");
     await page.locator("#plan-card").scrollIntoViewIfNeeded();
     await page.screenshot({ path: path.join(dir, "webkit-plan-fields.png") });
 

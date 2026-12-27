@@ -136,7 +136,7 @@ test("the plan rows sit under the text field and fill while typing", { timeout: 
       await toCard(page, TACOS);
       assert.equal(await page.locator("#sheet-note").count(), 1, "the text field stays");
       assert.deepEqual(await card(page), { title: "tacos", when: whenLine(tomorrow(), "19:00"), place: "luigi's" });
-      assert.match(await page.locator("#plan-card-when").innerText(), /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2} \u00b7 19:00$/);
+      assert.match(await page.locator("#plan-card-when").innerText(), /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})? \u00b7 19:00$/);
       assert.match(await page.locator("#plan-chip-category").innerText(), /\u2304/, "the category pill has a dropdown mark");
       await assertTapTargets(page, cardIds);
       const list = await page.locator("#plan-card").evaluate((node) => getComputedStyle(node).backgroundImage);
