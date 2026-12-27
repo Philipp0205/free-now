@@ -185,6 +185,7 @@ async function setPlanComing(
     actorId: user.id,
     text: replyLogText(user.name, "coming", null, "", false),
     now,
+    rsvp: true,
   });
   await notifyPlanReply(deps, user, plan, now, "coming");
 }
@@ -227,6 +228,7 @@ export async function replyPlan(deps: AppDeps, user: UserRow, rawId: string, bod
         actorId: user.id,
         text: replyLogText(user.name, "coming", null, arriveLabel, !became && Boolean(arriveAt)),
         now,
+        rsvp: true,
       });
       await notifyUsers(deps.db, deps.push, now, [
         {
@@ -255,6 +257,7 @@ export async function replyPlan(deps: AppDeps, user: UserRow, rawId: string, bod
         actorId: user.id,
         text: replyLogText(user.name, reply, null, "", false),
         now,
+        rsvp: reply !== "maybe",
       });
       await notifyPlanReply(deps, user, plan, now, reply);
     }

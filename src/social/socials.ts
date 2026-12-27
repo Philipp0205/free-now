@@ -237,6 +237,7 @@ export async function replySocial(deps: AppDeps, user: UserRow, rawId: string, b
       actorId: user.id,
       text: replyLogText(user.name, reply, eta, arriveLabel, previous?.reply === "coming" || previous?.reply === "join"),
       now,
+      rsvp: reply !== "maybe",
     });
   }
   const notice = () => notifyUsers(deps.db, deps.push, now, [
