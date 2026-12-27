@@ -16,6 +16,11 @@ test("ruleSummary: the lines the card and the picker show", () => {
   assert.equal(ruleSummary({ freq: "monthly", interval: 1, start: "2026-03-02", nth: 2, weekday: 1, count: 1 }), "Every month on the 2nd Mon \u00b7 1 time");
   assert.equal(ruleSummary({ freq: "daily", interval: 1, start: "2026-12-02", until: "2027-01-05" }), "Every day \u00b7 until 5 Jan 2027");
   assert.equal(repeatsLine({ freq: "daily", interval: 1, start: "2026-03-02" }), "Every day");
+  // The year follows today when given: a rule saved from Dec 29 (start moves to Jan 4) reads the same as its preview.
+  const weekly = { freq: "weekly", interval: 2, byDay: [1], until: "2027-02-01" } as const;
+  assert.equal(ruleSummary({ ...weekly, start: "2026-12-29" }, "2026-12-27"), "Every 2 weeks on Mon \u00b7 until 1 Feb 2027");
+  assert.equal(ruleSummary({ ...weekly, start: "2027-01-04" }, "2026-12-27"), "Every 2 weeks on Mon \u00b7 until 1 Feb 2027");
+  assert.equal(ruleSummary({ ...weekly, start: "2027-01-04" }, "2027-01-02"), "Every 2 weeks on Mon \u00b7 until 1 Feb");
   assert.equal(repeatsLine(null), "");
   assert.equal(customLabel({ freq: "daily", interval: 2, start: "2026-03-02" }), "Custom: Every 2 days");
 });

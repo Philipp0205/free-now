@@ -77,8 +77,8 @@ function whoText() {
 }
 
 function repeatText() {
-  const date = chosenPlanDay() || planDayRange(Date.now(), appTz()).today;
-  return ruleSummary(repeatRule(state.repeatDraft, date));
+  const today = planDayRange(Date.now(), appTz()).today;
+  return ruleSummary(repeatRule(state.repeatDraft, chosenPlanDay() || today), today);
 }
 
 /** The open row: the same dot and label, but its value is the editor itself. The chevron (onclick) closes it. */

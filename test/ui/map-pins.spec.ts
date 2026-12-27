@@ -179,7 +179,7 @@ test("map pins: day labels, photos with a broken-photo fallback, a going crowd w
       assert.equal(await planPin.locator(".pin-when").innerText(), "Tomorrow", `${width}: plan label`);
       assert.equal(await nowPin.locator(".pin-when").count(), 0, `${width}: a live buzzer has no date`);
       const later = await laterPin.locator(".pin-when").innerText();
-      assert.match(later, /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}$/, `${width}: short date ${later}`);
+      assert.match(later, /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}( \d{4})?$/, `${width}: short date ${later}`);
       assert.equal(later, laterLabel, `${width}: the app's short date`);
 
       // Photos: host and buzzer poster on their pins, Ana in the crowd. Cyd's broken photo falls back to "C".
