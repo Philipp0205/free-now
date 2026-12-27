@@ -20,6 +20,7 @@ import { ChatError } from "./chat/chat.js";
 import { handleChatPhoto, isChatPhotoPath } from "./chat/chat-photo.js";
 import { handleBillScan, isBillScanPath } from "./chat/bill-scan.js";
 import { handleChatRoutes } from "./chat/routes.js";
+import { handleWaBridgeRoutes } from "./chat/wa-bridge.js";
 import type { GiphyFetch } from "./chat/giphy.js";
 import { GIPHY_LIMIT_PER_MIN, handleGiphyRoutes } from "./chat/giphy-routes.js";
 import { type Config, MAP_PMTILES_ATTRIBUTION, MAP_PMTILES_URL } from "./config.js";
@@ -272,6 +273,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse, deps:
 
   if (await handleAuthRoutes(ctx)) return;
   if (await handleAdminRoutes(ctx)) return;
+  if (await handleWaBridgeRoutes(ctx)) return;
   if (await handlePushAckRoute(ctx)) return;
   if (await handleGoogleCallbackRoute(ctx)) return;
 

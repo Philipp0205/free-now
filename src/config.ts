@@ -36,6 +36,8 @@ export type Config = {
   mapPmtilesSource: PmtilesSource | null;
   /** Set only when ADMIN_TOKEN is at least 32 characters. Otherwise the admin routes stay hidden. */
   adminToken: string | null;
+  /** Set only when WA_BRIDGE_TOKEN is at least 32 characters. Otherwise the WhatsApp bridge routes stay hidden. */
+  waBridgeToken?: string | null;
   /**
    * CALENDAR_SYNC_KEY: 32 bytes for AES-256-GCM over imported calendar links and titles.
    * Null: a random key is made once and kept in the database (app_meta).
@@ -104,6 +106,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
     mapTileAttribution: readAttribution(env.MAP_TILE_ATTRIBUTION),
     ...readPmtilesConfig(env),
     adminToken: configuredAdminToken(env.ADMIN_TOKEN),
+    waBridgeToken: configuredAdminToken(env.WA_BRIDGE_TOKEN),
     calendarSyncKey: readCalendarSyncKey(env.CALENDAR_SYNC_KEY),
     ...readGoogle(env),
     footMassageUserId: env.EASTER_EGG_FOOT_MASSAGE_USER_ID?.trim() || null,

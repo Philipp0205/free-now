@@ -27,6 +27,7 @@ import { canSeeEventId, inviteeIds } from "../social/visibility.js";
 import { isPlanCancelled, isRemoved, isSocialCancelled } from "../social/over.js";
 import { topicCards } from "./topics.js";
 import { waSyncState } from "./wa-sync.js";
+import { enqueueWhatsApp } from "./wa-outbox.js";
 
 export class ChatError extends Error {
   constructor(
@@ -307,6 +308,7 @@ export async function postThread(
   deps.db.prepare(
     "INSERT INTO messages (id, chat_id, user_id, body, kind, created_at, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).run(id, access.chat.id, userId, gif ? gifBody(gif) : text, gif ? "gif" : "text", now, parent?.id ?? null);
+  enqueueWhatsApp(deps, id);
   markRead(deps.db, access.chat.id, userId, now);
   clearChatAlerts(deps.db, access.chat, userId);
   if (kind === "dm") {
@@ -408,9 +410,11 @@ function postPoll(deps: ChatDeps, userId: string, userName: string, kind: "socia
   const cleaned = cleanPoll(raw);
   if (!cleaned.ok) throw new ChatError(400, cleaned.error);
   const now = deps.now();
+  const id = crypto.randomUUID();
   deps.db.prepare(
     "INSERT INTO messages (id, chat_id, user_id, body, kind, created_at) VALUES (?, ?, ?, ?, 'poll', ?)",
-  ).run(crypto.randomUUID(), access.chat.id, userId, pollBody(cleaned.poll), now);
+  ).run(id, access.chat.id, userId, pollBody(cleaned.poll), now);
+  enqueueWhatsApp(deps, id);
   markRead(deps.db, access.chat.id, userId, now);
   clearChatAlerts(deps.db, access.chat, userId);
   scheduleChatNotice(deps, access.chat.id, userId, userName, `started a poll: ${cleaned.poll.question}`);
@@ -466,9 +470,11 @@ function postBill(deps: ChatDeps, userId: string, userName: string, kind: "socia
   const cleaned = cleanBill(raw, going);
   if (!cleaned.ok) throw new ChatError(400, cleaned.error);
   const now = deps.now();
+  const id = crypto.randomUUID();
   deps.db.prepare(
     "INSERT INTO messages (id, chat_id, user_id, body, kind, created_at) VALUES (?, ?, ?, ?, 'bill', ?)",
-  ).run(crypto.randomUUID(), access.chat.id, userId, billBody(cleaned.bill), now);
+  ).run(id, access.chat.id, userId, billBody(cleaned.bill), now);
+  enqueueWhatsApp(deps, id);
   markRead(deps.db, access.chat.id, userId, now);
   clearChatAlerts(deps.db, access.chat, userId);
   const skip = new Set(chatAudience(deps.db, access.chat).map((member) => member.id).filter((id) => !cleaned.bill.people.includes(id)));
@@ -800,15 +806,18 @@ export function reopenEventChat(db: DatabaseSync, circleId: string, kind: "socia
   db.prepare("UPDATE chats SET closed_at = NULL WHERE circle_id = ? AND kind = ? AND ref_id = ?").run(circleId, kind, refId);
 }
 
+/** Adds a system line to an event chat. `rsvp` marks a join or decline line (not "maybe"), the only system line sent to WhatsApp. */
 export function recordEventLine(
   db: DatabaseSync,
-  input: { circleId: string; kind: "social" | "plan"; refId: string; hostId: string; title: string; actorId: string; text: string; now: number },
+  input: { circleId: string; kind: "social" | "plan"; refId: string; hostId: string; title: string; actorId: string; text: string; now: number; rsvp?: boolean },
 ): void {
   const chat = ensureChat(db, input.circleId, input.kind, input.refId, input.hostId, input.title, input.now);
   if (chat.closed_at != null) return;
+  const id = crypto.randomUUID();
   db.prepare(
     "INSERT INTO messages (id, chat_id, user_id, body, kind, created_at) VALUES (?, ?, ?, ?, 'system', ?)",
-  ).run(crypto.randomUUID(), chat.id, input.actorId, input.text, input.now);
+  ).run(id, chat.id, input.actorId, input.text, input.now);
+  if (input.rsvp) enqueueWhatsApp({ db, now: () => input.now }, id);
 }
 
 /** `skip`: people already pinged for this message (a mention), so they do not hear it twice. */
