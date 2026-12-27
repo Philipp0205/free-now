@@ -1,0 +1,129 @@
+PASS before chrome-390 dark: no WhatsApp sync entry on main
+PASS before chrome-390 light: no WhatsApp sync entry on main
+PASS before android-412 dark: no WhatsApp sync entry on main
+PASS before android-412 light: no WhatsApp sync entry on main
+PASS before webkit-390 dark: no WhatsApp sync entry on main
+PASS before webkit-390 light: no WhatsApp sync entry on main
+PASS bridge claim with wrong token is 404
+PASS bridge reports 2 groups: {"ok":true,"count":2}
+PASS chrome-390-dark: Alex sees WhatsApp sync entry
+PASS chrome-390-dark: sheet lists Dinner crew
+PASS chrome-390-dark: consent card text
+PASS chrome-390-dark: Ben approved, approved by Alex, Ben
+PASS chrome-390-dark: Cleo declined
+  jobs chrome-390-dark: ["*Alex:* I booked a table chrome-390-dark","*Ben:* Great, see you chrome-390-dark","*Ben:* Ben can't make it","*Ben:* Ben is in"]
+PASS chrome-390-dark: Alex message queued as *Alex:* text
+PASS chrome-390-dark: Ben (approved) message queued
+PASS chrome-390-dark: Cleo (declined) messages and RSVP not queued
+PASS chrome-390-dark: Ben RSVP lines queued
+PASS chrome-390-dark: jobs target the linked group
+PASS chrome-390-dark: ack 26692852-badd-424a-90b1-5049e6bb0204
+PASS chrome-390-dark: ack 965bd8aa-4d2b-4250-b52f-4031fe4ec794
+PASS chrome-390-dark: ack 82f591db-cffc-43a6-a1fc-954833f2f82d
+PASS chrome-390-dark: ack b88a3f89-ec0f-44ef-9c6f-ef7dc10fb039
+PASS chrome-390-dark: acked jobs are not claimed again
+PASS chrome-390-dark: message after revoke not queued
+PASS chrome-390-dark: stop removes the card, entry is back
+PASS chrome-390-dark: message after stop not queued
+PASS chrome-390-dark: no page errors
+PASS chrome-390-light: Alex sees WhatsApp sync entry
+PASS chrome-390-light: sheet lists Dinner crew
+PASS chrome-390-light: consent card text
+PASS chrome-390-light: Ben approved, approved by Alex, Ben
+PASS chrome-390-light: Cleo declined
+  jobs chrome-390-light: ["*Alex:* I booked a table chrome-390-light","*Ben:* Great, see you chrome-390-light","*Ben:* Ben can't make it","*Ben:* Ben is in"]
+PASS chrome-390-light: Alex message queued as *Alex:* text
+PASS chrome-390-light: Ben (approved) message queued
+PASS chrome-390-light: Cleo (declined) messages and RSVP not queued
+PASS chrome-390-light: Ben RSVP lines queued
+PASS chrome-390-light: jobs target the linked group
+PASS chrome-390-light: ack b25849c6-5ab7-475e-b69a-78669dab0a12
+PASS chrome-390-light: ack 8c7bfad3-4d67-4376-94fc-0a0d7476fe63
+PASS chrome-390-light: ack 3c25581f-9b5e-4c0a-86dc-95740aaceec8
+PASS chrome-390-light: ack 9319afc7-4327-49d6-9592-55812fd3b3dc
+PASS chrome-390-light: acked jobs are not claimed again
+PASS chrome-390-light: message after revoke not queued
+PASS chrome-390-light: stop removes the card, entry is back
+PASS chrome-390-light: message after stop not queued
+PASS chrome-390-light: no page errors
+PASS android-412-dark: Alex sees WhatsApp sync entry
+PASS android-412-dark: sheet lists Dinner crew
+PASS android-412-dark: consent card text
+PASS android-412-dark: Ben approved, approved by Alex, Ben
+PASS android-412-dark: Cleo declined
+  jobs android-412-dark: ["*Alex:* I booked a table android-412-dark","*Ben:* Great, see you android-412-dark","*Ben:* Ben can't make it","*Ben:* Ben is in"]
+PASS android-412-dark: Alex message queued as *Alex:* text
+PASS android-412-dark: Ben (approved) message queued
+PASS android-412-dark: Cleo (declined) messages and RSVP not queued
+PASS android-412-dark: Ben RSVP lines queued
+PASS android-412-dark: jobs target the linked group
+PASS android-412-dark: ack f34b84bf-8115-4a33-8ac5-f750fbede54d
+PASS android-412-dark: ack d9204c0d-78f0-46ba-b6e4-805f651b5a9d
+PASS android-412-dark: ack 8a280735-d74a-4d2d-befa-3e137692f2c9
+PASS android-412-dark: ack bc1b2ab6-d9a0-43e0-afe1-35723182b4e8
+PASS android-412-dark: acked jobs are not claimed again
+PASS android-412-dark: message after revoke not queued
+PASS android-412-dark: stop removes the card, entry is back
+PASS android-412-dark: message after stop not queued
+PASS android-412-dark: no page errors
+PASS android-412-light: Alex sees WhatsApp sync entry
+PASS android-412-light: sheet lists Dinner crew
+PASS android-412-light: consent card text
+PASS android-412-light: Ben approved, approved by Alex, Ben
+PASS android-412-light: Cleo declined
+  jobs android-412-light: ["*Alex:* I booked a table android-412-light","*Ben:* Great, see you android-412-light","*Ben:* Ben can't make it","*Ben:* Ben is in"]
+PASS android-412-light: Alex message queued as *Alex:* text
+PASS android-412-light: Ben (approved) message queued
+PASS android-412-light: Cleo (declined) messages and RSVP not queued
+PASS android-412-light: Ben RSVP lines queued
+PASS android-412-light: jobs target the linked group
+PASS android-412-light: ack 7b5012b8-5fc7-4507-96d0-608f5a645f64
+PASS android-412-light: ack 0653b9ae-124f-4f70-adfa-980d09dc0c7e
+PASS android-412-light: ack d81ae7dc-d9a2-46a6-8c50-8d3b37c0e455
+PASS android-412-light: ack d8be500d-992b-4240-b142-9c131f6c5d14
+PASS android-412-light: acked jobs are not claimed again
+PASS android-412-light: message after revoke not queued
+PASS android-412-light: stop removes the card, entry is back
+PASS android-412-light: message after stop not queued
+PASS android-412-light: no page errors
+PASS webkit-390-dark: Alex sees WhatsApp sync entry
+PASS webkit-390-dark: sheet lists Dinner crew
+PASS webkit-390-dark: consent card text
+PASS webkit-390-dark: Ben approved, approved by Alex, Ben
+PASS webkit-390-dark: Cleo declined
+  jobs webkit-390-dark: ["*Alex:* I booked a table webkit-390-dark","*Ben:* Great, see you webkit-390-dark","*Ben:* Ben can't make it","*Ben:* Ben is in"]
+PASS webkit-390-dark: Alex message queued as *Alex:* text
+PASS webkit-390-dark: Ben (approved) message queued
+PASS webkit-390-dark: Cleo (declined) messages and RSVP not queued
+PASS webkit-390-dark: Ben RSVP lines queued
+PASS webkit-390-dark: jobs target the linked group
+PASS webkit-390-dark: ack cdfd2948-354e-4f82-9d49-58668962ebe2
+PASS webkit-390-dark: ack b4c05e28-12ca-4e0f-a745-1c9bb2051a99
+PASS webkit-390-dark: ack 4d460b74-00b0-4d08-9d5f-dfa16618c8b3
+PASS webkit-390-dark: ack 6bbde75b-9c9e-4426-ac88-c18a46b0b26e
+PASS webkit-390-dark: acked jobs are not claimed again
+PASS webkit-390-dark: message after revoke not queued
+PASS webkit-390-dark: stop removes the card, entry is back
+PASS webkit-390-dark: message after stop not queued
+PASS webkit-390-dark: no page errors
+PASS webkit-390-light: Alex sees WhatsApp sync entry
+PASS webkit-390-light: sheet lists Dinner crew
+PASS webkit-390-light: consent card text
+PASS webkit-390-light: Ben approved, approved by Alex, Ben
+PASS webkit-390-light: Cleo declined
+  jobs webkit-390-light: ["*Alex:* I booked a table webkit-390-light","*Ben:* Great, see you webkit-390-light","*Ben:* Ben can't make it","*Ben:* Ben is in"]
+PASS webkit-390-light: Alex message queued as *Alex:* text
+PASS webkit-390-light: Ben (approved) message queued
+PASS webkit-390-light: Cleo (declined) messages and RSVP not queued
+PASS webkit-390-light: Ben RSVP lines queued
+PASS webkit-390-light: jobs target the linked group
+PASS webkit-390-light: ack 7d235a9b-ad7e-48d6-a400-4264c277000c
+PASS webkit-390-light: ack ce88074c-b632-41d5-a7f7-e03cac99ec33
+PASS webkit-390-light: ack 23415238-3d67-41de-94f6-fa3f44d2d68b
+PASS webkit-390-light: ack 9bb24ea8-d69e-453f-8e2d-25871d8f9d17
+PASS webkit-390-light: acked jobs are not claimed again
+PASS webkit-390-light: message after revoke not queued
+PASS webkit-390-light: stop removes the card, entry is back
+PASS webkit-390-light: message after stop not queued
+PASS webkit-390-light: no page errors
+TOTAL 122 checks, 0 failed
