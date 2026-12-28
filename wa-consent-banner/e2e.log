@@ -1,0 +1,91 @@
+PASS chrome-390 dark banner visible for Alex after turning sync on
+PASS chrome-390 dark no consent buttons
+PASS chrome-390 dark banner has no dismiss control
+PASS chrome-390 dark system line for turning sync on names Alex and shows a time  Alex turned on WhatsApp sync with Dinner crew | 10:42
+PASS chrome-390 dark banner visible for Ben without any approval
+PASS chrome-390 dark banner still there after reload
+PASS chrome-390 dark Alex message queued
+PASS chrome-390 dark Ben message queued without consent
+PASS chrome-390 dark Ben can stop sync
+PASS chrome-390 dark banner gone after stop
+PASS chrome-390 dark system line for turning sync off names Ben and shows a time  Ben turned off WhatsApp sync | 10:42
+PASS chrome-390 dark message after stop not queued
+PASS chrome-390 dark Ben can turn sync on again, banner back
+PASS chrome-390 dark link active
+PASS chrome-390 dark no page errors
+PASS chrome-390 light banner visible for Alex after turning sync on
+PASS chrome-390 light no consent buttons
+PASS chrome-390 light banner has no dismiss control
+PASS chrome-390 light system line for turning sync on names Alex and shows a time  Alex turned on WhatsApp sync with Dinner crew | 10:42
+PASS chrome-390 light banner visible for Ben without any approval
+PASS chrome-390 light banner still there after reload
+PASS chrome-390 light Alex message queued
+PASS chrome-390 light Ben message queued without consent
+PASS chrome-390 light Ben can stop sync
+PASS chrome-390 light banner gone after stop
+PASS chrome-390 light system line for turning sync off names Ben and shows a time  Ben turned off WhatsApp sync | 10:42
+PASS chrome-390 light message after stop not queued
+PASS chrome-390 light Ben can turn sync on again, banner back
+PASS chrome-390 light link active
+PASS chrome-390 light no page errors
+PASS android-412 dark banner visible for Alex after turning sync on
+PASS android-412 dark no consent buttons
+PASS android-412 dark banner has no dismiss control
+PASS android-412 dark system line for turning sync on names Alex and shows a time  Alex turned on WhatsApp sync with Dinner crew | 10:42
+PASS android-412 dark banner visible for Ben without any approval
+PASS android-412 dark banner still there after reload
+PASS android-412 dark Alex message queued
+PASS android-412 dark Ben message queued without consent
+PASS android-412 dark Ben can stop sync
+PASS android-412 dark banner gone after stop
+PASS android-412 dark system line for turning sync off names Ben and shows a time  Ben turned off WhatsApp sync | 10:43
+PASS android-412 dark message after stop not queued
+PASS android-412 dark Ben can turn sync on again, banner back
+PASS android-412 dark link active
+PASS android-412 dark no page errors
+PASS android-412 light banner visible for Alex after turning sync on
+PASS android-412 light no consent buttons
+PASS android-412 light banner has no dismiss control
+PASS android-412 light system line for turning sync on names Alex and shows a time  Alex turned on WhatsApp sync with Dinner crew | 10:43
+PASS android-412 light banner visible for Ben without any approval
+PASS android-412 light banner still there after reload
+PASS android-412 light Alex message queued
+PASS android-412 light Ben message queued without consent
+PASS android-412 light Ben can stop sync
+PASS android-412 light banner gone after stop
+PASS android-412 light system line for turning sync off names Ben and shows a time  Ben turned off WhatsApp sync | 10:43
+PASS android-412 light message after stop not queued
+PASS android-412 light Ben can turn sync on again, banner back
+PASS android-412 light link active
+PASS android-412 light no page errors
+PASS webkit-390 dark banner visible for Alex after turning sync on
+PASS webkit-390 dark no consent buttons
+PASS webkit-390 dark banner has no dismiss control
+PASS webkit-390 dark system line for turning sync on names Alex and shows a time  Alex turned on WhatsApp sync with Dinner crew | 10:43
+PASS webkit-390 dark banner visible for Ben without any approval
+PASS webkit-390 dark banner still there after reload
+PASS webkit-390 dark Alex message queued
+PASS webkit-390 dark Ben message queued without consent
+PASS webkit-390 dark Ben can stop sync
+PASS webkit-390 dark banner gone after stop
+PASS webkit-390 dark system line for turning sync off names Ben and shows a time  Ben turned off WhatsApp sync | 10:44
+PASS webkit-390 dark message after stop not queued
+PASS webkit-390 dark Ben can turn sync on again, banner back
+PASS webkit-390 dark link active
+PASS webkit-390 dark no page errors
+PASS webkit-390 light banner visible for Alex after turning sync on
+PASS webkit-390 light no consent buttons
+PASS webkit-390 light banner has no dismiss control
+PASS webkit-390 light system line for turning sync on names Alex and shows a time  Alex turned on WhatsApp sync with Dinner crew | 10:44
+PASS webkit-390 light banner visible for Ben without any approval
+PASS webkit-390 light banner still there after reload
+PASS webkit-390 light Alex message queued
+PASS webkit-390 light Ben message queued without consent
+PASS webkit-390 light Ben can stop sync
+PASS webkit-390 light banner gone after stop
+PASS webkit-390 light system line for turning sync off names Ben and shows a time  Ben turned off WhatsApp sync | 10:44
+PASS webkit-390 light message after stop not queued
+PASS webkit-390 light Ben can turn sync on again, banner back
+PASS webkit-390 light link active
+PASS webkit-390 light no page errors
+TOTAL 90 checks, 0 failed
