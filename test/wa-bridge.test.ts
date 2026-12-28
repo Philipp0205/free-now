@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "node:test";
 import { createApi, type AckBody, type Job } from "../services/wa-bridge/src/api.ts";
+import { closeInfo, closeLine, pairingHint } from "../services/wa-bridge/src/close.ts";
 import { loadConfig } from "../services/wa-bridge/src/config.ts";
 import { groupJid, runOnce, syncGroupsOnce } from "../services/wa-bridge/src/loop.ts";
 
@@ -94,9 +96,29 @@ test("config validates url and token", () => {
   assert.equal(cfg.groupsMs, 300000);
   assert.equal(cfg.authDir, "./auth");
   assert.equal(cfg.pairPhone, null);
+  assert.equal(cfg.logLevel, "warn");
+  assert.equal(cfg.qrFile, path.join("./auth", "..", "link-qr.png"));
+  assert.equal(loadConfig({ ...ok, WA_AUTH_DIR: "/data/auth" }).qrFile, path.join("/data/auth", "..", "link-qr.png"));
+  assert.equal(loadConfig({ ...ok, WA_QR_FILE: "/tmp/q.png" }).qrFile, "/tmp/q.png");
+  assert.equal(loadConfig({ ...ok, WA_LOG_LEVEL: "debug" }).logLevel, "debug");
+  assert.throws(() => loadConfig({ ...ok, WA_LOG_LEVEL: "loud" }), /WA_LOG_LEVEL must be one of/);
   assert.equal(loadConfig({ ...ok, WA_PAIR_PHONE: "+1 555 0100" }).pairPhone, "15550100");
   assert.equal(loadConfig({ ...ok, SPONTACO_URL: "http://localhost:3000" }).url, "http://localhost:3000");
   assert.throws(() => loadConfig({ ...ok, SPONTACO_URL: "http://app.example" }), /https/);
   assert.throws(() => loadConfig({ ...ok, WA_BRIDGE_TOKEN: "short" }), /32/);
   assert.throws(() => loadConfig({ WA_BRIDGE_TOKEN: ok.WA_BRIDGE_TOKEN }), /SPONTACO_URL/);
+});
+
+test("close log lines carry code, message and data", () => {
+  const err = { output: { statusCode: 516 }, message: "Stream Errored", data: { tag: "stream:error" } };
+  assert.equal(closeLine(closeInfo(err)), 'whatsapp closed (code 516, Stream Errored, {"tag":"stream:error"})');
+  assert.equal(closeLine(closeInfo(undefined)), "whatsapp closed (code unknown)");
+  assert.match(closeLine(closeInfo({ output: { statusCode: 515 } })), /asked for a restart \(code 515\), reconnecting/);
+});
+
+test("pairing hint only before the first connect, for 401 and 516", () => {
+  assert.match(pairingHint(516, false) ?? "", /pairing rejected by WhatsApp \(code 516\).*#2935/);
+  assert.match(pairingHint(401, false) ?? "", /code 401/);
+  assert.equal(pairingHint(401, true), null);
+  assert.equal(pairingHint(408, false), null);
 });

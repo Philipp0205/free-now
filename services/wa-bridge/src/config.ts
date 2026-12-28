@@ -1,3 +1,5 @@
+import path from "node:path";
+
 export type Config = {
   url: string;
   token: string;
@@ -5,7 +7,19 @@ export type Config = {
   pollMs: number;
   groupsMs: number;
   pairPhone: string | null;
+  logLevel: LogLevel;
+  qrFile: string;
 };
+
+const LOG_LEVELS = ["trace", "debug", "info", "warn", "error", "fatal", "silent"] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+function logLevel(raw: string | undefined): LogLevel {
+  if (raw === undefined || raw === "") return "warn";
+  const found = LOG_LEVELS.find((l) => l === raw);
+  if (!found) throw new Error(`WA_LOG_LEVEL must be one of: ${LOG_LEVELS.join(", ")}`);
+  return found;
+}
 
 function positiveInt(raw: string | undefined, fallback: number, name: string): number {
   if (raw === undefined || raw === "") return fallback;
@@ -32,12 +46,15 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const token = env.WA_BRIDGE_TOKEN ?? "";
   if (token.length < 32) throw new Error("WA_BRIDGE_TOKEN is required and must be at least 32 characters");
   const phone = (env.WA_PAIR_PHONE ?? "").replace(/\D/g, "");
+  const authDir = env.WA_AUTH_DIR || "./auth";
   return {
     url: baseUrl(env.SPONTACO_URL),
     token,
-    authDir: env.WA_AUTH_DIR || "./auth",
+    authDir,
     pollMs: positiveInt(env.WA_POLL_MS, 5000, "WA_POLL_MS"),
     groupsMs: positiveInt(env.WA_GROUPS_MS, 300000, "WA_GROUPS_MS"),
     pairPhone: phone || null,
+    logLevel: logLevel(env.WA_LOG_LEVEL),
+    qrFile: env.WA_QR_FILE || path.join(authDir, "..", "link-qr.png"),
   };
 }
