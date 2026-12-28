@@ -27,11 +27,18 @@ const byId = (id: string) => RAW.find((e) => e.id === id)!;
 const entry = (id: string) => ({ id, date: "2026-11-05", title: id, bullets: ["one", "two"] });
 const LIST = [entry("c"), entry("b"), entry("a")];
 
-test("repeat year is the newest entry", () => {
+test("WhatsApp banner is the newest entry", () => {
+  const item = byId("2026-12-28-whatsapp-banner");
+  assert.equal(item.title, "WhatsApp sync shows a banner in the chat");
+  assert.match(item.bullets.join(" "), /Nobody has to approve/);
+  assert.equal(RAW.findIndex((e) => e.id === item.id), 0);
+});
+
+test("repeat year follows the WhatsApp banner", () => {
   const item = byId("2026-12-27-repeat-year");
   assert.equal(item.title, "Repeat end dates read the same everywhere");
   assert.match(item.bullets.join(" "), /shows the year/);
-  assert.equal(RAW.findIndex((e) => e.id === item.id), 0);
+  assert.equal(RAW.findIndex((e) => e.id === item.id), RAW.findIndex((e) => e.id === "2026-12-28-whatsapp-banner") + 1);
 });
 
 test("people joining follows repeat year", () => {
@@ -1194,9 +1201,9 @@ test("the chat polish entry comes before the invite card entry", () => {
   assert.ok(RAW.findIndex((e) => e.id === top.id) < RAW.findIndex((e) => e.id === "2026-12-13-nl-invite-card"));
 });
 
-test("the build label is hangry-v315 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
+test("the build label is hangry-v316 and the built worker precaches the changelog, the bundle, the kit and the vendor files", () => {
   const app = read("../public/js/app.js");
-  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v315");
+  assert.equal(/export const APP_VERSION = "([^"]+)"/.exec(app)?.[1], "hangry-v316");
   const paths = builtPrecache();
   assert.ok(paths.includes("/whats-new.json"));
   assert.ok(paths.includes("/js/app.js"));

@@ -31,7 +31,7 @@ async function open(token: string, socialId: string, desktop: boolean, scheme: "
 }
 
 for (const [name, desktop, scheme] of [["mobile-dark", false, "dark"], ["desktop-light", true, "light"]] as const) {
-  test(`propose, approve, decline, revoke and stop WhatsApp sync (${name})`, { timeout: 180_000 }, async () => {
+  test(`any member turns WhatsApp sync on and off with a permanent banner (${name})`, { timeout: 180_000 }, async () => {
     hangry.db.exec("DELETE FROM wa_links; DELETE FROM wa_groups");
     const alex = await post("/api/auth/start", { email: testEmail(), name: "Alex" });
     const circle = await post("/api/circles", { name: "Testers" }, alex.token);
@@ -57,44 +57,36 @@ for (const [name, desktop, scheme] of [["mobile-dark", false, "dark"], ["desktop
       await sheet.waitFor();
       await shot(a, "sheet");
       await sheet.getByRole("button", { name: "Dinner crew" }).click();
-      const card = a.locator(".wa-card");
-      await card.waitFor();
-      assert.match((await card.textContent()) ?? "", /Alex wants to sync this chat with the WhatsApp group 'Dinner crew'\. Your messages are only sent if you approve\./);
-      assert.match((await card.locator(".wa-card-who").textContent()) ?? "", /Alex/);
+      const banner = a.locator(".wa-card");
+      await banner.waitFor();
+      const bannerText = "dieser chat wird in die whatsapp-gruppe Dinner crew gespiegelt";
+      assert.equal((await banner.locator(".wa-card-text").textContent())?.trim(), bannerText);
+      assert.equal(await banner.getByRole("button", { name: /close|dismiss|schließen/i }).count(), 0, "banner cannot be dismissed");
       assert.equal(await entry(a).count(), 0, "propose entry is gone while a link is active");
-      await card.getByRole("button", { name: "Revoke" }).waitFor();
-      await shot(a, "proposed");
+      await a.locator(".chat-system", { hasText: "Alex turned on WhatsApp sync with Dinner crew" }).waitFor();
+      await shot(a, "on");
 
       const b = await open(ben.token, social.id, desktop, scheme);
       pages.push(b);
-      const bCard = b.locator(".wa-card");
-      await bCard.waitFor();
-      await bCard.getByRole("button", { name: "Decline" }).waitFor();
-      await shot(b, "late-joiner");
-      await bCard.getByRole("button", { name: "Approve" }).click();
-      await bCard.getByText("You approved").waitFor();
-      assert.match((await bCard.locator(".wa-card-who").textContent()) ?? "", /Alex, Ben/);
-      await shot(b, "approved");
+      const bBanner = b.locator(".wa-card");
+      await bBanner.waitFor();
+      assert.equal((await bBanner.locator(".wa-card-text").textContent())?.trim(), bannerText);
+      assert.equal(await bBanner.getByRole("button", { name: /approve|decline|revoke/i }).count(), 0, "nobody approves individually");
+      for (let i = 0; i < 40; i++) await post(`/api/socials/${social.id}/chat`, { text: `filler ${i}` }, cleo.token);
+      await b.goto(`${hangry.baseUrl}/?chat=social:${social.id}`);
+      await waitForEventChat(b, "Dinner");
+      await b.locator("#chat-log").evaluate((node) => { node.scrollTop = 0; });
+      assert.ok(await bBanner.isVisible(), "banner stays visible at the top of a scrolled chat");
+      await b.locator("#chat-log").evaluate((node) => { node.scrollTop = node.scrollHeight; });
+      assert.ok(await bBanner.isVisible(), "banner stays visible at the bottom too");
+      await shot(b, "member");
 
-      const c = await open(cleo.token, social.id, desktop, scheme);
-      pages.push(c);
-      const cCard = c.locator(".wa-card");
-      await cCard.getByRole("button", { name: "Decline" }).click();
-      await cCard.getByText("You declined").waitFor();
-      await cCard.getByRole("button", { name: "Approve" }).waitFor();
-      assert.doesNotMatch((await cCard.locator(".wa-card-who").textContent()) ?? "", /Cleo/);
-      await shot(c, "declined");
-
-      await bCard.getByRole("button", { name: "Revoke" }).click();
-      await bCard.getByText("You revoked").waitFor();
-      await bCard.getByRole("button", { name: "Approve" }).waitFor();
-      assert.doesNotMatch((await bCard.locator(".wa-card-who").textContent()) ?? "", /Ben/);
-      await shot(b, "revoked");
-
-      await card.getByRole("button", { name: "Stop sync" }).click();
-      await card.waitFor({ state: "detached" });
-      await entry(a).waitFor();
-      await shot(a, "stopped");
+      await bBanner.getByRole("button", { name: "Stop sync" }).click();
+      await bBanner.waitFor({ state: "detached" });
+      await b.locator(".chat-system", { hasText: "Ben turned off WhatsApp sync" }).waitFor();
+      await entry(b).waitFor();
+      await shot(b, "stopped");
+      await banner.waitFor({ state: "detached" });
     } finally {
       for (const page of pages) await page.context().close();
     }

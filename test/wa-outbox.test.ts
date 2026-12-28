@@ -41,8 +41,6 @@ async function linked(ctx: AppCtx<SentPush>) {
 const bridge = (ctx: AppCtx<SentPush>, path: string, body: unknown, token = TOKEN) => api(ctx, "POST", `/api/wa/bridge/${path}`, { token, body });
 const claim = async (ctx: AppCtx<SentPush>, limit?: number): Promise<Job[]> => (await bridge(ctx, "claim", limit ? { limit } : {})).json.jobs;
 const say = (ctx: AppCtx<SentPush>, p: Person, chat: string, body: Record<string, unknown>) => api(ctx, "POST", chat, { token: p.token, body, status: 201 });
-const consent = (ctx: AppCtx<SentPush>, p: Person, linkId: string, status: string) =>
-  api(ctx, "POST", `/api/wa/links/${linkId}/consent`, { token: p.token, body: { status }, status: 200 });
 const outbox = (db: any) => db.prepare("SELECT * FROM wa_outbox ORDER BY created_at, rowid").all() as any[];
 const texts = (jobs: Job[]) => jobs.map((job) => job.text);
 
@@ -119,47 +117,18 @@ test("claim honours the limit and sends oldest first", async () => {
   });
 });
 
-test("a person is only synced from their approval on, never backfilled", async () => {
+test("every member is queued once the link is active, nothing before it is backfilled", async () => {
   await withChat(async (ctx) => {
-    const s = await linked(ctx);
+    const s = await setup(ctx.port, ctx.db);
+    await say(ctx, s.ben, s.chat, { text: "before the link" });
     ctx.advance(1000);
-    await say(ctx, s.ben, s.chat, { text: "before approving" });
-    assert.equal(outbox(ctx.db).length, 0);
+    await api(ctx, "POST", s.link, { token: s.alex.token, body: { waGroupId: "g1" }, status: 201 });
+    assert.equal(outbox(ctx.db).length, 0, "linking does not queue earlier messages, nor its own system line");
     ctx.advance(1000);
-    await consent(ctx, s.ben, s.linkId, "approved");
-    assert.equal(outbox(ctx.db).length, 0, "approving does not queue earlier messages");
-    ctx.advance(1000);
-    await say(ctx, s.ben, s.chat, { text: "after approving" });
-    assert.deepEqual(texts(await claim(ctx)), ["*Ben:* after approving"]);
-  });
-});
-
-test("a declined person is never queued", async () => {
-  await withChat(async (ctx) => {
-    const s = await linked(ctx);
-    ctx.advance(1000);
-    await consent(ctx, s.cleo, s.linkId, "declined");
-    ctx.advance(1000);
-    await say(ctx, s.cleo, s.chat, { text: "no thanks" });
-    assert.equal(outbox(ctx.db).length, 0);
-  });
-});
-
-test("revoking skips an already queued message at claim time and queues nothing new", async () => {
-  await withChat(async (ctx) => {
-    const s = await linked(ctx);
-    ctx.advance(1000);
-    await consent(ctx, s.ben, s.linkId, "approved");
-    ctx.advance(1000);
-    await say(ctx, s.ben, s.chat, { text: "queued then revoked" });
-    assert.equal(outbox(ctx.db).length, 1);
-    ctx.advance(1000);
-    await consent(ctx, s.ben, s.linkId, "revoked");
-    assert.deepEqual(await claim(ctx), []);
-    assert.deepEqual([outbox(ctx.db)[0].status, outbox(ctx.db)[0].error], ["skipped", "no_consent"]);
-    ctx.advance(1000);
-    await say(ctx, s.ben, s.chat, { text: "after revoking" });
-    assert.equal(outbox(ctx.db).length, 1);
+    await say(ctx, s.ben, s.chat, { text: "from Ben" });
+    await say(ctx, s.cleo, s.chat, { text: "from Cleo" });
+    assert.deepEqual(texts(await claim(ctx)), ["*Ben:* from Ben", "*Cleo:* from Cleo"]);
+    assert.equal(outbox(ctx.db).length, 2, "each message is queued exactly once");
   });
 });
 
@@ -172,7 +141,7 @@ test("a stopped link skips pending messages and queues nothing new", async () =>
     assert.deepEqual(await claim(ctx), []);
     assert.deepEqual([outbox(ctx.db)[0].status, outbox(ctx.db)[0].error], ["skipped", "link_stopped"]);
     await say(ctx, s.alex, s.chat, { text: "after stop" });
-    assert.equal(outbox(ctx.db).length, 1);
+    assert.equal(outbox(ctx.db).length, 1, "neither the stop line nor later text is queued");
   });
 });
 
@@ -190,9 +159,7 @@ test("a message older than an hour is skipped as expired", async () => {
 test("a GIF, a poll, a bill and join or decline lines are queued with their text", async () => {
   await withChat(async (ctx) => {
     const s = await linked(ctx);
-    ctx.advance(1000);
-    await consent(ctx, s.ben, s.linkId, "approved");
-    ctx.advance(1000);
+    ctx.advance(2000);
     const gif = { id: "abc123", title: "Happy dog", width: 200, height: 150, url: "https://media2.giphy.com/media/abc123/200w.gif" };
     await say(ctx, s.alex, s.chat, { gif });
     await say(ctx, s.alex, s.chat, { poll: { question: "Where?", options: ["Pizza", "Sushi"] } });
@@ -209,12 +176,10 @@ test("a GIF, a poll, a bill and join or decline lines are queued with their text
   });
 });
 
-test("an approved person's join line is queued, other system lines are not", async () => {
+test("a member's join line is queued, other system lines are not", async () => {
   await withChat(async (ctx) => {
     const s = await linked(ctx);
-    ctx.advance(1000);
-    await consent(ctx, s.cleo, s.linkId, "approved");
-    ctx.advance(1000);
+    ctx.advance(2000);
     await api(ctx, "POST", `/api/socials/${s.social}/reply`, { token: s.cleo.token, body: { reply: "can't" }, status: 200 });
     await api(ctx, "POST", `/api/socials/${s.social}/reply`, { token: s.cleo.token, body: { reply: "maybe" }, status: 200 });
     await api(ctx, "POST", `/api/socials/${s.social}/reply`, { token: s.cleo.token, body: { reply: "in" }, status: 200 });

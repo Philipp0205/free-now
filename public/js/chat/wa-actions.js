@@ -57,11 +57,6 @@ async function post(path, body) {
   }
 }
 
-/** Sets the viewer's consent on the active link: approved, declined or revoked. */
-export function setWaConsent(linkId, status) {
-  return post(`/api/wa/links/${encodeURIComponent(linkId)}/consent`, { status });
-}
-
 /** Stops the active link for everyone. */
 export function stopWa(linkId) {
   return post(`/api/wa/links/${encodeURIComponent(linkId)}/stop`, {});

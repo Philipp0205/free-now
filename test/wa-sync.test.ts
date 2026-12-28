@@ -30,21 +30,22 @@ test("no groups reported: waSync has no groups and no link", async () => {
   });
 });
 
-test("propose auto-approves the proposer and shows to late joiners", async () => {
+test("propose turns sync on for everyone and posts a system line", async () => {
   await withApp(async ({ port, db }) => {
     const s = await setup(port);
     addGroup(db);
     assert.equal((await sync(port, s.ben, s.chat)).hasWaGroups, true);
     const res = await api(port, "POST", s.link, { token: s.host.token, body: { waGroupId: "g1" }, status: 201 });
     assert.equal(res.waSync.link.status, "active");
-    assert.equal(res.waSync.link.myConsent, "approved");
     assert.equal(res.waSync.link.requestedByName, "Alex");
+    assert.equal("myConsent" in res.waSync.link, false);
+    assert.equal("approvedUsers" in res.waSync.link, false);
     const seen = (await sync(port, s.ben, s.chat)).link;
     assert.equal(seen.waGroupName, "Dinner crew");
-    assert.equal(seen.myConsent, null);
-    assert.deepEqual(seen.approvedUsers, [{ id: s.host.user.id, name: "Alex" }]);
-    const row = db.prepare("SELECT status FROM wa_consents WHERE link_id = ? AND user_id = ?").get(seen.id, s.host.user.id);
-    assert.equal(row.status, "approved");
+    const line = db.prepare("SELECT user_id, body FROM messages WHERE kind = 'system' AND body LIKE '%WhatsApp%'").get();
+    assert.equal(line.body, "Alex turned on WhatsApp sync with Dinner crew");
+    assert.equal(line.user_id, s.host.user.id);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM wa_outbox").get().n, 0);
   });
 });
 
@@ -59,28 +60,16 @@ test("unknown group and duplicate links are rejected", async () => {
   });
 });
 
-test("approve, decline and revoke transitions", async () => {
+test("the consent route is gone", async () => {
   await withApp(async ({ port, db }) => {
     const s = await setup(port);
     addGroup(db);
     const linkId = (await api(port, "POST", s.link, { token: s.host.token, body: { waGroupId: "g1" }, status: 201 })).waSync.link.id;
-    const consent = (p: Person, status: string, code = 200) => api(port, "POST", `/api/wa/links/${linkId}/consent`, { token: p.token, body: { status }, status: code });
-    let link = (await consent(s.ben, "approved")).waSync.link;
-    assert.equal(link.myConsent, "approved");
-    assert.deepEqual(link.approvedUsers.map((u: { name: string }) => u.name).sort(), ["Alex", "Ben"]);
-    link = (await consent(s.cleo, "declined")).waSync.link;
-    assert.equal(link.myConsent, "declined");
-    assert.equal(link.approvedUsers.length, 2);
-    link = (await consent(s.ben, "revoked")).waSync.link;
-    assert.equal(link.myConsent, "revoked");
-    assert.deepEqual(link.approvedUsers.map((u: { name: string }) => u.name), ["Alex"]);
-    link = (await consent(s.cleo, "approved")).waSync.link;
-    assert.equal(link.myConsent, "approved");
-    await consent(s.ben, "maybe", 400);
+    await api(port, "POST", `/api/wa/links/${linkId}/consent`, { token: s.ben.token, body: { status: "approved" }, status: 404 });
   });
 });
 
-test("stop ends the link and the chat can be proposed again", async () => {
+test("stop ends the link, posts a system line and the chat can be proposed again", async () => {
   await withApp(async ({ port, db }) => {
     const s = await setup(port);
     addGroup(db);
@@ -91,7 +80,9 @@ test("stop ends the link and the chat can be proposed again", async () => {
     assert.equal(row.status, "stopped");
     assert.equal(row.stopped_by, s.ben.user.id);
     assert.ok(row.stopped_at > 0);
-    await api(port, "POST", `/api/wa/links/${linkId}/consent`, { token: s.ben.token, body: { status: "approved" }, status: 404 });
+    const line = db.prepare("SELECT user_id FROM messages WHERE body = 'Ben turned off WhatsApp sync' AND kind = 'system'").get();
+    assert.equal(line.user_id, s.ben.user.id);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM wa_outbox").get().n, 0);
     const again = await api(port, "POST", s.link, { token: s.cleo.token, body: { waGroupId: "g1" }, status: 201 });
     assert.notEqual(again.waSync.link.id, linkId);
   });
@@ -103,8 +94,6 @@ test("people outside the event cannot use the link routes", async () => {
     addGroup(db);
     await api(port, "POST", s.link, { token: s.outsider.token, body: { waGroupId: "g1" }, status: 404 });
     const linkId = (await api(port, "POST", s.link, { token: s.host.token, body: { waGroupId: "g1" }, status: 201 })).waSync.link.id;
-    await api(port, "POST", `/api/wa/links/${linkId}/consent`, { token: s.outsider.token, body: { status: "approved" }, status: 404 });
-    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM wa_consents WHERE link_id = ?").get(linkId).n, 1);
     await api(port, "POST", `/api/wa/links/${linkId}/stop`, { token: s.outsider.token, body: {}, status: 404 });
     assert.equal(db.prepare("SELECT status FROM wa_links WHERE id = ?").get(linkId).status, "active");
   });
@@ -121,7 +110,6 @@ test("only event chats carry waSync", async () => {
     db.prepare("UPDATE wa_links SET status = 'stopped' WHERE id = ?").run(linkId);
     // A link row aimed at the circle chat cannot be driven through the routes.
     db.prepare("INSERT INTO wa_links (id, chat_id, wa_group_id, wa_group_name, requested_by, status, created_at) VALUES ('x', ?, 'g1', 'Dinner crew', ?, 'active', 1)").run(chatId, s.host.user.id);
-    await api(port, "POST", "/api/wa/links/x/consent", { token: s.host.token, body: { status: "approved" }, status: 404 });
     await api(port, "POST", "/api/wa/links/x/stop", { token: s.host.token, body: {}, status: 404 });
   });
 });

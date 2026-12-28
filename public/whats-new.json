@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-28-whatsapp-banner",
+    "date": "2026-12-28",
+    "title": "WhatsApp sync shows a banner in the chat",
+    "bullets": [
+      "Any member can turn WhatsApp sync on or off. Nobody has to approve one by one.",
+      "While sync is on, a banner at the top of the chat names the WhatsApp group.",
+      "The chat shows who turned sync on or off, and when."
+    ]
+  },
+  {
     "id": "2026-12-27-repeat-year",
     "date": "2026-12-27",
     "title": "Repeat end dates read the same everywhere",
