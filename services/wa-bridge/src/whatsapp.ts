@@ -1,6 +1,11 @@
+import fs from "node:fs/promises";
 import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from "baileys";
+import pino from "pino";
+import QRCode from "qrcode";
 import qrcode from "qrcode-terminal";
 import type { Group } from "./api.ts";
+import { closeInfo, closeLine, pairingHint } from "./close.ts";
+import type { LogLevel } from "./config.ts";
 
 export type WhatsApp = {
   ready: Promise<void>;
@@ -12,11 +17,14 @@ export type WhatsApp = {
 type Sock = ReturnType<typeof makeWASocket>;
 
 /** Connects to WhatsApp as a linked device, reconnecting unless logged out. Incoming messages are ignored. */
-export async function startWhatsApp(opts: { authDir: string; pairPhone: string | null; log: (msg: string) => void }): Promise<WhatsApp> {
+export async function startWhatsApp(opts: { authDir: string; pairPhone: string | null; logLevel: LogLevel; qrFile: string; log: (msg: string) => void }): Promise<WhatsApp> {
   const { state, saveCreds } = await useMultiFileAuthState(opts.authDir);
   const { version } = await fetchLatestBaileysVersion();
   let sock: Sock;
   let closed = false;
+  let everConnected = false;
+  let pairingAsked = false;
+  let qrLogged = false;
   let markReady: () => void = () => {};
   let markFailed: (err: Error) => void = () => {};
   const ready = new Promise<void>((resolve, reject) => {
@@ -26,28 +34,34 @@ export async function startWhatsApp(opts: { authDir: string; pairPhone: string |
   ready.catch(() => {});
 
   const connect = (): void => {
-    sock = makeWASocket({ version, auth: state, printQRInTerminal: false, syncFullHistory: false, markOnlineOnConnect: false });
+    pairingAsked = false;
+    sock = makeWASocket({ version, auth: state, logger: pino({ level: opts.logLevel }), printQRInTerminal: false, syncFullHistory: false, markOnlineOnConnect: false });
     sock.ev.on("creds.update", saveCreds);
     sock.ev.on("connection.update", (u) => {
-      if (u.qr) showLink(sock, u.qr, opts, () => (pairingAsked ? true : (pairingAsked = true, false)));
+      if (u.isNewLogin !== undefined || u.receivedPendingNotifications !== undefined) {
+        opts.log(`whatsapp update (isNewLogin ${u.isNewLogin}, receivedPendingNotifications ${u.receivedPendingNotifications})`);
+      }
+      if (u.qr) showLink(sock, u.qr, opts, () => (pairingAsked ? true : (pairingAsked = true, false)), () => (qrLogged ? false : (qrLogged = true)));
       if (u.connection === "open") {
+        everConnected = true;
         opts.log("whatsapp connected");
+        if (!opts.pairPhone) fs.rm(opts.qrFile, { force: true }).catch(() => {});
         markReady();
       } else if (u.connection === "close") onClose(u.lastDisconnect?.error);
     });
   };
 
-  let pairingAsked = false;
-
   const onClose = (err: unknown): void => {
-    const code = (err as { output?: { statusCode?: number } } | undefined)?.output?.statusCode;
+    const info = closeInfo(err);
     if (closed) return;
-    if (code === DisconnectReason.loggedOut) {
-      markFailed(new Error("logged out of WhatsApp: delete the auth dir and link again"));
+    opts.log(closeLine(info));
+    const hint = pairingHint(info.code, everConnected);
+    if (hint) opts.log(hint);
+    if (info.code === DisconnectReason.loggedOut) {
+      markFailed(new Error(hint ?? "logged out of WhatsApp: delete the auth dir and link again"));
       return;
     }
-    opts.log(`whatsapp closed (code ${code ?? "unknown"}), reconnecting`);
-    setTimeout(connect, 3000);
+    setTimeout(connect, info.code === DisconnectReason.restartRequired ? 0 : 3000);
   };
 
   connect();
@@ -69,10 +83,13 @@ export async function startWhatsApp(opts: { authDir: string; pairPhone: string |
   };
 }
 
-/** Shows the QR code, or asks for a pairing code when a phone number is configured. */
-function showLink(sock: Sock, qr: string, opts: { pairPhone: string | null; log: (msg: string) => void }, alreadyAsked: () => boolean): void {
+/** Shows the QR code (terminal and PNG file), or asks for a pairing code when a phone number is configured. */
+function showLink(sock: Sock, qr: string, opts: { pairPhone: string | null; qrFile: string; log: (msg: string) => void }, alreadyAsked: () => boolean, firstQr: () => boolean): void {
   if (!opts.pairPhone) {
     qrcode.generate(qr, { small: true });
+    QRCode.toFile(opts.qrFile, qr, { width: 512 })
+      .then(() => firstQr() && opts.log(`link QR saved to ${opts.qrFile}`))
+      .catch((err) => opts.log(`could not write QR file: ${err instanceof Error ? err.message : err}`));
     return;
   }
   if (alreadyAsked()) return;

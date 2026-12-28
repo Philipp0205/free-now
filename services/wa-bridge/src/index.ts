@@ -9,7 +9,7 @@ const log = (msg: string): void => console.log(`${new Date().toISOString()} ${ms
 async function main(): Promise<void> {
   const cfg = loadConfig();
   const api = createApi(cfg.url, cfg.token);
-  const wa = await startWhatsApp({ authDir: cfg.authDir, pairPhone: cfg.pairPhone, log });
+  const wa = await startWhatsApp({ authDir: cfg.authDir, pairPhone: cfg.pairPhone, logLevel: cfg.logLevel, qrFile: cfg.qrFile, log });
   let stopping = false;
   const stop = (): void => {
     if (stopping) return;
