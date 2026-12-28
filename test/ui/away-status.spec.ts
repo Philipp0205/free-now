@@ -50,7 +50,7 @@ test("set Away on the You tab, friends see the badge and line, then clear it", a
     await page.getByRole("button", { name: "Save status" }).click();
     await page.locator(".toast", { hasText: "Status saved" }).waitFor();
     const summary = await page.locator(".status-summary").innerText();
-    assert.match(summary, /Away · Tennis vacation in Portugal · until \d+ \w{3}$/);
+    assert.match(summary, /Away · Tennis vacation in Portugal · until \d+ \w{3}( \d{4})?$/);
     assert.ok(!summary.includes("Portugal · Portugal"), "the place is not said twice");
     await openYouSection(page, "Profile");
     await page.locator(".profile-hero .status-badge[aria-label='Away']").waitFor();
@@ -61,7 +61,7 @@ test("set Away on the You tab, friends see the badge and line, then clear it", a
       const row = friend.page.locator(".member-row", { hasText: "Philipp" });
       await row.locator(".status-badge[aria-label='Away']").waitFor();
       assert.match(await row.locator(".status-line").innerText(), /Away · Tennis vacation in Portugal · until/);
-      assert.match(await friend.page.locator(".away-line").innerText(), /^Away: Philipp, until \d+ \w{3}/);
+      assert.match(await friend.page.locator(".away-line").innerText(), /^Away: Philipp, until \d+ \w{3}( \d{4})?/);
       // Everyone can open the details; Bea is not an admin, so there is nothing to manage.
       await row.getByRole("button", { name: "Details for Philipp" }).click();
       const sheet = friend.page.locator(".sheet[aria-label='Philipp']");
